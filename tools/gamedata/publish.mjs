@@ -27,7 +27,7 @@ async function pool(items, n, fn) {
 
 export async function publish(store, outDir, {
   purge, verify, base = 'https://mabires.moguforge.com/', keep = 2, concurrency = 16, now = () => new Date(),
-  notesPage = readFileSync(new URL('./index.html', import.meta.url)),
+  notesPage = readFileSync(new URL('./index.html', import.meta.url)), pinned = false,
 } = {}) {
   const regions = readdirSync(join(outDir, 'gamedata'));
   if (regions.length !== 1) throw new Error(`expected one region in ${outDir}/gamedata, found ${regions.join(',')}`);
@@ -41,12 +41,16 @@ export async function publish(store, outDir, {
   const imagesBuf = local(`gamedata/${region}/images.json`);
   const images = JSON.parse(imagesBuf);
 
-  // Validate every key and refuse to overwrite a published version before writing anything.
+  // Validate every key and decide what to do before writing anything.
+  const tagOf = (d) => `${region}-v${DIR.exec(d)[1]}`;
+  const dirsBefore = [...new Set((await store.list(`gamedata/${region}/`)).map((k) => k.split('/')[2]).filter((d) => DIR.test(d ?? '')))];
+  // A rollback (a newer version is already up) keeps the newest images, as the spec says.
+  const rollback = dirsBefore.some((d) => d !== dir && compareTags(tagOf(d), latest.tag) > 0);
   const uploads = [];
   const changed = [];
   const remoteBuf = await store.get(`gamedata/${region}/images.json`);
   const remote = remoteBuf ? JSON.parse(remoteBuf) : {};
-  for (const [kindImage, ids] of Object.entries(images)) {
+  for (const [kindImage, ids] of Object.entries(rollback ? {} : images)) {
     for (const [id, hash] of Object.entries(ids)) {
       const key = checkKey(`${kindImage}/${region}/${id}/${id}.png`);
       const before = remote[kindImage]?.[id];
@@ -56,40 +60,52 @@ export async function publish(store, outDir, {
     }
   }
   const tableKeys = Object.values(manifest.tables).map((t) => checkKey(`${dirPrefix}${t.file}`));
-  if ((await store.list(dirPrefix)).length) throw new Error(`version directory already exists: ${dirPrefix}`);
+  // Published dirs never change. Same manifest = same build (retry or rollback): reuse it.
+  // No manifest = an earlier run died mid-upload; nothing ever pointed at it, so clear it.
+  const existing = await store.list(dirPrefix);
+  let reuse = false;
+  if (existing.length) {
+    const remoteManifest = await store.get(`${dirPrefix}manifest.json`);
+    if (remoteManifest && Buffer.from(remoteManifest).equals(manifestBuf)) reuse = true;
+    else if (remoteManifest) throw new Error(`version directory already exists with different content: ${dirPrefix}`);
+    else await store.del(existing);
+  }
 
   // 1-2. images, then the image index.
   await pool(uploads, concurrency, (key) => store.put(key, local(key), { 'Content-Type': 'image/png', 'Cache-Control': IMAGE }));
-  await store.put(`gamedata/${region}/images.json`, imagesBuf, { 'Content-Type': JSON_TYPE, 'Cache-Control': SHORT });
+  if (!rollback) await store.put(`gamedata/${region}/images.json`, imagesBuf, { 'Content-Type': JSON_TYPE, 'Cache-Control': SHORT });
 
   // 3. tables, manifest last.
-  await pool(tableKeys, concurrency, (key) => store.put(key, local(key), {
-    'Content-Type': JSON_TYPE, 'Content-Encoding': 'gzip', 'Cache-Control': IMMUTABLE,
-  }));
-  await store.put(`${dirPrefix}manifest.json`, manifestBuf, { 'Content-Type': JSON_TYPE, 'Cache-Control': IMMUTABLE });
+  if (!reuse) {
+    await pool(tableKeys, concurrency, (key) => store.put(key, local(key), {
+      'Content-Type': JSON_TYPE, 'Content-Encoding': 'gzip', 'Cache-Control': IMMUTABLE,
+    }));
+    await store.put(`${dirPrefix}manifest.json`, manifestBuf, { 'Content-Type': JSON_TYPE, 'Cache-Control': IMMUTABLE });
+  }
 
   // 4. read back and check what readers will get.
   const back = JSON.parse(await store.get(`${dirPrefix}manifest.json`));
   for (const [name, t] of Object.entries(back.tables)) {
-    const gz = await store.get(`${dirPrefix}${t.file}`);
-    if (!gz || sha256(gunzipSync(gz)) !== t.sha256) throw new Error(`sha256 mismatch after upload: ${name}`);
+    // HTTP clients may already have undone Content-Encoding: gzip.
+    const body = await store.get(`${dirPrefix}${t.file}`);
+    const json = body && body[0] === 0x1f && body[1] === 0x8b ? gunzipSync(body) : body;
+    if (!json || sha256(json) !== t.sha256) throw new Error(`sha256 mismatch after upload: ${name}`);
   }
 
   await store.put('index.html', notesPage, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': SHORT });
 
   // 5. switch readers over.
-  const latestBody = JSON.stringify({ ...latest, published_at: now().toISOString() }, null, 1);
+  const latestBody = JSON.stringify({ ...latest, published_at: now().toISOString(), pinned: Boolean(pinned) }, null, 1);
   await store.put(`gamedata/${region}/latest.json`, latestBody, { 'Content-Type': JSON_TYPE, 'Cache-Control': SHORT });
 
   // 6-7. purge and check from outside.
-  const purgedUrls = [`gamedata/${region}/latest.json`, `gamedata/${region}/images.json`, 'index.html', ...changed].map((k) => base + k);
+  const purgedUrls = [`gamedata/${region}/latest.json`, ...(rollback ? [] : [`gamedata/${region}/images.json`]), 'index.html', ...changed].map((k) => base + k);
   await purge(purgedUrls);
   await verify(`${base}gamedata/${region}/latest.json`, latestBody);
 
   // 8. retention: the live dir plus the newest `keep` others. Images are never deleted.
   const all = await store.list(`gamedata/${region}/`);
   const dirs = [...new Set(all.map((k) => k.split('/')[2]).filter((d) => DIR.test(d ?? '')))];
-  const tagOf = (d) => `${region}-v${DIR.exec(d)[1]}`;
   const others = dirs.filter((d) => d !== dir)
     .sort((a, b) => compareTags(tagOf(b), tagOf(a)) || Number(DIR.exec(b)[2]) - Number(DIR.exec(a)[2]));
   const deletedDirs = others.slice(keep);

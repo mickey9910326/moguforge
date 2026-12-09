@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { publish, makePurge, makeVerify } from '../tools/gamedata/publish.mjs';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
@@ -101,11 +101,69 @@ test('only changed images are uploaded, and only changed ones are purged', async
   assert.ok(store.objects.has('invimage/tw/9/9.png'), 'images are never deleted');
 });
 
-test('an existing version directory fails before anything is written', async () => {
-  const store = memStore({ 'gamedata/tw/v174-s15/item.json': 'x' });
+test('an existing dir with a different manifest fails before anything is written', async () => {
+  const store = memStore({ 'gamedata/tw/v174-s15/manifest.json': '{"other":1}', 'gamedata/tw/v174-s15/item.json': 'x' });
   await assert.rejects(publish(store, outDir(), { ...hooks(), base: BASE }), /exists/);
   assert.equal(puts(store).length, 0);
   assert.equal(store.objects.has('gamedata/tw/latest.json'), false);
+});
+
+// Copies a local export's version dir into the store, as if it had been published before.
+function seed(store, root, dir) {
+  for (const name of ['manifest.json', 'item.json', 'meta.json']) {
+    const key = `gamedata/tw/${dir}/${name}`;
+    store.objects.set(key, { body: readFileSync(join(root, key)), headers: {} });
+  }
+}
+
+test('an existing dir with the same manifest is reused without re-uploading tables', async () => {
+  const root = outDir();
+  const store = memStore();
+  seed(store, root, 'v174-s15');
+  await publish(store, root, { ...hooks(), base: BASE });
+  assert.deepEqual(puts(store).filter((k) => k.startsWith('gamedata/tw/v174-s15/')), []);
+  assert.equal(JSON.parse(store.objects.get('gamedata/tw/latest.json').body).dir, 'gamedata/tw/v174-s15/');
+});
+
+test('an unfinished dir (no manifest) is cleared and uploaded again', async () => {
+  const store = memStore({ 'gamedata/tw/v174-s15/item.json': 'partial', 'gamedata/tw/v174-s15/junk.json': 'x' });
+  await publish(store, outDir(), { ...hooks(), base: BASE });
+  assert.equal(store.objects.has('gamedata/tw/v174-s15/junk.json'), false);
+  assert.ok(store.objects.has('gamedata/tw/v174-s15/manifest.json'));
+  assert.ok(store.objects.has('gamedata/tw/latest.json'));
+});
+
+test('read-back accepts bodies that the HTTP client already decompressed', async () => {
+  const store = memStore();
+  const realGet = store.get;
+  store.get = async (key) => {
+    const b = await realGet(key);
+    return b && /\/v[^/]+\/[a-z_]+\.json$/.test(key) && !key.endsWith('manifest.json') ? gunzipSync(b) : b;
+  };
+  await publish(store, outDir(), { ...hooks(), base: BASE });
+  assert.ok(store.objects.has('gamedata/tw/latest.json'));
+});
+
+test('a rollback to a kept dir repoints, pins, and leaves images alone', async () => {
+  const old = outDir({ tag: 'tw-v173', dir: 'v173-s14', images: { inv: { 1000: 'OLD' } } });
+  const store = memStore({
+    'gamedata/tw/images.json': JSON.stringify({ invimage: { 1000: 'new-sha' } }),
+    ...withDirs(['v174-s15']),
+  });
+  seed(store, old, 'v173-s14');
+  const res = await publish(store, old, { ...hooks(), base: BASE, pinned: true });
+  assert.equal(res.uploadedImages, 0);
+  assert.equal(puts(store).some((k) => k.endsWith('.png') || k.endsWith('images.json')), false);
+  const latest = JSON.parse(store.objects.get('gamedata/tw/latest.json').body);
+  assert.equal(latest.dir, 'gamedata/tw/v173-s14/');
+  assert.equal(latest.pinned, true);
+  assert.deepEqual(dirsIn(store), ['v173-s14', 'v174-s15']);
+});
+
+test('a normal publish is not pinned', async () => {
+  const store = memStore();
+  await publish(store, outDir(), { ...hooks(), base: BASE });
+  assert.equal(JSON.parse(store.objects.get('gamedata/tw/latest.json').body).pinned, false);
 });
 
 test('a read-back checksum mismatch stops before latest.json', async () => {

@@ -1,5 +1,5 @@
-// Usage: gh release list ... | node tools/gamedata-pick.mjs [--current <tag>] [--region tw]
-// Prints the tag to publish, or an empty line when nothing is newer.
+// Usage: gh release list ... | node tools/gamedata-pick.mjs [--current <tag>] [--pinned true|false] [--region tw]
+// Prints the tag to publish, or an empty line when nothing is newer or the live data is pinned (rolled back).
 import { readFileSync } from 'node:fs';
 import { pickLatest, shouldPublish } from './gamedata/tags.mjs';
 
@@ -10,4 +10,5 @@ const opt = (name) => {
 };
 const tags = readFileSync(0, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 const candidate = pickLatest(tags, opt('--region') || 'tw');
-console.log(shouldPublish(candidate, opt('--current')) ? candidate : '');
+const pinned = opt('--pinned') === 'true';
+console.log(!pinned && shouldPublish(candidate, opt('--current')) ? candidate : '');

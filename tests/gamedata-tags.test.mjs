@@ -42,3 +42,9 @@ test('gamedata-pick CLI prints the tag to publish or nothing', () => {
   assert.equal(run(['--current', 'tw-v173.2'], 'tw-v173\ntw-v173.2\n'), '');
   assert.equal(run([], 'tw-v173\n'), 'tw-v173');
 });
+
+test('gamedata-pick skips while the live data is pinned', () => {
+  const run = (args, input) => execFileSync(process.execPath, ['tools/gamedata-pick.mjs', ...args], { input }).toString().trim();
+  assert.equal(run(['--current', 'tw-v173', '--pinned', 'true'], 'tw-v174\n'), '');
+  assert.equal(run(['--current', 'tw-v173', '--pinned', 'false'], 'tw-v174\n'), 'tw-v174');
+});
