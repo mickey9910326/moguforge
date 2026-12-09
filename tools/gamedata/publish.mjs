@@ -1,0 +1,125 @@
+// Publishes an export directory (see export.mjs) to a store such as r2Store.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+import { compareTags } from './tags.mjs';
+
+const SAFE_KEY = /^[a-z0-9][a-z0-9._/-]*$/;
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+const SHORT = 'public, max-age=300';
+const IMAGE = 'public, max-age=86400';
+const JSON_TYPE = 'application/json; charset=utf-8';
+const DIR = /^v(\d+(?:\.\d+)?)-s(\d+)$/;
+
+const sha256 = (b) => createHash('sha256').update(b).digest('hex');
+
+function checkKey(key) {
+  if (!SAFE_KEY.test(key) || key.includes('..')) throw new Error(`unsafe key: ${key}`);
+  return key;
+}
+
+async function pool(items, n, fn) {
+  let i = 0;
+  const worker = async () => { while (i < items.length) { const item = items[i++]; await fn(item); } };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+}
+
+export async function publish(store, outDir, {
+  purge, verify, base = 'https://mabires.moguforge.com/', keep = 2, concurrency = 16, now = () => new Date(),
+} = {}) {
+  const regions = readdirSync(join(outDir, 'gamedata'));
+  if (regions.length !== 1) throw new Error(`expected one region in ${outDir}/gamedata, found ${regions.join(',')}`);
+  const region = regions[0];
+  const local = (key) => readFileSync(join(outDir, key));
+  const latest = JSON.parse(local(`gamedata/${region}/latest.json`));
+  const dirPrefix = checkKey(latest.dir);
+  const dir = dirPrefix.split('/')[2];
+  const manifestBuf = local(`${dirPrefix}manifest.json`);
+  const manifest = JSON.parse(manifestBuf);
+  const imagesBuf = local(`gamedata/${region}/images.json`);
+  const images = JSON.parse(imagesBuf);
+
+  // Validate every key and refuse to overwrite a published version before writing anything.
+  const uploads = [];
+  const changed = [];
+  const remoteBuf = await store.get(`gamedata/${region}/images.json`);
+  const remote = remoteBuf ? JSON.parse(remoteBuf) : {};
+  for (const [kindImage, ids] of Object.entries(images)) {
+    for (const [id, hash] of Object.entries(ids)) {
+      const key = checkKey(`${kindImage}/${region}/${id}/${id}.png`);
+      const before = remote[kindImage]?.[id];
+      if (before === hash) continue;
+      uploads.push(key);
+      if (before) changed.push(key);
+    }
+  }
+  const tableKeys = Object.values(manifest.tables).map((t) => checkKey(`${dirPrefix}${t.file}`));
+  if ((await store.list(dirPrefix)).length) throw new Error(`version directory already exists: ${dirPrefix}`);
+
+  // 1-2. images, then the image index.
+  await pool(uploads, concurrency, (key) => store.put(key, local(key), { 'Content-Type': 'image/png', 'Cache-Control': IMAGE }));
+  await store.put(`gamedata/${region}/images.json`, imagesBuf, { 'Content-Type': JSON_TYPE, 'Cache-Control': SHORT });
+
+  // 3. tables, manifest last.
+  await pool(tableKeys, concurrency, (key) => store.put(key, local(key), {
+    'Content-Type': JSON_TYPE, 'Content-Encoding': 'gzip', 'Cache-Control': IMMUTABLE,
+  }));
+  await store.put(`${dirPrefix}manifest.json`, manifestBuf, { 'Content-Type': JSON_TYPE, 'Cache-Control': IMMUTABLE });
+
+  // 4. read back and check what readers will get.
+  const back = JSON.parse(await store.get(`${dirPrefix}manifest.json`));
+  for (const [name, t] of Object.entries(back.tables)) {
+    const gz = await store.get(`${dirPrefix}${t.file}`);
+    if (!gz || sha256(gunzipSync(gz)) !== t.sha256) throw new Error(`sha256 mismatch after upload: ${name}`);
+  }
+
+  // 5. switch readers over.
+  const latestBody = JSON.stringify({ ...latest, published_at: now().toISOString() }, null, 1);
+  await store.put(`gamedata/${region}/latest.json`, latestBody, { 'Content-Type': JSON_TYPE, 'Cache-Control': SHORT });
+
+  // 6-7. purge and check from outside.
+  const purgedUrls = [`gamedata/${region}/latest.json`, `gamedata/${region}/images.json`, ...changed].map((k) => base + k);
+  await purge(purgedUrls);
+  await verify(`${base}gamedata/${region}/latest.json`, latestBody);
+
+  // 8. retention: the live dir plus the newest `keep` others. Images are never deleted.
+  const all = await store.list(`gamedata/${region}/`);
+  const dirs = [...new Set(all.map((k) => k.split('/')[2]).filter((d) => DIR.test(d ?? '')))];
+  const tagOf = (d) => `${region}-v${DIR.exec(d)[1]}`;
+  const others = dirs.filter((d) => d !== dir)
+    .sort((a, b) => compareTags(tagOf(b), tagOf(a)) || Number(DIR.exec(b)[2]) - Number(DIR.exec(a)[2]));
+  const deletedDirs = others.slice(keep);
+  const doomed = all.filter((k) => deletedDirs.includes(k.split('/')[2]));
+  if (doomed.length) await store.del(doomed);
+
+  return { uploadedImages: uploads.length, purgedUrls, deletedDirs };
+}
+
+export function makePurge({ zoneId, token, fetchFn = fetch, batch = 30 }) {
+  return async (urls) => {
+    for (let i = 0; i < urls.length; i += batch) {
+      const res = await fetchFn(`https://api.cloudflare.com/client/v4/zones/${zoneId}/purge_cache`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: urls.slice(i, i + batch) }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(`purge failed: HTTP ${res.status} ${JSON.stringify(json.errors ?? json)}`);
+    }
+  };
+}
+
+export function makeVerify({ fetchFn = fetch, origin = 'https://example.com' } = {}) {
+  return async (url, expected) => {
+    for (const headers of [{}, { Origin: origin }]) {
+      const res = await fetchFn(url, { headers, cache: 'no-store' });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`verify ${url}: HTTP ${res.status}`);
+      if (text !== expected) throw new Error(`verify ${url}: content differs from what was published`);
+      if (headers.Origin && res.headers.get('access-control-allow-origin') !== '*') {
+        throw new Error(`verify ${url}: CORS header is ${res.headers.get('access-control-allow-origin')}, expected *`);
+      }
+    }
+  };
+}
