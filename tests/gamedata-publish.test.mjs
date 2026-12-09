@@ -69,7 +69,12 @@ test('first publish uploads everything in order and purges only the pointers', a
   assert.ok(idx('gamedata/tw/v174-s15/item.json') < idx('gamedata/tw/v174-s15/manifest.json'));
   assert.equal(p.at(-1), 'gamedata/tw/latest.json');
   assert.equal(res.uploadedImages, 2);
-  assert.deepEqual(res.purgedUrls.sort(), [`${BASE}gamedata/tw/images.json`, `${BASE}gamedata/tw/latest.json`]);
+  assert.deepEqual(res.purgedUrls.sort(), [`${BASE}gamedata/tw/images.json`, `${BASE}gamedata/tw/latest.json`, `${BASE}index.html`]);
+  const notes = store.objects.get('index.html');
+  assert.match(notes.headers['Content-Type'], /text\/html/);
+  assert.equal(notes.headers['Cache-Control'], 'public, max-age=300');
+  assert.match(notes.body.toString(), /prilus/);
+  assert.match(notes.body.toString(), /invimage\/tw\/\{id\}\/\{id\}\.png/);
   assert.deepEqual(h.calls.map((c) => c[0]), ['purge', 'verify']);
   assert.equal(h.calls[1][1], `${BASE}gamedata/tw/latest.json`);
   const latest = JSON.parse(store.objects.get('gamedata/tw/latest.json').body);

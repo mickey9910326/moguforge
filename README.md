@@ -22,3 +22,14 @@
 - 轉蛋對照表由官方機率頁產生：`node tools/gacha-fetch.mjs <EventADID|網址>`（`--rebuild` 只重建打包檔）；舊資料重算用 `node tools/drops-resub.mjs`。
 - `npm run db:migrate` 套用 D1 migration（本機；加 `-- --remote` 套到正式）。`npm run dev` 的本機 D1 要先 migrate 一次。
 - 建立與維運細節不放在這個公開 repo。
+
+## 遊戲資料（gamedata）
+
+mabitsequal 的 tw release 會自動切成圖示和 JSON，放在 `https://mabires.moguforge.com/`（R2 桶 `mabires`），對外公開。說明頁：`https://mabires.moguforge.com/index.html`。
+
+- 圖示：`{inv,skill,charactercondition,title}image/tw/{id}/{id}.png`（和 prilus 相同的路徑）。
+- 資料：先讀 `gamedata/tw/latest.json`，再讀它的 `dir` 底下的 `{table}.json`。網頁用 `public/_shared/gamedata.js`。
+- 本機試切：`node tools/gamedata-export.mjs --tag tw-v173.2 <sqlite> <outDir>`（不碰網路）。
+- 自動發布：`.github/workflows/gamedata.yml` 每天台灣 13:30 檢查，有更新的 tw release 才發布。
+- 手動發布或回退：Actions → gamedata → Run workflow，填 tag（例如 `tw-v173`）。填舊 tag 就是回退；圖示不會回退。
+- 需要的 secrets：`MABITSEQUAL_BUILDS_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`（只限 `mabires` 桶）、`CF_PURGE_TOKEN`（moguforge.com zone）；變數 `CF_ZONE_ID`（moguforge.com zone）。

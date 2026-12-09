@@ -27,6 +27,7 @@ async function pool(items, n, fn) {
 
 export async function publish(store, outDir, {
   purge, verify, base = 'https://mabires.moguforge.com/', keep = 2, concurrency = 16, now = () => new Date(),
+  notesPage = readFileSync(new URL('./index.html', import.meta.url)),
 } = {}) {
   const regions = readdirSync(join(outDir, 'gamedata'));
   if (regions.length !== 1) throw new Error(`expected one region in ${outDir}/gamedata, found ${regions.join(',')}`);
@@ -74,12 +75,14 @@ export async function publish(store, outDir, {
     if (!gz || sha256(gunzipSync(gz)) !== t.sha256) throw new Error(`sha256 mismatch after upload: ${name}`);
   }
 
+  await store.put('index.html', notesPage, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': SHORT });
+
   // 5. switch readers over.
   const latestBody = JSON.stringify({ ...latest, published_at: now().toISOString() }, null, 1);
   await store.put(`gamedata/${region}/latest.json`, latestBody, { 'Content-Type': JSON_TYPE, 'Cache-Control': SHORT });
 
   // 6-7. purge and check from outside.
-  const purgedUrls = [`gamedata/${region}/latest.json`, `gamedata/${region}/images.json`, ...changed].map((k) => base + k);
+  const purgedUrls = [`gamedata/${region}/latest.json`, `gamedata/${region}/images.json`, 'index.html', ...changed].map((k) => base + k);
   await purge(purgedUrls);
   await verify(`${base}gamedata/${region}/latest.json`, latestBody);
 

@@ -1,0 +1,83 @@
+# Publish mabitsequal tw releases to mabires.moguforge.com (R2 bucket "mabires").
+# Daily: only when a newer tw release exists. Manual: publishes the given tag (an older tag = rollback).
+# Secrets: MABITSEQUAL_BUILDS_TOKEN (read builds repo), CLOUDFLARE_ACCOUNT_ID,
+#          R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY (bucket mabires only), CF_PURGE_TOKEN (moguforge.com zone).
+# Variable: CF_ZONE_ID (moguforge.com zone, not elden-mogu.com).
+name: gamedata
+
+on:
+  schedule:
+    - cron: '30 5 * * *'   # 13:30 Taiwan
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish, e.g. tw-v173.2 (empty = newest tw release if newer than live)'
+        required: false
+
+concurrency:
+  group: gamedata
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.MABITSEQUAL_BUILDS_TOKEN }}
+      BUILDS_REPO: irusan-fanclub/mabitsequal-builds
+      LATEST_URL: https://mabires.moguforge.com/gamedata/tw/latest.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Pick tag
+        id: pick
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            CURRENT=$(curl -fsS -m 20 "$LATEST_URL" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).tag||"")}catch{console.log("")}})' || true)
+            echo "live: ${CURRENT:-none}"
+            TAG=$(gh release list -R "$BUILDS_REPO" --limit 100 --json tagName -q '.[].tagName' \
+              | node tools/gamedata-pick.mjs ${CURRENT:+--current "$CURRENT"})
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "publishing: ${TAG:-nothing new}"
+
+      - name: Download release
+        if: steps.pick.outputs.tag != ''
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          mkdir -p dl
+          gh release download "$TAG" -R "$BUILDS_REPO" -D dl -p '*.sqlite' -p '*.sha256'
+          cd dl && sha256sum -c ./*.sha256
+          ls -la
+
+      - name: Export
+        if: steps.pick.outputs.tag != ''
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: node tools/gamedata-export.mjs --tag "$TAG" dl/*.sqlite out
+
+      - name: Publish
+        if: steps.pick.outputs.tag != ''
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          CF_PURGE_TOKEN: ${{ secrets.CF_PURGE_TOKEN }}
+          CF_ZONE_ID: ${{ vars.CF_ZONE_ID }}
+        run: node tools/gamedata-publish.mjs out
