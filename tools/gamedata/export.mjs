@@ -1,0 +1,130 @@
+// Cuts a mabitsequal release sqlite into per-table JSON plus one PNG per id.
+import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { parseTag, dirName } from './tags.mjs';
+
+export const SUPPORTED_SCHEMAS = [14, 15];
+export const TABLES = [
+  'item', 'skill', 'race', 'race_skill', 'title', 'character_condition', 'optionset',
+  'metalware_ability', 'item_upgrade', 'manual_form', 'magic_circle_ability',
+  'autobot', 'autobot_buffer', 'autobot_collect_category', 'meta',
+];
+// kind -> source table. URL path is `${kind}image/{region}/{id}/{id}.png`.
+export const IMAGE_SOURCES = {
+  inv: 'item',
+  skill: 'skill',
+  charactercondition: 'character_condition',
+  title: 'title',
+};
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+const dropColumn = (name) => name === 'xml' || name === 'image_png' || name.endsWith('_key');
+
+function toJsonValue(v, table, col) {
+  if (typeof v === 'bigint') {
+    if (v > BigInt(Number.MAX_SAFE_INTEGER) || v < BigInt(Number.MIN_SAFE_INTEGER)) {
+      throw new Error(`${table}.${col}: integer ${v} is outside the safe JSON range`);
+    }
+    return Number(v);
+  }
+  if (v instanceof Uint8Array) throw new Error(`${table}.${col}: unexpected BLOB column`);
+  return v;
+}
+
+export function exportBuild(dbPath, tag) {
+  const t = parseTag(tag);
+  if (!t) throw new Error(`bad tag: ${tag}`);
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const schema = Number(db.prepare('PRAGMA user_version').get().user_version);
+    if (!SUPPORTED_SCHEMAS.includes(schema)) throw new Error(`unsupported schema ${schema}`);
+    const have = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
+    for (const name of TABLES) if (!have.has(name)) throw new Error(`missing table ${name}`);
+
+    const meta = Object.fromEntries(db.prepare('SELECT key, value FROM meta').all().map((r) => [r.key, r.value]));
+    if (meta.region !== t.region) throw new Error(`tag region ${t.region} != meta region ${meta.region}`);
+    if (String(meta.game_version) !== String(t.version)) {
+      throw new Error(`tag version ${t.version} != meta game_version ${meta.game_version}`);
+    }
+
+    const iconSha = new Map();
+    const iconPng = new Map();
+    for (const r of db.prepare('SELECT icon_id, image_png FROM icon').iterate()) {
+      const png = Buffer.from(r.image_png);
+      iconSha.set(Number(r.icon_id), sha256(png));
+      iconPng.set(Number(r.icon_id), png);
+    }
+
+    const tables = new Map();
+    const images = Object.fromEntries(Object.keys(IMAGE_SOURCES).map((k) => [k, new Map()]));
+    const kindOf = Object.fromEntries(Object.entries(IMAGE_SOURCES).map(([k, tbl]) => [tbl, k]));
+
+    for (const name of TABLES) {
+      const cols = db.prepare(`PRAGMA table_info(${name})`).all();
+      const pk = cols.filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+      const order = pk.length ? pk.map((c) => `"${c}"`).join(', ') : 'rowid';
+      const kind = kindOf[name];
+      const stmt = db.prepare(`SELECT * FROM "${name}" ORDER BY ${order}`);
+      stmt.setReadBigInts(true);
+      const rows = [];
+      for (const raw of stmt.iterate()) {
+        const row = {};
+        let iconId = null;
+        for (const [col, v] of Object.entries(raw)) {
+          if (dropColumn(col)) continue;
+          if (col === 'icon_id') { if (v !== null) iconId = Number(v); continue; }
+          if (v === null || v === '') continue;
+          row[col] = toJsonValue(v, name, col);
+        }
+        if (iconId !== null) {
+          const s = iconSha.get(iconId);
+          if (!s) throw new Error(`${name}: icon_id ${iconId} has no row in icon`);
+          row.icon = s;
+          if (kind) images[kind].set(String(raw[pk[0]]), { sha256: s, png: iconPng.get(iconId) });
+        }
+        rows.push(row);
+      }
+      tables.set(name, Buffer.from(JSON.stringify(rows)));
+    }
+
+    const dir = dirName(tag, schema);
+    const imagesIndex = Object.fromEntries(Object.entries(images).map(([kind, m]) => [
+      `${kind}image`, Object.fromEntries([...m].map(([id, v]) => [id, v.sha256])),
+    ]));
+    const base = { region: t.region, game_version: String(meta.game_version), schema, tag };
+    const manifest = { ...base, built_at: meta.built_at_iso ?? null, tables: {} };
+    for (const [name, json] of tables) {
+      manifest.tables[name] = { file: `${name}.json`, rows: JSON.parse(json).length, bytes: json.length, sha256: sha256(json) };
+    }
+    const latest = { ...base, dir: `gamedata/${t.region}/${dir}/`, published_at: null };
+    return { region: t.region, dir, schema, latest, manifest, tables, images, imagesIndex };
+  } finally {
+    db.close();
+  }
+}
+
+function put(outDir, key, body) {
+  const p = join(outDir, key);
+  mkdirSync(dirname(p), { recursive: true });
+  writeFileSync(p, body);
+}
+
+export function writeBuild(build, outDir) {
+  if (existsSync(outDir) && readdirSync(outDir).length) throw new Error(`output directory not empty: ${outDir}`);
+  const { region, dir } = build;
+  const manifest = structuredClone(build.manifest);
+  for (const [name, json] of build.tables) {
+    const gz = gzipSync(json, { level: 9 });
+    manifest.tables[name].gz_bytes = gz.length;
+    put(outDir, `gamedata/${region}/${dir}/${name}.json`, gz);
+  }
+  put(outDir, `gamedata/${region}/${dir}/manifest.json`, JSON.stringify(manifest, null, 1));
+  put(outDir, `gamedata/${region}/latest.json`, JSON.stringify(build.latest, null, 1));
+  put(outDir, `gamedata/${region}/images.json`, JSON.stringify(build.imagesIndex));
+  for (const [kind, m] of Object.entries(build.images)) {
+    for (const [id, { png }] of m) put(outDir, `${kind}image/${region}/${id}/${id}.png`, png);
+  }
+}
