@@ -29,6 +29,16 @@
     { "pattern": "mabinogi.elden-mogu.com/mogugi", "zone_name": "elden-mogu.com" },
     { "pattern": "mabinogi.elden-mogu.com/mogugi/", "zone_name": "elden-mogu.com" },
     { "pattern": "mabinogi.elden-mogu.com/_shared/*", "zone_name": "elden-mogu.com" },
-    { "pattern": "mabinogi.elden-mogu.com/api/drops/*", "zone_name": "elden-mogu.com" }
+    { "pattern": "mabinogi.elden-mogu.com/api/drops/*", "zone_name": "elden-mogu.com" },
+    { "pattern": "mabinogi.moguforge.com/", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/doll", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/doll/", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/drops*", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/mabilat", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/mabilat/", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/mogugi", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/mogugi/", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/_shared/*", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/api/drops/*", "zone_name": "moguforge.com" }
   ]
 }

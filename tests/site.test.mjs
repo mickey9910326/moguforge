@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NAV_ITEMS } from '../public/_shared/nav.js';
-import { routeProblems } from './routes.mjs';
+import { routeProblems, HOSTS, NEW_HOST } from './routes.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(ROOT, 'public');
@@ -303,10 +303,16 @@ test('/drops/ is owned as a prefix so links with a query (?fbclid=…) reach the
   assert.ok(routeProblems([...base, `${HOST}/doll*`], ['/', '/doll/']).length > 0, 'other pages stay exact');
 });
 
-test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/*', () => {
+test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/*, on both hosts', () => {
   const routes = readRoutes();
-  assert.deepEqual(routeProblems(routes, pages.map((p) => p.path)), []);
-  assert.ok(routes.some((r) => r.pattern === `${HOST}/api/drops/*`));
+  assert.deepEqual(routeProblems(routes, pages.map((p) => p.path), HOSTS), []);
+  for (const h of HOSTS) assert.ok(routes.some((r) => r.pattern === `${h}/api/drops/*`), h);
+});
+
+test('routeProblems rejects a route filed under the other host\'s zone', () => {
+  const r = [`${NEW_HOST}/`, `${NEW_HOST}/_shared/*`, `${NEW_HOST}/api/drops/*`];
+  assert.deepEqual(routeProblems(r.map((pattern) => ({ pattern, zone_name: 'moguforge.com' })), ['/'], [NEW_HOST]), []);
+  assert.ok(routeProblems(r.map((pattern) => ({ pattern, zone_name: 'elden-mogu.com' })), ['/'], [NEW_HOST]).length > 0);
 });
 
 const CSS = readFileSync(join(PUBLIC, '_shared', 'site.css'), 'utf8');
@@ -349,7 +355,7 @@ test('mabilat page has the control card and split sampling notes', () => {
 });
 
 const UMAMI_SCRIPT = '<script defer src="https://umami.elden-mogu.com/mw.js" ' +
-  'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com"></script>';
+  'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>';
 
 test('every page loads the Umami tracker once, in <head>, only counting the real host', () => {
   for (const { path, html } of pages) {
