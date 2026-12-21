@@ -24,7 +24,7 @@
 ## 一次性設定（使用者做）
 
 **GitHub repo secrets**（Settings → Secrets and variables → Actions）：
-- `CLOUDFLARE_API_TOKEN`：權限 Account → Workers Scripts:Edit、D1:Edit；Zone（elden-mogu.com）→ Workers Routes:Edit。
+- `CLOUDFLARE_API_TOKEN`：權限 Account → Workers Scripts:Edit、D1:Edit；Zone（帳戶中的所有區域，需含 elden-mogu.com 與 moguforge.com）→ Workers Routes:Edit。
 - `CLOUDFLARE_ACCOUNT_ID`。
 
 **Claude 雲端環境**（排程用的 environment）：
