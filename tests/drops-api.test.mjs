@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { openTestDb } from './d1.mjs';
-import { handleDrops, resetRateLimit } from '../src/drops/api.js';
+import { handleDrops, resetRateLimit, perHourFrom } from '../src/drops/api.js';
 import worker from '../src/worker.js';
 
 const SEED = '1f8b3c5d7e9a0b2c4d6e8f01234567899876543210fedcba0123456789abcdef';
@@ -68,6 +68,22 @@ test('report happy path', async () => {
   if (j.accepted) assert.equal((await db.prepare('SELECT count(*) AS c FROM drops').first()).c, 1);
 });
 
+test('NEW_PER_HOUR env falls back to 500 when not a positive number', () => {
+  for (const v of [undefined, '', 'abc', '0', '-5', '2.5']) assert.equal(perHourFrom({ NEW_PER_HOUR: v }), 500, String(v));
+  assert.equal(perHourFrom({}), 500);
+  assert.equal(perHourFrom({ NEW_PER_HOUR: '120' }), 120);
+});
+
+test('upload honours NEW_PER_HOUR', async () => {
+  const { call, env } = setup();
+  env.NEW_PER_HOUR = '2';
+  const items = [0, 1, 2].map((i) => ({ at: NOW - 6000 - i * 10, text: `p${i}${TEXT}` }));
+  const res = await call(report({ ...good(), items }));
+  const j = await res.json();
+  assert.equal(j.accepted, 2);
+  assert.equal(j.dropped, 1);
+});
+
 test('bad / expired code is 401, banned is 403, repeat within 20s is 429', async () => {
   let t = setup();
   assert.equal((await t.call(report(good(), 'MOGUGI-abc'))).status, 401);
@@ -124,9 +140,13 @@ test('GET responses are cached 60s and noindex', async () => {
   assert.equal(s.status, 200);
   const i = await call(new Request('https://x.test/api/drops/item?item=abc&range=all'));
   assert.equal(i.status, 200);
-  // cache hit is returned as is
-  cache.m.set(url, new Response('[1]', { headers: { 'content-type': 'application/json; charset=utf-8' } }));
-  assert.equal(await (await call(new Request(url))).text(), '[1]');
+  // cache hit: same body, but browsers are told 60 s again (Cloudflare rewrites a cached copy's
+  // cache-control to the zone's 4 h Browser Cache TTL, which froze the page's counts for hours)
+  cache.m.set(url, new Response('[1]', { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=14400' } }));
+  const hit = await call(new Request(url));
+  assert.equal(await hit.text(), '[1]');
+  assert.equal(hit.headers.get('cache-control'), 'public, max-age=60');
+  assert.equal(hit.headers.get('content-type'), 'application/json; charset=utf-8');
 });
 
 test('worker routes non-api paths to ASSETS', async () => {
@@ -178,4 +198,28 @@ test('cache key ignores unknown params and param order', async () => {
     base + 'item?item=abc&range=all',
     base + 'stats?kind=副本&range=7d',
   ]);
+});
+
+test('contributors endpoint counts a fresh uploader and is cached', async () => {
+  const { call } = setup();
+  assert.equal((await call(report(good()))).status, 200);
+  const res = await call(new Request('https://x.test/api/drops/contributors'));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=60');
+  assert.deepEqual(await res.json(), { windowMin: 30, servers: { 娜歐: 1, 貝婷: 0, 愛麗沙: 0 } });
+  const again = await (await call(new Request('https://x.test/api/drops/contributors'))).text();
+  assert.ok(!again.includes('42'), 'no user id in the response');
+});
+
+test('contributors ignores params in the cache key', async () => {
+  const { call, cache } = setup();
+  for (const q of ['', '?_=123', '?server=娜歐']) {
+    assert.equal((await call(new Request('https://x.test/api/drops/contributors' + encodeURI(q)))).status, 200, q);
+  }
+  assert.deepEqual([...cache.m.keys()], ['https://x.test/api/drops/contributors']);
+});
+
+test('contributors rejects POST', async () => {
+  const { call } = setup();
+  assert.equal((await call(new Request('https://x.test/api/drops/contributors', { method: 'POST' }))).status, 405);
 });

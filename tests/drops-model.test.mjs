@@ -2,14 +2,43 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseHash, buildHash, filterFeed, kindCounts, subCounts, shareRows, fmtTime, endLabel,
-  officialNote, sTotalOf, feedRowHtml, itemLineHtml, emptyHtml, SHARE_NOTE, EMPTY_TEXT, STAT_KINDS, RANGES, gachaGroups, crumbSub, newRows,
+  gachaInfo, sTotalOf, feedRowHtml, itemLineHtml, emptyHtml, EMPTY_TEXT, STAT_KINDS, RANGES, gachaGroups, crumbSub, newRows,
   SHARE_COLS, FEED_COLS, DEFAULT_FEED_SORT, defaultShareSort, nextSort, sortShare, sortFeed, sortTh,
+  contribLine, defaultStatSub, feedSubs,
 } from '../public/_shared/drops/model.js';
+import * as model from '../public/_shared/drops/model.js';
+
+test('contribLine lists every server with its count', () => {
+  assert.equal(contribLine({ windowMin: 30, servers: { 娜歐: 2, 貝婷: 0, 愛麗沙: 1 } }),
+    '<span class="lbl">最近 30 分鐘貢獻人數</span>'
+    + '<span class="srv">娜歐 <b>2</b></span><span class="srv zero">貝婷 <b>0</b></span><span class="srv">愛麗沙 <b>1</b></span>');
+  assert.equal(contribLine(null), '');
+  assert.equal(contribLine({ windowMin: 30 }), '');
+});
+
+test('contribLine escapes what the server sent', () => {
+  const html = contribLine({ windowMin: '<i>', servers: { '<b>x</b>': '<img>' } });
+  assert.ok(!html.includes('<i>') && !html.includes('<b>x') && !html.includes('<img>'), html);
+});
+
+test('defaultStatSub: 副本 starts at the busiest dungeon, 轉蛋 at the first box on sale', () => {
+  assert.equal(defaultStatSub('副本', ['A', 'B'], []), 'A');
+  assert.equal(defaultStatSub('轉蛋', ['舊箱', '新箱'], ['新箱']), '新箱');
+  assert.equal(defaultStatSub('轉蛋', ['舊箱'], []), '舊箱');
+  assert.equal(defaultStatSub('副本', [], []), null);
+  assert.equal(defaultStatSub('製作', ['靈魂解放者系列', '布里安安系列'], []), '靈魂解放者系列');
+  assert.equal(defaultStatSub('其他', ['A'], []), null);
+});
+
+test('howto is its own route', () => {
+  assert.deepEqual(parseHash('#howto'), { view: 'howto' });
+  assert.equal(buildHash({ view: 'howto' }), '#howto');
+});
 
 const T = Date.parse('2026-12-08T10:05+08:00');
 
 test('constants', () => {
-  assert.equal(SHARE_NOTE, '占比是出貨次數/總廣播次數，非掉落率！');
+  assert.ok(!('SHARE_NOTE' in model), 'the share note is gone from every stats page');
   assert.equal(EMPTY_TEXT, '這個伺服器沒有紀錄');
   assert.deepEqual(STAT_KINDS, [['副本', '副本'], ['轉蛋', '轉蛋'], ['製作', '道具製作']]);
   assert.deepEqual(RANGES, [['7d', '近 7 天'], ['30d', '近 30 天'], ['all', '全部']]);
@@ -28,12 +57,10 @@ test('empty stats view', () => {
   assert.ok(emptyHtml('貝婷').includes('這個伺服器沒有紀錄'));
 });
 
-test('shareRows percentages and bars', () => {
+test('shareRows percentages (no meter bar any more)', () => {
   const r = shareRows([{ item: 'a', n: 7, last_at: 1 }, { item: 'b', n: 5, last_at: 2 }, { item: 'c', n: 1, last_at: 3 }]);
   assert.deepEqual(r.map((x) => x.pct), ['53.8%', '38.5%', '7.7%']);
-  assert.equal(r[0].bar, 100);
-  assert.ok(Math.abs(r[1].bar - 71.428) < 0.01);
-  assert.ok(Math.abs(r[2].bar - 14.285) < 0.01);
+  assert.equal('bar' in r[0], false);
   assert.equal('offPct' in r[0], false);
   assert.deepEqual(shareRows([]), []);
 });
@@ -50,7 +77,7 @@ test('shareRows with official data', () => {
   assert.equal(r[1].offPct, '—');
   assert.equal(r[1].offShare, '—');
   assert.equal(r.length, 3);
-  assert.deepEqual([r[2].item, r[2].n, r[2].last_at, r[2].pct, r[2].bar, r[2].offPct], ['沒出過', 0, null, '0.0%', 0, '5.7855%']);
+  assert.deepEqual([r[2].item, r[2].n, r[2].last_at, r[2].pct, r[2].offPct], ['沒出過', 0, null, '0.0%', '5.7855%']);
 });
 
 const ALIAS_BOX = { id: '1', name: '箱', items: [
@@ -85,7 +112,16 @@ test('shareRows merges raw and official spellings into one row', () => {
     ['其他S', 4, 1],
   ]);
   assert.deepEqual(r.map((x) => x.pct), ['55.6%', '44.4%']);
-  assert.equal(r[0].bar, 100);
+});
+
+// 20537 lists 率性風格長髮髮型美容兌換券(女); the game item is …(女性用). Not drawn yet, its 0 row
+// must still show the game's name.
+test('shareRows shows the game spelling on an official item nobody has drawn yet', () => {
+  const r = shareRows([{ item: '其他S', n: 1, last_at: 1 }], ALIAS_BOX, ALIASES);
+  assert.deepEqual(r.map((x) => [x.item, x.n, x.offPct]), [
+    ['其他S', 1, '0.5000%'],
+    ['特別版霜雪白兔舒適服裝(女性用)', 0, '0.0722%'],
+  ]);
 });
 
 test('shareRows ignores aliases without official data', () => {
@@ -142,16 +178,38 @@ test('times are Taiwan time', () => {
   assert.equal(endLabel(null), '');
 });
 
-test('officialNote', () => {
-  const box = { url: 'https://x.test/?a=1&b="2"', start: '2026-11-26T07:00+08:00', end: '2026-12-24T07:00+08:00' };
-  const html = officialNote(box, 5.9201);
+test('gachaInfo', () => {
+  const box = { name: '幕星晚宴箱子', url: 'https://x.test/?a=1&b="2"', sale: 'https://s.test/?u=1',
+    start: '2026-11-26T07:00+08:00', end: '2026-12-24T07:00+08:00' };
+  const html = gachaInfo(box, 5.9729, 4341);
   assert.ok(html.includes('href="https://x.test/?a=1&amp;b=&quot;2&quot;"'));
-  assert.ok(html.includes('5.9201%'));
-  assert.ok(!html.includes('公告'));
+  assert.ok(html.includes('官方機率網頁'));
+  assert.match(html, /<a href="https:\/\/x\.test[^"]*"[^>]*>幕星晚宴箱子機率表<\/a>/);
+  assert.ok(html.includes('官方銷售網頁'));
+  assert.match(html, /<a href="https:\/\/s\.test\/\?u=1"[^>]*>幕星晚宴箱子<\/a>/);
+  assert.ok(html.indexOf('官方銷售網頁') < html.indexOf('官方機率網頁'));
+  const noSale = gachaInfo({ ...box, sale: undefined }, 5.9729, 1);
+  assert.ok(!noSale.includes('官方銷售網頁'), 'no sale page, no row');
+  assert.ok(!gachaInfo({ ...box, sale: 'javascript:alert(1)' }, 1, 1).includes('href="javascript'));
+  assert.ok(html.includes('銷售時間'));
   assert.ok(html.includes('2026/11/26'));
   assert.ok(html.includes('2026/12/24'));
-  const bad = officialNote({ ...box, url: 'javascript:alert(1)' }, 1);
+  assert.ok(!/<a [^>]*>[^<]*2026\/11\/26/.test(html), 'sale period sits outside the link');
+  const at = (k) => html.indexOf(k);
+  assert.ok(at('統計上廣次數') < at('預估總轉蛋數') && at('預估總轉蛋數') < at('S 級總機率')
+    && at('S 級總機率') < at('官方機率網頁') && at('官方機率網頁') < at('銷售時間'), 'figures come first');
+  assert.ok(html.includes('S 級總機率'));
+  assert.ok(html.includes('5.9729%'));
+  assert.ok(html.includes('統計上廣次數'));
+  assert.ok(html.includes('4,341'));
+  assert.ok(html.includes('預估總轉蛋數'));
+  assert.ok(html.includes('72,678')); // 4341 / 0.059729 = 72678.3
+  assert.ok(html.includes('占比非獎品機率!!!'));
+  assert.ok(!html.includes('公告'));
+  const bad = gachaInfo({ ...box, url: 'javascript:alert(1)' }, 1, 1);
   assert.ok(!bad.includes('href="javascript'));
+  assert.ok(!gachaInfo(box, 0, 10).includes('NaN'));
+  assert.ok(!gachaInfo(box, 0, 10).includes('Infinity'));
 });
 
 test('itemLineHtml', () => {
@@ -167,12 +225,32 @@ test('itemLineHtml', () => {
   assert.ok(b.includes('來自') && b.includes('王') && !b.includes('截止'));
   const m = itemLineHtml({ rows: [{ at: T, sub: '' }], kind: '製作', map: null });
   assert.ok(!m.includes('來自') && m.includes('最近一次'));
+  const c = itemLineHtml({ rows: [{ at: T, sub: '布里安安系列' }], kind: '製作', map: null });
+  assert.ok(c.includes('來自') && c.includes(`href="${buildHash({ view: 'stats', kind: '製作', sub: '布里安安系列' })}"`), c);
   assert.equal(itemLineHtml({ rows: [], kind: '副本', map: null }), '');
 });
 
 test('其他 rows show 開箱 as the source', () => {
   const html = feedRowHtml({ at: T, kind: '其他', sub: '', name: '示***', item: 'x', channel: null });
   assert.ok(html.includes('<td class="src-col"><span class="src">開箱</span></td>'));
+});
+
+test('製作 rows link their series as the source (old ungrouped rows show none)', () => {
+  const html = feedRowHtml({ at: T, kind: '製作', sub: '破滅長袍', server: '娜歐', name: 'a', item: '深淵長袍(男性用)', channel: 1 });
+  assert.ok(html.includes(`<td class="src-col"><a href="${buildHash({ view: 'stats', kind: '製作', sub: '破滅長袍' })}">破滅長袍</a></td>`), html);
+  assert.ok(feedRowHtml({ at: T, kind: '製作', sub: '', name: 'a', item: 'x' }).includes('<td class="src-col"></td>'));
+  const src = FEED_COLS.find((c) => c.key === 'src');
+  assert.equal(src.get({ kind: '製作', sub: '破滅長袍' }), '破滅長袍');
+});
+
+test('feedSubs: 製作 lists every series in order, zeros included; others by count', () => {
+  const rows = [
+    { kind: '製作', sub: '破滅長袍' }, { kind: '製作', sub: '破滅長袍' }, { kind: '製作', sub: '布里安安系列' },
+    { kind: '副本', sub: 'B' }, { kind: '副本', sub: 'A' }, { kind: '副本', sub: 'A' },
+  ];
+  assert.deepEqual(feedSubs(rows, '製作'), [['靈魂解放者系列', 0], ['布里安安系列', 1], ['破滅長袍', 2], ['其他', 0]]);
+  assert.deepEqual(feedSubs(rows, '副本'), [['A', 2], ['B', 1]]);
+  assert.deepEqual(feedSubs(rows, '其他'), []);
 });
 
 test('feed rows show the server and escape it', () => {
@@ -203,6 +281,7 @@ test('crumbSub keeps the sub only when every row shares one real sub', () => {
   assert.equal(crumbSub([{ sub: 'A' }, { sub: 'B' }], '轉蛋'), null);
   assert.equal(crumbSub([{ sub: '未分組' }], '轉蛋'), null);
   assert.equal(crumbSub([{ sub: '' }], '製作'), null);
+  assert.equal(crumbSub([{ sub: '破滅長袍' }, { sub: '破滅長袍' }], '製作'), '破滅長袍');
   assert.equal(crumbSub([], '副本'), null);
 });
 
@@ -273,6 +352,8 @@ test('nextSort flips the same column, starts numbers high and text low', () => {
 
 test('column sets', () => {
   assert.deepEqual(SHARE_COLS.map((c) => c.key), ['item', 'n', 'pct', 'offShare', 'offPct', 'last_at']);
+  // 最近一次's header looks like the other number headers (same font, right aligned).
+  assert.deepEqual(SHARE_COLS.map((c) => c.cls), ['', 'num', 'num', 'num', 'num', 'num']);
   assert.deepEqual(FEED_COLS.map((c) => [c.key, c.label]), [
     ['at', '時間'], ['kind', '種類'], ['server', '伺服器'], ['name', '名字'], ['item', '物品'], ['src', '來源'], ['channel', '頻道'],
   ]);
@@ -284,11 +365,13 @@ test('sortTh marks the active column and escapes', () => {
   assert.ok(on.includes('aria-sort="ascending"'));
   assert.ok(on.includes('data-act="sort"'));
   assert.ok(on.includes('data-v="feed:kind"'));
-  assert.ok(on.includes('▲'));
+  assert.ok(on.includes('<svg class="arr up"'));
+  assert.ok(on.indexOf('<svg') < on.indexOf(col.label), 'the arrow sits before the label');
+  assert.ok(!/[▲▼]/.test(on), 'no triangle glyphs');
   assert.ok(on.includes('class="kd"'));
   const off = sortTh('feed', col, { key: 'at', dir: 'desc' });
   assert.ok(off.includes('aria-sort="none"'));
-  assert.ok(!off.includes('▲') && !off.includes('▼'));
-  assert.ok(sortTh('feed', FEED_COLS[0], DEFAULT_FEED_SORT).includes('▼'));
+  assert.ok(!off.includes('class="arr'));
+  assert.ok(sortTh('feed', FEED_COLS[0], DEFAULT_FEED_SORT).includes('<svg class="arr down"'));
   assert.ok(!sortTh('<x>', col, DEFAULT_FEED_SORT).includes('<x>'));
 });

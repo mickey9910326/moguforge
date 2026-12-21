@@ -41,20 +41,40 @@ export function parseOfficialPage(html, id, url) {
   const start = stamp(...pm.slice(1, 7));
   const end = stamp(...pm.slice(7, 13));
 
+  // 美容密技機率列出 is a second, separate table (20537) that is deliberately not listed.
+  const cut = body.search(/<div[^>]*class="[^"]*h2Title[^"]*"[^>]*>\s*美容密技/i);
+  const tableHtml = cut >= 0 ? body.slice(0, cut) : body;
   const items = [];
-  for (const tr of body.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
+  for (const tr of tableHtml.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
     const cells = (tr.match(/<t[dh][\s\S]*?<\/t[dh]>/gi) || []).map(text);
     const g = cells[0] && cells[0].match(/^([A-Z])\s*等級$/);
     if (!g) continue;
+    // Older pages: 等級|分類|道具名稱|個別機率. Newer pages (20537) drop the 分類 column.
+    if (cells.length === 3) cells.splice(1, 0, '/');
     if (cells.length < 4) throw new Error(`malformed row: ${cells.join('|')}`);
     const pct = Number(cells[3].replace(/%$/, ''));
     if (!cells[2] || !/^[\d.]+%?$/.test(cells[3]) || !Number.isFinite(pct)) {
       throw new Error(`bad row: ${cells.join('|')}`);
     }
-    items.push({ grade: g[1], category: cells[1] === '/' ? '' : cells[1], item: cells[2], pct });
+    const category = cells[1] === '/' ? '' : cells[1];
+    // Official tables list same-named items (e.g. dyes of different colours) on several rows;
+    // the game log only shows the name, so fold them into one row with the summed odds.
+    const same = items.find((i) => i.grade === g[1] && i.category === category && i.item === cells[2]);
+    if (same) same.pct = Math.round((same.pct + pct) * 1e4) / 1e4;
+    else items.push({ grade: g[1], category, item: cells[2], pct });
   }
   if (!items.length) throw new Error('no item rows found');
-  return { id: String(id), name, url, start, end, items };
+  const sale = salePage(body);
+  return { id: String(id), name, url, ...(sale ? { sale } : {}), start, end, items };
+}
+
+// The box's own sale page is a gama-event link in the page body; the footer menu
+// (<li> items) links a shared gama-event page on every box, so it never counts.
+function salePage(body) {
+  for (const m of body.matchAll(/<a\b[^>]*href="(https:\/\/mabinogi-gama-event\.beanfun\.com\/[^"]+)"/gi)) {
+    if (!/<li\b[^<]*$/i.test(body.slice(Math.max(0, m.index - 40), m.index))) return decode(m[1]);
+  }
+  return '';
 }
 
 function readJson(path) {

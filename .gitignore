@@ -1,3 +1,7 @@
 node_modules/
 .wrangler/
 .superpowers/
+
+# Local agent and design-tool state
+.claude/
+.hallmark/

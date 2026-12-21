@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NAV_ITEMS } from '../public/_shared/nav.js';
-import { routeProblems } from './routes.mjs';
+import { routeProblems, HOSTS, NEW_HOST } from './routes.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(ROOT, 'public');
@@ -102,7 +102,7 @@ test('NAV_ITEMS internal hrefs resolve the same way', () => {
 
 test('main content is in the HTML, not injected by JS', () => {
   const home = pages.find((p) => p.path === '/').html;
-  for (const text of ['魔古工坊', 'mogugi', 'mabilat', '人偶傷害計算機', '加入群組', 'https://discord.gg/AjAuanA8V']) {
+  for (const text of ['魔古工坊', 'mogugi', 'mabilat', '人偶傷害計算機', '加入群組', 'https://discord.gg/KRDQBUgaAN']) {
     assert.ok(home.includes(text), `home: ${text}`);
   }
   assert.ok(home.includes('傷害統計工具，另有物品索引、CC 提醒、戰鬥紀錄等功能。'), 'home: mogugi blurb');
@@ -131,8 +131,8 @@ test('mogugi release page content is in the HTML', () => {
   assert.ok(html.includes('<meta property="og:title" content="mogugi‧魔古工坊">'));
   for (const text of [
     `<p class="lead">${desc}</p>`,
-    '<p><b>免費軟體：</b>mogugi 為免費軟體，不收任何費用。如果有人向你收費販售 mogugi，那不是我們提供的，請不要付款，並到 <a rel="noopener" href="https://discord.gg/AjAuanA8V" data-umami-event="discord-mogugi-report">Discord</a> 回報。</p>',
-    '<p><b>OAuth 驗證：</b>第一次開啟會提示需要 Discord 驗證（<a rel="noopener" href="https://zh.wikipedia.org/zh-tw/%E9%96%8B%E6%94%BE%E6%8E%88%E6%AC%8A">什麼是 OAuth？</a>）以啟用，需加入 <a rel="noopener" href="https://discord.gg/AjAuanA8V" data-umami-event="discord-mogugi-oauth">魔古工坊 Discord 群組</a>以完成。啟用的效期是 30 天，到期後 mogugi 會請你再用 Discord 登入一次。</p>',
+    '<p><b>免費軟體：</b>mogugi 為免費軟體，不收任何費用。如果有人向你收費販售 mogugi，那不是我們提供的，請不要付款，並到 <a rel="noopener" href="https://discord.gg/KRDQBUgaAN" data-umami-event="discord-mogugi-report">Discord</a> 回報。</p>',
+    '<p><b>OAuth 驗證：</b>第一次開啟會提示需要 Discord 驗證（<a rel="noopener" href="https://zh.wikipedia.org/zh-tw/%E9%96%8B%E6%94%BE%E6%8E%88%E6%AC%8A">什麼是 OAuth？</a>）以啟用，需加入 <a rel="noopener" href="https://discord.gg/KRDQBUgaAN" data-umami-event="discord-mogugi-oauth">魔古工坊 Discord 群組</a>以完成。啟用的效期是 30 天，到期後 mogugi 會請你再用 Discord 登入一次。</p>',
     '加入 Discord 群組',
     'https://npcap.com/#download',
     '下載上面的 exe 並執行。',
@@ -234,7 +234,10 @@ test('drops page content is in the HTML', () => {
     '<p class="lead">瑪奇台服的副本、轉蛋、製作等全服上廣，由開啟「貢獻資料」的 mogugi 使用者回報。</p>',
     '<link rel="stylesheet" href="/_shared/drops/drops.css">',
     '<script type="module" src="/_shared/drops/page.js"></script>',
-    '<a data-v="feed" href="#feed">最新</a>', '<a data-v="stats" href="#stats">統計</a>',
+    '<a data-v="feed" href="#feed">近期</a>', '<a data-v="stats" href="#stats">統計</a>',
+    '<a data-v="howto" href="#howto">如何貢獻</a>', '<section id="howto-page" class="howto card" hidden>',
+    '<div id="contrib" class="contrib"',
+    '/_shared/drops/contribute-tab.jpg', '/_shared/drops/contribute-switch.png',
   ]) assert.ok(html.includes(text), `drops: ${text}`);
   assert.ok(!html.includes('公告'), 'drops: says 上廣, never 公告');
   assert.ok(html.includes('<noscript>'), 'says it needs JS');
@@ -247,6 +250,15 @@ test('drops page JS and CSS never say 公告 and the page script uses the model'
   }
   const page = readFileSync(join(PUBLIC, '_shared', 'drops', 'page.js'), 'utf8');
   assert.match(page, /from '\.\/model\.js'/);
+});
+
+// A browser that once got an API reply with Cloudflare's 4 h max-age kept showing it; the page
+// must always ask the network (the edge cache still answers, so D1 sees no extra reads).
+test('drops page fetches bypass the browser HTTP cache', () => {
+  const page = readFileSync(join(PUBLIC, '_shared', 'drops', 'page.js'), 'utf8');
+  const fetches = page.match(/fetch\([^)]*\)/g) ?? [];
+  assert.ok(fetches.length > 0, 'page fetches something');
+  for (const f of fetches) assert.match(f, /cache: 'no-cache'/, f);
 });
 
 test('drops is listed: in the nav, linked from home, indexable', () => {
@@ -284,10 +296,23 @@ test('routeProblems rejects custom domains, extra paths and missing ones', () =>
   assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/_shared/*`), ['/', '/doll/']).length > 0);
 });
 
-test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/*', () => {
+test('/drops/ is owned as a prefix so links with a query (?fbclid=…) reach the Worker', () => {
+  const base = [`${HOST}/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
+  assert.deepEqual(routeProblems([...base, `${HOST}/drops*`], ['/', '/drops/']), []);
+  assert.ok(routeProblems([...base, `${HOST}/drops`, `${HOST}/drops/`], ['/', '/drops/']).length > 0, 'exact routes miss ?query');
+  assert.ok(routeProblems([...base, `${HOST}/doll*`], ['/', '/doll/']).length > 0, 'other pages stay exact');
+});
+
+test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/*, on both hosts', () => {
   const routes = readRoutes();
-  assert.deepEqual(routeProblems(routes, pages.map((p) => p.path)), []);
-  assert.ok(routes.some((r) => r.pattern === `${HOST}/api/drops/*`));
+  assert.deepEqual(routeProblems(routes, pages.map((p) => p.path), HOSTS), []);
+  for (const h of HOSTS) assert.ok(routes.some((r) => r.pattern === `${h}/api/drops/*`), h);
+});
+
+test('routeProblems rejects a route filed under the other host\'s zone', () => {
+  const r = [`${NEW_HOST}/`, `${NEW_HOST}/_shared/*`, `${NEW_HOST}/api/drops/*`];
+  assert.deepEqual(routeProblems(r.map((pattern) => ({ pattern, zone_name: 'moguforge.com' })), ['/'], [NEW_HOST]), []);
+  assert.ok(routeProblems(r.map((pattern) => ({ pattern, zone_name: 'elden-mogu.com' })), ['/'], [NEW_HOST]).length > 0);
 });
 
 const CSS = readFileSync(join(PUBLIC, '_shared', 'site.css'), 'utf8');
@@ -330,7 +355,7 @@ test('mabilat page has the control card and split sampling notes', () => {
 });
 
 const UMAMI_SCRIPT = '<script defer src="https://umami.elden-mogu.com/mw.js" ' +
-  'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com"></script>';
+  'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>';
 
 test('every page loads the Umami tracker once, in <head>, only counting the real host', () => {
   for (const { path, html } of pages) {

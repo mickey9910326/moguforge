@@ -12,19 +12,19 @@
 
 | 指令 | 做什麼 |
 |---|---|
-| `node tools/gacha-scan.mjs` | 從已知最大 EventADID 往下 20、往上 60 掃，列出還沒收錄的轉蛋頁與檢查結果（JSON） |
-| `node tools/gacha-fetch.mjs <id>` | 抓一頁、檢查、寫 JSON 並重建 `src/drops/gacha-data.js`；沒過檢查就不寫入（`--force` 可強制） |
+| `node tools/gacha-scan.mjs` | 從已知最大 EventADID 往下 20、往上 60 掃，列出還沒收錄的轉蛋頁、銷售頁（`sale`）與檢查結果（JSON） |
+| `node tools/gacha-fetch.mjs <id>` | 抓一頁、檢查、寫 JSON 並重建 `src/drops/gacha-data.js`；沒過檢查就不寫入（`--force` 可強制）。銷售頁取自機率頁內文的 `mabinogi-gama-event.beanfun.com` 連結（頁尾選單那個共用連結不算），存成 `sale` |
 | `node tools/gacha-fetch.mjs --rebuild` | 改過 `manual.json` 後重建 `gacha-data.js` |
 | `node tools/drops-resub.mjs --since-ref <commit>` | 只重算該 commit 之後轉蛋表變動影響到的上廣；沒影響就不輸出 |
 
-檢查項目見 `tools/gacha-check.mjs`：機率合計 100% ± 0.05、S/A/B/C 都有、S 級 20～100 項且合計 3%～10%、
+檢查項目見 `tools/gacha-check.mjs`：機率合計 100% ± 0.05、S/A/B/C 都有、S 級 20～150 項且合計 3%～10%、
 品名無重複無殘留標記、週四 07:00 開始與結束、期間 14～56 天、跟已收錄的不重複。
 `tests/fixtures/gacha-*.html` 是官方頁原檔，測試要求解析結果跟已提交的 JSON 一字不差。
 
 ## 一次性設定（使用者做）
 
 **GitHub repo secrets**（Settings → Secrets and variables → Actions）：
-- `CLOUDFLARE_API_TOKEN`：權限 Account → Workers Scripts:Edit、D1:Edit；Zone（elden-mogu.com）→ Workers Routes:Edit。
+- `CLOUDFLARE_API_TOKEN`：權限 Account → Workers Scripts:Edit、D1:Edit；Zone（帳戶中的所有區域，需含 elden-mogu.com 與 moguforge.com）→ Workers Routes:Edit。
 - `CLOUDFLARE_ACCOUNT_ID`。
 
 **Claude 雲端環境**（排程用的 environment）：
@@ -42,7 +42,7 @@ CRON_TZ=Asia/Taipei 7 11,13,15 * * 4
 ## 排程提示詞
 
 ````
-你在 MoguWorkshop repo（魔古工坊網站）裡，任務是把瑪奇台服新一期轉蛋的官方機率表加進網站，並檢查已上線的轉蛋有沒有對不上的品名。規則見 docs/gacha-schedule.md。
+你在 moguforge repo（魔古工坊網站）裡，任務是把瑪奇台服新一期轉蛋的官方機率表加進網站，並檢查已上線的轉蛋有沒有對不上的品名。規則見 docs/gacha-schedule.md。
 用繁體中文寫 PR 與 issue。UI 與文件用詞是「上廣」，不要寫「公告」。
 
 一、找新的一期
@@ -59,7 +59,7 @@ CRON_TZ=Asia/Taipei 7 11,13,15 * * 4
 5. 推到分支 claude/gacha-<id>（多頁就用最小的 id），用 REST 開 PR（gh pr 指令不能用）：
    gh api repos/{owner}/{repo}/pulls -f title='轉蛋：<箱子名稱>（<id>）' -f head=claude/gacha-<id> -f base=main -f body=...
    已經有同一分支的 PR 就不要重開。PR 內容：
-   - 箱子名稱、官方頁網址、期間（台灣時間）
+   - 箱子名稱、官方頁網址、官方銷售頁網址（scan 的 sale；是 null 就寫「官方頁沒連到銷售頁」）、期間（台灣時間）
    - 各等級項數、機率合計、S 級合計
    - S 級品項完整清單（品名＋機率）
    - 跟上一期 S 級比：新增、沒了的品名

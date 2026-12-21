@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openTestDb } from './d1.mjs';
-import { ingest, taipeiDay } from '../src/drops/store.js';
+import { ingest, taipeiDay, utcHour, utcDay, SEEN_STEP_MS } from '../src/drops/store.js';
 
 const gacha = {
   boxes: [{
@@ -23,7 +23,7 @@ const up = (db, userId, items, extra = {}) =>
 const one = async (db, sql) => (await db.prepare(sql).all()).results[0];
 const snapshot = async (db) => ({
   drops: (await one(db, 'SELECT COUNT(*) c, SUM(reporters) r, SUM(confirmed) k FROM drops')),
-  reports: (await one(db, 'SELECT COUNT(*) c FROM reports')).c,
+  by: (await one(db, "SELECT group_concat(coalesce(by1, '-') || coalesce(by2, '-')) r FROM drops")).r,
   daily: (await one(db, 'SELECT COUNT(*) c, SUM(n) n FROM daily')),
   totals: (await one(db, 'SELECT COUNT(*) c, SUM(n) n FROM totals')),
 });
@@ -33,7 +33,7 @@ test('taipeiDay uses UTC+8', () => {
   assert.equal(taipeiDay(Date.parse('2026-11-28T16:00:00Z')), '2026-11-29');
 });
 
-test('new drop writes drops, report, daily, totals', async () => {
+test('new drop writes drops (by1), daily, totals', async () => {
   const db = openTestDb();
   const r = await up(db, 'A', [{ at: T, text: '  ' + GACHA + ' ' }]);
   assert.deepEqual(r, { accepted: 1, dropped: 0 });
@@ -46,8 +46,8 @@ test('new drop writes drops, report, daily, totals', async () => {
   assert.equal(d[0].text, GACHA);
   assert.equal(d[0].at, T);
   assert.equal(d[0].server, '娜歐');
-  const rep = await one(db, 'SELECT * FROM reports');
-  assert.deepEqual(rep, { drop_id: d[0].id, user_id: 'A', at: NOW });
+  assert.equal(d[0].by1, 'A');
+  assert.equal(d[0].by2, null);
   const day = await one(db, 'SELECT * FROM daily');
   assert.deepEqual(day, { server: '娜歐', kind: '轉蛋', sub: '甲箱', item: '精靈形象變換藥水(永恆太陽神)', day: '2026-11-28', n: 1, last_at: T });
   const tot = await one(db, 'SELECT * FROM totals');
@@ -60,8 +60,23 @@ test('sub and channel per kind', async () => {
   const { results } = await db.prepare('SELECT kind, sub, channel FROM drops ORDER BY kind').all();
   const by = Object.fromEntries(results.map((x) => [x.kind, x]));
   assert.deepEqual(by['副本'], { kind: '副本', sub: '格倫貝爾納', channel: 3 });
-  assert.deepEqual(by['製作'], { kind: '製作', sub: '', channel: 4 });
+  assert.deepEqual(by['製作'], { kind: '製作', sub: '靈魂解放者系列', channel: 4 });
+  const sub = async (t) => (await one(db, `SELECT sub FROM ${t} WHERE kind = '製作'`)).sub;
+  assert.equal(await sub('daily'), '靈魂解放者系列');
+  assert.equal(await sub('totals'), '靈魂解放者系列');
   assert.deepEqual(by['其他'], { kind: '其他', sub: '', channel: null });
+});
+
+// 2026還我漂亮箱子 (20537) announces with 「從箱子獲得」 although it is a gacha box.
+test('a 從箱子獲得 item found in a gacha table counts as 轉蛋 of that box', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: '示範角色從箱子獲得精靈形象變換藥水(永恆太陽神)道具.' }, { at: T + 5000, text: CHEST }]);
+  const { results } = await db.prepare('SELECT kind, sub, item FROM drops ORDER BY at').all();
+  assert.deepEqual(results.map((r) => [r.kind, r.sub]), [['轉蛋', '甲箱'], ['其他', '']]);
+  for (const t of ['daily', 'totals']) {
+    const rows = (await db.prepare(`SELECT kind, sub FROM ${t} ORDER BY kind`).all()).results;
+    assert.deepEqual(rows.map((r) => [r.kind, r.sub]), [['其他', ''], ['轉蛋', '甲箱']], t);
+  }
 });
 
 test('two reporters 1.5s apart merge', async () => {
@@ -74,7 +89,8 @@ test('two reporters 1.5s apart merge', async () => {
   assert.equal(d[0].confirmed, 1);
   assert.equal((await one(db, 'SELECT SUM(n) n FROM daily')).n, 1);
   assert.equal((await one(db, 'SELECT SUM(n) n FROM totals')).n, 1);
-  assert.equal((await one(db, 'SELECT COUNT(*) c FROM reports')).c, 2);
+  assert.equal(d[0].by1, 'A');
+  assert.equal(d[0].by2, 'B');
 });
 
 test('2.5s apart is a different drop', async () => {
@@ -189,6 +205,33 @@ test('daily equals drops', async () => {
   assert.equal((await one(db, 'SELECT COUNT(*) c FROM drops WHERE reporters <> 2')).c, 0);
 });
 
+test('uploads no longer write reports', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }, { at: T, text: DUNGEON }, { at: T, text: CRAFT }]);
+  await up(db, 'B', [{ at: T + 500, text: GACHA }, { at: T + 500, text: CHEST }]);
+  assert.equal((await one(db, 'SELECT COUNT(*) c FROM reports')).c, 0);
+  assert.equal((await db.prepare('SELECT reporters FROM drops WHERE text = ?').bind(GACHA).first()).reporters, 2);
+});
+
+test('legacy drop without by1 can be confirmed once', async () => {
+  const db = openTestDb();
+  await db.prepare(`INSERT INTO drops (server, kind, sub, name, item, at, text, reporters)
+    VALUES ('娜歐', '轉蛋', '甲箱', 'n', '精靈形象變換藥水(永恆太陽神)', ?, ?, 1)`).bind(T, GACHA).run();
+  await up(db, 'B', [{ at: T, text: GACHA }]);
+  const row = () => one(db, 'SELECT COUNT(*) c, reporters, confirmed, by1, by2 FROM drops');
+  assert.deepEqual(await row(), { c: 1, reporters: 2, confirmed: 1, by1: null, by2: 'B' });
+  await up(db, 'C', [{ at: T, text: GACHA }]);
+  assert.deepEqual(await row(), { c: 1, reporters: 2, confirmed: 1, by1: null, by2: 'B' });
+});
+
+test('a user never confirms their own drop', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  await up(db, 'A', [{ at: T + 500, text: GACHA }, { at: T, text: GACHA }], { nowMs: NOW + 30_000 });
+  const { results } = await db.prepare('SELECT reporters, by1, by2 FROM drops ORDER BY at').all();
+  assert.deepEqual(results.map((x) => ({ ...x })), [{ reporters: 1, by1: 'A', by2: null }, { reporters: 1, by1: 'A', by2: null }]);
+});
+
 function counting(db) {
   const c = { queries: 0, batches: 0 };
   const wrap = (st) => ({
@@ -218,10 +261,13 @@ test('uses at most 3 queries and 1 batch', async () => {
 
 test('nothing to write means no batch', async () => {
   const { c, db } = counting(openTestDb());
-  await up(db, 'A', []);
   await up(db, 'A', [{ at: T, text: '不是上廣' }]);
   assert.equal(c.batches, 0);
   assert.equal(c.queries, 0);
+  await up(db, 'A', []); // heartbeat: one statement, no batch
+  assert.equal(c.batches, 0);
+  assert.equal(c.queries, 1);
+  c.queries = 0;
   await up(db, 'A', [{ at: T, text: GACHA }]);
   c.queries = 0; c.batches = 0;
   await up(db, 'A', [{ at: T, text: GACHA }]);
@@ -248,11 +294,11 @@ test('interleaved uploads of one drop insert it once', async () => {
   await flush();
   await g.release();
   assert.deepEqual(await Promise.all([a, b]), [{ accepted: 1, dropped: 0 }, { accepted: 2, dropped: 0 }]);
-  const { results } = await raw.prepare('SELECT d.text, d.reporters, d.confirmed, count(r.user_id) AS reps FROM drops d JOIN reports r ON r.drop_id = d.id GROUP BY d.id ORDER BY d.at').all();
+  const { results } = await raw.prepare('SELECT text, reporters, confirmed, by1, by2 FROM drops ORDER BY at').all();
   assert.deepEqual(results.map((x) => ({ ...x })), [
-    { text: CRAFT, reporters: 1, confirmed: 0, reps: 1 },
-    { text: DUNGEON, reporters: 1, confirmed: 0, reps: 1 },
-    { text: GACHA, reporters: 2, confirmed: 1, reps: 2 },
+    { text: CRAFT, reporters: 1, confirmed: 0, by1: 'A', by2: null },
+    { text: DUNGEON, reporters: 1, confirmed: 0, by1: 'B', by2: null },
+    { text: GACHA, reporters: 2, confirmed: 1, by1: 'A', by2: 'B' },
   ]);
   assert.equal((await one(raw, 'SELECT SUM(n) n FROM daily')).n, 3);
   assert.equal((await one(raw, 'SELECT SUM(n) n FROM totals')).n, 3);
@@ -269,25 +315,100 @@ test('interleaved same-text pairs stay two drops with two reporters each', async
   await Promise.all([a, b, c]);
   const { results } = await raw.prepare('SELECT reporters, confirmed FROM drops ORDER BY at').all();
   assert.deepEqual(results.map((x) => ({ ...x })), [{ reporters: 2, confirmed: 1 }, { reporters: 2, confirmed: 1 }]);
-  assert.equal((await one(raw, 'SELECT COUNT(*) c FROM reports')).c, 4);
+  assert.equal((await one(raw, 'SELECT COUNT(by1) + COUNT(by2) n FROM drops')).n, 4);
   assert.equal((await one(raw, 'SELECT SUM(n) n FROM daily')).n, 2);
   assert.equal((await one(raw, 'SELECT SUM(n) n FROM totals')).n, 2);
 });
 
-test('a user creates at most 150 new drops per hour; matches still count', async () => {
+test('a user creates at most perHour new drops per hour; matches still count', async () => {
   const db = openTestDb();
   const fake = (p, i) => ({ at: T - i * 10, text: `${p}${i}獲得精靈形象變換藥水(永恆太陽神)道具.` });
   await up(db, 'B', [{ at: T, text: DUNGEON }]);
-  const r1 = await up(db, 'A', Array.from({ length: 140 }, (_, i) => fake('p', i)));
+  const r1 = await up(db, 'A', Array.from({ length: 140 }, (_, i) => fake('p', i)), { perHour: 150 });
   assert.deepEqual(r1, { accepted: 140, dropped: 0 });
   const r2 = await up(db, 'A', [{ at: T + 300, text: DUNGEON }, ...Array.from({ length: 20 }, (_, i) => fake('q', i))],
-    { nowMs: NOW + 30_000 });
+    { nowMs: NOW + 30_000, perHour: 150 });
   assert.deepEqual(r2, { accepted: 11, dropped: 10 });
-  assert.equal((await one(db, "SELECT COUNT(*) c FROM reports WHERE user_id = 'A' AND at IS NOT NULL")).c, 150);
+  assert.equal((await one(db, "SELECT hour_n FROM contributors WHERE user_id = 'A'")).hour_n, 150);
   assert.equal((await one(db, "SELECT reporters FROM drops WHERE kind = '副本'")).reporters, 2);
   assert.equal((await one(db, 'SELECT SUM(n) n FROM totals')).n, 151);
-  const later = await up(db, 'A', [fake('r', 0)], { nowMs: NOW + 3600_000 });
+  const later = await up(db, 'A', [fake('r', 0)], { nowMs: NOW + 3600_000, perHour: 150 });
   assert.deepEqual(later, { accepted: 1, dropped: 0 });
+});
+
+const counts = async (db) => (await db.prepare(
+  'SELECT server, user_id, hour, hour_n, day, day_n FROM contributors ORDER BY server, user_id',
+).all()).results;
+const seed = (db, rows) => Promise.all(rows.map(([server, user, hour, hourN, day, dayN]) => db.prepare(
+  'INSERT INTO contributors (server, user_id, last_at, hour, hour_n, day, day_n) VALUES (?, ?, ?, ?, ?, ?, ?)',
+).bind(server, user, NOW, hour, hourN, day, dayN).run()));
+const H = utcHour(NOW);
+const D = utcDay(NOW);
+const fakes = (p, n) => Array.from({ length: n }, (_, i) => ({ at: T - i * 10, text: `${p}${i}獲得精靈形象變換藥水(永恆太陽神)道具.` }));
+
+test('utcHour and utcDay use UTC', () => {
+  assert.equal(utcDay(Date.parse('2026-11-28T23:59:59Z')), '2026-11-28');
+  assert.equal(utcDay(Date.parse('2026-11-29T00:00:00Z')), '2026-11-29');
+  assert.equal(utcHour(7200_000), 2);
+});
+
+test("new drops add to the uploader's hour and day counts", async () => {
+  const db = openTestDb();
+  await up(db, 'A', fakes('p', 3));
+  assert.deepEqual(await counts(db), [{ server: '娜歐', user_id: 'A', hour: H, hour_n: 3, day: D, day_n: 3 }]);
+});
+
+test('the hourly cap sums every server of one user', async () => {
+  const db = openTestDb();
+  await seed(db, [['貝婷', 'A', H, 498, D, 498]]);
+  assert.deepEqual(await up(db, 'A', fakes('p', 5)), { accepted: 2, dropped: 3 });
+});
+
+test('a user creates at most 3,000 new drops per UTC day', async () => {
+  const db = openTestDb();
+  await seed(db, [['貝婷', 'A', H - 1, 0, D, 2998]]);
+  assert.deepEqual(await up(db, 'A', fakes('p', 5)), { accepted: 2, dropped: 3 });
+});
+
+test('the site creates at most 9,000 new drops per UTC day, confirmations still count', async () => {
+  const db = openTestDb();
+  await seed(db, [['娜歐', 'X', H, 0, D, 8999]]);
+  assert.deepEqual(await up(db, 'B', [{ at: T, text: DUNGEON }]), { accepted: 1, dropped: 0 });
+  const r = await up(db, 'A', [{ at: T + 300, text: DUNGEON }, ...fakes('p', 2)]);
+  assert.deepEqual(r, { accepted: 1, dropped: 2 });
+  assert.equal((await one(db, "SELECT reporters FROM drops WHERE kind = '副本'")).reporters, 2);
+});
+
+test('a new UTC hour starts a fresh hourly count', async () => {
+  const db = openTestDb();
+  await seed(db, [['娜歐', 'A', H - 1, 500, D, 500]]);
+  assert.deepEqual(await up(db, 'A', fakes('p', 2)), { accepted: 2, dropped: 0 });
+  assert.deepEqual(await counts(db), [{ server: '娜歐', user_id: 'A', hour: H, hour_n: 2, day: D, day_n: 502 }]);
+});
+
+test("yesterday's counts do not count toward today", async () => {
+  const db = openTestDb();
+  await seed(db, [['娜歐', 'A', H - 30, 500, '2000-01-01', 3000], ['貝婷', 'X', H - 30, 0, '2000-01-01', 9000]]);
+  assert.deepEqual(await up(db, 'A', fakes('p', 2)), { accepted: 2, dropped: 0 });
+  const a = (await counts(db)).find((r) => r.user_id === 'A');
+  assert.equal(a.day, D);
+  assert.equal(a.day_n, 2);
+});
+
+test('retrying the same batch does not add to the counters', async () => {
+  const db = openTestDb();
+  const items = fakes('p', 3);
+  await up(db, 'A', items);
+  await up(db, 'A', items, { nowMs: NOW + 1000 });
+  assert.equal((await counts(db))[0].hour_n, 3);
+});
+
+test('an upload with only confirmations writes no counter change', async () => {
+  const db = openTestDb();
+  await up(db, 'B', [{ at: T, text: DUNGEON }]);
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  await up(db, 'B', [{ at: T, text: GACHA }], { nowMs: NOW + SEEN_STEP_MS - 1 });
+  assert.equal((await counts(db)).find((r) => r.user_id === 'B').hour_n, 1);
 });
 
 test('texts over 200 characters are dropped', async () => {
@@ -297,4 +418,71 @@ test('texts over 200 characters are dropped', async () => {
   const r = await up(db, 'A', [{ at: T, text: ok }, { at: T, text: 'b' + ok }]);
   assert.deepEqual(r, { accepted: 1, dropped: 1 });
   assert.equal((await one(db, 'SELECT length(text) n FROM drops')).n, 200);
+});
+
+const seen = async (db) => (await db.prepare('SELECT server, user_id, last_at FROM contributors ORDER BY server, user_id').all()).results;
+
+test('first upload records the contributor', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  assert.deepEqual(await seen(db), [{ server: '娜歐', user_id: 'A', last_at: NOW }]);
+});
+
+test('contributor is written at most once per SEEN_STEP_MS', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  await up(db, 'A', [{ at: T + 1000, text: DUNGEON }], { nowMs: NOW + SEEN_STEP_MS - 1 });
+  assert.equal((await seen(db))[0].last_at, NOW);
+  await up(db, 'A', [{ at: T + 2000, text: DUNGEON }], { nowMs: NOW + SEEN_STEP_MS });
+  assert.equal((await seen(db))[0].last_at, NOW + SEEN_STEP_MS);
+});
+
+test('each server keeps its own contributor row', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  await up(db, 'A', [{ at: T, text: GACHA }], { server: '貝婷' });
+  assert.deepEqual((await seen(db)).map((r) => r.server), ['娜歐', '貝婷']);
+});
+
+test('invalid-only upload is not a contribution', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: '普通聊天' }, { at: NOW - 2 * 86_400_000, text: GACHA }]);
+  assert.deepEqual(await seen(db), []);
+});
+
+// mogugi sends items: [] as a heartbeat when it has seen no 上廣 for a while.
+test('an empty upload is a heartbeat: it records the contributor, throttled, with no counts', async () => {
+  const db = openTestDb();
+  assert.deepEqual(await up(db, 'A', []), { accepted: 0, dropped: 0 });
+  assert.deepEqual(await seen(db), [{ server: '娜歐', user_id: 'A', last_at: NOW }]);
+  assert.deepEqual((await counts(db)).map((r) => [r.hour_n, r.day_n]), [[0, 0]]);
+  await up(db, 'A', [], { nowMs: NOW + SEEN_STEP_MS - 1 });
+  assert.equal((await seen(db))[0].last_at, NOW);
+  await up(db, 'A', [], { nowMs: NOW + SEEN_STEP_MS });
+  assert.equal((await seen(db))[0].last_at, NOW + SEEN_STEP_MS);
+  assert.equal((await one(db, 'SELECT COUNT(*) c FROM drops')).c, 0);
+});
+
+test('a heartbeat keeps this hour and day upload counts', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  await up(db, 'A', [], { nowMs: NOW + SEEN_STEP_MS });
+  const [r] = await counts(db);
+  assert.deepEqual([r.hour_n, r.day_n], [1, 1]);
+  assert.equal((await seen(db))[0].last_at, NOW + SEEN_STEP_MS);
+});
+
+test('duplicates-only upload still counts', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  await up(db, 'B', [{ at: T, text: GACHA }]); // confirms: reporters = 2
+  const r = await up(db, 'C', [{ at: T, text: GACHA }]); // 3rd reporter: nothing else to write
+  assert.deepEqual(r, { accepted: 1, dropped: 0 });
+  assert.deepEqual((await seen(db)).map((x) => x.user_id), ['A', 'B', 'C']);
+});
+
+test('contributor last_at is server time', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T - 3 * 3600_000, text: GACHA }], { offsetMs: 3 * 3600_000 });
+  assert.equal((await seen(db))[0].last_at, NOW);
 });

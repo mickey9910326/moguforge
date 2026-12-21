@@ -70,7 +70,8 @@ test('resubSql re-assigns sub and rebuilds aggregates from visible rows only', a
 
   const subs = (await db.prepare("SELECT item, sub FROM drops WHERE kind='轉蛋' ORDER BY at").all()).results;
   assert.deepEqual(subs.map((r) => r.sub), ['霜雪白兔箱子', '霜雪白兔箱子', '未分組', '未分組', '霜雪白兔箱子']);
-  assert.equal((await db.prepare("SELECT sub FROM drops WHERE kind='製作'").first()).sub, '');
+  // Crafts are not the gacha resub's business: their series stays as ingest wrote it.
+  assert.equal((await db.prepare("SELECT sub FROM drops WHERE kind='製作'").first()).sub, '靈魂解放者系列');
 
   const agg = await db.prepare(`SELECT
     (SELECT sum(n) FROM daily WHERE kind='轉蛋') dn, (SELECT sum(n) FROM totals WHERE kind='轉蛋') tn,
@@ -119,4 +120,13 @@ test('resubSql statements stay bounded with many boxes and match boxOf', async (
     assert.equal(r.sub, boxOf(data, item, at));
   }
   assert.equal((await db.prepare("SELECT name FROM sqlite_master WHERE name='resub_known'").first()), null);
+});
+
+test('parseOfficialPage: 3-column page without 分類 (20537)', () => {
+  const h = readFileSync(new URL('./fixtures/gacha-20537.html', import.meta.url), 'utf8');
+  const b = parseOfficialPage(h, '20537', 'https://mabinogi-event.beanfun.com/EventAD/EventAD?EventADID=20537');
+  assert.ok(b.items.length > 0);
+  assert.ok(b.items.every((i) => i.category === ''));
+  assert.ok(b.items.some((i) => i.item === '謬特低語髮型美容兌換券(男性用)'));
+  assert.ok(b.items.reduce((a, i) => a + i.pct, 0) < 100.05, '美容密技 table must be skipped');
 });

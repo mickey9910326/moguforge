@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="/_shared/theme.js"></script>
-<script defer src="https://umami.elden-mogu.com/mw.js" data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com"></script>
+<script defer src="https://umami.elden-mogu.com/mw.js" data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>
 <link rel="stylesheet" href="/_shared/site.css">
 <link rel="stylesheet" href="/_shared/drops/drops.css">
 <script type="module" src="/_shared/nav.js"></script>
@@ -28,13 +28,28 @@
   <header>
     <h1>出貨紀錄</h1>
     <p class="lead">瑪奇台服的副本、轉蛋、製作等全服上廣，由開啟「貢獻資料」的 mogugi 使用者回報。</p>
+    <div id="contrib" class="contrib" aria-label="最近貢獻人數"></div>
   </header>
   <div>
     <nav class="tabs" id="tabs">
-      <a data-v="feed" href="#feed">最新</a>
+      <a data-v="feed" href="#feed">近期</a>
       <a data-v="stats" href="#stats">統計</a>
+      <a data-v="howto" href="#howto">如何貢獻</a>
     </nav>
     <div id="view" aria-live="polite"><div class="empty">載入中…</div></div>
+    <section id="howto-page" class="howto card" hidden>
+      <h2>如何貢獻資料</h2>
+      <ol>
+        <li>打開 mogugi，切到上方的「訊息」分頁。</li>
+        <li>把左下角的「貢獻資料」開關打開（會變橘色）。</li>
+        <li>旁邊的小點變綠、滑鼠移上去顯示「上傳中」，就是成功了。顯示「還沒偵測到遊戲伺服器」時先進遊戲；顯示「沒有授權」則需要有效授權。</li>
+      </ol>
+      <img src="/_shared/drops/contribute-tab.jpg" width="1424" height="681" loading="lazy"
+        alt="mogugi 的「訊息」分頁，左下角紅框處是「貢獻資料」開關">
+      <img src="/_shared/drops/contribute-switch.png" width="450" height="152" loading="lazy"
+        alt="「貢獻資料」開關特寫：開關為橘色、旁邊綠點顯示「上傳中」">
+      <p class="note">只會送出全服上廣（副本掉寶、轉蛋、製作、開箱），不送聊天、密語、隊伍、公會訊息和玩家廣播。網頁上的名字只顯示第一個字。關掉開關後就不會連網。</p>
+    </section>
   </div>
 
   <noscript><p class="note">這個頁面需要 JavaScript 才能顯示資料。</p></noscript>

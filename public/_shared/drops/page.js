@@ -1,8 +1,9 @@
 // /drops/ 出貨紀錄: hash-routed views over /api/drops/*; all markup helpers come from model.js.
 import {
-  escapeHtml as e, SHARE_NOTE, STAT_KINDS, RANGES, parseHash, buildHash, filterFeed, kindCounts, subCounts,
-  shareRows, sTotalOf, officialNote, feedRowHtml, itemLineHtml, emptyHtml, fmtTime, gachaGroups, crumbSub, newRows,
+  escapeHtml as e, STAT_KINDS, RANGES, parseHash, buildHash, filterFeed, kindCounts, subCounts,
+  shareRows, sTotalOf, gachaInfo, feedRowHtml, itemLineHtml, emptyHtml, fmtTime, gachaGroups, crumbSub, newRows,
   SHARE_COLS, FEED_COLS, DEFAULT_FEED_SORT, defaultShareSort, nextSort, sortShare, sortFeed, sortTh,
+  contribLine, defaultStatSub, feedSubs, CRAFT_SERIES,
 } from './model.js';
 
 const SERVERS = ['全部', '娜歐', '貝婷', '愛麗沙'];
@@ -23,11 +24,13 @@ const $ = (s) => document.querySelector(s);
 const view = () => $('#view');
 
 // Small in-page cache so switching back and forth does not refetch within the edge cache window.
+// no-cache: always ask the network (the edge cache answers), so a reply the browser once got with
+// a long max-age can never freeze the page.
 const cache = new Map();
 async function getJSON(url) {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.t < TTL) return hit.p;
-  const p = fetch(url).then((r) => {
+  const p = fetch(url, { cache: 'no-cache' }).then((r) => {
     if (!r.ok) throw new Error(`${r.status} ${url}`);
     return r.json();
   });
@@ -41,6 +44,12 @@ function api(path, params) {
   for (const [k, v] of Object.entries(params)) if (v != null && v !== '' && v !== '全部') q.set(k, v);
   const s = q.toString();
   return getJSON(`/api/drops/${path}${s ? '?' + s : ''}`);
+}
+
+// Recent contributors per server; null when unknown (the page then just shows no counts).
+let contrib = null;
+async function loadContrib() {
+  try { contrib = await api('contributors', {}); } catch { contrib = null; }
 }
 
 let boxesP = null;
@@ -64,11 +73,17 @@ function seg(act, items, cur, cls = '') {
     `<button type="button" class="${v === cur ? 'on' : ''}" data-act="${act}" data-v="${e(v)}" aria-pressed="${v === cur}">`
     + `${e(label)}${n == null ? '' : ` <span class="ch">${n}</span>`}</button>`).join('')}</div>`;
 }
-const serverSeg = () => seg('server', SERVERS.map((s) => [s, s]), st.server);
-const rangeSeg = () => seg('range', RANGES, st.range);
 
-function feedTable(rows, { noKind = false, table = 'feed' } = {}) {
-  const cls = ['feed', noKind && 'nokind'].filter(Boolean).join(' ');
+// The counts block under the title. Written only when it changes, so the 65 s refresh does not
+// touch the DOM when no count moved.
+function paintContrib() {
+  const box = $('#contrib');
+  const html = contribLine(contrib);
+  if (box && box.innerHTML !== html) box.innerHTML = html;
+}
+
+function feedTable(rows, { noKind = false, noItem = false, table = 'feed' } = {}) {
+  const cls = ['feed', noKind && 'nokind', noItem && 'noitem'].filter(Boolean).join(' ');
   const sort = sorts[table] ?? DEFAULT_FEED_SORT;
   return `<table class="${cls}"><thead><tr>${FEED_COLS.map((c) => sortTh(table, c, sort)).join('')}</tr></thead><tbody>`
     + sortFeed(rows, sort).map(feedRowHtml).join('') + '</tbody></table>';
@@ -95,7 +110,7 @@ function feedBodyHtml() {
   const all = feedData.rows;
   const counts = kindCounts(all);
   const kinds = FEED_KINDS.map((k) => [k, k, counts[k]]);
-  const subs = st.kind === '副本' || st.kind === '轉蛋' ? subCounts(all, st.kind) : [];
+  const subs = feedSubs(all, st.kind);
   const rows = filterFeed(all, st);
   let body;
   if (!all.length) body = emptyHtml(st.server);
@@ -105,13 +120,13 @@ function feedBodyHtml() {
     ? `<div class="more"><button type="button" data-act="more"${feedData.loading ? ' disabled' : ''}>${feedData.loading ? '載入中…' : '載入更多'}</button>`
       + `${feedData.error ? '<span class="note">載入失敗，請再按一次。</span>' : ''}</div>`
     : '';
-  return `<div class="bar">${seg('kind', kinds, st.kind)}</div>
-    ${subs.length ? `<div class="bar subseg">${seg('sub', [['全部', '全部', counts[st.kind]], ...subs.map(([s, n]) => [s, s, n])], st.sub, ' sub')}</div>` : ''}
+  return `<div class="bar fill">${seg('kind', kinds, st.kind)}</div>
+    ${subs.length ? `<div class="bar subseg fill">${seg('sub', [['全部', '全部', counts[st.kind]], ...subs.map(([s, n]) => [s, s, n])], st.sub, ' sub')}</div>` : ''}
     ${card(body + more)}`;
 }
 
 function feedHtml() {
-  return `<div class="bar">${serverSeg()}<input id="q" type="search" placeholder="搜尋物品、名字、副本、轉蛋…" value="${e(st.q)}" aria-label="搜尋"></div>
+  return `<div class="bar search">${serverSel()}<input id="q" type="search" placeholder="搜尋物品、名字、副本、轉蛋…" value="${e(st.q)}" aria-label="搜尋"></div>
     <div id="feed-body">${feedBodyHtml()}</div>`;
 }
 
@@ -121,6 +136,8 @@ async function renderFeed() {
 }
 
 function statSubs(kindFeed, kind, sub, boxList) {
+  // Crafts: a fixed list of series, whatever the feed holds.
+  if (kind === '製作') return sub === '全部' || CRAFT_SERIES.includes(sub) ? [...CRAFT_SERIES] : [...CRAFT_SERIES, sub];
   const names = subCounts(kindFeed, kind).map(([s]) => s).filter((s) => s !== UNGROUPED);
   if (kind === '轉蛋') for (const b of boxList) if (!names.includes(b.name)) names.push(b.name);
   if (sub !== '全部' && sub !== UNGROUPED && !names.includes(sub)) names.push(sub);
@@ -133,37 +150,55 @@ function gachaBar(boxList, subs, sub) {
   const { active, past } = gachaGroups(boxList, Date.now());
   const known = new Set([...active, ...past.map((p) => p.name)]);
   const extra = subs.filter((s) => !known.has(s) && s !== UNGROUPED);
-  const buttons = [['全部', '全部'], ...active.map((s) => [s, s]), ...extra.map((s) => [s, s])];
+  const buttons = [...active.map((s) => [s, s]), ...extra.map((s) => [s, s])];
   const others = [...past.map((p) => [p.name, p.label]), ...(subs.includes(UNGROUPED) ? [[UNGROUPED, UNGROUPED]] : [])];
   const inList = others.some(([v]) => v === sub);
   const pick = others.length
     ? `<select class="pick${inList ? ' on' : ''}" data-act="ssub" aria-label="過去的轉蛋">`
-      + `<option value=""${inList ? '' : ' selected'} disabled>過去的轉蛋…</option>`
+      + `<option value=""${inList ? '' : ' selected'} disabled>過去的</option>`
       + others.map(([v, label]) => `<option value="${e(v)}"${v === sub ? ' selected' : ''}>${e(label)}</option>`).join('')
       + '</select>'
     : '';
-  return `<div class="bar subseg">${seg('ssub', buttons, sub, ' sub')}${pick}</div>`;
+  return `${seg('ssub', buttons, sub, ' sub')}${pick}`;
+}
+
+// A small drop-down for a filter that rarely changes (server, range).
+function optSel(act, items, cur, aria) {
+  return `<select class="pick" data-act="${act}" aria-label="${e(aria)}">`
+    + items.map(([v, label]) => `<option value="${e(v)}"${v === cur ? ' selected' : ''}>${e(label)}</option>`).join('')
+    + '</select>';
+}
+
+// Stats filters: 種類 (most used) first, then its subs (boxes / bosses), then server and range
+// as drop-downs. One line on desktop; on phones each group takes its own line.
+const serverSel = () => optSel('server', SERVERS.map((s) => [s, s === '全部' ? '全部伺服器' : s]), st.server, '伺服器');
+const rangeSel = () => optSel('range', RANGES.map(([v, l]) => [v, v === 'all' ? '全部期間' : l]), st.range, '期間');
+
+function statsFilters(kind, subGroup) {
+  return `<div class="bar filters"><div class="f-kind">${seg('skind', STAT_KINDS, kind)}</div>`
+    + (subGroup ? `<div class="f-sub">${subGroup}</div>` : '')
+    + `<div class="f-opt">${serverSel()}${rangeSel()}</div></div>`;
 }
 
 async function renderStats(route) {
   const kind = STAT_KINDS.some(([k]) => k === route.kind) ? route.kind : '副本';
-  const sub = kind !== '製作' && route.sub ? route.sub : '全部';
   const base = { server: st.server, kind };
-  const [statRows, kindFeed, recent, boxList] = await Promise.all([
-    api('stats', { ...base, sub, range: st.range }),
-    kind === '製作' ? Promise.resolve([]) : api('feed', base),
-    api('feed', { ...base, sub, limit: 30 }),
-    boxes(),
-  ]);
+  const statsFor = (s) => Promise.all([api('stats', { ...base, sub: s, range: st.range }), api('feed', { ...base, sub: s, limit: 30 })]);
+  // No kind has 全部: with no sub in the hash, pick one once the list of subs is known.
+  const picked = route.sub || null;
+  const early = picked ? statsFor(picked) : null;
+  // 製作's series are a fixed list, so it needs no feed to know them.
+  const [kindFeed, boxList] = await Promise.all([kind === '製作' ? Promise.resolve([]) : api('feed', base), boxes()]);
+  const sub = picked
+    ?? defaultStatSub(kind, statSubs(kindFeed, kind, '全部', boxList), gachaGroups(boxList, Date.now()).active) ?? '全部';
+  const [statRows, recent] = await (early ?? statsFor(sub));
   const box = kind === '轉蛋' && sub !== '全部' ? boxList.find((b) => b.name === sub) : null;
   const [official, aliasMap] = box ? await Promise.all([boxDetail(box), aliases()]) : [null, {}];
 
-  const subs = kind === '製作' ? [] : statSubs(kindFeed, kind, sub, boxList);
-  const subBar = kind === '轉蛋' ? gachaBar(boxList, subs, sub)
-    : subs.length ? `<div class="bar subseg">${seg('ssub', [['全部', '全部'], ...subs.map((s) => [s, s])], sub, ' sub')}</div>` : '';
-  const note = kind === '轉蛋'
-    ? '<p class="note">上廣沒寫是哪個轉蛋，分組取自官方機率頁，表上沒有的放「未分組」。</p>' : '';
-  const head = `<div class="bar">${serverSeg()}${seg('skind', STAT_KINDS, kind)}</div>${subBar}<div class="bar">${rangeSeg()}</div>${note}`;
+  const subs = statSubs(kindFeed, kind, sub, boxList);
+  const subGroup = kind === '轉蛋' ? gachaBar(boxList, subs, sub)
+    : subs.length ? seg('ssub', subs.map((s) => [s, s]), sub, ' sub') : '';
+  const head = statsFilters(kind, subGroup);
 
   if (!statRows.length && !recent.length && !official) return head + card(emptyHtml(st.server));
 
@@ -174,21 +209,19 @@ async function renderStats(route) {
     const sort = sorts.share ?? currentShareDefault;
     const rows = sortShare(shareRows(statRows, official, aliasMap), sort);
     const cols = SHARE_COLS.filter((c) => official || (c.key !== 'offShare' && c.key !== 'offPct'));
-    const ths = cols.map((c) => (c.key === 'last_at' ? '<th class="meter-cell"></th>' : '') + sortTh('share', c, sort)).join('');
+    const ths = cols.map((c) => sortTh('share', c, sort)).join('');
     share = `<table class="share${official ? ' off' : ''}"><thead><tr>${ths}</tr></thead><tbody>`
       + rows.map((r) => `<tr class="${r.n ? '' : 'zero'}"><td class="it"><a href="${e(buildHash({ view: 'item', item: r.item }))}">${e(r.item)}</a></td>`
         + `<td class="num">${r.n}</td><td class="num">${r.pct}</td>`
         + (official ? `<td class="num">${e(r.offShare)}</td><td class="num">${e(r.offPct)}</td>` : '')
-        + `<td class="meter-cell"><div class="meter" style="width:${r.bar.toFixed(1)}%"></div></td>`
         + `<td class="t">${r.last_at ? fmtTime(r.last_at) : '—'}</td></tr>`).join('')
       + '</tbody></table>';
-    if (official) {
-      share += officialNote(official, sTotalOf(official));
-    }
   }
   const recentCard = recent.length ? card(`<h2>近期上廣</h2>${feedTable(recent, { noKind: true, table: 'recent' })}`) : '';
   const total = statRows.reduce((a, r) => a + r.n, 0);
-  return head + card(`<h2>出貨計算 <small>${e(SHARE_NOTE)}總次數：${total}</small></h2>${share}`) + recentCard;
+  // A gacha box with official rates gets its own info card above the table.
+  const info = official ? card(gachaInfo(official, sTotalOf(official), total)) : '';
+  return head + info + card(`<h2>出貨計算</h2>${share}`) + recentCard;
 }
 
 async function renderItem(route) {
@@ -204,9 +237,9 @@ async function renderItem(route) {
   const back = STAT_KINDS.some(([k]) => k === kind) ? buildHash({ view: 'stats', kind, ...(backSub ? { sub: backSub } : {}) }) : '#stats';
   const tag = kind ? ` <span class="k ${e(kind)}">${e(kind)}</span>` : '';
   return `<div class="crumb"><a href="${e(back)}">統計</a> › ${e(name)}</div>
-    <div class="bar">${serverSeg()}${rangeSeg()}</div>
+    <div class="bar opts">${serverSel()}${rangeSel()}</div>
     <h2 class="itemtitle">${e(name)}${tag}</h2>${itemLineHtml({ rows, kind, map })}
-    ${rows.length ? card(`<h2>誰出的</h2>${feedTable(rows, { noKind: true, table: 'who' })}`) : card(emptyHtml(st.server))}`;
+    ${rows.length ? card(`<h2>誰出的</h2>${feedTable(rows, { noKind: true, noItem: true, table: 'who' })}`) : card(emptyHtml(st.server))}`;
 }
 
 // ---- render loop ----
@@ -215,8 +248,17 @@ async function render() {
   const route = parseHash(location.hash);
   const tab = route.view === 'item' ? 'stats' : route.view;
   for (const a of document.querySelectorAll('#tabs a')) a.classList.toggle('on', a.dataset.v === tab);
+  // 如何貢獻 is static markup in the page (id differs from the hash so the browser does not jump
+  // to it); the other tabs draw into #view.
+  const howto = route.view === 'howto';
+  $('#howto-page').hidden = !howto;
+  view().hidden = howto;
   const my = ++token;
+  if (howto) { loadContrib().then(() => { if (my === token) paintContrib(); }); return; }
   const slow = setTimeout(() => { if (my === token) view().innerHTML = card('<div class="empty">載入中…</div>'); }, 200);
+  // In parallel with the view and never awaited by it: a slow or stuck counts request must not
+  // hold the page on 載入中; the counts are painted in place whenever they arrive.
+  const counts = loadContrib();
   let html;
   try {
     html = route.view === 'stats' ? await renderStats(route)
@@ -228,6 +270,7 @@ async function render() {
   clearTimeout(slow);
   if (my !== token) return;
   view().innerHTML = html;
+  counts.then(() => { if (my === token) paintContrib(); });
 }
 
 function go(route) {
@@ -300,6 +343,15 @@ async function refreshFeed() {
 }
 setInterval(refreshFeed, REFRESH_MS);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshFeed(); });
+
+// The contributor counts refresh on every view, in place, on the same cadence.
+async function refreshContrib() {
+  if (document.hidden) return;
+  await loadContrib();
+  paintContrib();
+}
+setInterval(refreshContrib, REFRESH_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshContrib(); });
 
 // Search only redraws #feed-body; mid-composition (Zhuyin, Cangjie) input waits for compositionend.
 function search(ev) {
