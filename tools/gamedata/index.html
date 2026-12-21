@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mabires — 瑪奇遊戲資源</title>
+<style>
+  body { font: 16px/1.7 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fafafa; }
+  code, pre { font-family: ui-monospace, Consolas, monospace; background: #eee; border-radius: 4px; }
+  code { padding: 0 .3em; }
+  pre { padding: .8em 1em; overflow-x: auto; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.2rem; margin-top: 2rem; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #ccc; padding: .3em .6em; text-align: left; }
+  @media (prefers-color-scheme: dark) { body { color: #ddd; background: #1b1b1b; } code, pre { background: #2b2b2b; } td, th { border-color: #444; } }
+</style>
+</head>
+<body>
+<h1>mabires.moguforge.com</h1>
+<p>《瑪奇》（Mabinogi）的物品、技能、狀態、稱號圖示，以及整理好的遊戲資料（JSON），由<a href="https://mabinogi.moguforge.com/">魔古工坊</a>維護。
+任何網站都可以直接使用（CORS 開放所有來源），不需要申請。</p>
+
+<h2>圖示</h2>
+<pre>https://mabires.moguforge.com/invimage/tw/{id}/{id}.png                  物品（item_id）
+https://mabires.moguforge.com/skillimage/tw/{id}/{id}.png                技能（skill_id）
+https://mabires.moguforge.com/characterconditionimage/tw/{id}/{id}.png   狀態（condition_id）
+https://mabires.moguforge.com/titleimage/tw/{id}/{id}.png                稱號（title_id）</pre>
+<p>路徑格式參考 <a href="https://prilus.gitlab.io/">prilus</a> 的圖示路徑，原本用 prilus 格式的工具換掉網域就能使用。
+圖示是我們自己從遊戲用戶端解出來的，不是從 prilus 轉載。</p>
+<p>沒有圖示的 id 會回 404。目前只有台服（<code>tw</code>）。圖示快取一天，改版時有變的圖會更新。</p>
+
+<h2>遊戲資料</h2>
+<p>先讀 <code>gamedata/tw/latest.json</code>，再到它指向的目錄讀表：</p>
+<pre>GET https://mabires.moguforge.com/gamedata/tw/latest.json
+{ "tag": "tw-v173.2", "schema": 15, "dir": "gamedata/tw/v173.2-s15/", ... }
+
+GET https://mabires.moguforge.com/gamedata/tw/v173.2-s15/item.json
+[{ "item_id": 1000, "local_name": "...", "icon": "&lt;sha256&gt;", ... }, ...]</pre>
+<ul>
+  <li>每張表一個檔案：<code>item</code>、<code>skill</code>、<code>race</code>、<code>race_skill</code>、<code>title</code>、<code>character_condition</code>、<code>optionset</code>、<code>metalware_ability</code>、<code>item_upgrade</code>、<code>manual_form</code>、<code>magic_circle_ability</code>、<code>autobot</code>、<code>autobot_buffer</code>、<code>autobot_collect_category</code>、<code>meta</code>。</li>
+  <li>同目錄的 <code>manifest.json</code> 列出每張表的列數、大小和 sha256。</li>
+  <li>空值的欄位不輸出。<code>icon</code> 是該列圖示 PNG 的 sha256，沒有這個欄位就代表沒有圖示。</li>
+  <li><code>gamedata/tw/images.json</code> 列出每張圖示目前的 sha256，可以用來判斷圖有沒有變。</li>
+  <li>版本目錄的內容永遠不會改，可以放心長期快取；舊版本目錄只保留最近幾版。</li>
+</ul>
+
+<h2>不會改變的部分</h2>
+<ul>
+  <li>圖示路徑 <code>{kind}image/{region}/{id}/{id}.png</code>，以及四種 kind。</li>
+  <li><code>gamedata/{region}/latest.json</code> 的位置，和它的 <code>tag</code>、<code>schema</code>、<code>dir</code> 欄位。</li>
+  <li>版本目錄裡表檔的命名規則 <code>{table}.json</code>。</li>
+</ul>
+<p><strong>表裡的欄位不保證不變</strong>：欄位跟著資料來源的 schema 改，請用 <code>latest.json</code> 的 <code>schema</code> 判斷。</p>
+
+<h2>請不要</h2>
+<p>不要在網址後面加隨機參數來繞過快取，也不要大量連續抓取；整批資料請讀 JSON，不要逐張掃圖示。過量的請求會被限流。</p>
+</body>
+</html>

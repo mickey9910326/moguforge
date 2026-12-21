@@ -1,0 +1,145 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+import { DatabaseSync } from 'node:sqlite';
+import { exportBuild, writeBuild, TABLES } from '../tools/gamedata/export.mjs';
+
+const sha = (b) => createHash('sha256').update(b).digest('hex');
+const PNG_A = Buffer.from('89504e47-a', 'utf8');
+const PNG_B = Buffer.from('89504e47-b', 'utf8');
+
+function tmp() { return mkdtempSync(join(tmpdir(), 'gd-export-')); }
+
+// Builds a minimal mabitsequal-shaped sqlite. Options tweak one thing at a time.
+function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true, drop, badIcon = false, extraBlob = false } = {}) {
+  const dir = tmp();
+  const path = join(dir, 'db.sqlite');
+  const db = new DatabaseSync(path);
+  db.exec(`PRAGMA user_version = ${schema}`);
+  db.exec('CREATE TABLE icon (icon_id INTEGER PRIMARY KEY, image_png BLOB, sha256 TEXT)');
+  db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(1, PNG_A, 'x');
+  db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(2, PNG_A, 'x');
+  db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(3, PNG_B, 'x');
+  for (const t of TABLES) {
+    if (t === drop) continue;
+    if (t === 'meta') {
+      db.exec('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      const ins = db.prepare('INSERT INTO meta VALUES (?, ?)');
+      ins.run('region', region); ins.run('game_version', version); ins.run('built_at_iso', '2026-12-10T04:53:30+08:00');
+    } else if (t === 'item') {
+      db.exec(`CREATE TABLE item (item_id INTEGER PRIMARY KEY, local_name TEXT, local_name_key TEXT, xml TEXT,
+        attack_min INTEGER, note TEXT, icon_id INTEGER${extraBlob ? ', raw BLOB' : ''})`);
+      const ins = db.prepare('INSERT INTO item (item_id, local_name, local_name_key, xml, attack_min, note, icon_id) VALUES (?,?,?,?,?,?,?)');
+      ins.run(2000, '乙', 'item.2', '<x/>', 5, '', 2);
+      ins.run(1000, '甲', 'item.1', '<x/>', null, 'n', 1);
+      ins.run(3000, '丙', 'item.3', '<x/>', 7, null, badIcon ? 99 : null);
+      if (extraBlob) db.prepare('UPDATE item SET raw = ? WHERE item_id = 1000').run(Buffer.from([1, 2]));
+    } else if (t === 'title') {
+      db.exec(`CREATE TABLE title (title_id INTEGER PRIMARY KEY, local_name TEXT${titleIcon ? ', icon_id INTEGER' : ''})`);
+      if (titleIcon) db.prepare('INSERT INTO title VALUES (?, ?, ?)').run(5000, '稱號', 3);
+      else db.prepare('INSERT INTO title VALUES (?, ?)').run(5000, '稱號');
+    } else if (t === 'skill') {
+      db.exec('CREATE TABLE skill (skill_id INTEGER PRIMARY KEY, local_name TEXT, icon_id INTEGER)');
+      db.prepare('INSERT INTO skill VALUES (?, ?, ?)').run(10001, '技能', 3);
+    } else if (t === 'character_condition') {
+      db.exec('CREATE TABLE character_condition (condition_id INTEGER PRIMARY KEY, local_name TEXT, icon_id INTEGER)');
+      db.prepare('INSERT INTO character_condition VALUES (?, ?, ?)').run(1, '狀態', null);
+    } else if (t === 'race_skill') {
+      db.exec('CREATE TABLE race_skill (race_id INTEGER, skill_id INTEGER, lv INTEGER, PRIMARY KEY (race_id, skill_id))');
+      const ins = db.prepare('INSERT INTO race_skill VALUES (?, ?, ?)');
+      ins.run(2, 1, 1); ins.run(1, 2, 1); ins.run(1, 1, 1);
+    } else {
+      db.exec(`CREATE TABLE ${t} (id INTEGER PRIMARY KEY, v TEXT)`);
+      db.prepare(`INSERT INTO ${t} VALUES (1, 'a')`).run();
+    }
+  }
+  db.close();
+  return path;
+}
+
+test('exportBuild transforms rows and collects per-id images', () => {
+  const b = exportBuild(fixture(), 'tw-v173.2');
+  assert.equal(b.dir, 'v173.2-s15');
+  assert.equal(b.region, 'tw');
+  assert.equal(b.schema, 15);
+  const items = JSON.parse(b.tables.get('item'));
+  assert.deepEqual(items.map((r) => r.item_id), [1000, 2000, 3000]);
+  assert.deepEqual(items[0], { item_id: 1000, local_name: '甲', note: 'n', icon: sha(PNG_A) });
+  assert.deepEqual(items[1], { item_id: 2000, local_name: '乙', attack_min: 5, icon: sha(PNG_A) });
+  assert.deepEqual(items[2], { item_id: 3000, local_name: '丙', attack_min: 7 });
+  assert.equal(b.images.inv.get('1000').sha256, sha(PNG_A));
+  assert.equal(b.images.inv.get('2000').sha256, sha(PNG_A));
+  assert.equal(b.images.inv.has('3000'), false);
+  assert.equal(b.images.title.get('5000').sha256, sha(PNG_B));
+  assert.equal(b.images.charactercondition.size, 0);
+  assert.equal(b.imagesIndex.titleimage['5000'], sha(PNG_B));
+  assert.equal(b.imagesIndex.skillimage['10001'], sha(PNG_B));
+  const rs = JSON.parse(b.tables.get('race_skill'));
+  assert.deepEqual(rs.map((r) => [r.race_id, r.skill_id]), [[1, 1], [1, 2], [2, 1]]);
+  assert.equal(b.latest.tag, 'tw-v173.2');
+  assert.equal(b.latest.dir, 'gamedata/tw/v173.2-s15/');
+  assert.equal(b.latest.schema, 15);
+  assert.equal(b.latest.game_version, '173');
+  assert.equal(b.manifest.built_at, '2026-12-10T04:53:30+08:00');
+});
+
+test('writeBuild lays out the bucket keys with gzipped tables and a matching manifest', () => {
+  const b = exportBuild(fixture(), 'tw-v173.2');
+  const out = join(tmp(), 'out');
+  writeBuild(b, out);
+  assert.deepEqual(readFileSync(join(out, 'invimage/tw/1000/1000.png')), PNG_A);
+  assert.deepEqual(readFileSync(join(out, 'invimage/tw/2000/2000.png')), PNG_A);
+  assert.deepEqual(readFileSync(join(out, 'titleimage/tw/5000/5000.png')), PNG_B);
+  assert.equal(JSON.parse(readFileSync(join(out, 'gamedata/tw/images.json'))).invimage['1000'], sha(PNG_A));
+  assert.equal(JSON.parse(readFileSync(join(out, 'gamedata/tw/latest.json'))).tag, 'tw-v173.2');
+  const manifest = JSON.parse(readFileSync(join(out, 'gamedata/tw/v173.2-s15/manifest.json')));
+  assert.deepEqual(Object.keys(manifest.tables).sort(), [...TABLES].sort());
+  for (const [name, info] of Object.entries(manifest.tables)) {
+    const gz = readFileSync(join(out, 'gamedata/tw/v173.2-s15', info.file));
+    const json = gunzipSync(gz);
+    assert.equal(info.file, `${name}.json`);
+    assert.equal(info.gz_bytes, gz.length);
+    assert.equal(info.bytes, json.length);
+    assert.equal(info.sha256, sha(json));
+    assert.equal(info.rows, JSON.parse(json).length);
+  }
+  assert.equal(manifest.tables.item.rows, 3);
+});
+
+test('writeBuild refuses a non-empty output directory', () => {
+  const b = exportBuild(fixture(), 'tw-v173.2');
+  const out = tmp();
+  writeBuild(b, join(out, 'a'));
+  assert.throws(() => writeBuild(b, join(out, 'a')));
+});
+
+test('schema 14 without title icons still exports', () => {
+  const b = exportBuild(fixture({ schema: 14, titleIcon: false }), 'tw-v173');
+  assert.equal(b.dir, 'v173-s14');
+  assert.equal(b.images.title.size, 0);
+  assert.deepEqual(b.imagesIndex.titleimage, {});
+});
+
+test('export fails on mismatches and unexpected data', () => {
+  assert.throws(() => exportBuild(fixture({ region: 'cn' }), 'tw-v173'), /region/);
+  assert.throws(() => exportBuild(fixture({ version: '172' }), 'tw-v173'), /version/);
+  assert.throws(() => exportBuild(fixture({ schema: 13 }), 'tw-v173'), /schema/);
+  assert.throws(() => exportBuild(fixture({ drop: 'optionset' }), 'tw-v173'), /optionset/);
+  assert.throws(() => exportBuild(fixture({ badIcon: true }), 'tw-v173'), /icon/);
+  assert.throws(() => exportBuild(fixture({ extraBlob: true }), 'tw-v173'), /BLOB/);
+  assert.throws(() => exportBuild(fixture(), 'junk'), /tag/);
+});
+
+test('CLI writes nothing when export fails', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const out = join(tmp(), 'out');
+  assert.throws(() => execFileSync(process.execPath, ['tools/gamedata-export.mjs', '--tag', 'tw-v172', fixture(), out], { stdio: 'pipe' }));
+  assert.equal(existsSync(out) && readdirSync(out).length > 0, false);
+  execFileSync(process.execPath, ['tools/gamedata-export.mjs', '--tag', 'tw-v173', fixture(), out], { stdio: 'pipe' });
+  assert.ok(existsSync(join(out, 'gamedata/tw/v173-s15/manifest.json')));
+  rmSync(out, { recursive: true });
+});

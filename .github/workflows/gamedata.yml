@@ -1,0 +1,102 @@
+# Publish mabitsequal tw releases to mabires.moguforge.com (R2 bucket "mabires").
+# Daily: only when a newer tw release exists and the live data is not pinned.
+# Manual: publishes the given tag; an older tag is a rollback and stays pinned until a manual run with an empty tag.
+# Secrets: MABITSEQUAL_BUILDS_TOKEN (read builds repo), CLOUDFLARE_ACCOUNT_ID,
+#          MABIRES_R2_ACCESS_KEY_ID / MABIRES_R2_SECRET_ACCESS_KEY (bucket mabires only), CF_PURGE_TOKEN (moguforge.com zone).
+# Variable: CF_ZONE_ID (moguforge.com zone, not elden-mogu.com).
+name: gamedata
+
+on:
+  schedule:
+    - cron: '30 5 * * *'   # 13:30 Taiwan
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish, e.g. tw-v173.2 (empty = newest tw release if newer than live)'
+        required: false
+
+concurrency:
+  group: gamedata
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BUILDS_REPO: irusan-fanclub/mabitsequal-builds
+      LATEST_URL: https://mabires.moguforge.com/gamedata/tw/latest.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Pick tag
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.MABITSEQUAL_BUILDS_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          gh release list -R "$BUILDS_REPO" --limit 100 --json tagName -q '.[].tagName' > tags.txt
+          NEWEST=$(node tools/gamedata-pick.mjs < tags.txt)
+          PINNED=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            # Manual: always publish. An explicit older tag is a rollback and pins it; empty = newest, unpinned.
+            TAG="${INPUT_TAG:-$NEWEST}"
+            if [ "$TAG" != "$NEWEST" ]; then PINNED=true; fi
+          else
+            # Scheduled: only move forward, and never while a rollback is pinned. 404 = nothing published yet.
+            CODE=$(curl -sS -m 20 -o live.json -w '%{http_code}' "$LATEST_URL")
+            if [ "$CODE" = 200 ]; then
+              CURRENT=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("live.json","utf8")).tag)')
+              LIVE_PINNED=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("live.json","utf8")).pinned === true)')
+            elif [ "$CODE" = 404 ]; then
+              CURRENT=""; LIVE_PINNED=false
+            else
+              echo "cannot read $LATEST_URL (HTTP $CODE)"; exit 1
+            fi
+            echo "live: ${CURRENT:-none} pinned=$LIVE_PINNED"
+            TAG=$(node tools/gamedata-pick.mjs ${CURRENT:+--current "$CURRENT"} --pinned "$LIVE_PINNED" < tags.txt)
+          fi
+          case "$TAG" in ""|tw-v*) ;; *) echo "not a tw tag: $TAG"; exit 1 ;; esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "pinned=$PINNED" >> "$GITHUB_OUTPUT"
+          echo "publishing: ${TAG:-nothing new} (pinned=$PINNED)"
+
+      - name: Download release
+        if: steps.pick.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.MABITSEQUAL_BUILDS_TOKEN }}
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          mkdir -p dl
+          gh release download "$TAG" -R "$BUILDS_REPO" -D dl -p '*.sqlite' -p '*.sha256'
+          cd dl && sha256sum -c ./*.sha256
+          ls -la
+
+      - name: Export
+        if: steps.pick.outputs.tag != ''
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: node tools/gamedata-export.mjs --tag "$TAG" dl/*.sqlite out
+
+      - name: Publish
+        if: steps.pick.outputs.tag != ''
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.MABIRES_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.MABIRES_R2_SECRET_ACCESS_KEY }}
+          CF_PURGE_TOKEN: ${{ secrets.CF_PURGE_TOKEN }}
+          CF_ZONE_ID: ${{ vars.CF_ZONE_ID }}
+          PINNED: ${{ steps.pick.outputs.pinned }}
+        run: node tools/gamedata-publish.mjs out
