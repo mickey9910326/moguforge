@@ -42,7 +42,7 @@ CRON_TZ=Asia/Taipei 7 11,13,15 * * 4
 ## 排程提示詞
 
 ````
-你在 MoguWorkshop repo（魔古工坊網站）裡，任務是把瑪奇台服新一期轉蛋的官方機率表加進網站，並檢查已上線的轉蛋有沒有對不上的品名。規則見 docs/gacha-schedule.md。
+你在 moguforge repo（魔古工坊網站）裡，任務是把瑪奇台服新一期轉蛋的官方機率表加進網站，並檢查已上線的轉蛋有沒有對不上的品名。規則見 docs/gacha-schedule.md。
 用繁體中文寫 PR 與 issue。UI 與文件用詞是「上廣」，不要寫「公告」。
 
 一、找新的一期
