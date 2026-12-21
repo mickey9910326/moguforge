@@ -38,7 +38,8 @@ export function parseListXml(xml) {
   return { keys, next };
 }
 
-export function r2Store({ accountId, keyId, secret, bucket, fetchFn = fetch, retries = 3 }) {
+export function r2Store({ accountId, keyId, secret, bucket, fetchFn = fetch, retries = 4,
+  backoff = (attempt) => new Promise((r) => setTimeout(r, 500 * 2 ** (attempt - 1))) }) {
   const root = `https://${accountId}.r2.cloudflarestorage.com/${bucket}`;
   const keyUrl = (key) => `${root}/${key.split('/').map(enc).join('/')}`;
 
@@ -51,9 +52,10 @@ export function r2Store({ accountId, keyId, secret, bucket, fetchFn = fetch, ret
         res = await fetchFn(url, { method, headers: signed, body: body === undefined ? undefined : buf });
       } catch (e) {
         if (attempt >= retries) throw e;
+        await backoff(attempt);
         continue;
       }
-      if (res.status >= 500 && attempt < retries) continue;
+      if ((res.status >= 500 || res.status === 429) && attempt < retries) { await backoff(attempt); continue; }
       return res;
     }
   }

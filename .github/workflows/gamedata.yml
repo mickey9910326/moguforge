@@ -27,7 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      GH_TOKEN: ${{ secrets.MABITSEQUAL_BUILDS_TOKEN }}
       BUILDS_REPO: irusan-fanclub/mabitsequal-builds
       LATEST_URL: https://mabires.moguforge.com/gamedata/tw/latest.json
     steps:
@@ -44,6 +43,7 @@ jobs:
       - name: Pick tag
         id: pick
         env:
+          GH_TOKEN: ${{ secrets.MABITSEQUAL_BUILDS_TOKEN }}
           INPUT_TAG: ${{ inputs.tag }}
           EVENT: ${{ github.event_name }}
         run: |
@@ -68,6 +68,7 @@ jobs:
             echo "live: ${CURRENT:-none} pinned=$LIVE_PINNED"
             TAG=$(node tools/gamedata-pick.mjs ${CURRENT:+--current "$CURRENT"} --pinned "$LIVE_PINNED" < tags.txt)
           fi
+          case "$TAG" in ""|tw-v*) ;; *) echo "not a tw tag: $TAG"; exit 1 ;; esac
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "pinned=$PINNED" >> "$GITHUB_OUTPUT"
           echo "publishing: ${TAG:-nothing new} (pinned=$PINNED)"
@@ -75,6 +76,7 @@ jobs:
       - name: Download release
         if: steps.pick.outputs.tag != ''
         env:
+          GH_TOKEN: ${{ secrets.MABITSEQUAL_BUILDS_TOKEN }}
           TAG: ${{ steps.pick.outputs.tag }}
         run: |
           mkdir -p dl

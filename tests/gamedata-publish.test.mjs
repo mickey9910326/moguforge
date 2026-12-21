@@ -224,15 +224,56 @@ test('makePurge splits into batches of at most 30 URLs', async () => {
   await assert.rejects(makePurge({ zoneId: 'Z', token: 'T', fetchFn: failing })(['u']), /purge/);
 });
 
-test('makeVerify checks body and CORS with and without Origin', async () => {
+test('makeVerify checks body and CORS, with Origin first, and retries', async () => {
   const seen = [];
   const ok = async (url, init = {}) => {
     seen.push(init.headers?.Origin ?? null);
     return new Response('{"tag":"tw-v174"}', { status: 200, headers: { 'access-control-allow-origin': '*' } });
   };
-  await makeVerify({ fetchFn: ok })(`${BASE}gamedata/tw/latest.json`, '{"tag":"tw-v174"}');
-  assert.deepEqual(seen, [null, 'https://example.com']);
-  await assert.rejects(makeVerify({ fetchFn: ok })('u', '{"tag":"other"}'), /content/);
+  const wait = async () => {};
+  await makeVerify({ fetchFn: ok, wait })(`${BASE}gamedata/tw/latest.json`, '{"tag":"tw-v174"}');
+  assert.deepEqual(seen, ['https://example.com', null]);
+  await assert.rejects(makeVerify({ fetchFn: ok, wait })('u', '{"tag":"other"}'), /content/);
   const noCors = async () => new Response('{}', { status: 200 });
-  await assert.rejects(makeVerify({ fetchFn: noCors })('u', '{}'), /CORS/);
+  await assert.rejects(makeVerify({ fetchFn: noCors, wait })('u', '{}'), /CORS/);
+  // Stale edge copy on the first read, fresh on the second attempt.
+  let n = 0;
+  const stale = async () => new Response(n++ < 1 ? '{"tag":"old"}' : '{"tag":"tw-v174"}', { status: 200, headers: { 'access-control-allow-origin': '*' } });
+  await makeVerify({ fetchFn: stale, wait })('u', '{"tag":"tw-v174"}');
+});
+
+test('makePurge retries a rate-limited batch', async () => {
+  let calls = 0;
+  const waits = [];
+  const fetchFn = async () => {
+    calls++;
+    if (calls === 1) return new Response('{"success":false}', { status: 429, headers: { 'retry-after': '3' } });
+    return new Response('{"success":true}', { status: 200 });
+  };
+  await makePurge({ zoneId: 'z', token: 't', fetchFn, wait: async (ms) => waits.push(ms) })(['a']);
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [3000]);
+  const always = async () => new Response('{"success":false}', { status: 429 });
+  await assert.rejects(makePurge({ zoneId: 'z', token: 't', fetchFn: always, wait: async () => {} })(['a']), /purge failed/);
+});
+
+test('changed images whose purge failed are purged by the next run', async () => {
+  const store = memStore({ 'gamedata/tw/images.json': JSON.stringify({ invimage: { 1000: 'old', 2000: sha(Buffer.from('B')) } }) });
+  const failing = { purge: async () => { throw new Error('purge failed: HTTP 429'); }, verify: async () => {} };
+  await assert.rejects(publish(store, outDir(), { ...failing, base: BASE }), /429/);
+  assert.deepEqual(JSON.parse(store.objects.get('gamedata/tw/purge-pending.json').body), ['invimage/tw/1000/1000.png']);
+  // Re-run: images.json already matches, so nothing is "changed" any more, but the pending URL is still purged.
+  const res = await publish(store, outDir(), { ...hooks(), base: BASE });
+  assert.equal(res.uploadedImages, 0);
+  assert.ok(res.purgedUrls.includes(`${BASE}invimage/tw/1000/1000.png`));
+  assert.equal(store.objects.has('gamedata/tw/purge-pending.json'), false);
+});
+
+test('retention counts only complete dirs and drops leftovers of failed runs', async () => {
+  const init = withDirs(['v172-s14', 'v173-s14', 'v173.2-s15']);
+  init['gamedata/tw/v173.5-s15/item.json'] = 'x'; // no manifest.json: a run died mid-upload
+  const store = memStore(init);
+  const res = await publish(store, outDir(), { ...hooks(), base: BASE });
+  assert.deepEqual(dirsIn(store), ['v173-s14', 'v173.2-s15', 'v174-s15']);
+  assert.deepEqual(res.deletedDirs.sort(), ['v172-s14', 'v173.5-s15']);
 });
