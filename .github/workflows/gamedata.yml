@@ -2,7 +2,7 @@
 # Daily: only when a newer tw release exists and the live data is not pinned.
 # Manual: publishes the given tag; an older tag is a rollback and stays pinned until a manual run with an empty tag.
 # Secrets: MABITSEQUAL_BUILDS_TOKEN (read builds repo), CLOUDFLARE_ACCOUNT_ID,
-#          R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY (bucket mabires only), CF_PURGE_TOKEN (moguforge.com zone).
+#          MABIRES_R2_ACCESS_KEY_ID / MABIRES_R2_SECRET_ACCESS_KEY (bucket mabires only), CF_PURGE_TOKEN (moguforge.com zone).
 # Variable: CF_ZONE_ID (moguforge.com zone, not elden-mogu.com).
 name: gamedata
 
@@ -94,8 +94,8 @@ jobs:
         if: steps.pick.outputs.tag != ''
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCESS_KEY_ID: ${{ secrets.MABIRES_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.MABIRES_R2_SECRET_ACCESS_KEY }}
           CF_PURGE_TOKEN: ${{ secrets.CF_PURGE_TOKEN }}
           CF_ZONE_ID: ${{ vars.CF_ZONE_ID }}
           PINNED: ${{ steps.pick.outputs.pinned }}
