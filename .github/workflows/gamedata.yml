@@ -1,5 +1,5 @@
 # Publish mabitsequal tw releases to mabires.moguforge.com (R2 bucket "mabires").
-# Daily: only when a newer tw release exists and the live data is not pinned.
+# Weekly (Thursday): only when a newer tw release exists and the live data is not pinned.
 # Manual: publishes the given tag; an older tag is a rollback and stays pinned until a manual run with an empty tag.
 # Secrets: MABITSEQUAL_BUILDS_TOKEN (read builds repo), CLOUDFLARE_ACCOUNT_ID,
 #          MABIRES_R2_ACCESS_KEY_ID / MABIRES_R2_SECRET_ACCESS_KEY (bucket mabires only), CF_PURGE_TOKEN (moguforge.com zone).
@@ -8,7 +8,7 @@ name: gamedata
 
 on:
   schedule:
-    - cron: '30 5 * * *'   # 13:30 Taiwan
+    - cron: '0 7 * * 4'   # Thursday 15:00 Taiwan
   workflow_dispatch:
     inputs:
       tag:
