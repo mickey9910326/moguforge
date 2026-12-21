@@ -1,4 +1,4 @@
-# umami — 魔古工坊流量統計（部署在 CamaUbuntu，與 mabilat、supermogugi 同一台）。
+# umami — 魔古工坊流量統計（部署在自家主機，與 mabilat、supermogugi 同一台）。
 #
 #   docker compose up -d
 #   docker compose logs -f umami
