@@ -62,6 +62,12 @@ test('the command asks for skill uses, and a phone sees the total beside the ski
   assert.equal(s.rates.match(/data-total="cross"/g).length, 2);
 });
 
+test('the rates show what each total is made of, and that adding them up is an assumption', () => {
+  const s = renderSections(buildModel(gear(), data, { ...ui(), manual: { circleCross: 30 } }), ui()).rates;
+  assert.match(s, /<li>十字槍擊＝技能 1300＋細工 60＋魔法陣 30＝<b>1390%<\/b><\/li>/);
+  assert.ok(s.includes('各來源的合併方式為推定，遊戲內無法直接核對'));
+});
+
 test('damage says beside the number when the attribute part is unknown; magic attack has no such mark', () => {
   const blank = (g) => ({ ...g, panel: { ...g.panel, parts: {} } });
   const s = renderSections(buildModel(blank(gear()), data, ui()), ui()).stats;

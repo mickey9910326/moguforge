@@ -1,7 +1,7 @@
 import { decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
-import { buildModel, freshUi, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
+import { buildModel, freshUi, rateFormulas, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
 import { CARDS, createFolds } from './folds.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -85,6 +85,8 @@ function update(keep) {
   for (const r of model.rates ?? []) {
     for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
   }
+  const formulas = $('.g-formulas', result);
+  if (formulas) formulas.innerHTML = rateFormulas(model.rates);
 }
 
 function selectorOf(el) {

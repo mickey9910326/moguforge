@@ -1,4 +1,4 @@
-// Arcana skill rates, all in %. Total = base + max(reforge, echo stone) + ogham + circle + relic + erg + weapon.
+// Arcana skill rates, all in %. Total = (base + max(reforge, echo stone) + ogham + circle + relic + erg) x (1 + weapon / 100).
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
@@ -36,14 +36,15 @@ export function baseRate(data, skillId, level) {
 }
 
 // code: the ability shared by reforges, echo stones and ogham. circle: field of the hand-filled magic circle bonus.
+// fromClient: the way the parts combine was read in the game client (tw v175); for the other rows adding up is an assumption.
 const CROSS_NOTE = '另加十字槍擊傷害';
 const ROWS = {
   7: [
     { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross' },
-    { key: 'bulletHit', name: '彈雨（每發）', skill: 54307, part: 'hit', code: 'SkillVar2:54307', darkErg: 1, weapon: 'bullet' },
-    { key: 'bulletCap', name: '彈雨（倍率上限）', skill: 54307, part: 'cap', code: 'SkillVar8:54307', circle: 'circleBulletCap' },
-    { key: 'charge', name: '衝射（每發）', skill: 54306, part: 'hit', code: 'SkillVar2:54306', circle: 'circleCharge', erg: { set: 1, column: 'add_var2' } },
-    { key: 'retreat', name: '退遠（每發）', skill: 54305, part: 'hit', code: 'SkillVar2:54305', circle: 'circleRetreat' },
+    { key: 'bulletHit', name: '彈雨（每發）', skill: 54307, part: 'hit', code: 'SkillVar2:54307', darkErg: 1, weapon: 'bullet', fromClient: true },
+    { key: 'bulletCap', name: '彈雨（倍率上限）', skill: 54307, part: 'cap', code: 'SkillVar8:54307', circle: 'circleBulletCap', weapon: 'bullet', fromClient: true },
+    { key: 'charge', name: '衝射（每發）', skill: 54306, part: 'hit', code: 'SkillVar2:54306', circle: 'circleCharge', erg: { set: 1, column: 'add_var2' }, weapon: 'charge', fromClient: true },
+    { key: 'retreat', name: '退遠（每發）', skill: 54305, part: 'hit', code: 'SkillVar2:54305', circle: 'circleRetreat', fromClient: true },
     { key: 'artillery', name: '重裝武力', skill: 59121, part: 'hit', code: 'SkillVar3:59121', note: CROSS_NOTE },
     { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', note: '另加衝射傷害' },
     { key: 'scope', name: '死亡準星', skill: 59123, part: 'hit', code: 'SkillVar3:59123', note: '另加退遠傷害' },
@@ -55,7 +56,7 @@ const ROWS = {
     { key: 'act2c', name: '第二幕（第 3 段）', skill: 54101, part: 'hit3', code: 'marionette_smash_damage' },
     { key: 'act4', name: '第四幕', skill: 54103, part: 'hit', code: 'SkillVar1:54103', circle: 'circleAct4' },
     { key: 'act6', name: '第六幕', skill: 54104, part: 'hit', code: 'SkillVar1:54104' },
-    { key: 'act7First', name: '第七幕（首次被擊）', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', darkErg: 4 },
+    { key: 'act7First', name: '第七幕（首次被擊）', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', darkErg: 4, fromClient: true },
     { key: 'act7Rest', name: '第七幕（之後被擊）', skill: 54105, part: 'rest', pending: '沒有實測資料' },
     { key: 'act9', name: '第九幕', skill: 54106, part: 'hit', pending: '沒有實測資料' },
     { key: 'strong', name: '重拍強音', skill: 59161, part: 'hit', code: 'SkillVar1:59161', note: '另加第二幕傷害' },
@@ -74,8 +75,8 @@ export function rateNames(classId) {
 }
 
 /**
- * bullet_storm_damage and xml_shooting_rush_damage of itemDB_Weapon.xml (tw171, not in gamedata): a gun adds the first to the
- * rate of each bullet and multiplies the charge by the second. Only these guns have them.
+ * bullet_storm_damage and xml_shooting_rush_damage of itemDB_Weapon.xml (tw171, not in gamedata). The client multiplies the
+ * finished damage by 1 + value / 100, for the bullet storm after its rate cap (v175 0x142AA4A01, 0x142CAA71D). Only these guns have them.
  */
 const GUN_OWN = {
   __proto__: null,
@@ -141,9 +142,17 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const erg = ergRate(main, d, data);
     const weapon = gunOwn(main?.id)[d.weapon] ?? 0;
     return {
-      key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null,
+      key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null, fromClient: d.fromClient ?? false,
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,
-      ogham, circle, relic, erg, weapon, total: base === null ? null : round(base + reforge + ogham + circle + relic + erg + weapon),
+      ogham, circle, relic, erg, weapon, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg) * (1 + weapon / 100)),
     };
   });
+}
+
+/** What the total of a row is made of, as text; null without a base rate. */
+export function rateFormula(r) {
+  if (r.base === null) return null;
+  const parts = [['技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg]]
+    .filter(([label, v]) => v || label === '技能').map(([label, v]) => `${label} ${v}`).join('＋');
+  return r.weapon ? `（${parts}）× 武器 ${round(1 + r.weapon / 100)}` : parts;
 }

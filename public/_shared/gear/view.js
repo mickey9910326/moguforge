@@ -2,7 +2,7 @@
 import { STATS, displayed, headline } from './info.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
-import { rateRows } from './rates.js';
+import { rateFormula, rateRows } from './rates.js';
 import { autoFields, FIELDS, renderProcat, TEMPLATE } from './procat.js';
 import { weaponPockets } from './sources.js';
 import { detailOf, shown, signed } from './detail.js';
@@ -72,6 +72,10 @@ function statsSection({ table: { totals, groups }, classId }) {
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;
 
+/** What each raised rate is made of. The page refreshes it while a number of the table is typed. */
+export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r.total !== r.base)
+  .map((r) => `<li>${esc(r.name)}${r.fromClient ? '＊' : ''}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
+
 function ratesSection({ rates, classId }, ui) {
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
@@ -83,10 +87,11 @@ function ratesSection({ rates, classId }, ui) {
     const circle = r.circleField && classId !== GUNSLINGER ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
-      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ${percent(r.weapon)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
+      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
   }).join('');
   return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="g-note">細工與回音石取較高的一個。歐甘、聚能與武器本身的加成都直接相加，這是推定，還沒有實測。</p>`;
+    <ul class="g-note g-formulas" aria-label="倍率的組成">${rateFormulas(rates)}</ul>
+    <p class="g-note">各來源的合併方式為推定，遊戲內無法直接核對。細工與回音石取較高的一個，標「＊」的技能依遊戲程式的算式計算，其他技能以直接相加推定。</p>`;
 }
 
 const SLOTS = [[16, '左飾品'], [8, '頭'], [17, '右飾品'], ['main', '主手'], [5, '衣服'], ['off', '副手'], [6, '手'], [7, '腳'], [9, '長袍']];

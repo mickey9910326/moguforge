@@ -46,6 +46,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 #gear-result small.g-warn { color: var(--gear-title); }
 .g-dim, .g-note { color: var(--muted); font-size: 14px; }
 .g-note { font-size: 12px; }
+.g-formulas { margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.7; }
+.g-formulas b { color: var(--gear-value); }
 .g-name { font: 400 24px/1.3 var(--font-display); overflow-wrap: anywhere; }
 .g-name2 { font-size: 18px; }
 

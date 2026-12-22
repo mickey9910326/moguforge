@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
-import { baseRate, rateRows } from '../public/_shared/gear/rates.js';
+import { baseRate, rateFormula, rateRows } from '../public/_shared/gear/rates.js';
 
 // tw v175 rows, texts shortened.
 const rank = (skill_id, skill_level, vars, effect_description) => ({ skill_id, skill_level, race: 'base', ...vars, effect_description });
@@ -44,17 +44,30 @@ test('gunslinger rows: reforge sums over worn items, circle on the cap row, reli
   const rows = rateRows(gun, data, { weaponSet: 'I', manual: { circleBulletCap: 50 } });
   assert.deepEqual(rows.map((r) => r.key), ['cross', 'bulletHit', 'bulletCap', 'charge', 'retreat', 'artillery', 'cannon', 'scope']);
   const r = by(rows);
-  assert.deepEqual([r.bulletHit.reforge, r.bulletHit.reforgeLevel, r.bulletHit.circle, r.bulletHit.erg, r.bulletHit.total], [17, 17, 0, 13.8, 150.8]);
-  assert.deepEqual([r.bulletCap.reforge, r.bulletCap.circle, r.bulletCap.total], [10, 50, 660]);
+  assert.deepEqual([r.bulletHit.reforge, r.bulletHit.reforgeLevel, r.bulletHit.circle, r.bulletHit.erg, r.bulletHit.total], [17, 17, 0, 13.8, 156.96]);
+  assert.deepEqual([r.bulletCap.reforge, r.bulletCap.circle, r.bulletCap.total], [10, 50, 792]);
   assert.deepEqual([r.artillery.base, r.artillery.ogham, r.artillery.relic, r.artillery.total], [600, 27, 400, 1027]);
   assert.deepEqual([r.cannon.base, r.cannon.total], [null, null]);
 });
 
-test('the damage a gun itself adds to each bullet, and the erg on the charge', () => {
+test('the bonus of the gun itself multiplies the finished rate, the bullet cap included; erg is added', () => {
   const r = by(rateRows(gun, data, {}));
-  assert.deepEqual([r.bulletHit.weapon, r.charge.weapon, r.charge.erg, r.charge.total], [20, 0, 80, 272]);
+  assert.deepEqual([r.charge.erg, r.charge.weapon, r.charge.total], [80, 20, 326.4]); // (192 + 80) * 1.2
+  assert.deepEqual([r.bulletHit.weapon, r.bulletCap.weapon, r.bulletCap.total], [20, 20, 732]); // (600 + 10) * 1.2
+  assert.deepEqual([r.retreat.weapon, r.retreat.total], [0, 300]);
   const other = { ...gun, items: gun.items.map((e) => (e.pocket === 10 ? { ...e, item: { ...e.item, id: 1270001 } } : e)) };
-  assert.equal(by(rateRows(other, data, {})).bulletHit.weapon, 0);
+  const o = by(rateRows(other, data, {}));
+  assert.deepEqual([o.bulletHit.weapon, o.bulletHit.total, o.charge.total], [0, 130.8, 272]);
+});
+
+test('every row lists what it is made of, and whether the game client shows how the parts combine', () => {
+  const r = by(rateRows(gun, data, { manual: { circleBulletCap: 50 } }));
+  assert.equal(rateFormula(r.charge), '（技能 192＋聚能 80）× 武器 1.2');
+  assert.equal(rateFormula(r.bulletCap), '（技能 600＋細工 10＋魔法陣 50）× 武器 1.2');
+  assert.equal(rateFormula(r.artillery), '技能 600＋歐甘 27＋遺物 400');
+  assert.equal(rateFormula(r.retreat), '技能 300');
+  assert.equal(rateFormula(r.cannon), null);
+  assert.deepEqual([r.charge.fromClient, r.bulletHit.fromClient, r.bulletCap.fromClient, r.retreat.fromClient, r.cross.fromClient], [true, true, true, true, false]);
 });
 
 test('the gait of the puppeteer takes its ogham bonus', () => {
