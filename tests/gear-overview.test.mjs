@@ -62,6 +62,16 @@ test('other facts: the weapon with its upgrades, the circles in use, the puppet 
   assert.equal(facts(gear(9))['人偶最大傷害'].value, '尚無法計算');
 });
 
+test('the ogham combination in use, with its runes; none and not read are told apart', () => {
+  const tables = buildGearData({ ogham_combination: [{ combination_id: 1, class_id: 7, local_name: '重裝武力:齊射', frame1_id: 3, frame3_id: 12, frame5_id: 22, rarity_point: 8, skill_id: 59121 }],
+    ogham_script: [[3, '費爾恩'], [12, '戈爾特'], [22, '奧爾']].map(([ogham_script_id, short_name]) => ({ ogham_script_id, short_name })) });
+  const runes = [[2, 12, 3], [1, 3, 3], [3, 22, 2], [4, 3, 1]].map(([slot, kind, level]) => ({ slot, kind, level, options: [] }));
+  const fact = (ogham) => overviewOf(buildModel(gear(7, { ogham }), tables, ui())).facts.find((f) => f.label === '歐甘組合');
+  assert.deepEqual(fact(runes), { label: '歐甘組合', value: '重裝武力：齊射', note: '合計 8 分', lines: [['費爾恩', '3 級'], ['戈爾特', '3 級'], ['奧爾', '2 級']] });
+  assert.equal(fact(runes.slice(1)).value, '沒有組合');
+  assert.equal(fact(undefined).value, '代碼沒有歐甘資料');
+});
+
 test('rates: arcana skills first with the finished number, the hits of act 2 together, short marks', () => {
   const gun = over(gear()).rates;
   assert.deepEqual(gun[0], { skill: 59121, name: '重裝武力', value: '1900%', marks: [] });
@@ -70,7 +80,7 @@ test('rates: arcana skills first with the finished number, the hits of act 2 tog
   assert.deepEqual(gun.find((r) => r.name === '十字槍擊').value, '1300%');
   const puppet = over(gear(9)).rates;
   assert.deepEqual(puppet.filter((r) => r.name === '第二幕').map((r) => r.value), ['392／392／560%']);
-  assert.deepEqual(puppet.find((r) => r.name === '壯麗終曲'), { skill: 59163, name: '壯麗終曲', value: '—', marks: [] });
+  assert.deepEqual(puppet.find((r) => r.name === '壯麗終曲'), { skill: 59163, name: '壯麗終曲', value: '—', marks: ['不完整'] });
   assert.equal(over(gear(2)).rates, null);
 });
 

@@ -2,7 +2,7 @@
 import { finalTotalText } from './final-damage.js';
 import { STATS } from './info.js';
 import { esc, pair, skillName, stat, statValue } from './html.js';
-import { renderOverview } from './overview.js';
+import { oghamFact, renderOverview } from './overview.js';
 import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
@@ -34,6 +34,7 @@ export function buildModel(gear, data, ui) {
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
     gear, arcana, table, procat, auto, values, circles,
+    ogham: oghamFact(gear, data),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
@@ -97,13 +98,13 @@ export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r
   .map((r) => `<li>${esc(r.name)}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
 
 /** 衝射 408% × 4 發, or null for a talent skill that counts once. */
-const hitsText = ({ name, each, hits }) => (hits > 1 && each !== null ? `${name} ${shown(each)}% × ${hits} 發` : null);
+const hitsText = ({ name, each, hits, unit }) => (hits > 1 && each !== null ? `${name} ${shown(each)}% × ${hits} ${unit}` : null);
 
 /** What each arcana skill is made of, with the parts of the talent skill it also deals the damage of. */
 export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null).map((r) => {
   const { name, how, total, rows } = r.borrowed;
-  const own = how === 'share' ? '比例' : '本身';
-  return `<li>${esc(r.name)}＝${how === 'share' ? `${esc(name)} ${shown(total)}% × 比例 ${shown(r.total)}%` : `本身 ${shown(r.total)}%＋${esc(hitsText(r.borrowed) ?? `${name} ${shown(total)}%`)}`}＝<b>${shown(r.combined)}%</b><ul>${
+  const own = how === 'share' ? '比例' : r.ownName;
+  return `<li>${esc(r.name)}＝${how === 'share' ? `${esc(name)} ${shown(total)}% × 比例 ${shown(r.total)}%` : `${own} ${shown(r.total)}%＋${esc(hitsText(r.borrowed) ?? `${name} ${shown(total)}%`)}`}＝<b>${shown(r.combined)}%</b><ul>${
     [[own, r], ...rows.map((x) => [x.name, x])].map(([label, x]) => `<li>${esc(label)}＝${esc(rateFormula(x))}</li>`).join('')}</ul></li>`;
 }).join('');
 

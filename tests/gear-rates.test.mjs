@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { baseRate, rateFormula, rateRows } from '../public/_shared/gear/rates.js';
+import { mergeFormulas } from '../public/_shared/gear/view.js';
 
 // tw v175 rows, texts shortened.
 const rank = (skill_id, skill_level, vars, effect_description) => ({ skill_id, skill_level, race: 'base', ...vars, effect_description });
@@ -180,7 +181,19 @@ test('the puppeteer: added, all three hits of act 2, a share of act 4, and unkno
   assert.deepEqual([r.gait.borrowed.total, r.gait.combined], [480, 780]);
   assert.deepEqual([r.weave.borrowed.name, r.weave.borrowed.total, r.weave.combined], ['旋律衝擊', 580, 1180]);
   assert.deepEqual([r.interlude.borrowed.how, r.interlude.borrowed.total, r.interlude.combined], ['share', 840, 420]);
-  assert.deepEqual([r.finale.borrowed.total, r.finale.combined], [2580, null]);
+  assert.deepEqual([r.finale.borrowed.total, r.finale.combined, r.finale.missing], [7740, null, ['秘法同步等級的數值']]);
+});
+
+test('壯麗終曲: three puppets hit with act 7, the last one adds the arcana sync and the relic', () => {
+  const gear = puppeteer({ profile: { multiClass: { currentClassId: 9, classes: [{ classId: 9, arcanaLevel: 10 }] } }, items: [{ pocket: 34, item: { id: 3600007, metadata: 'IMROM:4:73027;', relicEffects: [{ code: 1, value: 1350 }] } }] });
+  const sync = { class_id: 9, arcana_level: 10, var13: 500, description: '壯麗終曲回聲人偶攻擊時\\n追加角色傷害{12}%\\n' };
+  const tables = (row) => buildGearData({ ...puppetTables, arcana_level: [row], optionset: [{ optionset_id: 73027, description: '壯麗終曲回聲人偶攻擊角色傷害{0}% 增加', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 1, 59163, 13, 1);' }] });
+  const { finale } = by(rateRows(gear, tables(sync), {}));
+  assert.deepEqual([finale.base, finale.relic, finale.total, finale.borrowed.each, finale.borrowed.hits, finale.combined], [500, 1350, 1850, 2580, 3, 9590]);
+  assert.match(mergeFormulas([finale]), /最後一下另加 1850%＋第七幕（首次被擊） 2580% × 3 下＝<b>9590%/);
+  assert.match(mergeFormulas([finale]), /最後一下另加＝秘法同步 500＋遺物 1350/);
+  // The number only counts when the text says what it is.
+  assert.equal(by(rateRows(gear, tables({ ...sync, description: '' }), {})).finale.combined, null);
 });
 
 test('what the talent skill lacks is told on the arcana skill too', () => {

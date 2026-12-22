@@ -4,8 +4,19 @@ import { finalTotalText } from './final-damage.js';
 import { esc, pair, skillName, stat, statValue } from './html.js';
 import { shown } from './detail.js';
 import { critOf } from './crit.js';
+import { oghamCombo, oghamList } from './bonuses.js';
 
 const statFact = (key) => ({ table }) => [{ label: stat(key).label, value: statValue(table.totals, key) }];
+
+/** The ogham combination in use: { value, note, lines }. Its effect is long and stays in the detail of a rune. */
+export function oghamFact(gear, data) {
+  if (!Array.isArray(gear.ogham)) return { value: '代碼沒有歐甘資料' };
+  if (!data.oghamCombos.length) return { value: '讀不到遊戲資料' };
+  const combo = oghamCombo(gear, data);
+  if (!combo) return { value: '沒有組合' };
+  const runes = oghamList(gear, data).filter((o) => o.slot <= 3).sort((x, y) => x.slot - y.slot);
+  return { value: combo.local_name.replace(':', '：'), note: `合計 ${combo.rarity_point} 分`, lines: runes.map((o) => [o.name ?? `#${o.kind}`, `${o.level} 級`]) };
+}
 
 /** What `highlights` of an arcana can name. Each gives [{ label, value, note, lines: [[text, value]] }]; what the code does not have is left out. */
 export const HIGHLIGHTS = {
@@ -15,6 +26,7 @@ export const HIGHLIGHTS = {
   finalDamage: ({ table: { finalDamage: list } }) => [...list.map((f) => ({ label: f.name, value: `傷害 ×${shown(1 + f.percent / 100)}` })),
     ...(list.length > 1 ? [{ label: '最終傷害合計', value: finalTotalText(list) }] : [])],
   weapon: ({ weapon }) => (weapon ? [{ label: '主手武器', value: weapon.name, note: weapon.upgrades }] : []),
+  ogham: ({ ogham }) => [{ label: '歐甘組合', ...ogham }],
   circles({ circles }) {
     if (!circles) return [];
     if (circles.chosen === null) return [{ label: '魔法陣', value: '沒有使用' }];
