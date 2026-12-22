@@ -41,7 +41,6 @@ mabitsequal 的 tw release 會自動切成圖示和 JSON，放在 `https://mabir
 
 - 遊戲相關的名稱、圖片、文字與資料，包括 `public/_shared/mogugi/shots/` 的截圖，以及 `tests/fixtures/gear/shared/tables.json` 的遊戲資料。
 - `public/_shared/img/` 的插圖與圖示：由 AI 產生，不另外主張或保證著作權。
-- 特殊改造數值表（`public/_shared/gear/special.js` 的 `ONE_HAND`、`TWO_HAND`、`S`）：抄自 [Mabinogi World Wiki](https://wiki.mabinogiworld.com/view/Special_Upgrade)，該站內容採 [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)。
 - 艾維卡的生命、魔法、耐力比例（`public/_shared/gear/info.js` 的 `EWECA_POOLS`）：由 [wikiwiki.jp 的瑪奇 wiki](https://wikiwiki.jp/mabinogi/) 的數值表換算。
 - 普洛貓指令的格式與文字（`public/_shared/gear/procat.js` 的範本、`tests/fixtures/gear/procat-gunslinger.txt`）：來自 Discord 機器人「普洛貓」。
 - 轉蛋機率資料（`public/_shared/drops/gacha/`、`src/drops/gacha-data.js`）與測試用的網頁（`tests/fixtures/gacha-*.html`）：來自遊戲橘子的新瑪奇官方網站。
