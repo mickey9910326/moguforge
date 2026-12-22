@@ -136,8 +136,9 @@ test('a rate says which game data it lacks, instead of taking it as 0', () => {
   const all = (text) => [[text], [text], [text], [text]];
   assert.deepEqual(lacks(of(erg(full), { ...gunner, items: [...gunner.items, worn(6, [{ id: 5430702, level: 3 }])] })), all('細工 #5430702'));
   assert.deepEqual(lacks(of(erg(full), { ...gunner, ogham: [{ kind: 1, slot: 1, options: [7] }] })), all('歐甘 #7'));
-  const later = { ...gunner, items: [{ pocket: 10, item: { ...gunner.items[0].item, id: 1270051 } }] };
-  assert.deepEqual(lacks(of(erg(full), later)), [['武器 #1270051 本身的加成'], ['武器 #1270051 本身的加成'], ['武器 #1270051 本身的加成'], []]);
+  // A gun that is not in the table of v175 adds nothing of its own.
+  const other = of(erg(full), { ...gunner, items: [{ pocket: 10, item: { ...gunner.items[0].item, id: 1270048 } }] });
+  assert.deepEqual([lacks(other), other.charge.weapon], [[[], [], [], []], 0]);
 });
 
 test('a rate without the numbers of its skill says so; an unlearned skill lacks nothing', () => {

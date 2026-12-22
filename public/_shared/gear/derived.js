@@ -2,8 +2,8 @@
 import { enchantCondition } from './conditions.js';
 import { displayed, raceOf } from './info.js';
 import { oghamList, titleEffects } from './bonuses.js';
-import { ergValue, reforgeTotals, unreadLines, weaponUnread } from './rates.js';
-import { weaponPockets, wornItems } from './sources.js';
+import { ergValue, reforgeTotals, unreadLines } from './rates.js';
+import { charmOption, weaponPockets, wornItems } from './sources.js';
 import { weaponKind } from './weapon-kind.js';
 
 /**
@@ -12,14 +12,15 @@ import { weaponKind } from './weapon-kind.js';
  * apart from the owner's part. The minimum has 150 more than its known sources, in `fixed`: taken as the erg once again.
  */
 const SIDES = [
-  { stat: 'attackMax', word: '最大', param: 'marionette_damage_max', code: 178, own: 1, control: 2, triple: 2, puppet: 3 },
-  { stat: 'attackMin', word: '最小', param: 'marionette_damage_min', code: 177, own: 0, control: 1, triple: 1, puppet: 2, ergAgain: true },
+  { stat: 'attackMax', word: '最大', param: 'marionette_damage_max', code: 178, charm: 20, own: 1, control: 2, triple: 2, puppet: 3 },
+  { stat: 'attackMin', word: '最小', param: 'marionette_damage_min', code: 177, charm: 41, own: 0, control: 1, triple: 1, puppet: 2, ergAgain: true },
 ];
 const PUPPETS = [{ skill: 54081, name: '小丑人偶' }, { skill: 54082, name: '巨像人偶', assumed: true }];
 const CONTROL = 54001;
 const TRIPLE = 59160;
 const HANDLE_ERG = 4;
-// marionette_damage_min and _max of itemDB_Weapon.xml (tw171, not in gamedata), the same number on both sides.
+// marionette_damage_min and _max of itemDB_Weapon.xml (all items of tw v175 looked through, not in gamedata: copy again for a new version),
+// the same number on both sides.
 const HANDLE_DAMAGE = { __proto__: null, 1070002: 100, 1070019: 100, 1070022: 100, 1070014: 200, 1070028: 200 };
 
 function puppetAttack({ gear, data, totals, weaponSet }) {
@@ -35,7 +36,7 @@ function puppetAttack({ gear, data, totals, weaponSet }) {
   const rank = (skill) => gear.skillRanks?.[skill] ?? 0;
   const variable = (skill, n) => (data.rank(skill, rank(skill), raceOf(gear)) ?? data.rank(skill, rank(skill), 'base'))?.[`var${n}`];
 
-  const side = ({ stat, word, param, code, own, control, triple, puppet, ergAgain }) => ({ skill, name, assumed }) => {
+  const side = ({ stat, word, param, code, charm, own, control, triple, puppet, ergAgain }) => ({ skill, name, assumed }) => {
     const owner = totals[stat];
     const used = [[skill, puppet], [CONTROL, control], [TRIPLE, triple]];
     const [puppetValue, controlValue, tripleValue] = used.map(([id, n]) => variable(id, n));
@@ -47,7 +48,6 @@ function puppetAttack({ gear, data, totals, weaponSet }) {
     const isHandle = handle && weaponKind(handle.id) === 'handle';
     const missing = [
       ...(isHandle ? [] : ['主手沒有拿手把']),
-      ...(isHandle && weaponUnread(handle.id) ? [`手把 #${handle.id} 本身的加成`] : []),
       ...(gear.skillRanks ? [] : ['技能段位']),
       ...(isHandle && tables.length ? [`遊戲資料：${tables.join('、')}`] : []),
       ...(owner.value === null || owner.partial ? [`角色${word}傷害`] : []),
@@ -84,6 +84,7 @@ function puppetAttack({ gear, data, totals, weaponSet }) {
       { label: '人偶傷害細工', value: reforge(param), assumed: true },
       { label: '歐甘', value: rune, assumed: true },
       { label: '稱號', value: said, assumed: true },
+      { label: '護身符追加強化', value: charmOption(gear, charm), assumed: true },
     ].filter((p) => p.value);
     const sum = parts.reduce((n, p) => n + p.value, 0);
     return { ...row, value: Math.floor(sum), fixed: enchants.value + puppetValue + (ergAgain ? erg.value : 0), parts };

@@ -108,8 +108,15 @@ test('a character without a source has 0 of it, which is not missing', () => {
   assert.deepEqual(rows(g).map((r) => [r.value, r.missing]), [[3479 - 150 - 20, []], [1979 - 300, []]]);
   g.items[1].item.id = 1070001; // a handle known to have no puppet damage
   assert.deepEqual(rows(g).map((r) => r.value), [3479 - 170 - 200, 1979 - 500]);
-  g.items[1].item.id = 1070034; // newer than the table the numbers come from
-  assert.deepEqual(rows(g)[0].missing, ['手把 #1070034 本身的加成']);
+});
+
+test('the extra option of a charm raises the puppet: 20 the maximum, 41 the minimum', () => {
+  const of = (metadata) => rows({ ...gear(), totems: [{ pocket: 114, item: { id: 5160381, metadata } }] });
+  assert.deepEqual(of('MIETBI:2:20;MIETBV:2:11;').map((r) => r.value), [3490, 1979]);
+  const min = of('MIETBI:2:41;MIETBV:2:7;');
+  assert.deepEqual(min.map((r) => r.value), [3479, 1986]);
+  assert.deepEqual(min[1].parts.filter((p) => p.label.includes('護身符')).map((p) => [p.value, p.assumed]), [[7, true]]);
+  assert.deepEqual(of('MIETBI:2:59;MIETBV:2:3;').map((r) => r.value), [3479, 1979]);
 });
 
 test('the page shows the puppet, its parts, and that the sum was checked; other arcana have no such block', () => {
