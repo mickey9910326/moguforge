@@ -110,10 +110,10 @@ test('reached goals are coloured, and the stats warn about game updates', () => 
 const memory = (start = {}) => ({ ...start, getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; } });
 const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow));
 
-test('a wide page starts open, a one-column page only with stats, rates and sources', () => {
+test('a wide page starts open, a one-column page without sources, detail and total', () => {
   const folds = createFolds(memory());
   assert.deepEqual(openOf(folds, false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
-  assert.deepEqual(openOf(folds, true), ['stats', 'rates', 'sources']);
+  assert.deepEqual(openOf(folds, true), ['basic', 'stats', 'rates', 'procat']);
 });
 
 test('what the player folds is remembered; what the page opens by itself is not', () => {
@@ -121,8 +121,8 @@ test('what the player folds is remembered; what the page opens by itself is not'
   const folds = createFolds(store);
   folds.set('stats', false);
   folds.show('detail');
-  assert.deepEqual(openOf(folds, true), ['rates', 'sources', 'detail']);
-  assert.deepEqual(openOf(createFolds(store), true), ['rates', 'sources']);
+  assert.deepEqual(openOf(folds, true), ['basic', 'rates', 'detail', 'procat']);
+  assert.deepEqual(openOf(createFolds(store), true), ['basic', 'rates', 'procat']);
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));

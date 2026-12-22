@@ -1,6 +1,6 @@
 // Which cards of the gear page are open. A choice of the player is stored; the page may also open a card for now.
 export const CARDS = ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'];
-const OPEN_WHEN_NARROW = ['stats', 'rates', 'sources'];
+const FOLDED_WHEN_NARROW = ['sources', 'detail', 'total'];
 const KEY = 'mw-gear-folds';
 
 function read(storage) {
@@ -15,7 +15,7 @@ export function createFolds(storage) {
   const chosen = read(storage);
   const now = { ...chosen };
   return {
-    isOpen: (id, narrow) => now[id] ?? (!narrow || OPEN_WHEN_NARROW.includes(id)),
+    isOpen: (id, narrow) => now[id] ?? (!narrow || !FOLDED_WHEN_NARROW.includes(id)),
     set(id, open) {
       now[id] = open;
       chosen[id] = open;
