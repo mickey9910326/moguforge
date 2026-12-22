@@ -4,8 +4,8 @@ import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
-import { itemEffects, sumEffects, totemList, wornItems } from './sources.js';
-import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
+import { itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
+import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
@@ -19,6 +19,9 @@ export const signed = (v) => (v > 0 ? `+${shown(v)}` : shown(v));
 const atLevel = (text, level) => plainText(text).replace(/\[(\*?)([\d.]+)([^\]]*)\]/g, (_, step, n, unit) => `${shown(Number(n) * (step ? level : 1))}${unit}`);
 const range = (min, max) => (min || max ? `${min ?? 0} ~ ${max ?? 0}` : null);
 const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replaceAll('\\n', '\n').trim();
+
+/** A bonus that is not part of any stat of the panel. */
+export const finalDamageText = (percent) => `最終傷害 ×${shown(1 + percent / 100)}（獨立乘區）`;
 
 /** Stat rows in column order. */
 export const statRows = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
@@ -68,16 +71,29 @@ function specialSection(up) {
   return section(`特殊改造 ${up.label}`, [...statRows(sumEffects(up.effects)), { text: note }]);
 }
 
+/** Special upgrade and erg in one line, '' for none. */
+function upgradeText(item) {
+  const meta = parseMeta(item.metadata, ITEM_KEYS);
+  const special = specialUpgrade(item);
+  return [
+    special ? `特殊改造 ${special.label}` : null,
+    ERG_TYPE[meta.IMEET] && Number(meta.IMEEL) ? `聚能 ${ERG_TYPE[meta.IMEET]}${meta.IMEEL}` : null,
+    Number(meta.IMDEET) && Number(meta.IMDEEL) ? `黑暗聚能 ${meta.IMDEEL} 級` : null,
+  ].filter(Boolean).join('・');
+}
+
+/** { name, upgrades } of the weapon in the main hand, or null. */
+export function mainWeapon(gear, data, weaponSet) {
+  const item = (gear.items ?? []).find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
+  return item ? { name: data.names[item.id] ?? `#${item.id}`, upgrades: upgradeText(item) } : null;
+}
+
 function itemDetail(entry, gear, data, weaponSet, unmet) {
   const { item, pocket } = entry;
   const meta = parseMeta(item.metadata, ITEM_KEYS);
   const special = specialUpgrade(item);
   const percent = (v) => (v ? `${shown(v)}%` : null);
-  const sub = [
-    special ? `特殊改造 ${special.label}` : null,
-    ERG_TYPE[meta.IMEET] && Number(meta.IMEEL) ? `聚能 ${ERG_TYPE[meta.IMEET]}${meta.IMEEL}` : null,
-    Number(meta.IMDEET) && Number(meta.IMDEEL) ? `黑暗聚能 ${meta.IMDEEL} 級` : null,
-  ].filter(Boolean).join('・');
+  const sub = upgradeText(item);
   const ego = egoList(gear, data).find((e) => e.pocket === pocket);
   const setIds = new Set((data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id));
   const sets = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => setIds.has(s.id));
@@ -104,24 +120,14 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
 function echoDetail(stone) {
   return {
     label: '回音石', name: `回音石（${STONE[stone.colour] ?? '—'}）`, sub: stone.level ? `${stone.level} 級` : '',
-    sections: [section('固有能力', stone.effects.length ? statRows(sumEffects(stone.effects)) : [{ text: '生命、魔法、耐力怎麼分配還不清楚，沒有計入。' }]),
+    sections: [section('固有能力', stone.effects.length ? statRows(sumEffects(stone.effects)) : [{ text: '代碼讀不到固有能力，沒有計入。' }]),
       section('覺醒能力', stone.awakening.map(lineRow))],
   };
 }
 
-/** Rune frames 1, 3 and 5 form a combination; its strength is the sum of their levels. */
-export function oghamCombo(gear, data) {
-  const at = (slot) => (gear.ogham ?? []).find((o) => o.slot === slot);
-  const frames = [1, 3, 5].map(at);
-  if (frames.some((f) => !f)) return null;
-  const points = frames.reduce((n, f) => n + f.level, 0);
-  return data.oghamCombos.find((c) => c.class_id === gear.profile?.multiClass?.currentClassId
-    && c.frame1_id === frames[0].kind && c.frame3_id === frames[1].kind && c.frame5_id === frames[2].kind && c.rarity_point === points) ?? null;
-}
-
 function groupDetail(group) {
   return { label: group.inBase ? '已含在基礎素質' : '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
-    section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || '—' })))] };
+    section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') })))] };
 }
 
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });

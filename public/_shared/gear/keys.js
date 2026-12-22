@@ -11,10 +11,11 @@ export const SET_ROLLS = {
 };
 
 /** metadata of items. MIESBG is only shown; the rest is used in calculations.
+ * LP is the piercing level of the item itself, without its enchants.
  * EHLV and EHTY are the special upgrade in codes without special: { type, level } on the item (256 N, 512 S, 1024 R, from the
  * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust. */
 export const ITEM_KEYS = new RegExp(`^(?:${[
-  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI',
+  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI', 'LP',
   'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
   'EHLV', 'EHTY', 'MIESBG',
 ].join('|')})$`);
@@ -36,6 +37,15 @@ export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
 
 /** params of conditions, by condition id. Other conditions are only looked up by id. */
 export const CONDITION_KEYS = { 1175: /^\d+$/ };
+
+/**
+ * magicCircles: { setsAt, sets: [[cell x 3] x 4] }, the magic circle sets of the client settings (mcsetlist) in the order of the game.
+ * A cell is { ability, level }, the MCAID and MCELV of the circle, or null when empty; { ability: 0, level: 0 } when its item was not
+ * found. Nothing else of the item goes in: no entity id, maker, designer or owner. Left out when the settings were not read, which
+ * leaves the numbers to the player; four empty sets mean there is no circle. Anything but 4 x 3 of these drops the whole field.
+ * setsAt: when the settings came in, at login: local time as YYYY-MM-DDThh:mm:ss, with +hh:mm or Z when known. Optional; in any other form
+ * it is dropped alone.
+ */
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;

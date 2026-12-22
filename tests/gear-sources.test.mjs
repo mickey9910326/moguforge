@@ -6,10 +6,10 @@ test('weapon sets pair 10+14 and 11+13', () => {
   assert.deepEqual([weaponPockets('I'), weaponPockets('II')], [[10, 12, 14], [11, 13]]);
 });
 
-test('item values: attack and balance only count on weapons, magic defence is in the metadata', () => {
+test('item values: attack, balance and critical rate only count on weapons, magic defence is in the metadata', () => {
   const item = { id: 1, attackMin: 26, attackMax: 158, balance: -5, critical: 50, defense: 3, protection: -2, metadata: 'MDEF:f:18;MPROT:f:12.5;' };
   assert.deepEqual(sumEffects(itemEffects({ pocket: 10, item }, {}).base), {
-    attackMin: 26, attackMax: 158, balance: -5, defense: 3, protection: -2, magicDefense: 18, magicProtection: 12.5 });
+    attackMin: 26, attackMax: 158, balance: -5, critRate: 50, defense: 3, protection: -2, magicDefense: 18, magicProtection: 12.5 });
   assert.deepEqual(sumEffects(itemEffects({ pocket: 5, item }, {}).base), { defense: 3, protection: -2, magicDefense: 18, magicProtection: 12.5 });
 });
 

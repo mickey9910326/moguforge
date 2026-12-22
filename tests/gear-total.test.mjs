@@ -35,8 +35,8 @@ const group = (t, name) => t.groups.find((g) => g.name === name);
 test('basic info rows, in the order of the design', () => {
   const rows = basicInfo(gear, data);
   assert.deepEqual(rows.map((r) => r.label), ['角色名稱', '種族', '稱號', '第二稱號', '當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級', '當前一代宗師', '一代宗師戰鬥才能', '角色等級', '累積等級']);
-  assert.deepEqual(rows.map((r) => r.value), ['測試', '人類', '愛恨的終結', '無', '幻變槍手', '3/50', '10/10', '2', '3/500', '雙槍手', '1/12', '123/200', '1,123/40,000']);
-  assert.deepEqual(rows.filter((r) => r.state).map((r) => [r.label, r.state]), [['當前秘法等級', 'short'], ['秘法同步等級', 'ok'], ['秘法綜合等級', 'short'], ['一代宗師戰鬥才能', 'short'], ['角色等級', 'short'], ['累積等級', 'short']]);
+  assert.deepEqual(rows.map((r) => r.value), ['測試', '人類', '愛恨的終結', '無', '幻變槍手', '3/50', '10/10', '2/2', '3/500', '雙槍手', '1/12', '123/200', '1,123/40,000']);
+  assert.deepEqual(rows.filter((r) => r.state).map((r) => [r.label, r.state]), [['當前秘法等級', 'short'], ['秘法同步等級', 'ok'], ['秘法覺醒等級', 'ok'], ['秘法綜合等級', 'short'], ['一代宗師戰鬥才能', 'short'], ['角色等級', 'short'], ['累積等級', 'short']]);
   const old = { ...gear, panel: { ...gear.panel, cumulatedLevel: 64811 } };
   assert.deepEqual(basicInfo(old, data).at(-1), { label: '累積等級', value: '64,934/40,000', state: 'ok' });
   assert.ok(basicInfo({ v: 1 }, data).every((r) => r.value === '—'));
@@ -173,6 +173,7 @@ test('skills that raise a stat by themselves are read from the text of the curre
   assert.deepEqual(group(t, '技能被動').sum, { defense: 49, life: 180, mana: 175 });
   assert.equal(group(t, '技能被動').rows[0].name, '防禦');
   assert.deepEqual(group(sourceTable({ v: 1 }, d), '技能被動').sum, {});
+  assert.ok(group(sourceTable({ ...gear, skillRanks: { 20001: 16 } }, d, { weaponSet: 'I' }), '技能被動').rows.every((r) => r.label === '技能'));
 });
 
 test('armour mastery counts for the armour worn, damage absorption always', () => {
@@ -217,17 +218,26 @@ test('the event medal gives what its numbers say; conditions of sets and titles 
   const conditions = [MEDAL, { id: 747, params: '' }, { id: 324, params: '' }, { id: 388, params: 'MAXDMGINC:4:50;' }, { id: 629, params: 'value:f:1;' }];
   const g = group(sourceTable({ v: 1, conditions }, d), '活動增益');
   assert.deepEqual(g.rows.map((r) => [r.name, r.stats]), [
-    ['遠征勳章', { str: 36, int: 36, dex: 36, will: 36, luck: 36, attackMax: 42, protection: 4, extraDamage: 1 }], ['優質戰鬥服務', { extraDamage: 1 }]]);
+    ['遠征勳章', { str: 36, int: 36, dex: 36, will: 36, luck: 36, attackMax: 42, protection: 4, extraDamage: 1 }], ['優質戰鬥服務', {}]]);
   assert.match(g.note, /輸出代碼當下/);
+});
+
+test('the battle service multiplies the finished damage on its own and is not extra damage', () => {
+  const t = (conditions, d = buildGearData({})) => sourceTable({ v: 1, conditions }, d);
+  const on = t([MEDAL, { id: 747, params: '' }]);
+  assert.equal(on.totals.extraDamage.value, 1);
+  assert.deepEqual(on.finalDamage, [{ name: '優質戰鬥服務', percent: 1 }]);
+  assert.equal(group(on, '活動增益').rows[1].finalDamage, 1);
+  assert.deepEqual(t([MEDAL]).finalDamage, []);
 });
 
 test('every number of the event medal that is a stat of ours counts, the others are noted, copies count once', () => {
   const all = Array.from({ length: 32 }, (_, i) => `${i + 1}:f:1;`).join('');
   const [row, ...more] = group(sourceTable({ v: 1, conditions: [{ id: 1175, params: all }, { id: 1175, params: all }] }, buildGearData({})), '活動增益').rows;
   assert.equal(more.length, 0);
-  assert.deepEqual(row.stats, { str: 2, int: 2, dex: 2, will: 2, luck: 2, life: 2, mana: 2, stamina: 2, extraDamage: 1, attackMax: 1, magicAttack: 1,
+  assert.deepEqual(row.stats, { str: 2, int: 2, dex: 2, will: 2, luck: 2, life: 2, mana: 2, stamina: 2, extraDamage: 1, critRate: 1, attackMax: 1, magicAttack: 1,
     alchemyFire: 1, alchemyWater: 1, alchemyWind: 1, alchemyEarth: 1, defense: 1, protection: 1, magicDefense: 1, magicProtection: 1 });
-  assert.equal(row.unmapped, 4); // music twice, speed, critical chance; drops and exp are no stats
+  assert.equal(row.unmapped, 3); // music twice, speed; drops and exp are no stats
   assert.equal(group(sourceTable({ v: 1, conditions: [{ id: 1175, params: '6:f:x;15:f:;' }, { id: 5, params: '' }] }, buildGearData({})), '活動增益'), undefined);
 });
 

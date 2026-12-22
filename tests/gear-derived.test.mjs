@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
-import { derivedRows } from '../public/_shared/gear/derived.js';
+import { derivedRows, placeDerived } from '../public/_shared/gear/derived.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 
 const rank = (skill_id, vars, skill_level = 15) => ({ skill_id, skill_level, race: 'base', ...vars });
@@ -22,8 +22,9 @@ const gear = () => ({
       suffixEffects: [{ code: 177, value: 80 }, { code: 178, value: 65, cond: { func: 14, a: 54104, b: 18 << 8 } }] } },
   ],
 });
-const totals = { attackMax: { value: 2559.7 }, attackMin: { value: 1269 } };
-const rows = (g, t = totals, weaponSet = 'I') => derivedRows(arcanaOf(9), { gear: g, data, totals: t, weaponSet });
+const totals = { attackMax: { value: 2559.7 }, attackMin: { value: 1269 }, critDamage: { value: 129 } };
+const attack = (list) => list.filter((r) => !r.key.startsWith('puppet-crit'));
+const rows = (g, t = totals, weaponSet = 'I') => attack(derivedRows(arcanaOf(9), { gear: g, data, totals: t, weaponSet }));
 
 test('the attack of the puppet gives the two window screenshots', () => {
   const [max, min] = rows(gear());
@@ -55,7 +56,7 @@ test('reforges, ogham and echo stones with puppet damage count', () => {
     { ability_id: 3000, name: '人偶最大傷害值', ability_code: 'marionette_damage_max', initial_value: 1, value_per_level: 1, standard: 1 },
     { ability_id: 3001, name: '人偶最小傷害值', ability_code: 'marionette_damage_min', initial_value: 0.5, value_per_level: 0.5, standard: 1 }],
   ogham_ability: [{ ogham_ability_id: 130, ability_code: 'marionette_damage_max', value: 10, description: '人偶最大傷害值增加[*1] ' }] });
-  const of = (change) => { const g = gear(); change(g); return derivedRows(arcanaOf(9), { gear: g, data: d, totals, weaponSet: 'I' }).map((r) => r.value); };
+  const of = (change) => { const g = gear(); change(g); return attack(derivedRows(arcanaOf(9), { gear: g, data: d, totals, weaponSet: 'I' })).map((r) => r.value); };
   assert.deepEqual(of((g) => g.items[1].item.metalware = [{ id: 3000, level: 20 }, { id: 3001, level: 20 }]), [3499, 1989]);
   assert.deepEqual(of((g) => { g.ogham = [{ kind: 1, slot: 1, options: [130] }]; }), [3489, 1979]);
   assert.deepEqual(of((g) => g.items.push({ pocket: 62, item: { id: 53935, metadata: '', awakening: [{ code: 178, level: 3 }, { code: 177, level: 2 }] } })), [3482, 1980]);
@@ -76,7 +77,7 @@ test('both puppets are listed when their ranks give other numbers', () => {
 test('what is missing is named instead of guessed', () => {
   const missing = (r) => r.map((x) => [x.value, x.missing.join('、')]);
   assert.deepEqual(missing(rows({ ...gear(), skillRanks: undefined })), [[null, '技能段位'], [null, '技能段位']]);
-  assert.deepEqual(missing(rows(gear(), { attackMax: { value: null }, attackMin: { value: 1, partial: '未含素質換算' } })), [[null, '角色最大傷害'], [null, '角色最小傷害']]);
+  assert.deepEqual(missing(rows(gear(), { ...totals, attackMax: { value: null }, attackMin: { value: 1, partial: '未含素質換算' } })), [[null, '角色最大傷害'], [null, '角色最小傷害']]);
   assert.deepEqual(missing(rows(gear(), totals, 'II')), [[null, '主手沒有拿手把'], [null, '主手沒有拿手把']]);
 });
 
@@ -84,7 +85,7 @@ test('a table without a row or a column is missing, never 0', () => {
   const of = (change, g = gear()) => {
     const t = structuredClone(tables);
     change(t);
-    return derivedRows(arcanaOf(9), { gear: g, data: buildGearData(t), totals, weaponSet: 'I' }).map((r) => [r.label, r.value, r.missing.join('、')]);
+    return attack(derivedRows(arcanaOf(9), { gear: g, data: buildGearData(t), totals, weaponSet: 'I' })).map((r) => [r.label, r.value, r.missing.join('、')]);
   };
   const both = (...m) => m.map((text, i) => [['人偶最大傷害', '人偶最小傷害'][i], null, text]);
   // The short skill_rank of mogugi: rows without var1 to var3.
@@ -128,4 +129,62 @@ test('the page shows the puppet, its parts, and that the sum was checked; other 
   g.profile.multiClass.currentClassId = 7;
   assert.doesNotMatch(stats(g), /人偶最大傷害/);
   assert.deepEqual(derivedRows(arcanaOf(7), { gear: g, data, totals, weaponSet: 'I' }), []);
+});
+
+const CRIT = [[103, 'marionette_critical_damage', '人偶暴擊傷害值倍率80% 增加'], [162, 'marionette_critical_damage_sp', '人偶操縱術暴擊傷害增加60%'], [229, 'marionette_critical_damage_90', '人偶的暴擊傷害值倍率90%增加']]
+  .map(([set_element_id, name, description]) => ({ set_element_id, name, local_name: name, description, threshold_points: 10, condition_id: set_element_id }));
+const half = (item_id, set_element_id, points = 5) => ({ item_id, set_element_id, element_name: 'x', points_min: points, points_max: points });
+const critOf = (change = () => {}, item_set_element = [half(1070014, 103), half(1, 103)], t = { critDamage: { value: 129 } }, weaponSet = 'I') => {
+  const g = gear();
+  change(g);
+  return derivedRows(arcanaOf(9), { gear: g, data: buildGearData({ ...tables, set_element: CRIT, item_set_element }), totals: { ...totals, ...t }, weaponSet }).find((r) => r.key === 'puppet-crit');
+};
+
+test('the critical damage of the puppet is that of its owner and the sets that raise it', () => {
+  const r = critOf();
+  assert.deepEqual([r.label, r.unit, r.value, r.parts.map((p) => p.value)], ['人偶暴擊傷害', '%', 209, [129, 80]]);
+  assert.equal(critOf(() => {}, [half(1070014, 103), half(1, 103, 3)]).value, 129); // 8 of 10 points
+  assert.equal(critOf(() => {}, [half(1070014, 103, 10), half(1, 229, 10)]).value, 129 + 80 + 90);
+});
+
+test('what the critical damage of the puppet lacks is named', () => {
+  assert.deepEqual([critOf(undefined, undefined, { critDamage: { value: null } }).value, critOf(undefined, undefined, { critDamage: { value: null } }).missing], [null, ['角色暴擊傷害']]);
+  assert.deepEqual(critOf(undefined, []).missing, ['遊戲資料：套裝']);
+  assert.deepEqual(critOf(undefined, undefined, undefined, 'II').missing, ['主手沒有拿手把']);
+  const rolled = [{ item_id: 1070014, set_element_id: 103, element_name: 'x', points_min: 1, points_max: 5 }];
+  assert.deepEqual(critOf(undefined, rolled).missing, ['套裝「marionette_critical_damage」的點數']);
+});
+
+test('the source table gets a column for each number, and its rows add up to it', () => {
+  const g = gear();
+  g.profile.titles = { titleId: 0, optionTitleId: 8104 };
+  g.totems = [{ pocket: 114, item: { id: 5160381, metadata: 'MIETBI:2:20;MIETBV:2:11;ISBCRIDMG:f:0.05;' } }];
+  g.panel = { charType: 10002, level: 200, limits: { balance: 4 }, parts: { attackMax: [0, 0, 0, 0], attackMin: [0, 0, 0, 0], str: [500, 0, 0, 0, 0, 0], int: [10, 0, 0, 0, 0, 0], dex: [900, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0] } };
+  const d = buildGearData({ ...tables, set_element: CRIT, item_set_element: [half(1070014, 103), half(1, 103)] });
+  const m = buildModel(g, d, freshUi());
+  assert.equal(m.derived.length, 3);
+  for (const r of m.derived) {
+    assert.ok(r.value > 0, r.label);
+    const sum = m.table.groups.reduce((n, x) => n + (x.sum[r.key] ?? 0), 0);
+    assert.equal(Math.floor(sum), Math.floor(r.value), r.label);
+    for (const x of m.table.groups) assert.equal(x.rows.reduce((n, y) => n + (y.stats[r.key] ?? 0), 0), x.sum[r.key] ?? 0, `${r.label} ${x.name}`);
+  }
+  const at = (id, find) => m.table.groups.find((x) => x.id === id).rows.find(find).stats;
+  const [max, min, crit] = m.derived.map((r) => r.key);
+  assert.equal(at('armour', (r) => r.pocket === 6)[max], 164 + 20); // enchant and reforge
+  assert.deepEqual([at('weapon', (r) => r.label === '主手')[max], at('weapon', (r) => r.label === '主手')[min]], [50 + 65 + 200, 80 + 200]);
+  assert.equal(at('weapon', (r) => r.label === '聚能')[max], 150);
+  assert.equal(at('title', (r) => r.label === '第二稱號')[max], 8);
+  assert.equal(at('totem', (r) => r.itemId === 5160381)[max], 11);
+  assert.equal(at('armour', (r) => r.label === '套裝')[crit], 80);
+  assert.equal(at('puppet', (r) => r.name === '人偶操縱術')[max], 55);
+  assert.ok(!('attackMax' in m.table.groups.find((x) => x.id === 'owner').sum)); // the columns of the owner stay as they were
+});
+
+test('an effect of an echo stone goes to that stone; a source without a row gets one', () => {
+  const part = (value, spot) => ({ label: 'x', value, assumed: true, from: [{ ...spot, value }] });
+  const groups = [{ id: 'echo', name: '回音石', rows: [{ pocket: 62, stats: { str: 1 } }], sum: { str: 1 } }];
+  const out = placeDerived(groups, [{ key: 'k', value: 5, parts: [part(3, { pocket: 62 }), part(2, { group: 'echo', label: '別的' })] }]);
+  assert.deepEqual(out[0], { id: 'echo', name: '回音石', rows: [{ pocket: 62, stats: { str: 1, k: 3 }, guessed: true }, { label: '別的', name: null, stats: { k: 2 }, guessed: true }], sum: { str: 1, k: 5 } });
+  assert.deepEqual(groups[0].sum, { str: 1 });
 });

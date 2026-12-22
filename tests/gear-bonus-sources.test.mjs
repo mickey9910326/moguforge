@@ -91,7 +91,7 @@ test('echo stone innate value is 1 + every upgrade, by stone colour', () => {
   const echo = (pocket, id, ui) => ({ pocket, item: { id, metadata: `MIESBG:4:30;MIESUI:s:${ui};` } });
   const list = echoList({ items: [echo(62, 3610005, '129,'), echo(63, 53935, '1,2,3,'), echo(64, 53938, '9,')] });
   assert.deepEqual(list.map((e) => [e.pocket, e.level, e.innate, e.effects]), [
-    [62, 30, 130, [{ stat: 'str', value: 130 }]], [63, 30, 7, [{ stat: 'int', value: 7 }]], [64, 30, 10, []]]);
+    [62, 30, 130, [{ stat: 'str', value: 130 }]], [63, 30, 7, [{ stat: 'int', value: 7 }]], [64, 30, 10, ['life', 'mana', 'stamina'].map((stat) => ({ stat, value: 10 }))]]);
 });
 
 test('titles, ogham and relics', () => {

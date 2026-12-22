@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildGearData } from '../public/_shared/gear/data.js';
-import { TEMPLATE, FIELDS, autoFields, renderProcat } from '../public/_shared/gear/procat.js';
+import { TEMPLATE, FIELDS, autoFields } from '../public/_shared/gear/procat.js';
+import { COMMANDS, renderProcat } from '../public/_shared/gear/commands.js';
 
 const golden = readFileSync(new URL('fixtures/gear/procat-gunslinger.txt', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const fields = TEMPLATE.filter(Array.isArray);
@@ -11,12 +12,12 @@ test('the template with the sample values equals the sample byte for byte', () =
   const lines = golden.split('\n');
   assert.equal(lines.length, TEMPLATE.length);
   const values = Object.fromEntries(TEMPLATE.flatMap((t, i) => (Array.isArray(t) ? [[t[1], lines[i].slice(t[0].length + 1)]] : [])));
-  assert.equal(renderProcat(values), golden);
+  assert.equal(renderProcat(COMMANDS.gunslinger, values), golden);
 });
 
 test('every template field is described once, and defaults fill what is missing', () => {
   assert.deepEqual(fields.map((f) => f[1]).sort(), Object.keys(FIELDS).sort());
-  const out = renderProcat({});
+  const out = renderProcat(COMMANDS.gunslinger, {});
   assert.ok(out.includes('\n　十字槍擊：4\n') && out.includes('　　　　　　　　　目標防禦：688\n'));
   assert.ok(!/undefined|NaN|null/.test(out));
 });
@@ -92,4 +93,10 @@ test('each auto field says where it came from', () => {
   const a = autoFields({ items: [main('IMRBT:1:6;IMRBV:f:112;', { metalware: [{ id: 5430702, level: 12 }] })] }, data, { weaponSet: 'I', manualFarm: [] });
   assert.equal(a.weaponBonus.detail, '雙槍');
   assert.equal(a.reforgeBulletHit.detail, '雙槍 12');
+});
+
+test('the piercing level of the gun and its enchants goes in by itself, when the code has LP', () => {
+  const gun = (metadata) => ({ items: [main(metadata, { suffixEffects: [{ code: 109, value: 3 }] })] });
+  assert.deepEqual(autoFields(gun('LP:1:5;'), data, { weaponSet: 'I' }).sharpness, { value: 8, detail: '雙槍 5＋附魔 3。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍；各件相加為推定' });
+  assert.ok(!('sharpness' in autoFields(gun(''), data, { weaponSet: 'I' })));
 });

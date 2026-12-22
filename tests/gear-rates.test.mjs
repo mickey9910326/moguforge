@@ -155,3 +155,37 @@ test('unsupported arcana returns null', () => {
   assert.equal(rateRows({ profile: { multiClass: { currentClassId: 2 } } }, data, {}), null);
   assert.equal(rateRows({}, data, {}), null);
 });
+
+test('an arcana skill of the gunslinger adds the finished rate of a talent skill, all four bullets of it', () => {
+  const r = by(rateRows(gun, data, {}));
+  assert.equal(r.cross.borrowed, null);
+  assert.deepEqual([r.artillery.borrowed.name, r.artillery.borrowed.total, r.artillery.combined], ['十字槍擊', 1300, 2327]);
+  assert.deepEqual([r.cannon.borrowed.name, r.cannon.borrowed.total, r.cannon.combined], ['衝射', 1305.6, null]); // its own rate is not known here
+  assert.deepEqual([r.scope.borrowed.name, r.scope.borrowed.total], ['退遠', 1200]);
+  assert.deepEqual([r.cannon.borrowed.each, r.cannon.borrowed.hits, r.artillery.borrowed.hits], [326.4, 4, 1]);
+  assert.ok(r.scope.borrowed.assumed && r.cannon.borrowed.assumed && !r.artillery.borrowed.assumed);
+});
+
+const puppeteer = (more = {}) => ({ profile: { multiClass: { currentClassId: 9 } }, skillRanks: { 53001: 15, 54101: 15, 54102: 15, 54103: 15, 54105: 15, 59161: 15, 59162: 15, 59163: 15, 59164: 15, 59165: 15 }, ...more });
+const puppetTables = {
+  skill_rank: [rank(53001, 15, { var1: 5000, var4: 500 }, '傷害值 500%\\n2秒僵硬'), rank(54101, 15, { var1: 392, var4: 392, var5: 560 }, '傷害值倍率1344%(392%+392%+560%)'), rank(54102, 15, { var1: 480 }, '傷害值倍率480%'),
+    rank(54103, 15, { var1: 840 }, '傷害值倍率840%'), rank(54105, 15, { var1: 2580, var5: 100 }, '2580% 100%'), rank(59161, 15, { var1: 5 }, '基本傷害的500%'), rank(59162, 15, { var1: 3 }, '基本傷害的300%'),
+    rank(59164, 15, { var1: 6 }, '基本傷害的600%'), rank(59165, 15, { var5: 0.5 }, '傷害的50%')],
+  metalware_ability: [reforge(5300104, 'SkillVar4:53001', 10)],
+};
+
+test('the puppeteer: added, all three hits of act 2, a share of act 4, and unknown while a part is unknown', () => {
+  const r = by(rateRows(puppeteer({ items: [worn(6, [{ id: 5300104, level: 3 }])] }), buildGearData(puppetTables), { manual: { circleShock: 50 } }));
+  assert.deepEqual([r.shock.base, r.shock.reforge, r.shock.circle, r.shock.total], [500, 30, 50, 580]);
+  assert.deepEqual([r.strong.borrowed.name, r.strong.borrowed.total, r.strong.combined], ['第二幕（三段合計）', 1344, 1844]);
+  assert.deepEqual([r.gait.borrowed.total, r.gait.combined], [480, 780]);
+  assert.deepEqual([r.weave.borrowed.name, r.weave.borrowed.total, r.weave.combined], ['旋律衝擊', 580, 1180]);
+  assert.deepEqual([r.interlude.borrowed.how, r.interlude.borrowed.total, r.interlude.combined], ['share', 840, 420]);
+  assert.deepEqual([r.finale.borrowed.total, r.finale.combined], [2580, null]);
+});
+
+test('what the talent skill lacks is told on the arcana skill too', () => {
+  const t = { ...puppetTables, skill_rank: puppetTables.skill_rank.filter((x) => x.skill_id !== 53001) };
+  const r = by(rateRows(puppeteer(), buildGearData(t), {}));
+  assert.deepEqual([r.weave.total, r.weave.borrowed.total, r.weave.combined, r.weave.missing, r.weave.borrowed.missing], [600, null, null, [], ['技能 #53001 的數值']]);
+});

@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { buildModel, freshUi, renderPage, renderSections, summaries } from '../public/_shared/gear/view.js';
+import { STATS } from '../public/_shared/gear/info.js';
+import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
+import { statGroups } from '../public/_shared/gear/columns.js';
 import { CARDS, createFolds } from '../public/_shared/gear/folds.js';
 
 const tables = {
@@ -29,15 +32,15 @@ test('names from the code are escaped', () => {
   assert.ok(!page(gear(), u).includes('<b>x</b>'));
 });
 
-test('seven sections in order', () => {
+test('eight sections in order', () => {
   const html = page(gear());
-  const at = ['基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
+  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
   assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
 });
 
 test('other arcana: the command says why it is missing, rates say unsupported', () => {
   const html = page(gear(2));
-  assert.ok(html.includes('普洛貓目前只支援幻變槍手') && html.includes('這個秘法還沒支援'));
+  assert.ok(html.includes('普洛貓目前只支援幻變槍手與秘術遊俠') && html.includes('這個秘法還沒支援'));
   assert.ok(!html.includes('!varigunslinger_dmg_calc'));
 });
 
@@ -81,11 +84,11 @@ test('a rate that lacks game data is marked beside its total', () => {
 test('damage says beside the number when the attribute part is unknown; magic attack has no such mark', () => {
   const blank = (g) => ({ ...g, panel: { ...g.panel, parts: {} } });
   const s = renderSections(buildModel(blank(gear()), data, ui()), ui()).stats;
-  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('未含素質換算</small></span><b>'));
-  assert.match(s, /最大傷害<small>未含素質換算<\/small><\/span><b>/);
+  assert.ok(!/最大傷害<\/span><b>[^<]*<\/b><small>未含/.test(renderSections(buildModel(gear(), data, ui()), ui()).stats));
+  assert.match(s, /最大傷害<\/span><b>[^<]*<\/b><small>未含素質換算/);
   const singer = { ...gear(), profile: { multiClass: { currentClassId: 2, classes: [] } } };
   const other = renderSections(buildModel(blank(singer), data, ui()), ui()).stats;
-  assert.ok(other.includes('最大傷害（未含素質換算） <b>') && !/魔法攻擊力<small>/.test(other));
+  assert.ok(/最大傷害<\/span><b>—?[^<]*<\/b><small>未含素質換算/.test(other) && !/魔法攻擊力<small>/.test(other));
 });
 
 test('enchant lines that are not counted are mentioned, in the detail and in the table', () => {
@@ -112,12 +115,84 @@ test('the balance field tells the cap most characters reach', () => {
   assert.ok(renderSections(buildModel(g, data, ui()), ui()).fields.includes('多數角色會到上限 84'));
 });
 
+test('every stat has one place, the important ones first; only the ones an arcana names are folded away', () => {
+  for (const id of [2, 3, 4, 6, 7, 8, 9, 999]) assert.deepEqual(statGroups(arcanaOf(id)).flatMap((g) => g.keys).sort(), STATS.map((s) => s.key).sort(), id);
+  for (const id of [7, 9]) {
+    assert.deepEqual(statGroups(arcanaOf(id)), [
+      { id: 'headline', keys: ['attackMax', 'attackMin'] }, { id: 'damage', keys: ['critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce'] },
+      { id: 'attributes', keys: ['str', 'int', 'dex', 'will', 'luck'] }, { id: 'pools', keys: ['life', 'mana', 'stamina'] },
+      { id: 'defence', keys: ['defense', 'protection', 'magicDefense', 'magicProtection'] },
+      { id: 'others', keys: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'] }]);
+  }
+  const bishop = statGroups(arcanaOf(2));
+  assert.deepEqual(bishop.at(-1), { id: 'others', keys: [] });
+  assert.deepEqual(bishop[1].keys, ['critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
+});
+
+test('the other stats are folded in the panel and left out of the table until they are opened', () => {
+  const shut = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.match(shut.stats, /data-fold="otherStats" aria-expanded="false"[^>]*>其他素質（5 項）/);
+  assert.ok(!shut.stats.includes('魔法攻擊力') && !shut.total.includes('魔法<br>攻擊'));
+  assert.match(shut.total, /data-fold="otherColumns" aria-expanded="false"[^>]*>顯示全部欄位（還有 5 欄）/);
+  const u = ui({ isOpen: () => true });
+  const open = renderSections(buildModel(gear(), data, u), u);
+  assert.ok(open.stats.includes('魔法攻擊力') && open.total.includes('魔法<br>攻擊') && open.total.includes('只顯示主要欄位'));
+  assert.equal(shut.total.match(/<th scope="col">/g).length + 5, open.total.match(/<th scope="col">/g).length);
+  assert.ok(!renderSections(buildModel(gear(2), data, ui()), ui()).stats.includes('otherStats'));
+});
+
+test('the numbers of the puppet are columns of its arcana only', () => {
+  const total = (id) => renderSections(buildModel(gear(id), data, ui()), ui()).total;
+  assert.ok(['人偶<br>最大傷害', '人偶<br>最小傷害', '人偶<br>暴擊傷害'].every((t) => total(9).includes(t)));
+  assert.ok(!total(7).includes('人偶'));
+});
+
+test('the talent skill of an arcana skill is in the table, what they are made of folds', () => {
+  const g = gear();
+  g.skillRanks = { 54303: 15, 59121: 15 };
+  const d = buildGearData({ ...tables, skill_rank: [...tables.skill_rank, { skill_id: 59121, skill_level: 15, race: 'base', var3: 6, effect_description: '基本傷害的600% + 十字槍擊傷害' }] });
+  const shut = renderSections(buildModel(g, d, ui()), ui()).rates;
+  assert.match(shut, /<td>1360%<small><span class="g-skill"><img [^>]*>十字槍擊<\/span><\/small><\/td><td class="g-sum" data-combined="artillery">1960%<\/td>/);
+  assert.match(shut, /data-fold="rateParts" aria-expanded="false"/);
+  assert.ok(!shut.includes('g-merged'));
+  const u = ui({ isOpen: () => true });
+  const open = renderSections(buildModel(g, d, u), u).rates;
+  assert.match(open, /重裝武力＝本身 600%＋十字槍擊 1360%＝<b>1960%<\/b><ul><li>本身＝技能 600<\/li><li>十字槍擊＝技能 1300＋細工 60<\/li><\/ul>/);
+});
+
+test('a talent skill of several bullets shows the rate of one and how many', () => {
+  const g = gear();
+  g.skillRanks = { 54305: 15, 59123: 15 };
+  const row = (skill_id, vars, effect_description) => ({ skill_id, skill_level: 15, race: 'base', ...vars, effect_description });
+  const d = buildGearData({ ...tables, skill_rank: [row(54305, { var1: 4, var2: 300 }, '1200%'), row(59123, { var3: 7 }, '基本傷害的700%')] });
+  const u = ui({ isOpen: () => true });
+  const { rates } = renderSections(buildModel(g, d, u), u);
+  assert.match(rates, /<td>1200%<small><span class="g-skill"><img [^>]*>退遠 300% × 4 發<\/span><\/small><\/td><td class="g-sum" data-combined="scope">1900%/);
+  assert.match(rates, /死亡準星＝本身 700%＋退遠 300% × 4 發＝<b>1900%<\/b>/);
+  assert.match(rates, /推定：4 發依玩家實測回報/);
+});
+
+test('the rank of a skill is not shown; the list to pick one from names it like the game', () => {
+  const g = gear();
+  g.skillRanks = Object.fromEntries(arcanaOf(7).rates.map((r) => [r.skill, 15]));
+  const known = renderSections(buildModel(g, data, ui()), ui()).rates;
+  assert.ok(!/\d+ 段/.test(known) && !known.includes('data-rank='));
+  delete g.skillRanks;
+  const guessed = renderSections(buildModel(g, data, ui()), ui()).rates;
+  const list = /<select data-rank="54303"[^>]*>(.*?)<\/select>/.exec(guessed)[1];
+  assert.deepEqual([...list.matchAll(/value="(\d+)"[^>]*>([^<]*)</g)].map((m) => `${m[1]}=${m[2]}`), ['1=F', '2=E', '3=D', '4=C', '5=B', '6=A',
+    '7=9', '8=8', '9=7', '10=6', '11=5', '12=4', '13=3', '14=2', '15=1', '16=1 段', '17=2 段', '18=3 段']);
+  assert.match(list, /value="15" selected/);
+  assert.ok(guessed.includes('假設最高段位'));
+});
+
 test('alchemy says when the shared part is missing, and stats show no fraction', () => {
   const g = gear();
-  assert.ok(renderSections(buildModel(g, data, ui()), ui()).stats.includes('鍊金術傷害（未含素質換算）'));
+  const u = ui({ isOpen: () => true });
+  assert.match(renderSections(buildModel(g, data, u), u).stats, /鍊金術傷害（火）<\/span><b>—<\/b><small>未含素質換算/);
   Object.assign(g.panel.parts, { will: [1200.5, 0, 0, 0, 0, 0], base: { life: 1500, mana: 1500, stamina: 1500 } });
-  const s = renderSections(buildModel(g, data, ui()), ui()).stats;
-  assert.ok(s.includes('鍊金術傷害 ') && s.includes('<b>301</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
+  const s = renderSections(buildModel(g, data, u), u).stats;
+  assert.ok(s.includes('<b>301</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
 });
 
 test('the armour pierce of the command comes from the stat panel until the player types one', () => {
@@ -125,6 +200,76 @@ test('the armour pierce of the command comes from the stat panel until the playe
   g.panel.parts.dex = [310, 0, 0, 0, 0, 0];
   assert.ok(buildModel(g, data, ui()).values.armorPierce === 20);
   assert.equal(buildModel(g, data, ui({ manual: { armorPierce: 7 } })).values.armorPierce, 7);
+});
+
+test('the attack and balance of the command come from the stat panel, without the bullets, until the player types them', () => {
+  const g = gear();
+  Object.assign(g.panel, { limits: { balance: 4 }, parts: { ...g.panel.parts, attackMax: [0, 0, 0, 0], attackMin: [0, 0, 0, 0], balance: [0, 0, 0], str: [100, 0, 0, 0, 0, 0], int: [10, 0, 0, 0, 0, 0], dex: [1000, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0] } });
+  g.items[0].item.id = 1270029;
+  g.items[0].item.metadata += 'GBAMAX:2:5;GBAMIN:2:4;';
+  const m = buildModel(g, data, ui());
+  const { attackMax, attackMin, balance } = m.table.totals;
+  assert.ok(attackMax.value > 0 && attackMin.value > 0);
+  assert.deepEqual([m.values.attackMax, m.values.attackMin, m.values.balance], [Math.trunc(attackMax.value) - 5, Math.trunc(attackMin.value) - 4, Math.trunc(balance.value)]);
+  assert.match(m.auto.attackMax.detail, /扣掉子彈 5/);
+  assert.equal(m.values.bulletAttack, 10);
+  assert.equal(buildModel(g, data, ui({ manual: { attackMax: 2617 } })).values.attackMax, 2617);
+});
+
+test('an attack or balance the page cannot tell in full is left to the player', () => {
+  const g = gear(); // no dexterity, no balance limit
+  Object.assign(g.panel.parts, { attackMax: [0, 0, 0, 0], attackMin: [0, 0, 0, 0], balance: [0, 0, 0] });
+  g.items[0].item.id = 1270029;
+  const m = buildModel(g, data, ui());
+  assert.ok(m.table.totals.attackMax.value > 0 && m.table.totals.attackMax.partial && m.table.totals.balance.partial);
+  assert.deepEqual([m.auto.attackMax, m.auto.attackMin, m.auto.balance], [undefined, undefined, undefined]);
+  assert.match(renderSections(m, ui()).fields, /最大攻擊力（沒裝子彈）<small class="g-warn">請自填/);
+});
+
+test('the battle service has a line of its own in the stats, the source table and the details', () => {
+  const g = { ...gear(), conditions: [{ id: 747, params: '' }] };
+  const u = ui({ open: new Set(['condition']), selected: 'group:condition' });
+  const s = renderSections(buildModel(g, data, u), u);
+  for (const id of ['stats', 'total', 'detail']) assert.match(s[id], /優質戰鬥服務[\s\S]*最終傷害 ×1\.01/, id);
+  assert.match(s.stats, /獨立乘區/);
+  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('獨立乘區'));
+});
+
+const CIRCLES = buildGearData({ ...tables, magic_circle_ability: [[295, 54303, 'addskillvar(54303, var2, *5);', '十字槍擊<b>傷害值倍率增加 [*5]% (*1等級)'], [277, 54105, 'addskillvar(54105, var1, *8);', '第七幕傷害值倍率增加[*8]%  (*1等級)']]
+  .map(([ability_id, skill_id, ability_code, description]) => ({ ability_id, type: 2, skill_id, ability_code, description })) });
+const NONE = [null, null, null];
+const withCircles = (...sets) => ({ ...gear(), magicCircles: { sets: [...sets, NONE, NONE, NONE, NONE].slice(0, 4) } });
+
+test('the circle set in use is chosen in the rates and goes to the rates and the command', () => {
+  const g = withCircles([{ ability: 277, level: 10 }, null, null], [{ ability: 295, level: 10 }, { ability: 0, level: 0 }, null]);
+  const m = buildModel(g, CIRCLES, ui());
+  assert.equal(m.rates[0].total, 1300 + 60 + 50);
+  assert.ok(m.command.includes('　魔法陣十字槍擊倍率增傷％：50'));
+  const s = renderSections(m, ui());
+  assert.match(s.rates, /<select data-circles[^>]*><option value="auto" selected>自動（第 2 組）<\/option>/);
+  assert.match(s.rates, /<option value="2" disabled>第 3 組（空的）/);
+  assert.ok(s.rates.includes('十字槍擊&lt;b&gt;傷害值倍率增加 50%') && s.rates.includes('讀不到這個魔法陣') && s.rates.includes('重新登入'));
+  const off = ui({ circles: 'none' });
+  assert.equal(buildModel(g, CIRCLES, off).rates[0].total, 1300 + 60);
+  assert.match(renderSections(buildModel(g, CIRCLES, off), off).rates, /<option value="none" selected>不使用/);
+  assert.equal(buildModel(g, CIRCLES, ui({ manual: { circleCross: 5 } })).values.circleCross, 5);
+});
+
+test('the choice of the circle set tells when the sets were read, when the code does', () => {
+  const g = withCircles([null, null, null], [{ ability: 295, level: 10 }, null, null]);
+  const rates = () => renderSections(buildModel(g, CIRCLES, ui()), ui()).rates;
+  assert.ok(rates().includes('組合取自登入時，'));
+  g.magicCircles.setsAt = '2026-12-22T16:38:12+08:00';
+  assert.ok(rates().includes('組合取自登入時（2026-12-22 16:38），'));
+});
+
+test('without circles in the code the player fills them in; an arcana without rates has no choice', () => {
+  const s = renderSections(buildModel(gear(), CIRCLES, ui()), ui()).rates;
+  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫'));
+  assert.ok(!renderSections(buildModel(gear(2), CIRCLES, ui()), ui()).rates.includes('魔法陣組合'));
+  const m = buildModel(withCircles(), CIRCLES, ui());
+  assert.equal(m.auto.circleCross.value, 0);
+  assert.match(renderSections(m, ui()).rates, /自動（沒有相關的組合）/);
 });
 
 test('reached goals are coloured, and the stats warn about game updates', () => {
@@ -141,8 +286,16 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page without sources, detail and total', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
-  assert.deepEqual(openOf(folds, true), ['basic', 'stats', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, false), ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'stats', 'rates', 'procat']);
+});
+
+test('the unimportant stats start folded at every width and are remembered like a card', () => {
+  const store = memory();
+  const folds = createFolds(store);
+  for (const id of ['otherStats', 'otherColumns']) assert.ok(!folds.isOpen(id, false) && !folds.isOpen(id, true));
+  folds.set('otherStats', true);
+  assert.ok(createFolds(store).isOpen('otherStats', true) && !createFolds(store).isOpen('otherColumns', true));
 });
 
 test('what the player folds is remembered; what the page opens by itself is not', () => {
@@ -150,8 +303,8 @@ test('what the player folds is remembered; what the page opens by itself is not'
   const folds = createFolds(store);
   folds.set('stats', false);
   folds.show('detail');
-  assert.deepEqual(openOf(folds, true), ['basic', 'rates', 'detail', 'procat']);
-  assert.deepEqual(openOf(createFolds(store), true), ['basic', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'rates', 'detail', 'procat']);
+  assert.deepEqual(openOf(createFolds(store), true), ['overview', 'basic', 'rates', 'procat']);
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -184,7 +337,7 @@ test('each card has a real button that controls its body, and a summary', () => 
   assert.equal(s.detail, '雙槍');
   assert.equal(s.total, '4 類來源'); // weapon, farm, eweca, attributes
   assert.equal(s.procat, '幻變槍手指令');
-  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手');
+  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手與秘術遊俠');
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
 });
 
@@ -261,4 +414,12 @@ test('the detail tells why a condition of an enchant is not met', () => {
   const g = { ...gear(), profile: { supportRace: 1 }, items: [{ pocket: 16, item: { id: 1, enchantSuffix: 7, suffixEffects: [{ code: 10, value: 20, condSkill: 2, cond: { func: 21, a: 2, b: 0 } }] } }] };
   const u = ui({ selected: 'p:16' });
   assert.match(renderSections(buildModel(g, d, u), u).detail, /條件不符合，沒有生效：在幫助巨人時力量增加20/);
+});
+
+test('the unclassified row tells a match with the server from a number it does not have', () => {
+  const model = buildModel(gear(), data, ui());
+  model.table.unclassified = { ...Object.fromEntries(STATS.map((s) => [s.key, null])), attackMax: 0, attackMin: -0, critDamage: 2.5 };
+  const row = /<tr class="g-check">.*?<\/tr>/s.exec(renderSections(model, ui()).total)[0];
+  const cells = [...row.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
+  assert.deepEqual(cells.slice(0, 4), ['0', '0', '—', '2.5%']); // attack, critical rate, critical damage
 });

@@ -1,8 +1,8 @@
 import { decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
-import { buildModel, freshUi, rateFormulas, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
-import { CARDS, createFolds } from './folds.js';
+import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
+import { CARDS, createFolds, INNER } from './folds.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const form = $('#gear-form');
@@ -11,6 +11,8 @@ const error = $('#gear-error');
 const status = $('#gear-status');
 const intro = $('#gear-intro');
 const result = $('#gear-result');
+const exampleNote = $('#gear-example-note');
+const examples = [...document.querySelectorAll('[data-example]')];
 const actions = [...document.querySelectorAll('[data-procat]')];
 
 const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
@@ -23,8 +25,12 @@ let ui = null;
 let model = null;
 let shown = {};
 let reading = 0;
+let example = null; // the button of the sample on show
 
 const say = (text) => { status.textContent = text; status.hidden = !text; };
+
+// A skill icon that is not there leaves its place empty. Errors do not bubble, so this listens on the way down.
+result.addEventListener('error', (e) => { if (e.target.matches?.('.g-icon')) e.target.style.visibility = 'hidden'; }, true);
 
 function readImages(root) {
   // An image that is not published yet gives way to the name of the item.
@@ -84,15 +90,18 @@ function update(keep) {
   for (const [id, line] of Object.entries(summaries(model))) $(`[data-summary="${id}"]`, result).textContent = line;
   for (const r of model.rates ?? []) {
     for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
+    for (const cell of result.querySelectorAll(`[data-combined="${r.key}"]`)) cell.textContent = r.combined ? `${Math.round(r.combined * 100) / 100}%` : '—';
   }
   const formulas = $('.g-formulas', result);
   if (formulas) formulas.innerHTML = rateFormulas(model.rates);
+  const merged = $('.g-merged', result);
+  if (merged) merged.innerHTML = mergeFormulas(model.rates);
 }
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
   if (el.form?.dataset.form && el.name) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
-  for (const name of ['select', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met']) {
+  for (const name of ['select', 'fold', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -127,10 +136,48 @@ async function load(run = ++reading) {
     say('');
     return;
   }
-  say(`已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
+  say(example ? '' : `已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
 oneColumn.addEventListener('change', applyFolds);
+
+function markExample(button) {
+  example = button;
+  for (const b of examples) b.setAttribute('aria-pressed', String(b === button));
+  exampleNote.hidden = !button;
+  exampleNote.textContent = button ? `目前顯示的是範例角色（${button.textContent}），不是你的角色。貼上自己的代碼後按「讀取」就會換掉。` : '';
+}
+
+async function open(run) {
+  ui = { ...freshUi(), img: imageUrl, isOpen };
+  intro.hidden = true;
+  await load(run);
+}
+
+/** The code of a sample stays out of the input, so it is not mistaken for the player's own. */
+async function openExample(button) {
+  const run = ++reading;
+  error.hidden = true;
+  code.removeAttribute('aria-invalid');
+  say('正在載入範例…');
+  let r = null;
+  try {
+    const res = await fetch(`/_shared/gear/examples/${button.dataset.example}.txt`);
+    if (res.ok) r = await decodeGear((await res.text()).trim());
+  } catch { /* offline: r stays null */ }
+  if (run !== reading) return;
+  if (!r?.ok) {
+    error.textContent = '範例載入失敗，請稍後再試';
+    error.hidden = false;
+    say('');
+    return;
+  }
+  gear = r.gear;
+  markExample(button);
+  await open(run);
+}
+
+for (const b of examples) b.addEventListener('click', () => openExample(b));
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -145,9 +192,8 @@ form.addEventListener('submit', async (e) => {
     return;
   }
   gear = r.gear;
-  ui = { ...freshUi(), img: imageUrl };
-  intro.hidden = true;
-  await load(run);
+  markExample(null);
+  await open(run);
 });
 
 const ACTIONS = {
@@ -168,7 +214,7 @@ result.addEventListener('click', (e) => {
   const { act, select, set, open, fold } = el.dataset;
   if (fold) {
     folds.set(fold, !isOpen(fold));
-    applyFolds();
+    if (INNER.includes(fold)) update(); else applyFolds();
   } else if (act) ACTIONS[act]?.();
   else if (set && set !== ui.weaponSet) {
     // Keep looking at the same hand after the switch.
@@ -188,7 +234,7 @@ result.addEventListener('click', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met } = e.target.dataset;
+  const { field, rank, blessing, met, circles } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
@@ -196,6 +242,11 @@ result.addEventListener('input', (e) => {
     update(e.target.closest('[data-section]').dataset.section);
   } else if (met) {
     if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
+    update();
+  } else if (circles) {
+    const { value } = e.target;
+    ui.circles = Number.isNaN(Number(value)) ? value : Number(value);
+    for (const typed of Object.keys(model.arcana.circles)) delete ui.manual[typed]; // the chosen set replaces typed numbers
     update();
   } else if (blessing) {
     ui.blessing = Number(e.target.value);

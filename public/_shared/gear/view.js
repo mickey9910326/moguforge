@@ -1,46 +1,47 @@
 // Turns a decoded code into HTML strings. No DOM here, so the tests can read the result.
-import { STATS, displayed } from './info.js';
+import { STATS } from './info.js';
+import { esc, pair, skillName, stat, statValue } from './html.js';
+import { renderOverview } from './overview.js';
 import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
-import { derivedNotes, derivedRows } from './derived.js';
+import { statGroups, tableColumns } from './columns.js';
+import { derivedNotes, derivedRows, placeDerived } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
-import { autoFields, FIELDS, renderProcat, TEMPLATE } from './procat.js';
+import { COMMANDS, PROCAT_ONLY, renderProcat } from './commands.js';
+import { pickCircles } from './circles.js';
 import { weaponPockets } from './sources.js';
-import { detailOf, shown, signed } from './detail.js';
+import { critOf, critParts } from './crit.js';
+import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-const PROCAT_ONLY = '普洛貓目前只支援幻變槍手';
-const TOP_RANK = 18;
+/** Names of skill rank 1 and up, as the game writes them. */
+const RANK_NAMES = ['F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7', '6', '5', '4', '3', '2', '1', '1 段', '2 段', '3 段'];
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, unmet: new Set(), moreFields: false, addingFarm: false, failed: [], img: () => '' });
-
-export function esc(v) {
-  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, addingFarm: false, failed: [], isOpen: () => false, img: () => '' });
 
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
   const { weaponSet, manualFarm, manual, ranks, blessing, unmet } = ui;
   const arcana = arcanaOf(gear.profile?.multiClass?.currentClassId);
-  const table = sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet });
-  const procat = arcana.tools.includes('procat');
-  const auto = procat ? autoFields(gear, data, { weaponSet, manualFarm }) : {};
-  const pierce = table.totals.armorPierce.value;
-  if (procat && pierce !== null) auto.armorPierce = { value: displayed('armorPierce', pierce), detail: '素質資訊的防禦貫通' };
-  const values = Object.fromEntries(Object.entries(FIELDS).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
+  const sources = sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet });
+  const derived = derivedRows(arcana, { gear, data, totals: sources.totals, weaponSet });
+  const table = { ...sources, groups: placeDerived(sources.groups, derived) };
+  const procat = COMMANDS[arcana.command] ?? null;
+  const circles = pickCircles(gear, data, arcana, ui.circles);
+  const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) : {};
+  const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
-    gear, arcana, table, procat, auto, values,
+    gear, arcana, table, procat, auto, values, circles,
     info: basicInfo(gear, data),
-    rates: rateRows(gear, data, { weaponSet, ranks, manual }),
-    derived: derivedRows(arcana, { gear, data, totals: table.totals, weaponSet }),
+    crit: critParts(gear, data, { totals: table.totals, weaponSet }),
+    rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
+    derived,
+    weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups, unmet }),
-    command: procat ? renderProcat(values) : null,
+    command: procat ? renderProcat(procat, values) : null,
   };
 }
 
-const stat = (key) => STATS.find((s) => s.key === key);
-const statValue = (totals, key) => (totals[key].value === null ? '—' : `${shown(displayed(key, totals[key].value))}${stat(key).unit}`);
-const pair = (label, value, extra = '', state = '') => `<div class="g-pair"><span>${esc(label)}</span><b${state && ` class="g-${state}"`}>${esc(value)}</b>${extra}</div>`;
 const inline = (text) => `<small class="g-inline">${esc(text)}</small>`;
 
 function basicSection({ info, gear }, ui) {
@@ -64,21 +65,28 @@ function derivedBlock(rows, arcana) {
     ${derivedNotes(arcana).map((n) => `<p class="g-note">${n}</p>`).join('')}`;
 }
 
-function statsSection({ table: { totals, groups }, arcana, derived }) {
-  const big = arcana.headline;
-  const small = [['attackMax', 'attackMin'], ['magicAttack'], ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']].filter((g) => !big.includes(g[0]));
-  const smallText = (g) => (g.length === 4
-    ? `鍊金術傷害${totals[g[0]].partial ? `（${totals[g[0]].partial}）` : ''} ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
-    : g.map((k) => `<span>${stat(k).label}${totals[k].partial ? `（${totals[k].partial}）` : ''} <b>${statValue(totals, k)}</b></span>`).join('　'));
-  const block = (...keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
+/** From the rate we work out to the one that counts. */
+function critBlock(crit) {
+  const { panel, value, cap, final } = critOf(crit);
+  if (panel === null) return '';
+  const small = (text) => `<small>${esc(text)}</small>`;
+  const lacks = cap.missing.length ? `，未含${cap.missing.join('、')}` : '';
+  return `<div class="g-block g-derived">${pair('目前算出的暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
+    : pair('暴擊率上限', `${shown(cap.value)}%`, small(cap.parts.filter((p) => p.value).map((p) => `${p.label} ${shown(p.value)}`).join('＋') + lacks))}
+    ${final ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`, small('先套上限再加，順序依說明文字推定')) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
+}
+
+function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit }, ui) {
+  const { headline, damage, attributes, pools, defence, others } = Object.fromEntries(statGroups(arcana).map((g) => [g.id, g.keys]));
+  const open = ui.isOpen('otherStats');
+  const block = (keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
   const assuming = groups.flatMap((g) => g.rows).filter((r) => r.assumed);
   const assumed = assuming.length ? `<p class="g-note g-warn">有 ${assuming.reduce((n, r) => n + r.assumed, 0)} 項附魔加成是假設條件成立：${esc(assuming.map((r) => r.name ?? r.label).join('、'))}。不符合的話，在素質來源點該裝備取消勾選。</p>` : '';
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
-  return `<div class="g-big">${big.map((k) => `<div><span>${stat(k).label}${totals[k].partial ? `<small>${totals[k].partial}</small>` : ''}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
-    <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
-    ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
-    ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
-    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}${derivedBlock(derived, arcana)}`;
+  return `${block([...headline, ...damage])}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}</div>` : ''}
+    ${critBlock(crit)}${derivedBlock(derived, arcana)}${block(attributes)}${block(pools)}${block(defence)}
+    ${others.length ? `<div class="g-block"><button type="button" class="g-fold" data-fold="otherStats" aria-expanded="${open}">其他素質（${others.length} 項）</button></div>${open ? block(others) : ''}` : ''}
+    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;
@@ -87,21 +95,54 @@ const input = (field, value, label) => `<input type="number" inputmode="decimal"
 export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r.total !== r.base)
   .map((r) => `<li>${esc(r.name)}${r.fromClient ? '＊' : ''}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
 
-function ratesSection({ rates, procat }, ui) {
+/** 衝射 408% × 4 發, or null for a talent skill that counts once. */
+const hitsText = ({ name, each, hits }) => (hits > 1 && each !== null ? `${name} ${shown(each)}% × ${hits} 發` : null);
+
+/** What each arcana skill is made of, with the parts of the talent skill it also deals the damage of. */
+export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null).map((r) => {
+  const { name, how, total, rows } = r.borrowed;
+  const own = how === 'share' ? '比例' : '本身';
+  return `<li>${esc(r.name)}＝${how === 'share' ? `${esc(name)} ${shown(total)}% × 比例 ${shown(r.total)}%` : `本身 ${shown(r.total)}%＋${esc(hitsText(r.borrowed) ?? `${name} ${shown(total)}%`)}`}＝<b>${shown(r.combined)}%</b><ul>${
+    [[own, r], ...rows.map((x) => [x.name, x])].map(([label, x]) => `<li>${esc(label)}＝${esc(rateFormula(x))}</li>`).join('')}</ul></li>`;
+}).join('');
+
+/** Which magic circle set is in use, and what is in it. */
+function circlesBlock({ circles, arcana, procat, gear }, ui) {
+  if (!arcana.circles) return '';
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
+  const { sets, auto, chosen } = circles;
+  const at = gear.magicCircles.setsAt?.slice(0, 16).replace('T', ' ');
+  const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
+  const options = [option('auto', `自動（${auto === null ? '沒有相關的組合' : `第 ${auto + 1} 組`}）`),
+    ...sets.map((s, i) => { const empty = s.cells.every((c) => !c); return option(i, `第 ${i + 1} 組${empty ? '（空的）' : ''}`, empty); }), option('none', '不使用')].join('');
+  const cells = chosen === null ? [] : sets[chosen].cells.filter(Boolean);
+  const line = (c) => (c.text === null ? `<li class="g-warn">讀不到這個魔法陣${c.id ? `（#${esc(c.id)}）` : ''}</li>` : `<li>${esc(c.text)}<small>${esc(c.level)} 級</small></li>`);
+  return `<div class="g-circles"><label class="g-pair"><span>魔法陣組合</span><select data-circles="set" aria-label="魔法陣組合">${options}</select></label>
+    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">自動會選第一個有這個秘法技能的組合。組合取自登入時${at ? `（${esc(at)}）` : ''}，在遊戲裡改過的話，要重新登入再輸出代碼。</p></div>`;
+}
+
+function ratesSection(model, ui) {
+  const { rates, procat } = model;
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
-  const hasErg = rates.some((r) => r.erg || r.weapon || r.sets);
+  const merged = rates.filter((r) => r.borrowed);
+  const open = ui.isOpen('rateParts');
+  const hasErg = rates.some((r) => r.erg || r.own || r.weapon || r.sets);
   const rows = rates.map((r) => {
-    const options = Array.from({ length: TOP_RANK }, (_, i) => i + 1).map((n) => `<option value="${n}"${n === r.rank ? ' selected' : ''}>${n} 段</option>`).join('');
-    const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段</small>' : ''}` : `<small>${esc(r.rank)} 段</small>`;
+    const missing = [...new Set([...r.missing, ...(r.borrowed?.missing ?? [])])];
+    const options = RANK_NAMES.map((name, i) => `<option value="${i + 1}"${i + 1 === r.rank ? ' selected' : ''}>${name}</option>`).join('');
+    const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段位</small>' : ''}` : '';
     // A circle bonus that is also a field of the command is typed there.
-    const circle = r.circleField && !(procat && r.circleField in FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
-    return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.missing.length ? `<small class="g-warn">不完整，缺：${esc(r.missing.join('、'))}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
+    const circle = r.circleField && !(procat && r.circleField in procat.FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
+    return `<tr><th scope="row">${skillName(ui, r.skill, r.name, 28)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}${r.borrowed?.assumed ? `<small class="g-warn">推定：${esc(r.borrowed.assumed)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
-      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
+      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.own ? `<small>武器 +${shown(r.own)}%</small>` : ''}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
   }).join('');
-  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
+    ${circlesBlock(model, ui)}
     <ul class="g-note g-formulas" aria-label="倍率的組成">${rateFormulas(rates)}</ul>
+    ${merged.length ? `<button type="button" class="g-fold" data-fold="rateParts" aria-expanded="${open}">秘法技能合併的組成</button>${open ? `<ul class="g-note g-formulas g-merged" aria-label="秘法技能合併的組成">${mergeFormulas(rates)}</ul>` : ''}
+    <p class="g-note">秘法技能會連同對應的才能技能一起造成傷害，「合併」是兩者合起來的倍率。額外傷害對兩者的算法不同，沒有算在內。</p>` : ''}
     <p class="g-note">各來源的合併方式為推定，遊戲內無法直接核對。細工與回音石取較高的一個，標「＊」的技能依遊戲程式的算式計算，其他技能以直接相加推定。</p>`;
 }
 
@@ -152,11 +193,13 @@ function detailSection({ detail: d }) {
 
 const HEAD = {
   attackMax: '最大<br>傷害', attackMin: '最小<br>傷害', magicAttack: '魔法<br>攻擊', alchemyFire: '鍊金<br>火', alchemyWater: '鍊金<br>水',
-  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
+  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
 };
 
-function totalSection({ table }, ui) {
-  const cells = (get) => STATS.map(({ key, unit }) => { const v = get(key); return v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
+function totalSection({ table, arcana, derived }, ui) {
+  const others = arcana.others.length;
+  const columns = tableColumns(arcana, derived, ui.isOpen('otherColumns'));
+  const cells = (get) => columns.map(({ key, unit }) => { const v = get(key); return v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rates = (rows) => {
     const by = new Map();
     for (const r of rows.flatMap((x) => x.rates ?? [])) by.set(r.name, (by.get(r.name) ?? 0) + r.value);
@@ -167,20 +210,21 @@ function totalSection({ table }, ui) {
     const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.inBase ? '<small>已含在基礎素質</small>' : g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
-    return head + rows.map((r) => `<tr class="g-child"><th scope="row"><small>${esc(r.label)}</small>${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.unmapped ? `<small>另有 ${r.unmapped} 項未計入</small>` : ''}${r.assumed ? `<small class="g-warn">${r.assumed} 項條件是假設成立</small>` : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');
+    return head + rows.map((r) => `<tr class="g-child"><th scope="row"><small>${esc(r.label)}</small>${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.guessed ? '<small>人偶的加成為推定</small>' : ''}${r.unmapped ? `<small>另有 ${r.unmapped} 項未計入</small>` : ''}${r.assumed ? `<small class="g-warn">${r.assumed} 項條件是假設成立</small>` : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));
-  const check = (title, note, get) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${cells(get)}<td class="g-none">—</td></tr>`;
-  return `<div class="g-bar"><span class="g-dim">點來源可展開每一項，左右捲動看全部欄位</span><button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
-    <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${STATS.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
-    <tbody>${body}${check('未歸類', '伺服器合計扣掉以上來源', (k) => table.unclassified[k])}</tbody>
-    <tfoot><tr><th scope="row">素質資訊</th>${STATS.map(({ key }) => `<td>${statValue(table.totals, key)}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
+  // Here 0 is news: our sources add up to what the server has. A dash means there is nothing to compare with.
+  const gaps = columns.map(({ key, unit }) => { const v = table.unclassified[key]; return Number.isFinite(v) ? `<td>${v ? `${shown(v)}${unit}` : '0'}</td>` : '<td class="g-none">—</td>'; }).join('');
+  const check = (title, note) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${gaps}<td class="g-none">—</td></tr>`;
+  return `<div class="g-bar"><span class="g-dim">點來源可展開每一項，左右捲動看其他欄位</span>${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
+    <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
+    <tbody>${body}${check('未歸類', '伺服器合計扣掉以上來源，0 是相符，— 是沒有資料可比')}</tbody>
+    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
 }
-
-const LABELS = Object.fromEntries(TEMPLATE.filter(Array.isArray).map(([label, field]) => [field, field.startsWith('use') ? `${label.trim()} 次數` : label.trim()]));
 
 function fieldsSection({ gear, procat, auto, values }, ui) {
   if (!procat) return '';
+  const { FIELDS, LABELS } = procat;
   const balanceCap = gear.panel?.limits?.balance;
   const hints = { balance: Number.isFinite(balanceCap) ? `多數角色會到上限 ${shown(80 + balanceCap)}` : '' };
   const field = (f) => {
@@ -208,24 +252,25 @@ function noticeSection(ui) {
 /** { [section id]: html }; page.js puts each into its own element. */
 export function renderSections(model, ui) {
   return {
-    notice: noticeSection(ui), basic: basicSection(model, ui), stats: statsSection(model), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
+    notice: noticeSection(ui), overview: renderOverview(model, ui), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
     detail: detailSection(model), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令' };
+const TITLES = { overview: '綜合資訊', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令' };
 
 /** One line per card, shown beside its title while it is folded. */
 export function summaries({ info, table, arcana, rates, detail, procat, gear }) {
   const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
   return {
+    overview: `${by['角色名稱']}・${by['當前秘法']}`,
     basic: `${by['角色名稱']}・${by['當前秘法']}`,
     stats: arcana.headline.map((k) => `${stat(k).label} ${statValue(table.totals, k)}`).join('・'),
     rates: rates ? `${rates.length} 項倍率` : '這個秘法還沒支援',
     sources: `${gear.items?.length ?? 0} 件裝備`,
     detail: detail.name,
     total: `${table.groups.filter((g) => Object.keys(g.sum).length).length} 類來源`,
-    procat: procat ? '幻變槍手指令' : PROCAT_ONLY,
+    procat: procat ? `${procat.name}指令` : PROCAT_ONLY,
   };
 }
 
@@ -236,8 +281,9 @@ export function renderPage(model, ui, isOpen = () => true) {
   const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${TITLES[id]}<small data-summary="${id}">${esc(line[id])}</small></button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
+    ${plain('overview')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}`;
 }
 
-export { PROCAT_ONLY, signed };
+export { esc, PROCAT_ONLY, signed };

@@ -32,3 +32,15 @@ mabitsequal 的 tw release 會自動切成圖示和 JSON，放在 `https://mabir
 - Discord 連結各有 `data-umami-event`：導覽列一律 `discord-nav`（`page` 屬性記點擊的頁面），其餘為 `discord-home`、`discord-doll`、`discord-mogugi`、`discord-mogugi-report`、`discord-mogugi-oauth`、`discord-mogugi-steps`。
 - mogugi 下載連結（由 `releases.js` 動態產生）：`download-exe`、`download-zip`，屬性 `version` 為版本、`place` 為 `main`（上方大按鈕）或 `changelog`（更新紀錄）。GitHub 連結不追蹤。
 - 新增頁面或 Discord 連結時，`tests/site.test.mjs` 會檢查有沒有漏掉 script 或事件名稱。
+
+## 授權
+
+本 repo 的程式碼以 [MIT](LICENSE) 授權。本站是非官方玩家工具，與遊戲營運商無關。
+
+以下內容不在 MIT 授權範圍內；除了 AI 產生的圖片，權利屬於各自的權利人：
+
+- 遊戲相關的名稱、圖片、文字與資料，包括 `public/_shared/mogugi/shots/` 的截圖，以及 `tests/fixtures/gear/shared/tables.json` 的遊戲資料。
+- `public/_shared/img/` 的插圖與圖示：由 AI 產生，不另外主張或保證著作權。
+- 艾維卡的生命、魔法、耐力比例（`public/_shared/gear/info.js` 的 `EWECA_POOLS`）：由 [wikiwiki.jp 的瑪奇 wiki](https://wikiwiki.jp/mabinogi/) 的數值表換算。
+- 普洛貓指令的格式與文字（`public/_shared/gear/procat.js` 的範本、`tests/fixtures/gear/procat-gunslinger.txt`）：來自 Discord 機器人「普洛貓」。
+- 轉蛋機率資料（`public/_shared/drops/gacha/`、`src/drops/gacha-data.js`）與測試用的網頁（`tests/fixtures/gacha-*.html`）：來自遊戲橘子的新瑪奇官方網站。

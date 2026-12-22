@@ -1,4 +1,5 @@
 // The !varigunslinger_dmg_calc command of 普洛貓, a Discord bot. The wording and the full-width spaces must stay as they are.
+import { enchantCondition } from './conditions.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
@@ -6,6 +7,7 @@ import { farmList, farmTotal } from './farm.js';
 import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
 import { specialUpgrade } from './special.js';
+import { displayed } from './info.js';
 
 /** A line as it is, or [label, field]. */
 export const TEMPLATE = [
@@ -133,12 +135,12 @@ export const FIELDS = {
   chain: { from: 'manual', default: 1 },
   vitalPierce: { from: 'manual', default: 0 },
   stardust: { from: 'manual', default: 1 },
-  attackMax: { from: 'manual', default: 0, ask: true, common: true },
-  attackMin: { from: 'manual', default: 0, ask: true, common: true },
+  attackMax: { from: 'auto', default: 0, common: true },
+  attackMin: { from: 'auto', default: 0, common: true },
   bulletAttack: { from: 'manual', default: 10 },
-  balance: { from: 'manual', default: 0, ask: true, common: true },
-  armorPierce: { from: 'manual', default: 0, ask: true, common: true },
-  sharpness: { from: 'manual', default: 0, ask: true, common: true },
+  balance: { from: 'auto', default: 0, common: true },
+  armorPierce: { from: 'auto', default: 0, common: true },
+  sharpness: { from: 'auto', default: 0, ask: true, common: true },
   setCrit: { from: 'auto', default: 0 },
   dollBag: { from: 'manual', default: 5 },
   farmCrit: { from: 'auto', default: 0 },
@@ -213,6 +215,26 @@ const RELIC = { relicArtillery: 59121, relicCannon: 59122, relicScope: 59123 };
 
 const round = (v) => Math.round(v * 100) / 100;
 const loaded = (index) => Object.keys(index).length > 0;
+const PIERCING = 109;
+
+/**
+ * Piercing level: LP plus enchant lines 109, which is what the client shows on an item (iruneko itemrecord-metadata.md). That the worn items add up is assumed.
+ * null when the weapon has no LP in the code: older codes left it out.
+ */
+function sharpnessOf(gear, data, weaponSet) {
+  const worn = wornItems(gear, weaponSet);
+  const lp = ({ item }) => parseMeta(item.metadata, ITEM_KEYS).LP;
+  const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
+  if (!main || lp(main) === undefined) return null;
+  const parts = worn.flatMap((e) => {
+    const { item } = e;
+    const name = data.names[item.id] ?? `#${item.id}`;
+    const lines = [[item.prefixEffects, item.enchantPrefix], [item.suffixEffects, item.enchantSuffix]]
+      .flatMap(([list, id]) => (list ?? []).filter((l) => l.code === PIERCING && enchantCondition(l, null, data.optionsets[id], gear).met === true));
+    return [{ name, value: Number(lp(e)) || 0 }, ...lines.map((l) => ({ name: '附魔', value: l.value }))].filter((p) => p.value);
+  });
+  return { value: parts.reduce((n, p) => n + p.value, 0), detail: `${parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍；各件相加為推定` };
+}
 
 /**
  * { [field]: { value, detail } } for what the code tells. A field that is missing here
@@ -232,6 +254,8 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const worn = wornItems(gear, weaponSet);
     const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
     if (main) mainHand(main);
+    const sharpness = sharpnessOf(gear, data, weaponSet);
+    if (sharpness) set('sharpness', sharpness.value, sharpness.detail);
     if (loaded(data.metalware)) reforges(worn);
     if (loaded(data.optionsets)) {
       const relics = relicList(gear, data);
@@ -338,7 +362,23 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
   }
 }
 
-/** values: { [field]: number }. Missing fields take their default. */
-export function renderProcat(values) {
-  return TEMPLATE.map((line) => (typeof line === 'string' ? line : `${line[0]}：${values[line[1]] ?? FIELDS[line[1]].default}`)).join('\n');
+/**
+ * The fields that are numbers of the stat panel, from sourceTable(). The attack is asked for without bullets.
+ * A number that lacks a part, or may be over a cap the code does not tell, is left to the player.
+ */
+export function panelFields({ totals, bullets }) {
+  const out = {};
+  for (const [field, label] of [['attackMax', '最大傷害'], ['attackMin', '最小傷害'], ['balance', '平衡性'], ['armorPierce', '防禦貫通']]) {
+    const { value, partial, capUnknown } = totals[field];
+    if (value === null || partial || capUnknown) continue;
+    const loadedWith = bullets[field] ?? 0;
+    out[field] = { value: displayed(field, value - loadedWith), detail: `素質資訊的${label}${loadedWith ? `，扣掉子彈 ${loadedWith}` : ''}` };
+  }
+  return out;
+}
+
+/** circles: what pickCircles() gives. */
+export function circleFields(circles) {
+  const detail = !circles || circles.chosen === null ? '沒有使用魔法陣' : `魔法陣第 ${circles.chosen + 1} 組`;
+  return Object.fromEntries(Object.entries(circles?.values ?? {}).map(([field, value]) => [field, { value, detail }]));
 }
