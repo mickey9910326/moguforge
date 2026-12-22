@@ -47,23 +47,19 @@ function keepHighest(rows) {
 }
 
 /**
- * How pet houses stack is not confirmed. 'listed': shown, not counted. 'apart': the highest of the slots in use,
- * on top of the models. 'ordinary': the slots in use compete with ordinary models.
+ * One row per slot; only a slot with a pet in it gives its effect. The slots add to the models (confirmed in the game).
+ * That only the highest of a stat counts among them is inferred: with sums one character has 10 life too much.
  */
-const PET_STACKING = 'listed';
-
-/** One row per slot; only a slot with a pet in it can give its effect. */
-function petRows(placed, houses, stacking) {
+function petRows(placed, houses) {
   return placed.flatMap(({ facility, text }) => {
     const house = houses?.[facility];
     const meta = parseMeta(text);
     return (house?.slots ?? []).map((slot, i) => {
       const resting = Boolean(meta[`PHSLOT${i + 1}`]);
-      const counted = resting && stacking !== 'listed';
+      const given = resting ? slot.effects : [];
       return {
         key: `pet:${facility}:${i + 1}`, itemId: house.itemId, name: `${house.name ?? `#${facility}`} 第 ${i + 1} 格：${slot.text}`,
-        best: counted ? sumEffects(slot.effects.filter((e) => e.stat)) : {}, unmapped: counted ? slot.effects.filter((e) => e.raw).map((e) => e.raw) : [],
-        kind: stacking === 'ordinary' ? 'ordinary' : 'pet', pet: { resting, counted },
+        best: sumEffects(given.filter((e) => e.stat)), unmapped: given.filter((e) => e.raw).map((e) => e.raw), kind: 'pet', pet: { resting },
       };
     });
   });
@@ -90,7 +86,7 @@ function setRows(placed, sets) {
  * covered: other models give more of everything this one has, so it counts for nothing.
  * data: { farm: { facilities: { [facility]: itemId }, items: { [itemId]: Effect[] } }, names }
  */
-export function farmList(gear, data, manual = [], { pets = PET_STACKING } = {}) {
+export function farmList(gear, data, manual = []) {
   const rows = new Map();
   for (const placed of Array.isArray(gear.farm) ? gear.farm : []) {
     if (!placed) continue;
@@ -109,7 +105,7 @@ export function farmList(gear, data, manual = [], { pets = PET_STACKING } = {}) 
   const all = (Array.isArray(gear.farm) ? gear.farm : []).filter(Boolean);
   const placed = new Set(all.map((p) => p.facility));
   return [
-    ...keepHighest([...rows.values(), ...setRows(placed, data.farm.sets ?? []), ...petRows(all, data.farm.pets, pets)]),
+    ...keepHighest([...rows.values(), ...setRows(placed, data.farm.sets ?? []), ...petRows(all, data.farm.pets)]),
     ...manual.map((m, i) => ({ key: `manual:${i}`, itemId: null, name: m.name, effects: m.effects, unmapped: [] })),
   ];
 }

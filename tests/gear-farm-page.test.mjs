@@ -71,17 +71,13 @@ const houses = built([
 const pet = (n) => `PHSLOT${n}:s:10010000,490122,220;`;
 const resting = gear({ facility: 602, text: `${pet(1)}${pet(2)}PHSLOT3_PREV:s:10010000;${pet(4)}COMPLT:b:true;` }, { facility: 616, text: pet(2) + pet(3) }, { facility: 1, text: '' });
 
-test('pet houses list every slot and whether a pet rests there, but add nothing yet', () => {
+test('pet houses list every slot; those with a pet add to the models, the highest of each stat once', () => {
   const list = farmList(resting, houses);
   const pets = list.filter((r) => r.pet);
   assert.deepEqual(pets.map((r) => r.pet.resting), [true, true, false, true, false, true, true, false]);
-  assert.deepEqual(pets[2], { key: 'pet:602:3', itemId: 1602, name: '雲朵坐墊(4階段) 第 3 格：敏捷 +5', effects: [], unmapped: [], covered: false, pet: { resting: false, counted: false } });
-  assert.deepEqual(farmTotal(list), { str: 4, life: 30 });
-});
-
-test('pet houses can count the highest of the slots in use, apart from the models or against them', () => {
-  assert.deepEqual(farmTotal(farmList(resting, houses, [], { pets: 'apart' })), { str: 4 + 5, life: 30 + 15 });
-  assert.deepEqual(farmTotal(farmList(resting, houses, [], { pets: 'ordinary' })), { str: 5, life: 30 });
+  assert.deepEqual(pets.map((r) => r.covered), [true, true, false, false, false, false, false, false]);
+  assert.deepEqual(pets[2], { key: 'pet:602:3', itemId: 1602, name: '雲朵坐墊(4階段) 第 3 格：敏捷 +5', effects: [], unmapped: [], covered: false, pet: { resting: false } });
+  assert.deepEqual(farmTotal(list), { str: 4 + 5, life: 30 + 15 });
 });
 
 test('models without stats are not listed', () => {

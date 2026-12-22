@@ -80,15 +80,15 @@ const slots = (label, pockets, found, toRow) => pockets.map((p, i) => {
 
 function farmLabel({ covered, pet }) {
   if (pet && !pet.resting) return '寵物小屋（沒有寵物）';
-  if (pet && !pet.counted) return '寵物小屋（疊加方式未確認，未計入）';
-  return `${pet ? '寵物小屋' : '農場'}${covered ? '（有更高的，未生效）' : pet ? '（推定）' : ''}`;
+  if (covered) return pet ? '寵物小屋（有更高的，未生效）' : '農場（有更高的，未生效）';
+  return pet ? '寵物小屋（小屋之間取最高，推定）' : '農場';
 }
 
 /**
  * { groups: [{ name, note, rows, sum, inBase }], totals, unclassified }.
  * inBase rows are listed but not added: the server already counts them in the character base.
  */
-export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], pets } = {}) {
+export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {}) {
   const worn = wornItems(gear, weaponSet);
   const at = (pocket) => worn.find((e) => e.pocket === pocket);
   const pockets = weaponPockets(weaponSet);
@@ -136,7 +136,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], pets
       return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
     }) },
     { id: 'aura', name: '威光・星塵', rows: [itemRow('威光', at(51), gear, data), itemRow('星塵', at(54), gear, data)] },
-    { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm, { pets }).map((r) => ({ label: farmLabel(r), covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
+    { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: farmLabel(r), covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: `${p.level} 段`, ...plain(p) })) },
