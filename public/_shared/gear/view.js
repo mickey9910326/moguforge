@@ -213,10 +213,12 @@ function totalSection({ table, arcana, derived }, ui) {
     return head + rows.map((r) => `<tr class="g-child"><th scope="row"><small>${esc(r.label)}</small>${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.guessed ? '<small>人偶的加成為推定</small>' : ''}${r.unmapped ? `<small>另有 ${r.unmapped} 項未計入</small>` : ''}${r.assumed ? `<small class="g-warn">${r.assumed} 項條件是假設成立</small>` : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));
-  const check = (title, note, get) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${cells(get)}<td class="g-none">—</td></tr>`;
+  // Here 0 is news: our sources add up to what the server has. A dash means there is nothing to compare with.
+  const gaps = columns.map(({ key, unit }) => { const v = table.unclassified[key]; return Number.isFinite(v) ? `<td>${v ? `${shown(v)}${unit}` : '0'}</td>` : '<td class="g-none">—</td>'; }).join('');
+  const check = (title, note) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${gaps}<td class="g-none">—</td></tr>`;
   return `<div class="g-bar"><span class="g-dim">點來源可展開每一項，左右捲動看其他欄位</span>${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
-    <tbody>${body}${check('未歸類', '伺服器合計扣掉以上來源', (k) => table.unclassified[k])}</tbody>
+    <tbody>${body}${check('未歸類', '伺服器合計扣掉以上來源，0 是相符，— 是沒有資料可比')}</tbody>
     <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
 }
 

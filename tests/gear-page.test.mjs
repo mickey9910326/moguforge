@@ -415,3 +415,11 @@ test('the detail tells why a condition of an enchant is not met', () => {
   const u = ui({ selected: 'p:16' });
   assert.match(renderSections(buildModel(g, d, u), u).detail, /條件不符合，沒有生效：在幫助巨人時力量增加20/);
 });
+
+test('the unclassified row tells a match with the server from a number it does not have', () => {
+  const model = buildModel(gear(), data, ui());
+  model.table.unclassified = { ...Object.fromEntries(STATS.map((s) => [s.key, null])), attackMax: 0, attackMin: -0, critDamage: 2.5 };
+  const row = /<tr class="g-check">.*?<\/tr>/s.exec(renderSections(model, ui()).total)[0];
+  const cells = [...row.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
+  assert.deepEqual(cells.slice(0, 4), ['0', '0', '—', '2.5%']); // attack, critical rate, critical damage
+});
