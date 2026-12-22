@@ -60,7 +60,7 @@ export function overviewOf(model) {
   const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
   const cells = (key) => statCell(key)(model);
   return {
-    name: by['角色名稱'], race: by['種族'], arcana: by['當前秘法'], color: arcana.color, emblem: arcana.emblem,
+    name: by['角色名稱'], race: by['種族'], arcana: by['當前秘法'], color: arcana.color, badge: model.badge, emblem: arcana.emblem,
     titles: [['主稱號', by['稱號']], ['第二稱號', by['第二稱號']]],
     levels: [['等級', '當前秘法等級'], ['同步', '秘法同步等級'], ['覺醒', '秘法覺醒等級']].filter(([, k]) => by[k] !== '—').map(([label, k]) => `${label} ${by[k]}`),
     main: arcana.headline.flatMap(cells),
@@ -77,7 +77,9 @@ const cell = (m) => `<div><span>${esc(m.label)}</span><b>${esc(m.value)}</b>${m.
 
 export function renderOverview(model, ui) {
   const o = overviewOf(model);
-  const icon = (kind, id, size) => { const src = id && ui.img(kind, id); return src ? `<img class="g-icon" src="${esc(src)}" width="${size}" height="${size}" alt="" loading="lazy">` : ''; };
+  const icon = (kind, id, size, fallback) => { const src = id && ui.img(kind, id); return src ? `<img class="g-icon" src="${esc(src)}" width="${size}" height="${size}" alt="" loading="lazy"${fallback ? ` data-fallback="${esc(fallback)}"` : ''}>` : ''; };
+  /** The badge of the arcana, or the picture of its best known skill: page.js puts that in when the badge does not load. */
+  const emblem = () => icon('arcana', o.badge, 36, o.emblem && ui.img('skill', o.emblem)) || icon('skill', o.emblem, 36);
   /** A picture and a number; page.js shows the name (title) when the picture does not load. */
   const mark = ({ kind, id, name, label, value, state = '' }) => `<li><span class="g-mark${state}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icon(kind, id, 32) || esc(name)}<b>${esc(value)}</b></span></li>`;
   const relics = o.relics.map((r) => mark({ kind: 'skill', id: r.skillId, name: r.name, label: `${r.name} ${r.level === null ? '等級不明' : `${r.level} 級`}`, value: r.level ?? '?', state: r.level === 0 ? ' g-off' : '' }));
@@ -85,7 +87,7 @@ export function renderOverview(model, ui) {
   const comboRow = combo ? `<div class="g-mark g-combo">${icon('skill', combo.skill, 32)}<b aria-label="合計 ${esc(combo.points)} 分">${esc(combo.points)}</b><span>${esc(combo.name)}</span></div>` : `<p class="g-dim">${esc(text)}</p>`;
   const runeRow = runes.map((r) => mark({ kind: 'ogham', id: r.kind, name: r.name, label: `${r.name} ${r.level} 級`, value: r.level, state: ' g-rune' }));
   const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
-  return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title">${icon('skill', o.emblem, 36)}<div><div class="g-name">${esc(o.name)}</div>
+  return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>
     <div class="g-main">${o.main.map(cell).join('')}</div>
     <div class="g-cells">${o.cells.map(cell).join('')}</div>

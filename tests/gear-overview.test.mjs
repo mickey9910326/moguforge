@@ -153,3 +153,13 @@ test('the ogham combination has a row with its name, above the row of its runes'
   const none = renderOverview({ ...model, ogham: { runes: ogham.runes, text: '沒有組合' } }, ui());
   assert.match(none, /<h3>歐甘組合<\/h3><p class="g-dim">沒有組合<\/p><ul class="g-marks">/);
 });
+
+test('the badge of the arcana stands in the title bar when it is published, with the skill picture to fall back on', () => {
+  const title = (icon) => {
+    const tables = { ...data, arcana: { ...data.arcana, 7: { ...data.arcana[7], ...(icon ? { icon } : {}) } } };
+    return renderOverview(buildModel(gear(), tables, ui()), ui()).match(/<div class="g-title">(<img[^>]*>)/)[1];
+  };
+  assert.match(title('sha'), /src="https:\/\/img\/arcana\/7\.png" width="36" height="36" [^>]*data-fallback="https:\/\/img\/skill\/59121\.png"/);
+  assert.match(title(null), /src="https:\/\/img\/skill\/59121\.png"/);
+  assert.doesNotMatch(title(null), /arcana|data-fallback/);
+});

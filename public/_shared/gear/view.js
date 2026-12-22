@@ -25,7 +25,8 @@ export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
   const { weaponSet, manualFarm, manual, ranks, blessing, unmet } = ui;
-  const arcana = arcanaOf(gear.profile?.multiClass?.currentClassId);
+  const classId = gear.profile?.multiClass?.currentClassId;
+  const arcana = arcanaOf(classId);
   const sources = sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet });
   const derived = derivedRows(arcana, { gear, data, totals: sources.totals, weaponSet });
   const table = { ...sources, groups: placeDerived(sources.groups, derived) };
@@ -34,7 +35,7 @@ export function buildModel(gear, data, ui) {
   const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) : {};
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
-    gear, arcana, table, procat, auto, values, circles,
+    gear, arcana, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
     ogham: oghamFact(gear, data),
     relics: arcanaRelics(gear, data),
     info: basicInfo(gear, data),
