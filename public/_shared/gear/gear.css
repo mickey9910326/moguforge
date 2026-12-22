@@ -167,6 +167,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-list .g-item { border-width: 0 0 1px; }
 .g-list > :last-child { border-bottom: 0; }
 .g-listsum { background: none; cursor: default; }
+.g-listsum > span { flex: none; }
 .g-list .g-fold { min-height: 44px; border-bottom: 1px solid var(--line); padding-left: 28px; }
 .g-list .g-fold::before { left: 12px; }
 .g-empty { padding: 10px 12px; }
