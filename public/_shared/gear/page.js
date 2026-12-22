@@ -1,0 +1,218 @@
+import { decodeGear, ERROR_TEXT } from './codec.js';
+import { imageUrl, table } from '../gamedata.js';
+import { loadGearData } from './data.js';
+import { buildModel, freshUi, rateFormulas, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
+import { CARDS, createFolds } from './folds.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const form = $('#gear-form');
+const code = $('#gear-code');
+const error = $('#gear-error');
+const status = $('#gear-status');
+const intro = $('#gear-intro');
+const result = $('#gear-result');
+const actions = [...document.querySelectorAll('[data-procat]')];
+
+const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
+const folds = createFolds((() => { try { return localStorage; } catch { return null; } })());
+const isOpen = (id) => folds.isOpen(id, oneColumn.matches);
+
+let gear = null;
+let data = null;
+let ui = null;
+let model = null;
+let shown = {};
+let reading = 0;
+
+const say = (text) => { status.textContent = text; status.hidden = !text; };
+
+function readImages(root) {
+  // An image that is not published yet gives way to the name of the item.
+  for (const img of root.querySelectorAll('.g-slot img')) {
+    img.addEventListener('error', () => { img.nextElementSibling.hidden = false; img.remove(); }, { once: true });
+  }
+}
+
+/** The scroll areas inside a section, by name. */
+const scrollAreas = (el) => [...el.querySelectorAll('[data-keep-scroll]')];
+const fieldsOf = (el) => $('[data-form="farm"]', el)?.elements;
+
+function renderAll() {
+  model = buildModel(gear, data, ui);
+  shown = renderSections(model, ui);
+  result.innerHTML = renderPage(model, ui, isOpen);
+  result.hidden = false;
+  readImages(result);
+  for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.procat ? '' : PROCAT_ONLY; }
+  $('#gear-procat-note').hidden = model.procat;
+}
+
+/** Folding only hides: typed values and scroll positions stay in the page. */
+function applyFolds() {
+  for (const id of CARDS) {
+    const head = $(`[data-fold="${id}"]`, result);
+    if (!head) return;
+    head.setAttribute('aria-expanded', String(isOpen(id)));
+    $(`#gear-${id}-body`, result).hidden = !isOpen(id);
+  }
+}
+
+function reveal(id) {
+  folds.show(id);
+  applyFolds();
+}
+
+/** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
+function update(keep) {
+  model = buildModel(gear, data, ui);
+  const next = renderSections(model, ui);
+  for (const [id, html] of Object.entries(next)) {
+    if (html === shown[id] || id === keep) continue;
+    const el = $(`[data-section="${id}"]`, result);
+    const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
+    const at = scrollAreas(el).map((a) => [a.dataset.keepScroll, a.scrollLeft, a.scrollTop]);
+    const typed = [...(fieldsOf(el) ?? [])].filter((f) => f.name).map((f) => [f.name, f.value]);
+    el.innerHTML = html;
+    readImages(el);
+    for (const [name, left, top] of at) $(`[data-keep-scroll="${name}"]`, el)?.scrollTo(left, top);
+    // A half-typed farm item survives a click elsewhere.
+    const again = fieldsOf(el);
+    if (again) for (const [name, value] of typed) again.namedItem(name).value = value;
+    if (focused) $(focused, el)?.focus({ preventScroll: true });
+    shown[id] = html;
+  }
+  for (const [id, line] of Object.entries(summaries(model))) $(`[data-summary="${id}"]`, result).textContent = line;
+  for (const r of model.rates ?? []) {
+    for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
+  }
+  const formulas = $('.g-formulas', result);
+  if (formulas) formulas.innerHTML = rateFormulas(model.rates);
+}
+
+function selectorOf(el) {
+  if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
+  if (el.form?.dataset.form && el.name) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
+  for (const name of ['select', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met']) {
+    if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
+  }
+  return null;
+}
+
+async function copyCommand() {
+  try {
+    await navigator.clipboard.writeText(model.command);
+    say('已複製指令');
+  } catch {
+    reveal('procat'); // hidden text cannot be selected
+    getSelection().selectAllChildren($('#gear-command'));
+    say('瀏覽器不讓網頁複製。指令已選取，請按 Ctrl+C 複製。');
+  }
+}
+
+async function load(run = ++reading) {
+  say('正在載入遊戲資料…');
+  const loaded = await loadGearData(table);
+  if (run !== reading) return;
+  data = loaded.data;
+  ui.failed = loaded.failed;
+  try {
+    renderAll();
+  } catch (e) {
+    console.error(e);
+    result.hidden = true;
+    for (const b of actions) b.hidden = true;
+    $('#gear-procat-note').hidden = true;
+    error.textContent = '這份代碼的內容有問題，無法顯示';
+    error.hidden = false;
+    say('');
+    return;
+  }
+  say(`已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
+}
+
+oneColumn.addEventListener('change', applyFolds);
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const run = ++reading;
+  const r = await decodeGear(code.value);
+  if (run !== reading) return;
+  error.hidden = r.ok;
+  code.setAttribute('aria-invalid', String(!r.ok));
+  if (!r.ok) {
+    error.textContent = ERROR_TEXT[r.error];
+    say('');
+    return;
+  }
+  gear = r.gear;
+  ui = { ...freshUi(), img: imageUrl };
+  intro.hidden = true;
+  await load(run);
+});
+
+const ACTIONS = {
+  retry: () => load(),
+  copy: copyCommand,
+  edit: () => { reveal('procat'); $('#gear-procat')?.scrollIntoView({ block: 'start' }); },
+  more: () => { ui.moreFields = !ui.moreFields; update(); },
+  'add-farm': () => { ui.addingFarm = true; update(); $('[data-form="farm"] input', result)?.focus(); },
+  'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
+  'close-all': () => { ui.open = new Set(); update(); },
+};
+
+for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.procat]());
+
+result.addEventListener('click', (e) => {
+  const el = e.target.closest('button');
+  if (!el) return;
+  const { act, select, set, open, fold } = el.dataset;
+  if (fold) {
+    folds.set(fold, !isOpen(fold));
+    applyFolds();
+  } else if (act) ACTIONS[act]?.();
+  else if (set && set !== ui.weaponSet) {
+    // Keep looking at the same hand after the switch.
+    const pocket = ui.selected === 'p:10' || ui.selected === 'p:11' ? `p:${set === 'I' ? 10 : 11}` : ui.selected;
+    ui = { ...ui, weaponSet: set, selected: pocket };
+    update();
+  } else if (open) {
+    if (!ui.open.delete(open)) ui.open.add(open);
+    update();
+  } else if (select) {
+    ui.selected = select;
+    update();
+    reveal('detail');
+    const detail = $('#gear-detail', result);
+    if (detail.getBoundingClientRect().top > innerHeight * 0.6) detail.scrollIntoView({ block: 'start' });
+  }
+});
+
+result.addEventListener('input', (e) => {
+  const { field, rank, blessing, met } = e.target.dataset;
+  if (field) {
+    // A half-typed or cleared number goes back to the automatic or default value.
+    const value = e.target.value === '' ? NaN : Number(e.target.value);
+    if (Number.isFinite(value)) ui.manual[field] = value; else delete ui.manual[field];
+    update(e.target.closest('[data-section]').dataset.section);
+  } else if (met) {
+    if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
+    update();
+  } else if (blessing) {
+    ui.blessing = Number(e.target.value);
+    update();
+  } else if (rank) {
+    ui.ranks[rank] = Number(e.target.value);
+    update();
+  }
+});
+
+result.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const value = Number(f.get('value'));
+  if (!f.get('value') || !Number.isFinite(value)) return;
+  ui.manualFarm = [...ui.manualFarm, { name: String(f.get('name')).trim() || '自己新增的農場物品', effects: [{ stat: f.get('stat'), value }] }];
+  ui.addingFarm = false;
+  update();
+  $('[data-act="add-farm"]', result)?.focus();
+});

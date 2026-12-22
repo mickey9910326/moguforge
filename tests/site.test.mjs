@@ -16,7 +16,7 @@ export const ALLOWED_ORIGIN_PATHS = [];
 const FOOTER = '魔古工坊 ‧ 非官方玩家工具，與遊戲營運商無關';
 
 // Pages reachable only by typing the URL until launch: no nav item, so em-nav may name none.
-export const UNLISTED_PAGES = [];
+export const UNLISTED_PAGES = ['/gear/'];
 
 function htmlFiles(dir = PUBLIC) {
   return readdirSync(dir).flatMap((name) => {
@@ -47,7 +47,7 @@ function readRoutes() {
 }
 
 test('there are pages to check', () => {
-  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/doll/', '/drops/', '/mabilat/', '/mogugi/']);
+  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/doll/', '/drops/', '/gear/', '/mabilat/', '/mogugi/']);
 });
 
 test('every page loads theme.js synchronously before site.css, and nav.js as module', () => {
@@ -386,4 +386,15 @@ test('collapsing the rail gives its space to the page', () => {
   assert.match(CSS, /:root \{ --rail: 208px; \}/);
   assert.match(CSS, /:root\.mw-collapsed \{ --rail: 60px; \}/);
   assert.doesNotMatch(CSS, /--rail-space/, 'no separate reserved column');
+});
+
+test('gear page shell: input, how-to, error slot, hidden from search until launch', () => {
+  const html = pages.find((p) => p.path === '/gear/').html;
+  assert.match(html, /<title>裝備模擬‧魔古工坊<\/title>/);
+  for (const text of [
+    '<main class="gear">', '<h1>裝備模擬</h1>', '<meta name="robots" content="noindex">',
+    '在 mogugi 按「輸出裝備代碼」，把代碼貼到這裡。', 'aria-label="裝備代碼"', 'role="alert"',
+    '<link rel="stylesheet" href="/_shared/gear/gear.css">',
+    '<script type="module" src="/_shared/gear/page.js"></script>',
+  ]) assert.ok(html.includes(text), `gear: ${text}`);
 });

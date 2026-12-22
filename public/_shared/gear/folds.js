@@ -1,0 +1,26 @@
+// Which cards of the gear page are open. A choice of the player is stored; the page may also open a card for now.
+export const CARDS = ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'];
+const FOLDED_WHEN_NARROW = ['sources', 'detail', 'total'];
+const KEY = 'mw-gear-folds';
+
+function read(storage) {
+  try {
+    const saved = JSON.parse(storage.getItem(KEY));
+    return Object.fromEntries(CARDS.filter((id) => typeof saved[id] === 'boolean').map((id) => [id, saved[id]]));
+  } catch { return {}; } // no storage, or not ours
+}
+
+/** storage: localStorage or null. narrow: the cards are in one column. */
+export function createFolds(storage) {
+  const chosen = read(storage);
+  const now = { ...chosen };
+  return {
+    isOpen: (id, narrow) => now[id] ?? (!narrow || !FOLDED_WHEN_NARROW.includes(id)),
+    set(id, open) {
+      now[id] = open;
+      chosen[id] = open;
+      try { storage.setItem(KEY, JSON.stringify(chosen)); } catch { /* works for this visit only */ }
+    },
+    show(id) { now[id] = true; },
+  };
+}

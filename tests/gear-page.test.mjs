@@ -1,0 +1,264 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGearData } from '../public/_shared/gear/data.js';
+import { buildModel, freshUi, renderPage, renderSections, summaries } from '../public/_shared/gear/view.js';
+import { CARDS, createFolds } from '../public/_shared/gear/folds.js';
+
+const tables = {
+  gear_item_name: [{ item_id: 1, local_name: '雙槍' }, { item_id: 2, local_name: '鐮刀' }, { item_id: 9, local_name: '模型', description: '[*暴擊傷害:+5%]' }],
+  arcana: [{ class_id: 7, local_name: '幻變槍手' }, { class_id: 2, local_name: '聖詠者' }],
+  farm_facility: [{ facility_id: 2, kit_item_id: 9 }],
+  skill_rank: [{ skill_id: 54303, skill_level: 15, race: 'base', var2: 1300, effect_description: '1300%' }],
+  metalware_ability: [{ ability_id: 5430302, name: '十字槍擊傷害值倍率', ability_code: 'SkillVar2:54303', initial_value: 5, value_per_level: 5, standard: 1, sub_desc: '% 增加' }],
+  ego_ability: [{ ego_ability_id: 170102, ego_weapon_type: 17, local_name: '精靈打磨', description: '武器暴擊傷害值[*3%]增加', max_level: 5 }, { ego_ability_id: 170203, ego_weapon_type: 17, local_name: '幸運一擊', description: '以[10%]的機率[*0.5秒]間', max_level: 5 }],
+  optionset: [{ optionset_id: 21651, local_name: '關鍵的' }],
+};
+const data = buildGearData(tables);
+const gear = (classId = 7) => ({
+  v: 1, name: '測試', panel: { charType: 10002, level: 200, parts: { str: [100, 0, 0, 0, 7, 0] }, limits: {} },
+  profile: { titles: { titleId: 0, optionTitleId: 0 }, multiClass: { currentClassId: classId, classes: [] } }, skillRanks: { 54303: 15 },
+  items: [{ pocket: 10, item: { id: 1, attackMin: 26, attackMax: 158, enchantPrefix: 21651, metalware: [{ id: 5430302, level: 12 }], metadata: 'EHTY:2:1024;EHLV:4:7;IMEET:1:1;IMEEL:2:50;' } }, { pocket: 11, item: { id: 2 } }],
+  farm: [{ facility: 2, text: '' }],
+});
+const ui = (more = {}) => ({ ...freshUi(), img: (kind, id) => `https://img/${kind}/${id}.png`, ...more });
+const page = (g, u = ui(), d = data) => renderPage(buildModel(g, d, u), u);
+
+test('names from the code are escaped', () => {
+  assert.ok(!page({ ...gear(), name: '<img src=x>' }).includes('<img src=x>'));
+  const u = ui({ manualFarm: [{ name: '<b>x</b>', effects: [{ stat: 'critDamage', value: 1 }] }] });
+  assert.ok(!page(gear(), u).includes('<b>x</b>'));
+});
+
+test('seven sections in order', () => {
+  const html = page(gear());
+  const at = ['基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
+  assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
+});
+
+test('other arcana: the command says why it is missing, rates say unsupported', () => {
+  const html = page(gear(2));
+  assert.ok(html.includes('普洛貓目前只支援幻變槍手') && html.includes('這個秘法還沒支援'));
+  assert.ok(!html.includes('!varigunslinger_dmg_calc'));
+});
+
+test('gamedata failure still renders, with ids for names and a retry button', () => {
+  const html = page(gear(), ui({ failed: ['gear_item_name'] }), buildGearData({}));
+  assert.ok(html.includes('#1') && html.includes('data-act="retry"'));
+});
+
+test('main hand is the default detail: enhancement, erg, enchant and reforge in % with the level small', () => {
+  const s = renderSections(buildModel(gear(), data, ui()), ui());
+  for (const t of ['雙槍', '特殊改造 R7', '聚能 S50', '26 ~ 158', '關鍵的', '60%', 'Lv.12']) assert.ok(s.detail.includes(t), t);
+});
+
+test('ego texts show the number of the current level', () => {
+  const s = renderSections(buildModel({ ...gear(), egoWeapons: [{ pocket: 10, type: 17, options: '102:5,203:3' }] }, data, ui()), ui()).detail;
+  assert.ok(s.includes('武器暴擊傷害值15%增加') && s.includes('以10%的機率1.5秒間'));
+});
+
+test('the command asks for skill uses, and a phone sees the total beside the skill name', () => {
+  const s = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.ok(s.fields.includes('十字槍擊 次數'));
+  assert.equal(s.rates.match(/data-total="cross"/g).length, 2);
+});
+
+test('the rates show what each total is made of, and that adding them up is an assumption', () => {
+  const s = renderSections(buildModel(gear(), data, { ...ui(), manual: { circleCross: 30 } }), ui()).rates;
+  assert.match(s, /<li>十字槍擊＝技能 1300＋細工 60＋魔法陣 30＝<b>1390%<\/b><\/li>/);
+  assert.ok(s.includes('各來源的合併方式為推定，遊戲內無法直接核對'));
+});
+
+test('a rate that lacks game data is marked beside its total', () => {
+  const data = buildGearData({ ...tables, item_set_element: [{ item_id: 5, set_element_id: 1, points_min: 1, points_max: 1, element_name: 'x' }] });
+  const g = gear();
+  g.items[0].item.metalware.push({ id: 999, level: 1 });
+  const s = renderSections(buildModel(g, data, ui()), ui()).rates;
+  assert.match(s, /十字槍擊[^]*?不完整，缺：細工 #999/);
+  const cross = (html) => html.slice(html.indexOf('十字槍擊'), html.indexOf('彈雨')); // this data has only this skill
+  assert.ok(!cross(renderSections(buildModel(gear(), data, ui()), ui()).rates).includes('不完整'));
+});
+
+test('damage says beside the number when the attribute part is unknown; magic attack has no such mark', () => {
+  const blank = (g) => ({ ...g, panel: { ...g.panel, parts: {} } });
+  const s = renderSections(buildModel(blank(gear()), data, ui()), ui()).stats;
+  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('未含素質換算</small></span><b>'));
+  assert.match(s, /最大傷害<small>未含素質換算<\/small><\/span><b>/);
+  const singer = { ...gear(), profile: { multiClass: { currentClassId: 2, classes: [] } } };
+  const other = renderSections(buildModel(blank(singer), data, ui()), ui()).stats;
+  assert.ok(other.includes('最大傷害（未含素質換算） <b>') && !/魔法攻擊力<small>/.test(other));
+});
+
+test('enchant lines that are not counted are mentioned, in the detail and in the table', () => {
+  const g = gear();
+  g.items[0].item.prefixEffects = [{ code: 9999, value: 3 }, { code: 16, value: 5, condSkill: 54303, condRank: 1 }];
+  const u = ui({ open: new Set(['weapon']) });
+  const known = renderSections(buildModel(g, data, u), u);
+  assert.ok(known.detail.includes('另有 1 項') && known.total.includes('另有 1 項未計入'));
+  delete g.skillRanks;
+  assert.ok(renderSections(buildModel(g, data, u), u).detail.includes('沒有技能段位資料，有 1 項加成沒有計入'));
+});
+
+test('a relic shows its enchant', () => {
+  const g = gear();
+  g.items.push({ pocket: 32, item: { id: 9, enchantSuffix: 21651, suffixEffects: [{ code: 16, value: 16 }], metadata: 'IMROM:4:1;' } });
+  const u = ui({ selected: 'p:32' });
+  assert.match(renderSections(buildModel(g, data, u), u).detail, /關鍵的[\s\S]*最大傷害[\s\S]*\+16/);
+});
+
+test('the balance field tells the cap most characters reach', () => {
+  const g = gear();
+  assert.ok(!renderSections(buildModel(g, data, ui()), ui()).fields.includes('多數角色'));
+  g.panel.limits = { balance: 4 };
+  assert.ok(renderSections(buildModel(g, data, ui()), ui()).fields.includes('多數角色會到上限 84'));
+});
+
+test('alchemy says when the shared part is missing, and stats show no fraction', () => {
+  const g = gear();
+  assert.ok(renderSections(buildModel(g, data, ui()), ui()).stats.includes('鍊金術傷害（未含素質換算）'));
+  Object.assign(g.panel.parts, { will: [1200.5, 0, 0, 0, 0, 0], base: { life: 1500, mana: 1500, stamina: 1500 } });
+  const s = renderSections(buildModel(g, data, ui()), ui()).stats;
+  assert.ok(s.includes('鍊金術傷害 ') && s.includes('<b>301</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
+});
+
+test('the armour pierce of the command comes from the stat panel until the player types one', () => {
+  const g = gear();
+  g.panel.parts.dex = [310, 0, 0, 0, 0, 0];
+  assert.ok(buildModel(g, data, ui()).values.armorPierce === 20);
+  assert.equal(buildModel(g, data, ui({ manual: { armorPierce: 7 } })).values.armorPierce, 7);
+});
+
+test('reached goals are coloured, and the stats warn about game updates', () => {
+  const s = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.match(s.basic, /<b class="g-ok">200\/200<\/b>/);
+  const low = gear();
+  low.panel.level = 5;
+  assert.match(renderSections(buildModel(low, data, ui()), ui()).basic, /<b class="g-short">5\/200<\/b>/);
+  assert.ok(s.stats.includes('遊戲改版後可能失真'));
+});
+
+const memory = (start = {}) => ({ ...start, getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; } });
+const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow));
+
+test('a wide page starts open, a one-column page without sources, detail and total', () => {
+  const folds = createFolds(memory());
+  assert.deepEqual(openOf(folds, false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['basic', 'stats', 'rates', 'procat']);
+});
+
+test('what the player folds is remembered; what the page opens by itself is not', () => {
+  const store = memory();
+  const folds = createFolds(store);
+  folds.set('stats', false);
+  folds.show('detail');
+  assert.deepEqual(openOf(folds, true), ['basic', 'rates', 'detail', 'procat']);
+  assert.deepEqual(openOf(createFolds(store), true), ['basic', 'rates', 'procat']);
+  folds.set('detail', false);
+  folds.show('detail');
+  assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
+});
+
+test('folding works without storage and with junk in it', () => {
+  const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  for (const store of [null, broken, memory({ 'mw-gear-folds': '{' }), memory({ 'mw-gear-folds': 'null' }), memory({ 'mw-gear-folds': '{"stats":"x"}' })]) {
+    const folds = createFolds(store);
+    assert.ok(folds.isOpen('stats', true));
+    folds.set('stats', false);
+    assert.ok(!folds.isOpen('stats', true));
+  }
+});
+
+test('each card has a real button that controls its body, and a summary', () => {
+  const u = ui();
+  const g = gear();
+  Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
+  const m = buildModel(g, data, u);
+  const html = renderPage(m, u, (id) => id !== 'total');
+  for (const id of CARDS) {
+    const open = id !== 'total';
+    assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
+    assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
+  }
+  const s = summaries(m);
+  assert.equal(s.basic, '測試・幻變槍手');
+  assert.equal(s.stats, '最大傷害 196・最小傷害 58');
+  assert.equal(s.detail, '雙槍');
+  assert.equal(s.total, '4 類來源'); // weapon, farm, eweca, attributes
+  assert.equal(s.procat, '幻變槍手指令');
+  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手');
+  assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
+});
+
+test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
+  const two = ui({ weaponSet: 'II', selected: 'p:11' });
+  assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));
+  const farm = ui({ selected: 'farm:item:9' });
+  assert.match(renderSections(buildModel(gear(), data, farm), farm).detail, /模型[\s\S]*暴擊傷害[\s\S]*5%/);
+});
+
+test('groups are folded until opened; the table ends with totals and the check rows', () => {
+  const closed = renderSections(buildModel(gear(), data, ui()), ui()).total;
+  assert.ok(!closed.includes('>主手<'));
+  const u = ui({ open: new Set(['weapon']) });
+  const open = renderSections(buildModel(gear(), data, u), u).total;
+  assert.ok(open.includes('>主手<') && open.includes('>副手<'));
+  assert.match(open, /data-open="eweca"[^>]*>艾維卡<small>由代碼帶入<\/small>/);
+  assert.ok(!open.includes('只供對照') && open.indexOf('未歸類') > open.indexOf('艾維卡'));
+});
+
+test('manual fields go to the command and the rates', () => {
+  const u = ui({ manual: { circleCross: 30, attackMax: 2617 } });
+  const m = buildModel(gear(), data, u);
+  assert.ok(m.command.includes('最大攻擊力（沒裝子彈）：2617') && m.command.includes('　魔法陣十字槍擊倍率增傷％：30'));
+  assert.equal(m.rates[0].total, 1300 + 60 + 30);
+  assert.ok(renderSections(m, u).fields.includes('請自填'));
+});
+
+test('an empty code renders every section', () => {
+  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表<small'));
+});
+
+test('the blessing is chosen in the basic card, empty at first, and then listed as a source', () => {
+  const without = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.match(without.basic, /<select data-blessing="stage" aria-label="布蘿妮的祝福階數"><option value="0" selected>未填<\/option>/);
+  assert.ok(!without.total.includes('布蘿妮的祝福'));
+  const u = ui({ blessing: 4 });
+  const s = renderSections(buildModel(gear(), data, u), u);
+  assert.match(s.basic, /<option value="4" selected>第 4 階<\/option>/);
+  assert.ok(s.total.includes('布蘿妮的祝福'));
+});
+
+test('a code that tells the stage of the blessing shows it and asks nothing', () => {
+  const basic = (blessing) => renderSections(buildModel({ ...gear(), blessing }, data, ui()), ui()).basic;
+  assert.match(basic(3), /布蘿妮的祝福<\/span><b>第 3 階/);
+  assert.match(basic(0), /布蘿妮的祝福<\/span><b>無/);
+  assert.ok(!basic(3).includes('data-blessing'));
+});
+
+test('event bonuses are one of the other sources, only when there are any', () => {
+  const s = (g) => renderSections(buildModel(g, data, ui()), ui()).sources;
+  assert.match(s({ ...gear(), conditions: [{ id: 1175, params: '6:f:36' }] }), /data-select="group:condition"[^>]*><span>活動增益<\/span><b>1 項/);
+  assert.ok(!s(gear()).includes('group:condition'));
+});
+
+test('an enchant condition the code cannot tell is assumed, said in plain sight, and can be switched off', () => {
+  const d = { ...data, optionsets: { 7: { local_name: '鱷魚', description: '在幫助巨人時力量增加20', option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +20);' } } };
+  const g = { ...gear(), items: [{ pocket: 16, item: { id: 1, enchantSuffix: 7, suffixEffects: [{ code: 10, value: 20, condSkill: 2 }] } }] };
+  const show = (more) => { const u = ui({ selected: 'p:16', open: new Set(['armour']), ...more }); return renderSections(buildModel(g, d, u), u); };
+  const on = show();
+  assert.match(on.detail, /<input type="checkbox" data-met="16:s:0" checked>/);
+  assert.match(on.detail, /在幫助巨人時力量增加20/);
+  assert.match(on.detail, /力量<\/span><b>\+20/);
+  assert.match(on.total, /1 項條件是假設成立/);
+  assert.match(on.stats, /1 項附魔加成是假設條件成立/);
+  const off = show({ unmet: new Set(['16:s:0']) });
+  assert.match(off.detail, /data-met="16:s:0">/);
+  assert.ok(!/力量<\/span><b>\+20/.test(off.detail));
+  assert.ok(!off.stats.includes('假設條件成立'));
+});
+
+test('the detail tells why a condition of an enchant is not met', () => {
+  const d = { ...data, optionsets: { 7: { local_name: '鱷魚', description: '在幫助巨人時力量增加20', option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +20);' } } };
+  const g = { ...gear(), profile: { supportRace: 1 }, items: [{ pocket: 16, item: { id: 1, enchantSuffix: 7, suffixEffects: [{ code: 10, value: 20, condSkill: 2, cond: { func: 21, a: 2, b: 0 } }] } }] };
+  const u = ui({ selected: 'p:16' });
+  assert.match(renderSections(buildModel(g, d, u), u).detail, /條件不符合，沒有生效：在幫助巨人時力量增加20/);
+});
