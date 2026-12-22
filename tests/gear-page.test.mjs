@@ -210,3 +210,16 @@ test('the blessing is chosen in the basic card, empty at first, and then listed 
   assert.match(s.basic, /<option value="4" selected>第 4 階<\/option>/);
   assert.ok(s.total.includes('布蘿妮的祝福'));
 });
+
+test('a code that tells the stage of the blessing shows it and asks nothing', () => {
+  const basic = (blessing) => renderSections(buildModel({ ...gear(), blessing }, data, ui()), ui()).basic;
+  assert.match(basic(3), /布蘿妮的祝福<\/span><b>第 3 階/);
+  assert.match(basic(0), /布蘿妮的祝福<\/span><b>無/);
+  assert.ok(!basic(3).includes('data-blessing'));
+});
+
+test('event bonuses are one of the other sources, only when there are any', () => {
+  const s = (g) => renderSections(buildModel(g, data, ui()), ui()).sources;
+  assert.match(s({ ...gear(), conditions: [{ id: 1175, params: '6:f:36' }] }), /data-select="group:condition"[^>]*><span>活動增益<\/span><b>1 項/);
+  assert.ok(!s(gear()).includes('group:condition'));
+});

@@ -41,12 +41,16 @@ const statValue = (totals, key) => (totals[key].value === null ? '—' : `${show
 const pair = (label, value, extra = '', state = '') => `<div class="g-pair"><span>${esc(label)}</span><b${state && ` class="g-${state}"`}>${esc(value)}</b>${extra}</div>`;
 const inline = (text) => `<small class="g-inline">${esc(text)}</small>`;
 
-function basicSection({ info }, ui) {
+function basicSection({ info, gear }, ui) {
   const by = Object.fromEntries(info.map((r) => [r.label, r]));
   const rows = (...labels) => `<div class="g-block">${labels.map((l) => pair(l, by[l].value, by[l].missing ? `<small>缺：${esc(by[l].missing)}</small>` : '', by[l].state)).join('')}</div>`;
+  const options = [0, ...BLESSING_STAGES].map((n) => `<option value="${n}"${n === ui.blessing ? ' selected' : ''}>${n ? `第 ${n} 階` : '未填'}</option>`).join('');
+  const blessing = gear.blessing === undefined
+    ? `<div class="g-pair"><span>布蘿妮的祝福</span><select data-blessing="stage" aria-label="布蘿妮的祝福階數">${options}</select><small>代碼沒有階數，請自己選；每階五維各 +1。</small></div>`
+    : pair('布蘿妮的祝福', gear.blessing ? `第 ${gear.blessing} 階` : '無');
   return `<div><div class="g-name">${esc(by['角色名稱'].value)}</div><div class="g-dim">${esc(by['種族'].value)}</div></div>
     ${rows('稱號', '第二稱號')}${rows('當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級')}${rows('當前一代宗師', '一代宗師戰鬥才能')}${rows('角色等級', '累積等級')}
-    <div class="g-block"><div class="g-pair"><span>布蘿妮的祝福</span><select data-blessing="stage" aria-label="布蘿妮的祝福階數">${[0, ...BLESSING_STAGES].map((n) => `<option value="${n}"${n === ui.blessing ? ' selected' : ''}>${n ? `第 ${n} 階` : '未填'}</option>`).join('')}</select><small>代碼沒有階數，請自己選；每階五維各 +1。</small></div></div>`;
+    <div class="g-block">${blessing}</div>`;
 }
 
 function statsSection({ table: { totals }, classId }) {
@@ -111,7 +115,7 @@ function sourcesSection({ gear, table }, ui, data) {
     ? `<form class="g-add" data-form="farm"><input name="name" placeholder="名稱（選填）" aria-label="名稱（選填）" maxlength="40"><select name="stat" aria-label="素質">${statOptions}</select><input name="value" type="number" step="any" required placeholder="數值" aria-label="數值"><button class="btn line" type="submit">新增</button></form>`
     : '<button type="button" class="g-item g-link" data-act="add-farm">＋ 新增農場物品</button>';
   const sets = ['I', 'II'].map((s) => `<button type="button" data-set="${s}" aria-pressed="${ui.weaponSet === s}" aria-label="武器組 ${s}">${s}</button>`).join('');
-  const others = ['skill', 'talent', 'arcana'].map((id) => { const g = table.groups.find((x) => x.id === id); return `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
+  const others = ['skill', 'talent', 'arcana', 'condition'].map((id) => { const g = table.groups.find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
   return `<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
     <div class="g-side">${block('遺物', 'g-row g-4', [32, 33, 34, 35].map((p, i) => worn(p, `遺物 ${i + 1}`)).join(''))}
     ${block('回音石', 'g-row g-3', [62, 63, 64].map((p, i) => worn(p, `回音石 ${i + 1}`)).join(''))}${block('歐甘符文', 'g-row g-5', oghams)}

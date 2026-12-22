@@ -194,6 +194,33 @@ test('the stage of the blessing is typed in: each stage gives one of every attri
   for (const blessing of [undefined, null, 0, 5, -1, 1.5, '3']) assert.equal(group(sourceTable(g, d, { blessing }), '布蘿妮的祝福'), undefined);
 });
 
+const MEDAL = { id: 1175, params: '6:f:36;15:f:42;20:f:4;11:f:1' };
+
+test('the event medal gives what its numbers say; conditions of sets and titles are counted there', () => {
+  const d = buildGearData({ character_condition: [{ condition_id: 1175, local_name: '遠征勳章' }, { condition_id: 747, local_name: '優質戰鬥服務' }] });
+  const conditions = [MEDAL, { id: 747, params: '' }, { id: 324, params: '' }, { id: 388, params: 'MAXDMGINC:4:50;' }, { id: 629, params: 'value:f:1;' }];
+  const g = group(sourceTable({ v: 1, conditions }, d), '活動增益');
+  assert.deepEqual(g.rows.map((r) => [r.name, r.stats]), [
+    ['遠征勳章', { str: 36, int: 36, dex: 36, will: 36, luck: 36, attackMax: 42, protection: 4, extraDamage: 1 }], ['優質戰鬥服務', { extraDamage: 1 }]]);
+  assert.match(g.note, /輸出代碼當下/);
+});
+
+test('every number of the event medal that is a stat of ours counts, the others are noted, copies count once', () => {
+  const all = Array.from({ length: 32 }, (_, i) => `${i + 1}:f:1;`).join('');
+  const [row, ...more] = group(sourceTable({ v: 1, conditions: [{ id: 1175, params: all }, { id: 1175, params: all }] }, buildGearData({})), '活動增益').rows;
+  assert.equal(more.length, 0);
+  assert.deepEqual(row.stats, { str: 2, int: 2, dex: 2, will: 2, luck: 2, life: 2, mana: 2, stamina: 2, extraDamage: 1, attackMax: 1, magicAttack: 1,
+    alchemyFire: 1, alchemyWater: 1, alchemyWind: 1, alchemyEarth: 1, defense: 1, protection: 1, magicDefense: 1, magicProtection: 1 });
+  assert.equal(row.unmapped, 4); // music twice, speed, critical chance; drops and exp are no stats
+  assert.equal(group(sourceTable({ v: 1, conditions: [{ id: 1175, params: '6:f:x;15:f:;' }, { id: 5, params: '' }] }, buildGearData({})), '活動增益'), undefined);
+});
+
+test('the blessing in the code wins over the typed one', () => {
+  const d = buildGearData({});
+  assert.deepEqual(group(sourceTable({ v: 1, blessing: 3 }, d, { blessing: 4 }), '布蘿妮的祝福').rows[0], { label: '由代碼帶入', name: '第 3 階', stats: { str: 3, int: 3, dex: 3, will: 3, luck: 3 } });
+  assert.equal(group(sourceTable({ v: 1, blessing: 0 }, d, { blessing: 4 }), '布蘿妮的祝福'), undefined);
+});
+
 test('farm rows say when a higher model covers them, eweca says its pools are inferred', () => {
   const t = table();
   assert.ok(group(t, '農場物品').rows.every((r) => typeof r.covered === 'boolean'));

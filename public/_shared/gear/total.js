@@ -1,7 +1,7 @@
 // The source table: every group, its rows, and how they add up to the stat panel.
 import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
-import { blessEffects, echoList, egoList, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects } from './bonuses.js';
+import { blessEffects, conditionList, echoList, egoList, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { rateNames } from './rates.js';
 import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
@@ -123,6 +123,10 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const rarity = rarityEffects(worn, gear.panel?.parts?.base);
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });
 
+  const conditions = conditionList(gear, data);
+  const stage = gear.blessing ?? blessing;
+  const stageFrom = gear.blessing === undefined ? '自己填' : '由代碼帶入';
+
   const labelOf = (key) => STATS.find((s) => s.key === key).label;
   const groups = [
     { id: 'weapon', name: '武器', rows: weapon },
@@ -142,9 +146,10 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: `${p.level} 段`, ...plain(p) })) },
-    // Not in the code. The game text gives every attribute +1 per stage.
-    ...(BLESSING_STAGES.includes(blessing) ? [{ id: 'blessing', name: '布蘿妮的祝福', note: '自己填', rows: [
-      { label: '自己填', name: `第 ${blessing} 階`, stats: Object.fromEntries(['str', 'int', 'dex', 'will', 'luck'].map((k) => [k, blessing])) }] }] : []),
+    ...(conditions.length ? [{ id: 'condition', name: '活動增益', note: '輸出代碼當下的狀態，到期就沒有', rows: conditions.map((r) => ({ label: r.label, ...plain(r) })) }] : []),
+    // The game text gives every attribute +1 per stage.
+    ...(BLESSING_STAGES.includes(stage) ? [{ id: 'blessing', name: '布蘿妮的祝福', note: stageFrom, rows: [
+      { label: stageFrom, name: `第 ${stage} 階`, stats: Object.fromEntries(['str', 'int', 'dex', 'will', 'luck'].map((k) => [k, stage])) }] }] : []),
     { id: 'talent', name: '才能等級加成', rows: [
       ...talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })),
       ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },

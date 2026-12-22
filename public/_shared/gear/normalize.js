@@ -70,6 +70,8 @@ const ranks = object((v) => Object.fromEntries(Object.entries(v)
   .filter(([id, rank]) => /^\d+$/.test(id) && Number.isInteger(rank) && rank >= 0 && rank <= MAX_RANK)));
 
 const farm = listOf((v) => (isObject(v) && isNumber(v.facility) ? { ...scalars(v), text: text(v.text) ?? '' } : undefined));
+const conditions = listOf((v) => (isObject(v) && isNumber(v.id) ? { ...scalars(v), params: text(v.params) ?? '' } : undefined));
+const blessing = (v) => (Number.isInteger(v) && v >= 0 && v <= 4 ? v : undefined);
 const ogham = listOf((v) => (isObject(v) && isNumber(v.kind) && isNumber(v.level) && isNumber(v.slot) ? { ...scalars(v), options: numbers(v.options) ?? [] } : undefined));
 const egos = listOf((v) => (isObject(v) && isNumber(v.pocket) && isNumber(v.type) ? { ...scalars(v), options: text(v.options) ?? '' } : undefined));
 
@@ -77,7 +79,7 @@ export function normalizeGear(gear) {
   const out = {};
   const fields = {
     v: (v) => (isNumber(v) ? v : undefined), capturedAt: text, mogugi: text, name: text,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing,
   };
   for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);
   return out;

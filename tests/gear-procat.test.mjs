@@ -63,6 +63,12 @@ test('lists and flags', () => {
   assert.deepEqual([v.relicScope, v.relicCannon, v.relicArtillery], [360, 0, 0]);
 });
 
+test('the battle service is read from the conditions, when the code has them', () => {
+  assert.equal(values({ conditions: [{ id: 747, params: '' }] }).shopService, 1);
+  assert.equal(values({ conditions: [] }).shopService, 0);
+  assert.equal(values({}).shopService, undefined);
+});
+
 test('what the code does not carry is left to the player', () => {
   const v = values({ items: [main()] });
   for (const f of ['farmCrit', 'farmBarrier', 'totemCrit', 'titleBonus', 'egoAttack', 'weaponBonus', 'ergBullet', 'balance', 'attackMax', 'specialR']) assert.ok(!(f in v), f);

@@ -91,3 +91,9 @@ test('the rate table escapes the rank and level by itself too', () => {
   const u = freshUi();
   assert.ok(!renderSections(buildModel(g, data, u), u).rates.includes('<img src=x'));
 });
+
+test('conditions and the blessing keep only what has the right shape', () => {
+  const g = normalizeGear({ v: 1, conditions: [{ id: 1175, params: '6:f:36;', x: {} }, { id: '5' }, null, { id: 747, params: 3 }], blessing: 3 });
+  assert.deepEqual(g, { v: 1, conditions: [{ id: 1175, params: '6:f:36;' }, { id: 747, params: '' }], blessing: 3 });
+  for (const blessing of [5, -1, 1.5, '3', null]) assert.equal('blessing' in normalizeGear({ v: 1, blessing }), false);
+});

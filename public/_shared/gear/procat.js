@@ -2,7 +2,7 @@
 import { parseMeta } from './meta.js';
 import { sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
-import { echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
+import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { ergRate } from './rates.js';
 
 /** A line as it is, or [label, field]. */
@@ -165,7 +165,7 @@ export const FIELDS = {
   reforgeCharge: { from: 'auto', default: 0 },
   reforgeRetreat: { from: 'auto', default: 0 },
   reforgeFrenzy: { from: 'auto', default: 0 },
-  shopService: { from: 'manual', default: 0, ask: true },
+  shopService: { from: 'auto', default: 0 },
   auraDakoda: { from: 'auto', default: 0 },
   stardustShape: { from: 'manual', default: 0, ask: true },
   farmBarrier: { from: 'auto', default: 0 },
@@ -266,6 +266,10 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const total = sumEffects(totemList(gear, data.names).flatMap((t) => t.effects));
     set('totemCrit', total.critDamage ?? 0, '圖騰合計');
     set('totemBonus', total.extraDamage ?? 0, '圖騰合計');
+  }
+  if (Array.isArray(gear.conditions)) {
+    const on = gear.conditions.some((c) => c?.id === BATTLE_SERVICE);
+    set('shopService', Number(on), on ? '優質戰鬥服務' : '沒有這項');
   }
   return out;
 
