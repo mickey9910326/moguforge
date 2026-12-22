@@ -39,9 +39,9 @@ test('basic info rows, in the order of the design', () => {
   assert.ok(basicInfo({ v: 1 }, data).every((r) => r.value === '—'));
 });
 
-test('thirteen groups in order; empty slots are listed with no value', () => {
+test('fourteen groups in order; empty slots are listed with no value', () => {
   const t = table();
-  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成', '艾維卡']);
+  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成', '艾維卡', '素質換算']);
   assert.deepEqual([group(t, '遺物').rows.length, group(t, '回音石').rows.length, group(t, '歐甘符文').rows.length, group(t, '威光・星塵').rows.length], [4, 3, 5, 2]);
   assert.deepEqual(group(t, '遺物').rows[3].stats, {});
 });
@@ -66,6 +66,14 @@ test('totals: base + sources that are not in the base, echo stone after the caps
   assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase, group(t, '艾維卡').note], [{ str: 40 }, false, '由代碼帶入']);
   assert.equal(t.totals.attackMax.value, 60 + 15 + 33 + 11);
   assert.equal(t.totals.defense.value, null);
+});
+
+test('the attribute bonus is a source of its own and not part of the server sum', () => {
+  const g = { v: 1, panel: { magicAttackMod: 88, limits: { str: 950, int: 950 }, parts: { base: { defense: 95 }, defense: [95, 69, 7], str: [2555, 0, 0, 0, 0, 0], int: [2693, 0, 0, 0, 0, 0] } }, items: [{ pocket: 5, item: { id: 3, defense: 60 } }] };
+  const t = table(g);
+  assert.deepEqual(group(t, '素質換算').sum, { magicAttack: 488, defense: 244, magicProtection: 122 });
+  assert.equal(t.totals.defense.value, 95 + 60 + 244);
+  assert.deepEqual([t.unclassified.defense, t.unclassified.magicAttack], [16, 88]);
 });
 
 test('relic enchants and holy water count when the relic has an arcana option', () => {
@@ -112,7 +120,8 @@ test('set I lists both off hand pockets when both are filled', () => {
 
 test('a code with almost nothing still gives a table', () => {
   const t = table({ v: 1, items: [] });
-  assert.equal(t.groups.length, 13);
+  assert.equal(t.groups.length, 14);
+  assert.deepEqual(group(t, '素質換算').sum, {});
   assert.deepEqual(group(t, '艾維卡').sum, {});
   assert.equal(t.totals.str.value, null);
 });

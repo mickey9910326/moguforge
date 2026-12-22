@@ -51,14 +51,12 @@ function statsSection({ table: { totals }, classId }) {
   const big = headline(classId);
   const small = [['attackMax', 'attackMin'], ['magicAttack'], ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']].filter((g) => !big.includes(g[0]));
   const smallText = (g) => (g.length === 4
-    ? `鍊金術傷害 ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
-    : g.map((k) => `<span>${stat(k).label}${partial(k) ? `（${NO_ATTRIBUTES}）` : ''} <b>${statValue(totals, k)}</b></span>`).join('　'));
-  const NO_ATTRIBUTES = '未含力量、敏捷';
-  const partial = (k) => totals[k].withoutStatBonus;
-  const block = (...keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k))).join('')}</div>`;
+    ? `鍊金術傷害（${totals[g[0]].partial}） ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
+    : g.map((k) => `<span>${stat(k).label}${totals[k].partial ? `（${totals[k].partial}）` : ''} <b>${statValue(totals, k)}</b></span>`).join('　'));
+  const block = (...keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
   return `${heading('素質資訊')}
-    <div class="g-big">${big.map((k) => `<div><span>${stat(k).label}${partial(k) ? `<small>${NO_ATTRIBUTES}</small>` : ''}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
+    <div class="g-big">${big.map((k) => `<div><span>${stat(k).label}${totals[k].partial ? `<small>${totals[k].partial}</small>` : ''}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
     <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
     ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
     ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
@@ -157,12 +155,14 @@ function totalSection({ table }, ui) {
 
 const LABELS = Object.fromEntries(TEMPLATE.filter(Array.isArray).map(([label, field]) => [field, field.startsWith('use') ? `${label.trim()} 次數` : label.trim()]));
 
-function fieldsSection({ procat, auto, values }, ui) {
+function fieldsSection({ gear, procat, auto, values }, ui) {
   if (!procat) return '';
+  const balanceCap = gear.panel?.limits?.balance;
+  const hints = { balance: Number.isFinite(balanceCap) ? `多數角色會到上限 ${shown(80 + balanceCap)}` : '' };
   const field = (f) => {
     const d = FIELDS[f];
     const missing = ui.manual[f] === undefined && !auto[f] && (d.ask || d.from === 'auto');
-    const note = auto[f] && ui.manual[f] === undefined ? `自動：${auto[f].detail}` : '';
+    const note = auto[f] && ui.manual[f] === undefined ? `自動：${auto[f].detail}` : hints[f] ?? '';
     return `<label class="g-field"><span>${esc(LABELS[f])}${missing ? '<small class="g-warn">請自填</small>' : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${input(f, values[f], LABELS[f])}</label>`;
   };
   const names = Object.keys(FIELDS).filter((f) => FIELDS[f].from !== 'fixed');

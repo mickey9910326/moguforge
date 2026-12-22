@@ -2,7 +2,7 @@
 import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
 import { blessEffects, echoList, egoList, grandmaster, metalwareList, oghamList, relicList, setList, talentList, titleEffects } from './bonuses.js';
-import { ewecaPart, raceOf, statTotals, unclassified } from './info.js';
+import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, statTotals, unclassified } from './info.js';
 import { rateNames } from './rates.js';
 
 const ARMOUR = [[8, '頭'], [5, '衣服'], [6, '手'], [7, '腳'], [9, '長袍'], [16, '左飾品'], [17, '右飾品']];
@@ -124,10 +124,12 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     for (const [k, v] of Object.entries(r.stats)) sum[k] = (sum[k] ?? 0) + v;
     return sum;
   }, {}));
-  for (const g of groups) {
+  const summed = (g) => {
     g.sum = total(g.rows);
     g.inBase = g.rows.some((r) => r.inBase);
-  }
+    return g;
+  };
+  groups.forEach(summed);
   // Echo stone innate values and eweca meet the caps differently, so they go in apart from the other sources.
   const sources = total([
     ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows.filter((r) => !r.inBase)),
@@ -136,9 +138,14 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
   const inServer = { ...sources };
   for (const { stat, value } of master?.effects ?? []) if (stat === 'attackMax' || stat === 'attackMin') inServer[stat] -= value;
   const condition = statsOf(echoes.flatMap((e) => e.effects));
+  // The game turns attribute totals into defence and magic on top of the server sum.
+  const given = converted(statTotals(gear, sources, { condition }));
+  const labelOf = (key) => STATS.find((s) => s.key === key).label;
+  groups.push(summed({ id: 'converted', name: '素質換算', note: '由五維總值換算', rows: CONVERSIONS.filter(({ stat }) => given[stat])
+    .map(({ stat, from, per }) => ({ label: `（${labelOf(from)}－10）÷${per}`, name: labelOf(stat), stats: { [stat]: given[stat] } })) }));
   return {
     groups,
-    totals: statTotals(gear, sources, { condition }),
+    totals: statTotals(gear, total([{ stats: sources }, { stats: given }]), { condition }),
     unclassified: unclassified(gear, inServer, { condition }),
   };
 }

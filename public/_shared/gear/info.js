@@ -40,6 +40,17 @@ const ATTRIBUTE_CAP = 1500;
 const EWECA_CAP = 300;
 const BALANCE_CAP = 80;
 
+const PARTIAL = {
+  attackMax: '未含力量、敏捷', attackMin: '未含力量、敏捷', balance: '未含素質換算',
+  ...Object.fromEntries(['Fire', 'Water', 'Wind', 'Earth'].map((k) => [`alchemy${k}`, '未含共同值'])),
+};
+
+// What attribute totals give, checked with two characters: iruneko analysis 20261222_character-window-formulas.md.
+export const CONVERSIONS = [
+  { stat: 'defense', from: 'str', per: 10 }, { stat: 'magicDefense', from: 'will', per: 10 },
+  { stat: 'magicProtection', from: 'int', per: 20 }, { stat: 'magicAttack', from: 'int', per: 5 },
+];
+
 const num = (v) => (Number.isFinite(v) ? v : null);
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
@@ -53,6 +64,12 @@ export function attributeTotal([base, mod, food, toxic, eweca, condition], limit
   return Math.max(0, Math.min(main + toxic + eweca, limit + EWECA_CAP) + condition);
 }
 
+/** { [stat]: value } the attribute totals give; a stat is left out when its attribute is unknown. */
+export function converted(totals) {
+  return Object.fromEntries(CONVERSIONS.filter(({ from }) => totals[from].value !== null)
+    .map(({ stat, from, per }) => [stat, Math.max(0, Math.floor((totals[from].value - 10) / per))]));
+}
+
 function baseOf(parts, key) {
   if (BASE_FIRST.includes(key)) return num(parts?.[key]?.[0]);
   return BASE_FIELD.includes(key) ? num(parts?.base?.[key]) : null;
@@ -62,7 +79,7 @@ function baseOf(parts, key) {
  * Eweca is read from the code here, not passed in sources: the cap treats it differently.
  * sources: { [stat]: sum over all sources } except `condition`, which holds echo stone innate values.
  * Per stat `{ value, base }`, or `{ value, sourcesOnly }` where the game sends no base; value null = unknown.
- * withoutStatBonus marks damage, which in game also grows with str and dex.
+ * partial says what the game adds that we cannot: the formula or the source is not known.
  * capUnknown marks an uncapped value that may be over a cap the code does not tell.
  */
 export function statTotals(gear, sources = {}, { condition = {} } = {}) {
@@ -72,6 +89,7 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
   for (const { key } of STATS) {
     if (!BASE_FIRST.includes(key) && !BASE_FIELD.includes(key)) {
       out[key] = { value: sources[key] ?? null, sourcesOnly: true };
+      if (PARTIAL[key]) out[key].partial = PARTIAL[key];
       continue;
     }
     const base = baseOf(parts, key);
@@ -79,7 +97,7 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
     const late = condition[key] ?? 0;
     const eweca = fromEweca[key] ?? 0;
     out[key] = { value: base === null ? null : base + added + eweca + late, base };
-    if (ATTACK.includes(key)) out[key].withoutStatBonus = true;
+    if (PARTIAL[key]) out[key].partial = PARTIAL[key];
     const isAttribute = ATTRIBUTES.includes(key);
     if (base === null || !(isAttribute || key === 'balance')) continue;
     const extra = num(limits?.[key]);

@@ -86,6 +86,17 @@ test('a relic shows its enchant', () => {
   assert.match(renderSections(buildModel(g, data, u), u).detail, /關鍵的[\s\S]*最大傷害[\s\S]*\+16/);
 });
 
+test('the balance field tells the cap most characters reach', () => {
+  const g = gear();
+  assert.ok(!renderSections(buildModel(g, data, ui()), ui()).fields.includes('多數角色'));
+  g.panel.limits = { balance: 4 };
+  assert.ok(renderSections(buildModel(g, data, ui()), ui()).fields.includes('多數角色會到上限 84'));
+});
+
+test('alchemy says that the shared part is missing', () => {
+  assert.ok(renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('鍊金術傷害（未含共同值）'));
+});
+
 test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
   const two = ui({ weaponSet: 'II', selected: 'p:11' });
   assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));
