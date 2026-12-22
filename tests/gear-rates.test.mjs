@@ -108,6 +108,18 @@ test('a handle raises the final damage of every hit of act 2; other handles do n
   assert.equal(by(rateRows(g(1070002), data, {})).act2a.total, 452);
 });
 
+test('an active set raises the final damage of its skill, after everything else', () => {
+  const set = (id, threshold_points) => ({ set_element_id: id, name: `set${id}`, local_name: `套裝${id}`, threshold_points, condition_id: id });
+  const d = buildGearData({ skill_rank: [rank(54105, 15, { var1: 2580, var5: 100 }, '2580% 100%'), rank(54306, 15, { var2: 192, var3: 4 }, '768%')],
+    set_element: [set(233, 5), set(125, 5), set(184, 5)], item_set_element: [[1, 233, 5], [1, 125, 5], [2, 184, 4]].map(([item_id, set_element_id, n]) => ({ item_id, set_element_id, element_name: `set${set_element_id}`, points_min: n, points_max: n })) });
+  const of = (cls, skill, items) => rateRows({ profile: { multiClass: { currentClassId: cls } }, skillRanks: { [skill]: 15 }, items: items.map((id, i) => ({ pocket: 5 + i, item: { id, metadata: '' } })) }, d, {});
+  const act7 = by(of(9, 54105, [1])).act7First;
+  assert.deepEqual([act7.sets, act7.total, rateFormula(act7)], [10, 2838, '（技能 2580）× 套裝 1.1']);
+  const charge = by(of(7, 54306, [1, 2])).charge; // 184 lacks a point
+  assert.deepEqual([charge.sets, charge.total], [15, 220.8]);
+  assert.equal(by(of(9, 54105, [2])).act7First.total, 2580);
+});
+
 test('unsupported arcana returns null', () => {
   assert.equal(rateRows({ profile: { multiClass: { currentClassId: 2 } } }, data, {}), null);
   assert.equal(rateRows({}, data, {}), null);

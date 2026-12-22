@@ -90,7 +90,7 @@ export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r
 function ratesSection({ rates, procat }, ui) {
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
-  const hasErg = rates.some((r) => r.erg || r.weapon);
+  const hasErg = rates.some((r) => r.erg || r.weapon || r.sets);
   const rows = rates.map((r) => {
     const options = Array.from({ length: TOP_RANK }, (_, i) => i + 1).map((n) => `<option value="${n}"${n === r.rank ? ' selected' : ''}>${n} 段</option>`).join('');
     const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段</small>' : ''}` : `<small>${esc(r.rank)} 段</small>`;
@@ -98,7 +98,7 @@ function ratesSection({ rates, procat }, ui) {
     const circle = r.circleField && !(procat && r.circleField in FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
-      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
+      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
   }).join('');
   return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
     <ul class="g-note g-formulas" aria-label="倍率的組成">${rateFormulas(rates)}</ul>

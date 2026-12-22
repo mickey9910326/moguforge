@@ -1,9 +1,9 @@
-// Arcana skill rates, all in %. Total = (base + max(reforge, echo stone) + ogham + circle + relic + erg) x (1 + weapon / 100).
+// Arcana skill rates, all in %. Total = (base + max(reforge, echo stone) + ogham + circle + relic + erg) x (1 + weapon / 100) x (1 + sets / 100).
 import { arcanaOf } from './arcana/index.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
-import { echoList, metalwareList, oghamList, relicList } from './bonuses.js';
+import { echoList, metalwareList, oghamList, relicList, setList } from './bonuses.js';
 
 // parts: [variable, factor]. A string factor is another variable: the text shows only the product.
 const BASE = {
@@ -100,6 +100,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
   const oghams = oghamTotals(gear, data);
   const relics = relicList(gear, data);
   const main = (gear.items ?? []).find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
+  const active = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => s.active);
   return defs.map((d) => {
     const known = ranks[d.skill] ?? gear.skillRanks?.[d.skill];
     let rank = known;
@@ -111,10 +112,12 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const relic = relics.filter((r) => r.skillId === d.skill).reduce((n, r) => n + (r.value ?? 0), 0);
     const erg = ergRate(main, d, data);
     const weapon = weaponOwn(main?.id)[d.weapon] ?? 0;
+    // Each set is a condition of its own, and the client multiplies by them one after the other.
+    const sets = round((active.reduce((n, s) => n * (1 + (d.sets?.[s.id] ?? 0) / 100), 1) - 1) * 100);
     return {
       key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null, fromClient: d.fromClient ?? false,
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,
-      ogham, circle, relic, erg, weapon, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg) * (1 + weapon / 100)),
+      ogham, circle, relic, erg, weapon, sets, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg) * (1 + weapon / 100) * (1 + sets / 100)),
     };
   });
 }
@@ -124,5 +127,6 @@ export function rateFormula(r) {
   if (r.base === null) return null;
   const parts = [['技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg]]
     .filter(([label, v]) => v || label === '技能').map(([label, v]) => `${label} ${v}`).join('＋');
-  return r.weapon ? `（${parts}）× 武器 ${round(1 + r.weapon / 100)}` : parts;
+  const times = [['武器', r.weapon], ['套裝', r.sets]].filter(([, v]) => v).map(([label, v]) => `× ${label} ${round(1 + v / 100)}`).join(' ');
+  return times ? `（${parts}）${times}` : parts;
 }
