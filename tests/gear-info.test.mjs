@@ -12,12 +12,12 @@ const panel = {
   },
 };
 
-test('24 stats in the order the page shows them', () => {
+test('25 stats in the order the page shows them', () => {
   assert.deepEqual(STATS.map((s) => s.key), [
     'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth',
-    'critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+    'critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
     'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection']);
-  assert.deepEqual(STATS.filter((s) => s.unit === '%').map((s) => s.key), ['critRate', 'critDamage', 'extraDamage', 'balance']);
+  assert.deepEqual(STATS.filter((s) => s.unit === '%').map((s) => s.key), ['critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance']);
 });
 
 test('a stat is the character base plus the sources, not the server totals', () => {

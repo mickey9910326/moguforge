@@ -127,7 +127,7 @@ function ratesSection(model, ui) {
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const merged = rates.filter((r) => r.borrowed);
   const open = ui.isOpen('rateParts');
-  const leftOut = [...new Set(['額外傷害', ...rates.flatMap((r) => r.leftOut)])];
+  const leftOut = [...new Set(['額外傷害', '秘法技能額外傷害', ...rates.flatMap((r) => r.leftOut)])];
   const hasErg = rates.some((r) => r.erg || r.own || r.weapon || r.sets);
   const rows = rates.map((r) => {
     const missing = [...new Set([...r.missing, ...(r.borrowed?.missing ?? [])])];
@@ -205,7 +205,7 @@ function detailSection({ detail: d }, ui) {
 
 const HEAD = {
   attackMax: '最大<br>傷害', attackMin: '最小<br>傷害', magicAttack: '魔法<br>攻擊', alchemyFire: '鍊金<br>火', alchemyWater: '鍊金<br>水',
-  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
+  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
 };
 
 function totalSection({ table, arcana, derived }, ui) {

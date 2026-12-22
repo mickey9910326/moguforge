@@ -32,9 +32,9 @@ test('who it is: name, race, both titles and the arcana', () => {
 
 test('the attack follows the headline of the arcana; critical and extra damage are always there', () => {
   const labels = (id) => over(gear(id)).main.map((m) => m.label);
-  assert.deepEqual(labels(7), ['最大傷害', '最小傷害', '暴擊傷害', '額外傷害']);
-  assert.deepEqual(labels(2), ['魔法攻擊力', '暴擊傷害', '額外傷害']);
-  assert.deepEqual(labels(8), ['鍊金術傷害（火）', '鍊金術傷害（水）', '鍊金術傷害（風）', '鍊金術傷害（土）', '暴擊傷害', '額外傷害']);
+  assert.deepEqual(labels(7), ['最大傷害', '最小傷害', '暴擊傷害', '額外傷害', '秘法技能額外傷害']);
+  assert.deepEqual(labels(2), ['魔法攻擊力', '暴擊傷害', '額外傷害', '秘法技能額外傷害']);
+  assert.deepEqual(labels(8), ['鍊金術傷害（火）', '鍊金術傷害（水）', '鍊金術傷害（風）', '鍊金術傷害（土）', '暴擊傷害', '額外傷害', '秘法技能額外傷害']);
 });
 
 test('the numbers are the ones of the stat panel', () => {

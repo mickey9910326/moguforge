@@ -2,7 +2,7 @@
 import { enchantCondition } from './conditions.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
-import { sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
+import { itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
 import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
@@ -150,7 +150,7 @@ export const FIELDS = {
   farmBonus: { from: 'auto', default: 0 },
   totemBonus: { from: 'auto', default: 0 },
   titleBonus: { from: 'auto', default: 0 },
-  arcanaBonus: { from: 'manual', default: 0, ask: true },
+  arcanaBonus: { from: 'auto', default: 0, ask: true },
   egoAttack: { from: 'auto', default: 0 },
   egoCrit: { from: 'auto', default: 0 },
   egoFinalCrit: { from: 'auto', default: 0 },
@@ -292,6 +292,12 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const total = sumEffects(totemList(gear, data.names).flatMap((t) => t.effects));
     set('totemCrit', total.critDamage ?? 0, '圖騰合計');
     set('totemBonus', total.extraDamage ?? 0, '圖騰合計');
+    if (!lacksArcanaDamage(gear)) {
+      const totem = total.arcanaDamage ?? 0;
+      const enchant = wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data).enchant).arcanaDamage ?? 0), 0);
+      set('totemArcana', totem, '圖騰合計');
+      set('arcanaBonus', totem + enchant, `圖騰 ${round(totem)}＋附魔 ${round(enchant)}`);
+    }
   }
   if (Array.isArray(gear.conditions)) {
     const on = gear.conditions.some((c) => c?.id === BATTLE_SERVICE);

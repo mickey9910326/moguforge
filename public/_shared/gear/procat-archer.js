@@ -176,7 +176,7 @@ export const FIELDS = {
   robeBonus: { from: 'manual', default: 0 },
   tarotBonus: { from: 'manual', default: 0 },
   accessoryArcana: { from: 'manual', default: 0, ask: true },
-  totemArcana: { from: 'manual', default: 0, ask: true },
+  totemArcana: { from: 'auto', default: 0, ask: true },
   dustShape: { from: 'manual', default: 0, ask: true },
   starRaise: { from: 'manual', default: 13.2 },
   starCover: { from: 'manual', default: '00.00' },

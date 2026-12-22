@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { weaponPockets, itemEffects, totemList, sumEffects } from '../public/_shared/gear/sources.js';
+import { lacksArcanaDamage, weaponPockets, itemEffects, totemList, sumEffects } from '../public/_shared/gear/sources.js';
 
 test('weapon sets pair 10+14 and 11+13', () => {
   assert.deepEqual([weaponPockets('I'), weaponPockets('II')], [[10, 12, 14], [11, 13]]);
@@ -102,10 +102,39 @@ test('totems: native fields, metadata, charm slots and the charm bonus; effect c
     { pocket: 113, item: { id: 4, metadata: 'ITOTACT:b:true;ITOTOPGEN:b:true;' } },
   ] }, { 1: '硬幣' });
   assert.deepEqual(list.map((r) => [r.itemId, r.name, sumEffects(r.effects)]), [
-    [1, '硬幣', { attackMax: 10, critDamage: 7 }],
+    [1, '硬幣', { attackMax: 10, critDamage: 7, arcanaDamage: 1.8 }],
     [2, null, { defense: 6, magicDefense: 22, str: 5, magicAttack: 20, alchemyFire: 8, alchemyWater: 8, alchemyWind: 8, alchemyEarth: 8, extraDamage: 0.5 }],
     [3, null, { str: 6, life: 18, mana: 2, extraDamage: 3 }],
   ]);
+});
+
+// The values of the magic coin are of an auction record with its tooltip; no record of the alchemy one is known.
+test('each coin of Bri Leith gives its three numbers', () => {
+  const coin = (id, metadata, native = {}) => totemList({ v: 1, totems: [{ pocket: 115, item: { id, ...native, metadata } }] }, {})[0];
+  assert.deepEqual(sumEffects(coin(5160409, 'IMITCD:f:7;IMITAKD:f:1.65;', { attackMax: 12 }).effects), { attackMax: 12, critDamage: 7, arcanaDamage: 1.65 });
+  assert.deepEqual(sumEffects(coin(5160410, 'ISBMAGICDMG:2:6;IMITCD:f:1;IMITAKD:f:1.05;').effects), { magicAttack: 6, critDamage: 1, arcanaDamage: 1.05 });
+  assert.deepEqual(sumEffects(coin(5160411, 'IMITAAD:2:8;IMITCD:f:10;IMITAKD:f:3;').effects),
+    { alchemyFire: 8, alchemyWater: 8, alchemyWind: 8, alchemyEarth: 8, critDamage: 10, arcanaDamage: 3 });
+  assert.equal(coin(5160412, 'IMITMBD:f:0.2;IMITMBF:2:1;IMITHE:f:12;').unmapped.length, 3);
+});
+
+test('totems also give the critical rate, the minimum damage and the defence of a badge', () => {
+  const of = (item) => sumEffects(totemList({ v: 1, totems: [{ pocket: 115, item: { id: 1, ...item } }] }, {})[0].effects);
+  assert.deepEqual(of({ critical: 10 }), { critRate: 10 });
+  assert.deepEqual(of({ attackMin: 3, attackMax: 5 }), { attackMin: 3, attackMax: 5 });
+  assert.deepEqual(of({ metadata: 'ISBDEFENSE:2:9;' }), { defense: 9 });
+  assert.deepEqual(of({ defense: 9, metadata: 'ISBDEFENSE:2:9;' }), { defense: 9 });
+});
+
+test('a coin whose code lacks the arcana damage is told apart from one without it', () => {
+  const code = (id, metadata) => ({ v: 1, totems: [{ pocket: 115, item: { id, metadata } }] });
+  assert.equal(lacksArcanaDamage(code(5160409, 'IMITCD:f:7;')), true);
+  assert.equal(lacksArcanaDamage(code(5160409, 'IMITCD:f:7;IMITAKD:f:1.8;')), false);
+  assert.equal(lacksArcanaDamage(code(5160004, 'IMITBD:f:0.5;')), false);
+});
+
+test('code 288 is the extra damage of arcana skills', () => {
+  assert.deepEqual(sumEffects(itemEffects({ pocket: 5, item: { id: 1, prefixEffects: [{ code: 288, value: 1 }] } }, {}).enchant), { arcanaDamage: 1 });
 });
 
 test('unknown charm bonuses are kept aside', () => {

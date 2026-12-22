@@ -119,14 +119,14 @@ test('every stat has one place, the important ones first; only the ones an arcan
   for (const id of [2, 3, 4, 6, 7, 8, 9, 999]) assert.deepEqual(statGroups(arcanaOf(id)).flatMap((g) => g.keys).sort(), STATS.map((s) => s.key).sort(), id);
   for (const id of [7, 9]) {
     assert.deepEqual(statGroups(arcanaOf(id)), [
-      { id: 'headline', keys: ['attackMax', 'attackMin'] }, { id: 'damage', keys: ['critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce'] },
+      { id: 'headline', keys: ['attackMax', 'attackMin'] }, { id: 'damage', keys: ['critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce'] },
       { id: 'attributes', keys: ['str', 'int', 'dex', 'will', 'luck'] }, { id: 'pools', keys: ['life', 'mana', 'stamina'] },
       { id: 'defence', keys: ['defense', 'protection', 'magicDefense', 'magicProtection'] },
       { id: 'others', keys: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'] }]);
   }
   const bishop = statGroups(arcanaOf(2));
   assert.deepEqual(bishop.at(-1), { id: 'others', keys: [] });
-  assert.deepEqual(bishop[1].keys, ['critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
+  assert.deepEqual(bishop[1].keys, ['critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
 });
 
 test('the other stats are folded in the panel and left out of the table until they are opened', () => {

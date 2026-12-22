@@ -32,7 +32,7 @@ function critFact({ crit }) {
 
 function mainNumbers({ arcana, table: { totals } }) {
   const one = (key) => ({ label: stat(key).label, value: statValue(totals, key), partial: totals[key].partial });
-  return [...arcana.headline, 'critDamage', 'extraDamage'].map(one);
+  return [...arcana.headline, 'critDamage', 'extraDamage', 'arcanaDamage'].map(one);
 }
 
 /** Rows with the same short name share an entry. An arcana skill has the number with its talent skill in it. */
