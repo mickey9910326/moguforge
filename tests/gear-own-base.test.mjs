@@ -7,6 +7,7 @@ import { panelFields } from '../public/_shared/gear/procat.js';
 
 const data = buildGearData({
   arcana: [{ class_id: 7, local_name: '幻變槍手' }], arcana_class_level: [{ level: 1, exp: 0 }], arcana_class_level_bonus: [{ class_id: 7, level: 1, stat_bonus: '25|25|50|100|0|0|0|0' }],
+  arcana_level: [{ class_id: 7, arcana_level: 10, stat_bonus: '0|100|80|0|0|0|0|0|0|0|0|0|0|5|0|0|0|0' }, { class_id: 1, arcana_level: 10, stat_bonus: '300|0|0|0|0|0|0|0' }],
   talent: [{ talent_id: 17, local_name: '雙槍手' }],
   skill: [{ skill_id: 1, local_name: '精通' }], skill_rank: [{ skill_id: 1, race: 'base', skill_level: 1, bonus_str: 10, bonus_life: 5 }],
 });
@@ -50,6 +51,18 @@ test('with the base of the server a code without the training talent has the sam
   assert.deepEqual(old.totals, sourceTable(gear, data, {}).totals);
   assert.ok(group(old, 'base').rows.some((r) => r.name === '沒讀到修練才能，無法計算等級成長'));
   assert.equal(group(old, 'base').rows.at(-1).stats.str, 735);
+});
+
+test('the sync level of the current arcana is part of the base, the one of another arcana is not', () => {
+  const g = structuredClone(gear);
+  g.profile.multiClass.classes = [{ classId: 7, exp: 0, arcanaLevel: 10 }, { classId: 1, exp: 0, arcanaLevel: 10 }];
+  const [now, before] = [g, gear].map((x) => sourceTable(x, data, {}));
+  const row = (t, name) => group(t, 'base').rows.find((r) => r.name === name)?.stats;
+  assert.deepEqual(row(now, '秘法同步加成'), { mana: 100, stamina: 80 });
+  assert.equal(row(before, '秘法同步加成'), undefined);
+  assert.deepEqual(['life', 'mana', 'stamina'].map((k) => row(before, '未知差值')[k] - (row(now, '未知差值')[k] ?? 0)), [0, 100, 80]);
+  assert.deepEqual(now.totals, before.totals, 'the base of the server counts, so no total moves');
+  assert.equal(characterBase(g, data, 'computed').mana - characterBase(gear, data, 'computed').mana, 100);
 });
 
 test('the single skills and arcanas are still there to look at', () => {
