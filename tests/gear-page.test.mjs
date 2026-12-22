@@ -354,7 +354,7 @@ test('groups are folded until opened; the table ends with totals and the check r
   const open = renderSections(buildModel(gear(), data, u), u).total;
   assert.ok(open.includes('>主手<') && open.includes('>副手<'));
   assert.match(open, /data-open="eweca"[^>]*>艾維卡<\/button>/);
-  assert.ok(!open.includes('只供對照') && open.indexOf('未歸類') > open.indexOf('艾維卡'));
+  assert.ok(!open.includes('只供對照') && open.indexOf('未知差值') > open.indexOf('艾維卡'));
 });
 
 test('manual fields go to the command and the rates', () => {

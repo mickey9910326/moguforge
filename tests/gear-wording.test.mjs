@@ -19,7 +19,7 @@ for (const name of ['gunslinger', 'puppeteer', 'archer']) {
     // A title is only seen on hovering.
     const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
     assert.deepEqual(REMOVED.filter((word) => html.includes(word)), []);
-    assert.ok(html.includes('遊戲改版後可能失真') && html.includes('0 是相符，— 是沒有資料'));
+    assert.ok(html.includes('遊戲改版後可能失真') && html.includes('<th scope="row">未知差值</th>') && !html.includes('未歸類'));
   });
 }
 

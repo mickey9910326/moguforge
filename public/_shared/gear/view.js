@@ -214,10 +214,10 @@ function totalSection({ table, arcana, derived }, ui) {
   const all = table.groups.every((g) => ui.open.has(g.id));
   // Here 0 is news: our sources add up to what the server has. A dash means there is nothing to compare with.
   const gaps = columns.map(({ key, unit }) => { const v = table.unclassified[key]; return Number.isFinite(v) ? `<td>${v ? `${shown(v)}${unit}` : '0'}</td>` : '<td class="g-none">—</td>'; }).join('');
-  const check = (title, note) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${gaps}<td class="g-none">—</td></tr>`;
+  const check = `<tr class="g-check"><th scope="row">未知差值</th>${gaps}<td class="g-none">—</td></tr>`;
   return `<div class="g-bar">${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
-    <tbody>${body}${check('未歸類', '0 是相符，— 是沒有資料')}</tbody>
+    <tbody>${body}${check}</tbody>
     <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
 }
 
