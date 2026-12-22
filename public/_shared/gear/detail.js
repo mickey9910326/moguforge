@@ -20,6 +20,9 @@ const atLevel = (text, level) => plainText(text).replace(/\[(\*?)([\d.]+)([^\]]*
 const range = (min, max) => (min || max ? `${min ?? 0} ~ ${max ?? 0}` : null);
 const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replaceAll('\\n', '\n').trim();
 
+/** A bonus that is not part of any stat of the panel. */
+export const finalDamageText = (percent) => `最終傷害 ×${shown(1 + percent / 100)}（獨立乘區）`;
+
 /** Stat rows in column order. */
 export const statRows = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
 const lineRow = (r) => ({ label: r.name ?? r.code ?? `#${r.id}`, value: r.value === null ? '—' : `${shown(r.value)}${r.unit ?? ''}`, note: `Lv.${r.level}` });
@@ -121,7 +124,7 @@ export function oghamCombo(gear, data) {
 
 function groupDetail(group) {
   return { label: group.inBase ? '已含在基礎素質' : '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
-    section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || '—' })))] };
+    section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') })))] };
 }
 
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });

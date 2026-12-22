@@ -127,6 +127,39 @@ test('the armour pierce of the command comes from the stat panel until the playe
   assert.equal(buildModel(g, data, ui({ manual: { armorPierce: 7 } })).values.armorPierce, 7);
 });
 
+test('the attack and balance of the command come from the stat panel, without the bullets, until the player types them', () => {
+  const g = gear();
+  Object.assign(g.panel, { limits: { balance: 4 }, parts: { ...g.panel.parts, attackMax: [0, 0, 0, 0], attackMin: [0, 0, 0, 0], balance: [0, 0, 0], str: [100, 0, 0, 0, 0, 0], int: [10, 0, 0, 0, 0, 0], dex: [1000, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0] } });
+  g.items[0].item.id = 1270029;
+  g.items[0].item.metadata += 'GBAMAX:2:5;GBAMIN:2:4;';
+  const m = buildModel(g, data, ui());
+  const { attackMax, attackMin, balance } = m.table.totals;
+  assert.ok(attackMax.value > 0 && attackMin.value > 0);
+  assert.deepEqual([m.values.attackMax, m.values.attackMin, m.values.balance], [Math.trunc(attackMax.value) - 5, Math.trunc(attackMin.value) - 4, Math.trunc(balance.value)]);
+  assert.match(m.auto.attackMax.detail, /扣掉子彈 5/);
+  assert.equal(m.values.bulletAttack, 10);
+  assert.equal(buildModel(g, data, ui({ manual: { attackMax: 2617 } })).values.attackMax, 2617);
+});
+
+test('an attack or balance the page cannot tell in full is left to the player', () => {
+  const g = gear(); // no dexterity, no balance limit
+  Object.assign(g.panel.parts, { attackMax: [0, 0, 0, 0], attackMin: [0, 0, 0, 0], balance: [0, 0, 0] });
+  g.items[0].item.id = 1270029;
+  const m = buildModel(g, data, ui());
+  assert.ok(m.table.totals.attackMax.value > 0 && m.table.totals.attackMax.partial && m.table.totals.balance.partial);
+  assert.deepEqual([m.auto.attackMax, m.auto.attackMin, m.auto.balance], [undefined, undefined, undefined]);
+  assert.match(renderSections(m, ui()).fields, /最大攻擊力（沒裝子彈）<small class="g-warn">請自填/);
+});
+
+test('the battle service has a line of its own in the stats, the source table and the details', () => {
+  const g = { ...gear(), conditions: [{ id: 747, params: '' }] };
+  const u = ui({ open: new Set(['condition']), selected: 'group:condition' });
+  const s = renderSections(buildModel(g, data, u), u);
+  for (const id of ['stats', 'total', 'detail']) assert.match(s[id], /優質戰鬥服務[\s\S]*最終傷害 ×1\.01/, id);
+  assert.match(s.stats, /獨立乘區/);
+  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('獨立乘區'));
+});
+
 test('reached goals are coloured, and the stats warn about game updates', () => {
   const s = renderSections(buildModel(gear(), data, ui()), ui());
   assert.match(s.basic, /<b class="g-ok">200\/200<\/b>/);

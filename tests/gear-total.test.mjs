@@ -217,8 +217,17 @@ test('the event medal gives what its numbers say; conditions of sets and titles 
   const conditions = [MEDAL, { id: 747, params: '' }, { id: 324, params: '' }, { id: 388, params: 'MAXDMGINC:4:50;' }, { id: 629, params: 'value:f:1;' }];
   const g = group(sourceTable({ v: 1, conditions }, d), '活動增益');
   assert.deepEqual(g.rows.map((r) => [r.name, r.stats]), [
-    ['遠征勳章', { str: 36, int: 36, dex: 36, will: 36, luck: 36, attackMax: 42, protection: 4, extraDamage: 1 }], ['優質戰鬥服務', { extraDamage: 1 }]]);
+    ['遠征勳章', { str: 36, int: 36, dex: 36, will: 36, luck: 36, attackMax: 42, protection: 4, extraDamage: 1 }], ['優質戰鬥服務', {}]]);
   assert.match(g.note, /輸出代碼當下/);
+});
+
+test('the battle service multiplies the finished damage on its own and is not extra damage', () => {
+  const t = (conditions, d = buildGearData({})) => sourceTable({ v: 1, conditions }, d);
+  const on = t([MEDAL, { id: 747, params: '' }]);
+  assert.equal(on.totals.extraDamage.value, 1);
+  assert.deepEqual(on.finalDamage, [{ name: '優質戰鬥服務', percent: 1 }]);
+  assert.equal(group(on, '活動增益').rows[1].finalDamage, 1);
+  assert.deepEqual(t([MEDAL]).finalDamage, []);
 });
 
 test('every number of the event medal that is a stat of ours counts, the others are noted, copies count once', () => {

@@ -6,6 +6,7 @@ import { farmList, farmTotal } from './farm.js';
 import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
 import { specialUpgrade } from './special.js';
+import { displayed } from './info.js';
 
 /** A line as it is, or [label, field]. */
 export const TEMPLATE = [
@@ -133,11 +134,11 @@ export const FIELDS = {
   chain: { from: 'manual', default: 1 },
   vitalPierce: { from: 'manual', default: 0 },
   stardust: { from: 'manual', default: 1 },
-  attackMax: { from: 'manual', default: 0, ask: true, common: true },
-  attackMin: { from: 'manual', default: 0, ask: true, common: true },
+  attackMax: { from: 'auto', default: 0, common: true },
+  attackMin: { from: 'auto', default: 0, common: true },
   bulletAttack: { from: 'manual', default: 10 },
-  balance: { from: 'manual', default: 0, ask: true, common: true },
-  armorPierce: { from: 'manual', default: 0, ask: true, common: true },
+  balance: { from: 'auto', default: 0, common: true },
+  armorPierce: { from: 'auto', default: 0, common: true },
   sharpness: { from: 'manual', default: 0, ask: true, common: true },
   setCrit: { from: 'auto', default: 0 },
   dollBag: { from: 'manual', default: 5 },
@@ -336,6 +337,21 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     set('setFinalGaius', Number(final), detail);
     set('setGaius', Number(active && !final && has('蓋亞斯破壞')), detail);
   }
+}
+
+/**
+ * The fields that are numbers of the stat panel, from sourceTable(). The attack is asked for without bullets.
+ * A number that lacks a part, or may be over a cap the code does not tell, is left to the player.
+ */
+export function panelFields({ totals, bullets }) {
+  const out = {};
+  for (const [field, label] of [['attackMax', '最大傷害'], ['attackMin', '最小傷害'], ['balance', '平衡性'], ['armorPierce', '防禦貫通']]) {
+    const { value, partial, capUnknown } = totals[field];
+    if (value === null || partial || capUnknown) continue;
+    const loadedWith = bullets[field] ?? 0;
+    out[field] = { value: displayed(field, value - loadedWith), detail: `素質資訊的${label}${loadedWith ? `，扣掉子彈 ${loadedWith}` : ''}` };
+  }
+  return out;
 }
 
 /** values: { [field]: number }. Missing fields take their default. */
