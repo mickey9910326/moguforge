@@ -156,12 +156,13 @@ test('unsupported arcana returns null', () => {
   assert.equal(rateRows({}, data, {}), null);
 });
 
-test('an arcana skill of the gunslinger adds the finished rate of a talent skill, one bullet of it', () => {
+test('an arcana skill of the gunslinger adds the finished rate of a talent skill, all four bullets of it', () => {
   const r = by(rateRows(gun, data, {}));
   assert.equal(r.cross.borrowed, null);
   assert.deepEqual([r.artillery.borrowed.name, r.artillery.borrowed.total, r.artillery.combined], ['十字槍擊', 1300, 2327]);
-  assert.deepEqual([r.cannon.borrowed.name, r.cannon.borrowed.total, r.cannon.combined], ['衝射（每發）', 326.4, null]); // its own rate is not known here
-  assert.deepEqual([r.scope.borrowed.name, r.scope.borrowed.total], ['退遠（每發）', 300]);
+  assert.deepEqual([r.cannon.borrowed.name, r.cannon.borrowed.total, r.cannon.combined], ['衝射', 1305.6, null]); // its own rate is not known here
+  assert.deepEqual([r.scope.borrowed.name, r.scope.borrowed.total], ['退遠', 1200]);
+  assert.deepEqual([r.cannon.borrowed.each, r.cannon.borrowed.hits, r.artillery.borrowed.hits], [326.4, 4, 1]);
   assert.ok(r.scope.borrowed.assumed && r.cannon.borrowed.assumed && !r.artillery.borrowed.assumed);
 });
 

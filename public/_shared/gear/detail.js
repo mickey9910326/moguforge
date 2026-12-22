@@ -4,7 +4,7 @@ import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
-import { itemEffects, sumEffects, totemList, wornItems } from './sources.js';
+import { itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
@@ -71,16 +71,29 @@ function specialSection(up) {
   return section(`特殊改造 ${up.label}`, [...statRows(sumEffects(up.effects)), { text: note }]);
 }
 
+/** Special upgrade and erg in one line, '' for none. */
+function upgradeText(item) {
+  const meta = parseMeta(item.metadata, ITEM_KEYS);
+  const special = specialUpgrade(item);
+  return [
+    special ? `特殊改造 ${special.label}` : null,
+    ERG_TYPE[meta.IMEET] && Number(meta.IMEEL) ? `聚能 ${ERG_TYPE[meta.IMEET]}${meta.IMEEL}` : null,
+    Number(meta.IMDEET) && Number(meta.IMDEEL) ? `黑暗聚能 ${meta.IMDEEL} 級` : null,
+  ].filter(Boolean).join('・');
+}
+
+/** { name, upgrades } of the weapon in the main hand, or null. */
+export function mainWeapon(gear, data, weaponSet) {
+  const item = (gear.items ?? []).find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
+  return item ? { name: data.names[item.id] ?? `#${item.id}`, upgrades: upgradeText(item) } : null;
+}
+
 function itemDetail(entry, gear, data, weaponSet, unmet) {
   const { item, pocket } = entry;
   const meta = parseMeta(item.metadata, ITEM_KEYS);
   const special = specialUpgrade(item);
   const percent = (v) => (v ? `${shown(v)}%` : null);
-  const sub = [
-    special ? `特殊改造 ${special.label}` : null,
-    ERG_TYPE[meta.IMEET] && Number(meta.IMEEL) ? `聚能 ${ERG_TYPE[meta.IMEET]}${meta.IMEEL}` : null,
-    Number(meta.IMDEET) && Number(meta.IMDEEL) ? `黑暗聚能 ${meta.IMDEEL} 級` : null,
-  ].filter(Boolean).join('・');
+  const sub = upgradeText(item);
   const ego = egoList(gear, data).find((e) => e.pocket === pocket);
   const setIds = new Set((data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id));
   const sets = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => setIds.has(s.id));

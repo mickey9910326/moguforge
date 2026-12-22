@@ -1,5 +1,5 @@
 // Which cards of the gear page are open. A choice of the player is stored; the page may also open a card for now.
-export const CARDS = ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'];
+export const CARDS = ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'];
 /** Parts inside a card that start folded at every width. */
 export const INNER = ['otherStats', 'otherColumns', 'rateParts'];
 const FOLDED_WHEN_NARROW = ['sources', 'detail', 'total'];

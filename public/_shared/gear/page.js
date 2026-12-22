@@ -26,6 +26,9 @@ let reading = 0;
 
 const say = (text) => { status.textContent = text; status.hidden = !text; };
 
+// A skill icon that is not there leaves its place empty. Errors do not bubble, so this listens on the way down.
+result.addEventListener('error', (e) => { if (e.target.matches?.('.g-icon')) e.target.style.visibility = 'hidden'; }, true);
+
 function readImages(root) {
   // An image that is not published yet gives way to the name of the item.
   for (const img of root.querySelectorAll('.g-slot img')) {

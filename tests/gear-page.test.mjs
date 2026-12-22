@@ -32,9 +32,9 @@ test('names from the code are escaped', () => {
   assert.ok(!page(gear(), u).includes('<b>x</b>'));
 });
 
-test('seven sections in order', () => {
+test('eight sections in order', () => {
   const html = page(gear());
-  const at = ['基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
+  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
   assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
 });
 
@@ -84,8 +84,8 @@ test('a rate that lacks game data is marked beside its total', () => {
 test('damage says beside the number when the attribute part is unknown; magic attack has no such mark', () => {
   const blank = (g) => ({ ...g, panel: { ...g.panel, parts: {} } });
   const s = renderSections(buildModel(blank(gear()), data, ui()), ui()).stats;
-  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('未含素質換算</small></span><b>'));
-  assert.match(s, /最大傷害<small>未含素質換算<\/small><\/span><b>/);
+  assert.ok(!/最大傷害<\/span><b>[^<]*<\/b><small>未含/.test(renderSections(buildModel(gear(), data, ui()), ui()).stats));
+  assert.match(s, /最大傷害<\/span><b>[^<]*<\/b><small>未含素質換算/);
   const singer = { ...gear(), profile: { multiClass: { currentClassId: 2, classes: [] } } };
   const other = renderSections(buildModel(blank(singer), data, ui()), ui()).stats;
   assert.ok(/最大傷害<\/span><b>—?[^<]*<\/b><small>未含素質換算/.test(other) && !/魔法攻擊力<small>/.test(other));
@@ -152,12 +152,24 @@ test('the talent skill of an arcana skill is in the table, what they are made of
   g.skillRanks = { 54303: 15, 59121: 15 };
   const d = buildGearData({ ...tables, skill_rank: [...tables.skill_rank, { skill_id: 59121, skill_level: 15, race: 'base', var3: 6, effect_description: '基本傷害的600% + 十字槍擊傷害' }] });
   const shut = renderSections(buildModel(g, d, ui()), ui()).rates;
-  assert.match(shut, /<td>1360%<small>十字槍擊<\/small><\/td><td class="g-sum" data-combined="artillery">1960%<\/td>/);
+  assert.match(shut, /<td>1360%<small><span class="g-skill"><img [^>]*>十字槍擊<\/span><\/small><\/td><td class="g-sum" data-combined="artillery">1960%<\/td>/);
   assert.match(shut, /data-fold="rateParts" aria-expanded="false"/);
   assert.ok(!shut.includes('g-merged'));
   const u = ui({ isOpen: () => true });
   const open = renderSections(buildModel(g, d, u), u).rates;
   assert.match(open, /重裝武力＝本身 600%＋十字槍擊 1360%＝<b>1960%<\/b><ul><li>本身＝技能 600<\/li><li>十字槍擊＝技能 1300＋細工 60<\/li><\/ul>/);
+});
+
+test('a talent skill of several bullets shows the rate of one and how many', () => {
+  const g = gear();
+  g.skillRanks = { 54305: 15, 59123: 15 };
+  const row = (skill_id, vars, effect_description) => ({ skill_id, skill_level: 15, race: 'base', ...vars, effect_description });
+  const d = buildGearData({ ...tables, skill_rank: [row(54305, { var1: 4, var2: 300 }, '1200%'), row(59123, { var3: 7 }, '基本傷害的700%')] });
+  const u = ui({ isOpen: () => true });
+  const { rates } = renderSections(buildModel(g, d, u), u);
+  assert.match(rates, /<td>1200%<small><span class="g-skill"><img [^>]*>退遠 300% × 4 發<\/span><\/small><\/td><td class="g-sum" data-combined="scope">1900%/);
+  assert.match(rates, /死亡準星＝本身 700%＋退遠 300% × 4 發＝<b>1900%<\/b>/);
+  assert.match(rates, /推定：4 發依玩家實測回報/);
 });
 
 test('the rank of a skill is not shown; the list to pick one from names it like the game', () => {
@@ -274,8 +286,8 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page without sources, detail and total', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
-  assert.deepEqual(openOf(folds, true), ['basic', 'stats', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, false), ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'stats', 'rates', 'procat']);
 });
 
 test('the unimportant stats start folded at every width and are remembered like a card', () => {
@@ -291,8 +303,8 @@ test('what the player folds is remembered; what the page opens by itself is not'
   const folds = createFolds(store);
   folds.set('stats', false);
   folds.show('detail');
-  assert.deepEqual(openOf(folds, true), ['basic', 'rates', 'detail', 'procat']);
-  assert.deepEqual(openOf(createFolds(store), true), ['basic', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'rates', 'detail', 'procat']);
+  assert.deepEqual(openOf(createFolds(store), true), ['overview', 'basic', 'rates', 'procat']);
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
