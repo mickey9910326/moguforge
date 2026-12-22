@@ -178,6 +178,14 @@ test('heavy armour takes a tenth of the base, talent and eweca dexterity', () =>
   assert.equal(group(sourceTable({ ...g, items: [] }, d), '技能被動').sum.dex, undefined);
 });
 
+test('pet house slots say in the table that they are not counted', () => {
+  const d = buildGearData({ farm_facility: [{ facility_id: 600, kit_item_id: 54585, local_name: '雲朵坐墊(2階段)', description: '* 休息中效果\\n- 力量 +2, 生命值 +10' }] });
+  const g = { v: 1, items: [], farm: [{ facility: 600, text: 'PHSLOT2:s:1,2;' }] };
+  assert.deepEqual(group(sourceTable(g, d), '農場物品').rows.map((r) => r.label), ['寵物小屋（沒有寵物）', '寵物小屋（疊加方式未確認，未計入）']);
+  assert.deepEqual(group(sourceTable(g, d), '農場物品').sum, {});
+  assert.deepEqual(group(sourceTable(g, d, { pets: 'apart' }), '農場物品').sum, { life: 10 });
+});
+
 test('farm rows say when a higher model covers them, eweca says its pools are inferred', () => {
   const t = table();
   assert.ok(group(t, '農場物品').rows.every((r) => typeof r.covered === 'boolean'));

@@ -64,6 +64,26 @@ test('the goddess statue adds its first line on top of the models', () => {
   assert.deepEqual(farmTotal(farmList(placed(693, 1), d)), { defense: 4, magicDefense: 1, protection: 1, magicProtection: 1 });
 });
 
+const house = (facility_id, local_name, effects) => ({ facility_id, kit_item_id: facility_id + 1000, local_name, description: `床\\n\\n* 可以休息的寵物類型\\n- 小型\\n\\n* 休息中效果\\n- ${effects}` });
+const houses = built([
+  house(602, '雲朵坐墊(4階段)', '力量 +2, 生命值 +10, 敏捷 +5, 音樂增益技能效果 +1'), house(616, '馬廄(4階段)', '意志 +2, 生命值 +15, 力量 +5, 魔法攻擊力 +5'),
+  model(1, '一般模型', '[*力量: +4, 最大生命值: +30]\\n(無法重複套用)', 0)]);
+const pet = (n) => `PHSLOT${n}:s:10010000,490122,220;`;
+const resting = gear({ facility: 602, text: `${pet(1)}${pet(2)}PHSLOT3_PREV:s:10010000;${pet(4)}COMPLT:b:true;` }, { facility: 616, text: pet(2) + pet(3) }, { facility: 1, text: '' });
+
+test('pet houses list every slot and whether a pet rests there, but add nothing yet', () => {
+  const list = farmList(resting, houses);
+  const pets = list.filter((r) => r.pet);
+  assert.deepEqual(pets.map((r) => r.pet.resting), [true, true, false, true, false, true, true, false]);
+  assert.deepEqual(pets[2], { key: 'pet:602:3', itemId: 1602, name: '雲朵坐墊(4階段) 第 3 格：敏捷 +5', effects: [], unmapped: [], covered: false, pet: { resting: false, counted: false } });
+  assert.deepEqual(farmTotal(list), { str: 4, life: 30 });
+});
+
+test('pet houses can count the highest of the slots in use, apart from the models or against them', () => {
+  assert.deepEqual(farmTotal(farmList(resting, houses, [], { pets: 'apart' })), { str: 4 + 5, life: 30 + 15 });
+  assert.deepEqual(farmTotal(farmList(resting, houses, [], { pets: 'ordinary' })), { str: 5, life: 30 });
+});
+
 test('models without stats are not listed', () => {
   const list = farmList(gear({ facility: 20, text: '' }, { facility: 21, text: '' }, { facility: 30, text: '' }), data, []);
   assert.deepEqual(list.map((r) => r.itemId), [5030001, 5030002]);
