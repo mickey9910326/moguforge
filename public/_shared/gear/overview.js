@@ -36,13 +36,12 @@ export const HIGHLIGHTS = {
   },
 };
 
-/** The rate that counts, with the numbers it comes from beside it. */
+/** The rate that counts. What it comes from is in the stat panel; only what the code lacks is said here. */
 function critFact({ crit }) {
-  const { panel, value, cap, final } = critOf(crit);
+  const { panel, value, cap } = critOf(crit);
   if (panel === null) return { label: '暴擊率', value: '—' };
   if (value === null) return { label: '暴擊率', value: `${shown(panel)}%`, note: '上限未知' };
-  const lacks = cap.missing.length ? `（未含${cap.missing.join('、')}）` : '';
-  return { label: '暴擊率', value: `${shown(value)}%`, note: `上限 ${shown(cap.value)}%${lacks}，目前算出 ${shown(panel)}%${final ? `，精靈武器最終暴擊 +${shown(final)}%` : ''}` };
+  return { label: '暴擊率', value: `${shown(value)}%`, note: cap.missing.length ? `上限未含${cap.missing.join('、')}` : '' };
 }
 
 function mainNumbers({ arcana, table: { totals } }) {

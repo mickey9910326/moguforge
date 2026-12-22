@@ -67,9 +67,9 @@ test('the stat panel lists the panel number, the cap with its parts, the final c
 
 test('the overview shows the limited rate with both numbers beside it', () => {
   const fact = (g) => overviewOf(buildModel(g, data, { ...freshUi(), img: () => '' })).facts.find((f) => f.label === '暴擊率');
-  assert.deepEqual(fact(gear()), { label: '暴擊率', value: '49.5%', note: '上限 49.5%，目前算出 113%' });
+  assert.deepEqual(fact(gear()), { label: '暴擊率', value: '49.5%', note: '' });
   assert.deepEqual(fact(gear({}, { limits: { critical: null } })), { label: '暴擊率', value: '113%', note: '上限未知' });
-  assert.deepEqual(fact(gear({ egoWeapons: ego(10, 1) })), { label: '暴擊率', value: '54.5%', note: '上限 49.5%，目前算出 113%，精靈武器最終暴擊 +5%' });
+  assert.deepEqual(fact(gear({ egoWeapons: ego(10, 1) })), { label: '暴擊率', value: '54.5%', note: '' });
 });
 
 test('weapon masteries count with their own weapon only', () => {
