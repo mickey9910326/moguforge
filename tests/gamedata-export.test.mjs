@@ -15,7 +15,7 @@ const PNG_B = Buffer.from('89504e47-b', 'utf8');
 function tmp() { return mkdtempSync(join(tmpdir(), 'gd-export-')); }
 
 // Builds a minimal mabitsequal-shaped sqlite. Options tweak one thing at a time.
-function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true, drop, badIcon = false, extraBlob = false } = {}) {
+function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true, arcanaIcon = false, drop, badIcon = false, extraBlob = false } = {}) {
   const dir = tmp();
   const path = join(dir, 'db.sqlite');
   const db = new DatabaseSync(path);
@@ -55,6 +55,10 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
     } else if (t === 'ogham_script') {
       db.exec('CREATE TABLE ogham_script (ogham_script_id INTEGER PRIMARY KEY, initial TEXT, icon_id INTEGER)');
       db.prepare('INSERT INTO ogham_script VALUES (?, ?, ?)').run(4, 'S', 3);
+    } else if (t === 'arcana') {
+      db.exec(`CREATE TABLE arcana (class_id INTEGER PRIMARY KEY, local_name TEXT${arcanaIcon ? ', icon_id INTEGER' : ''})`);
+      if (arcanaIcon) { const ins = db.prepare('INSERT INTO arcana VALUES (?, ?, ?)'); ins.run(7, '秘法', 3); ins.run(8, '沒有圖', null); }
+      else db.prepare('INSERT INTO arcana VALUES (?, ?)').run(7, '秘法');
     } else if (t === 'farm_facility') {
       db.exec('CREATE TABLE farm_facility (facility_id INTEGER PRIMARY KEY, kit_item_id INTEGER, additional_bonus_id INTEGER, xml TEXT)');
       const ins = db.prepare('INSERT INTO farm_facility VALUES (?, ?, ?, ?)');
@@ -102,6 +106,14 @@ test('schema 16 adds the gear tables and ogham icons', () => {
   assert.equal(b.images.ogham.get('4').sha256, sha(PNG_B));
   assert.equal(b.imagesIndex.oghamimage['4'], sha(PNG_B));
   assert.throws(() => exportBuild(fixture({ schema: 16, drop: 'talent_title' }), 'tw-v173'), /talent_title/);
+});
+
+test('schema 17 adds the badges of the arcana; schema 16 has none', () => {
+  const b = exportBuild(fixture({ schema: 17, arcanaIcon: true }), 'tw-v173');
+  assert.equal(b.dir, 'v173-s17');
+  assert.deepEqual(JSON.parse(b.tables.get('arcana')), [{ class_id: 7, local_name: '秘法', icon: sha(PNG_B) }, { class_id: 8, local_name: '沒有圖' }]);
+  assert.deepEqual(b.imagesIndex.arcanaimage, { 7: sha(PNG_B) });
+  assert.deepEqual(exportBuild(fixture({ schema: 16 }), 'tw-v173').imagesIndex.arcanaimage, {});
 });
 
 test('gear_item_name lists equipment, totems and farm kits; kits with a bonus keep their description', () => {
@@ -165,6 +177,7 @@ test('export fails on mismatches and unexpected data', () => {
   assert.throws(() => exportBuild(fixture({ region: 'cn' }), 'tw-v173'), /region/);
   assert.throws(() => exportBuild(fixture({ version: '172' }), 'tw-v173'), /version/);
   assert.throws(() => exportBuild(fixture({ schema: 13 }), 'tw-v173'), /schema/);
+  assert.throws(() => exportBuild(fixture({ schema: 18 }), 'tw-v173'), /unsupported schema 18/);
   assert.throws(() => exportBuild(fixture({ drop: 'optionset' }), 'tw-v173'), /optionset/);
   assert.throws(() => exportBuild(fixture({ badIcon: true }), 'tw-v173'), /icon/);
   assert.throws(() => exportBuild(fixture({ extraBlob: true }), 'tw-v173'), /BLOB/);
