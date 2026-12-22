@@ -118,3 +118,9 @@ test('missing or malformed lists do not throw', () => {
   assert.deepEqual(totemList({ v: 1, totems: [null, {}] }, {}), []);
   assert.deepEqual(itemEffects({ pocket: 5, item: { id: 1, prefixEffects: 'x' } }, {}).enchant, []);
 });
+
+// The badge writes its value twice: UCTVI3 5 is the number of the tooltip, ISBCRIDMG 0.05 the share.
+test('the critical damage of an Alban badge is a share', () => {
+  const [badge] = totemList({ v: 1, totems: [{ pocket: 114, item: { id: 53900, metadata: 'UCTCI3:4:5;ITOTACT:b:true;UCTCV3:4:7;UCTVI3:2:5;ISBCRIDMG:f:0.05;' } }] }, {});
+  assert.deepEqual([badge.effects, badge.unmapped], [[{ stat: 'critDamage', value: 5 }], []]);
+});
