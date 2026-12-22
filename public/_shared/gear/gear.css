@@ -84,12 +84,17 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-overview ul { margin: 0; padding: 0; list-style: none; }
 .g-overview :is(div, section, li) { min-width: 0; }
 /* The colour is darkened until white text on its lightest end has 4.5:1, in both themes. */
-.g-title { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; color: #fff;
+.g-title { container-type: inline-size; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; color: #fff;
   background: color-mix(in srgb, var(--arcana) 74%, #000) linear-gradient(100deg, transparent 30%, rgba(0, 0, 0, .38)); }
 .g-title .g-icon { border-radius: 6px; }
 .g-title .g-name { line-height: 1.2; }
 .g-sub { font-size: 13px; line-height: 1.5; }
 .g-sub span { white-space: nowrap; }
+.g-sub i { font-style: normal; }
+/* One line at every width: the separators first, then the size of the text. */
+.g-levels { white-space: nowrap; }
+@container (max-width: 300px) { .g-levels { font-size: 12px; } .g-levels i { margin: 0 -.3em; } }
+@container (max-width: 230px) { .g-levels { font-size: 11px; } .g-title .g-icon { width: 28px; height: 28px; } }
 .g-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
 .g-main > div { padding: 8px 16px; border-left: 4px solid var(--arcana); border-radius: 0 8px 8px 0; background: var(--surface-2); }
 .g-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 6px; }
@@ -111,7 +116,9 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-mark { display: flex; align-items: center; gap: 8px; height: 100%; min-height: 42px; padding: 4px 12px 4px 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 .g-mark .g-icon { object-fit: contain; }
 #gear-result .g-mark b { font: 500 20px/1 var(--font-num); color: var(--gear-value); }
-.g-combo { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+/* The picture of a rune is in the upper left of its file. */
+.g-rune .g-icon { transform: translate(4px, 4px) scale(1.25); }
+.g-combo { width: fit-content; height: auto; margin-bottom: 6px; border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
 #gear-result .g-combo b { color: var(--gear-title); }
 .g-off { border-style: dashed; background: none; }
 .g-off .g-icon { filter: grayscale(1); opacity: .5; }

@@ -77,10 +77,10 @@ test('the ogham combination in use, with its runes; none and not read are told a
   assert.deepEqual(ogham(runes), { runes: icons, combo: { skill: 59121, name: '重裝武力：齊射', points: 8 } });
   assert.deepEqual(ogham(runes.slice(1)), { runes: [icons[0], icons[2]], text: '沒有組合' });
   assert.deepEqual(ogham(undefined), { runes: [], text: '代碼沒有歐甘資料' });
-  // Pictures and numbers only, but the names are there for a pointer and a screen reader.
+  // The runes are pictures and numbers only, but their names are there for a pointer and a screen reader.
   const html = renderOverview(model(runes), ui());
   assert.match(html, /role="img" aria-label="費爾恩 3 級" title="費爾恩 3 級"><img class="g-icon" src="https:\/\/img\/ogham\/3\.png" width="32"[^>]*><b>3<\/b>/);
-  assert.match(html, /aria-label="重裝武力：齊射，合計 8 分"[^>]*><img class="g-icon" src="https:\/\/img\/skill\/59121\.png" width="32"[^>]*><b>8<\/b>/);
+  assert.match(html, /<b aria-label="合計 8 分">8<\/b><span>重裝武力：齊射<\/span>/);
   assert.ok(!html.replace(/<[^>]*>/g, '').includes('費爾恩'));
 });
 
@@ -134,4 +134,22 @@ test('hits that share an entry have no sum while one of them is unknown', () => 
   const model = buildModel(gear(9), data, ui());
   const rates = model.rates.map((r) => (r.key === 'act2b' ? { ...r, total: null } : r));
   assert.equal(overviewOf({ ...model, rates }).rates.find((r) => r.name === '第二幕').value, '—');
+});
+
+test('the levels have a line of their own under the arcana and the race', () => {
+  const classes = [{ classId: 9, arcanaLevel: 10, exp: 0, awakeningExp: 0 }];
+  const html = renderOverview(buildModel(gear(9, { profile: { titles: {}, multiClass: { currentClassId: 9, classes } } }), data, ui()), ui());
+  const [, who, levels] = html.match(/<div class="g-sub">(.*?)<\/div>\s*<div class="g-sub g-levels">(.*?)<\/div>/s);
+  assert.doesNotMatch(who, /等級|同步|覺醒/);
+  assert.match(levels, /<span>同步 10\/10<\/span>/);
+});
+
+test('the ogham combination has a row with its name, above the row of its runes', () => {
+  const model = buildModel(gear(9), data, ui());
+  const ogham = { runes: [{ kind: 1, name: '甲', level: 3 }, { kind: 2, name: '乙', level: 2 }], combo: { skill: 59121, name: '組合', points: 5 } };
+  const html = renderOverview({ ...model, ogham }, ui());
+  assert.match(html, /<h3>歐甘組合<\/h3><div class="g-mark g-combo"><img [^>]*skill\/59121[^>]*><b aria-label="合計 5 分">5<\/b><span>組合<\/span><\/div><ul class="g-marks">/);
+  assert.deepEqual([...html.matchAll(/aria-label="(甲 3 級|乙 2 級)"/g)].map((m) => m[1]), ['甲 3 級', '乙 2 級']);
+  const none = renderOverview({ ...model, ogham: { runes: ogham.runes, text: '沒有組合' } }, ui());
+  assert.match(none, /<h3>歐甘組合<\/h3><p class="g-dim">沒有組合<\/p><ul class="g-marks">/);
 });

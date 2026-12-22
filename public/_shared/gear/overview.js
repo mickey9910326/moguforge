@@ -82,10 +82,11 @@ export function renderOverview(model, ui) {
   const mark = ({ kind, id, name, label, value, state = '' }) => `<li><span class="g-mark${state}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icon(kind, id, 32) || esc(name)}<b>${esc(value)}</b></span></li>`;
   const relics = o.relics.map((r) => mark({ kind: 'skill', id: r.skillId, name: r.name, label: `${r.name} ${r.level === null ? '等級不明' : `${r.level} 級`}`, value: r.level ?? '?', state: r.level === 0 ? ' g-off' : '' }));
   const { runes, combo, text } = o.ogham;
-  const ogham = [...runes.map((r) => mark({ kind: 'ogham', id: r.kind, name: r.name, label: `${r.name} ${r.level} 級`, value: r.level })),
-    ...(combo ? [mark({ kind: 'skill', id: combo.skill, name: combo.name, label: `${combo.name}，合計 ${combo.points} 分`, value: combo.points, state: ' g-combo' })] : [])];
+  const comboRow = combo ? `<div class="g-mark g-combo">${icon('skill', combo.skill, 32)}<b aria-label="合計 ${esc(combo.points)} 分">${esc(combo.points)}</b><span>${esc(combo.name)}</span></div>` : `<p class="g-dim">${esc(text)}</p>`;
+  const runeRow = runes.map((r) => mark({ kind: 'ogham', id: r.kind, name: r.name, label: `${r.name} ${r.level} 級`, value: r.level, state: ' g-rune' }));
+  const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
   return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title">${icon('skill', o.emblem, 36)}<div><div class="g-name">${esc(o.name)}</div>
-      <div class="g-sub">${[o.arcana, o.race, ...o.levels].map((t) => `<span>${esc(t)}</span>`).join('・')}</div></div></div>
+      ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>
     <div class="g-main">${o.main.map(cell).join('')}</div>
     <div class="g-cells">${o.cells.map(cell).join('')}</div>
     ${o.final.length ? `<ul class="g-mults" aria-label="最終傷害">${o.final.map(([name, value]) => `<li><span>${esc(name)}</span><b>${esc(value)}</b></li>`).join('')}</ul>` : ''}
@@ -93,7 +94,7 @@ export function renderOverview(model, ui) {
       ${part('稱號', lines(o.titles))}
       ${o.weapon ? part('主手武器', `<p>${esc(o.weapon.name)}</p>${o.weapon.upgrades ? `<small>${esc(o.weapon.upgrades)}</small>` : ''}`) : ''}
       ${relics.length ? part('遺物', `<ul class="g-marks">${relics.join('')}</ul>`) : ''}
-      ${part('歐甘組合', `${ogham.length ? `<ul class="g-marks">${ogham.join('')}</ul>` : ''}${text ? `<p class="g-dim">${esc(text)}</p>` : ''}`)}
+      ${part('歐甘組合', `${comboRow}${runeRow.length ? `<ul class="g-marks">${runeRow.join('')}</ul>` : ''}`)}
       ${o.circles ? part('魔法陣', o.circles.lines ? lines(o.circles.lines) : `<p class="g-dim">${esc(o.circles.text)}</p>`) : ''}</div>
       ${o.rates ? part('技能倍率', `<ul class="g-tiles">${o.rates.map((r) => `<li>${icon('skill', r.skill, 36)}<span>${esc(r.name)}</span><b>${esc(r.value)}</b>${r.marks.length ? `<small>${esc(r.marks.join('・'))}</small>` : ''}</li>`).join('')}</ul>`) : ''}</div></div>`;
 }
