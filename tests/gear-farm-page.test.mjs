@@ -80,6 +80,16 @@ test('pet houses list every slot; those with a pet add to the models, the highes
   assert.deepEqual(farmTotal(list), { str: 4 + 5, life: 30 + 15 });
 });
 
+// Newer codes keep only whether a slot is taken: the value held the id of the pet.
+test('a pet slot counts by being filled; what is in it does not matter', () => {
+  const older = gear({ facility: 602, text: `${pet(1)}${pet(2)}PHSLOT3_PREV:s:10010000;PHSLOT3:s:;${pet(4)}COMPLT:b:true;JBD:8:63900000000000;` },
+    { facility: 616, text: `${pet(2)}${pet(3)}_LAST_COLLECT_TIME:8:63900000000000;` }, { facility: 1, text: 'JBD:8:0;' });
+  const newer = gear({ facility: 602, text: 'PHSLOT1:s:1;PHSLOT2:s:1;PHSLOT3:s:;PHSLOT4:s:1;COMPLT:b:true;' }, { facility: 616, text: 'PHSLOT2:s:1;PHSLOT3:s:1;' }, { facility: 1, text: '' });
+  const list = farmList(newer, houses);
+  assert.deepEqual(list, farmList(older, houses));
+  assert.deepEqual(list.filter((r) => r.pet).map((r) => r.pet.resting), [true, true, false, true, false, true, true, false]);
+});
+
 test('models without stats are not listed', () => {
   const list = farmList(gear({ facility: 20, text: '' }, { facility: 21, text: '' }, { facility: 30, text: '' }), data, []);
   assert.deepEqual(list.map((r) => r.itemId), [5030001, 5030002]);
