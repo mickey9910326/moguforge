@@ -83,9 +83,27 @@ test('unclassified is the server sum minus ours, before any cap', () => {
   assert.equal(u.defense, 6);
 });
 
+test('unclassified damage uses all four server parts, except with two weapons', () => {
+  const sources = { attackMax: 1540, attackMin: 700 };
+  const u = unclassified({ v: 1, panel }, sources);
+  assert.deepEqual([u.attackMax, u.attackMin], [800, 421]);
+  const dual = unclassified({ v: 1, panel: { ...panel, dualWield: true } }, sources);
+  assert.deepEqual([dual.attackMax, dual.attackMin], [null, null]);
+});
+
+test('magic stats compare the equipment sums, which have no base', () => {
+  const u = unclassified({ v: 1, panel: { ...panel, magicDefenseMod: 40, magicProtectionMod: 15 } }, { magicAttack: 80, magicDefense: 42 });
+  assert.deepEqual([u.magicAttack, u.magicDefense, u.magicProtection], [5, -2, 15]);
+});
+
+test('life max already holds the equipment part, so it is not added again', () => {
+  const u = unclassified({ v: 1, panel: { ...panel, lifeMax: 3722, lifeMaxMod: 100 } }, { life: 100 });
+  assert.equal(u.life, 0);
+});
+
 test('unclassified is unknown where the server sum is not readable', () => {
-  const u = unclassified({ v: 1, panel }, { attackMax: 5, critDamage: 5 });
-  for (const k of ['attackMax', 'attackMin', 'critDamage', 'magicAttack', 'mana', 'protection']) assert.equal(u[k], null, k);
+  const u = unclassified({ v: 1, panel }, { critDamage: 5 });
+  for (const k of ['critDamage', 'extraDamage', 'alchemyFire', 'armorPierce', 'magicDefense', 'mana', 'protection']) assert.equal(u[k], null, k);
   assert.ok(Object.values(unclassified({ v: 1 }, { str: 5 })).every((v) => v === null));
 });
 
