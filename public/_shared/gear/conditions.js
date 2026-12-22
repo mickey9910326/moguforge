@@ -32,10 +32,9 @@ function parseClause(clause) {
   return a ? { func: BY_SIGN[compare[2]], a, need: Number(compare[3]) } : null;
 }
 
-/** Ranks are written in the high byte; for a trait that is not confirmed yet, so both are read. */
+/** Ranks and trait levels are in the high byte of b. Seen in packets: 6, 7, 14 to 17, 21 and 30; the rest is assumed alike. */
 function fromCode({ func, a, b }) {
-  const packed = [FUNC.rankIs, FUNC.rankLeast, FUNC.rankMost].includes(func) || (func === FUNC.trait && b > 255);
-  return { func, a, need: packed ? b >> 8 : b };
+  return { func, a, need: [FUNC.rankIs, FUNC.rankLeast, FUNC.rankMost, FUNC.trait].includes(func) ? b >> 8 : b };
 }
 
 /** true, false, 'unread' (the code has no skill ranks) or null (cannot be told). */
