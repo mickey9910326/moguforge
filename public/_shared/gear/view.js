@@ -6,6 +6,7 @@ import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
 import { statGroups, tableColumns } from './columns.js';
+import { FOLDED_LISTS, listFold } from './folds.js';
 import { derivedRows, placeDerived } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
 import { COMMANDS, PROCAT_ONLY, renderProcat } from './commands.js';
@@ -147,6 +148,8 @@ function ratesSection(model, ui) {
 
 const SLOTS = [[16, '左飾品'], [8, '頭'], [17, '右飾品'], ['main', '主手'], [5, '衣服'], ['off', '副手'], [6, '手'], [7, '腳'], [9, '長袍']];
 
+const foldButton = (id, count, open) => `<button type="button" class="g-fold" data-fold="${listFold(id)}" aria-expanded="${open}">各項（${count}）</button>`;
+
 function sourcesSection({ gear, table }, ui, data) {
   const item = (p) => (gear.items ?? []).find((e) => e.pocket === p)?.item;
   const slot = (key, label, image, name) => `<button type="button" class="g-slot" data-select="${esc(key)}" aria-pressed="${ui.selected === key}" aria-label="${esc(`${label}：${name ?? '空'}`)}">${image ? `<img alt="" src="${esc(image)}" loading="lazy"><span hidden>${esc(name ?? label)}</span>` : `<span>${esc(name ?? label)}</span>`}</button>`;
@@ -161,11 +164,17 @@ function sourcesSection({ gear, table }, ui, data) {
   const oghams = table.groups.find((g) => g.id === 'ogham').rows.map((r) => slot(`ogham:${r.slot}`, `歐甘 ${r.slot}`, r.kind && ui.img('ogham', r.kind), r.name)).join('');
   const block = (title, cls, body, extra = '', keep = '') => `<div class="g-part"><div class="g-parthead"><h3>${title}</h3>${extra}</div><div class="${cls}"${keep && ` data-keep-scroll="${keep}"`}>${body}</div></div>`;
   const brief = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => `${label} ${shown(stats[key])}${unit}`);
+  // The sum stays in sight; a source of FOLDED_LISTS shows its single items when unfolded.
   const listOf = (id, title, keyOf, footer = '') => {
     const g = table.groups.find((x) => x.id === id);
     const rows = g.rows.map((r, i) => { const b = brief(r.stats); return `<button type="button" class="g-item" data-select="${esc(keyOf(r, i))}" aria-pressed="${ui.selected === keyOf(r, i)}"><span>${esc(r.name ?? `#${r.itemId}`)}</span><b>${esc(b.length > 2 ? `${b.slice(0, 2).join('・')}…` : b.join('・') || '—')}</b></button>`; }).join('');
     const read = id === 'farm' ? gear.farm : gear.totems;
     const none = g.rows.length ? '' : `<p class="g-dim g-empty">${Array.isArray(read) ? '沒有會加素質的項目' : id === 'farm' ? '代碼沒有農場資料。進一次自己的農場再輸出代碼，或在下面自己新增。' : '代碼沒有圖騰資料。'}</p>`;
+    if (g.rows.length && FOLDED_LISTS.includes(id)) {
+      const open = ui.isOpen(listFold(id));
+      const sum = `<div class="g-item g-listsum"><span>合計</span><b>${esc(brief(g.sum).join('・') || '—')}</b></div>`;
+      return block(title, 'g-list', sum + foldButton(id, g.rows.length, open) + (open ? rows : '') + footer, `<span class="g-dim">${g.rows.length} 個</span>`, id);
+    }
     return block(title, 'g-list', rows + none + footer, `<span class="g-dim">${g.rows.length} 個</span>`, id);
   };
   const statOptions = STATS.map(({ key, label }) => `<option value="${key}"${key === 'critDamage' ? ' selected' : ''}>${label}</option>`).join('');
@@ -182,12 +191,16 @@ function sourcesSection({ gear, table }, ui, data) {
     ${block('其他加成', 'g-others', others)}`;
 }
 
-function detailSection({ detail: d }) {
+function detailSection({ detail: d }, ui) {
   const line = (r) => (r.check ? `<label class="g-ask"><input type="checkbox" data-met="${esc(r.check)}"${r.on ? ' checked' : ''}><span>${esc(r.text)}<small>${r.on ? '代碼看不出是否符合，先當作符合；不符合請取消勾選' : '你取消了，沒有計入'}</small></span></label>`
     : r.text !== undefined ? `<p class="g-text">${esc(r.text)}</p>`
     : pair(r.label, r.value, r.note ? inline(r.note) : r.help ? `<small>${esc(r.help)}</small>` : ''));
   return `<div><div class="g-dim">${esc(d.label)}</div><div class="g-name g-name2">${esc(d.name)}</div>${d.sub ? `<div class="g-dim">${esc(d.sub)}</div>` : ''}</div>
-    ${d.sections.filter((s) => s.rows.length).map((s) => `<div class="g-block g-detail"><h3>${esc(s.title)}</h3>${s.rows.map(line).join('')}</div>`).join('')}`;
+    ${d.sections.filter((s) => s.rows.length).map((s) => {
+      const folds = FOLDED_LISTS.includes(s.list);
+      const open = !folds || ui.isOpen(listFold(s.list));
+      return `<div class="g-block g-detail"><h3>${folds ? foldButton(s.list, s.rows.length, open) : esc(s.title)}</h3>${open ? s.rows.map(line).join('') : ''}</div>`;
+    }).join('')}`;
 }
 
 const HEAD = {
@@ -252,7 +265,7 @@ function noticeSection(ui) {
 export function renderSections(model, ui) {
   return {
     notice: noticeSection(ui), overview: renderOverview(model, ui), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
-    detail: detailSection(model), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
+    detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 

@@ -166,6 +166,9 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-item > b { font-family: var(--font-num); font-size: 13px; color: var(--gear-value); text-align: right; }
 .g-list .g-item { border-width: 0 0 1px; }
 .g-list > :last-child { border-bottom: 0; }
+.g-listsum { background: none; cursor: default; }
+.g-list .g-fold { min-height: 44px; border-bottom: 1px solid var(--line); padding-left: 28px; }
+.g-list .g-fold::before { left: 12px; }
 .g-empty { padding: 10px 12px; }
 .g-link { color: var(--gear-value) !important; justify-content: flex-start; }
 button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; font: 14px var(--font-body); cursor: pointer; }
