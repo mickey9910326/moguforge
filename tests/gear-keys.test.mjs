@@ -65,6 +65,12 @@ test('trimming keeps listed keys with a value of the right form', () => {
   assert.equal(trimMeta(undefined, ITEM_KEYS), '');
 });
 
+test('trimming drops types the game does not use and types that could hold an entity id', () => {
+  assert.equal(trimMeta('MDEF:甲:1;MPROT::1;IMRBV:16:1;IMRBT:1:4;', ITEM_KEYS), 'IMRBT:1:4;');
+  assert.equal(trimMeta('6:8:4500000000000001;7:s:4500000000000001;15:f:9;', CONDITION_KEYS[1175]), '15:f:9;');
+  assert.equal(trimMeta('EST:8:4500000000000001;EAT:s:5;ETL:2:3;PHSLOT1:8:4500000000000001;PHSLOT2:s:1,2;PHSLOT3:甲:1;', FARM_KEYS), 'ETL:2:3;PHSLOT1:8:1;PHSLOT2:s:1;');
+});
+
 test('the shared character looks the same after trimming', async () => {
   const { gear } = await decodeGear(shared('code.txt').trim());
   const data = buildGearData(JSON.parse(shared('tables.json')));
