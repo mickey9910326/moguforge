@@ -32,7 +32,9 @@ const ATTACK = ['attackMax', 'attackMin'];
 const BASE_FIRST = [...ATTACK, 'balance', ...ATTRIBUTES];
 const BASE_FIELD = ['life', 'mana', 'stamina', 'defense', 'protection'];
 
-const MOD_ONLY = ['magicAttack', 'magicDefense', 'magicProtection'];
+const NO_BASE = ['magicAttack', 'magicDefense', 'magicProtection'];
+// Compared with the whole panel.parts array.
+const SERVER_PARTS = [...BASE_FIRST, 'defense', 'protection', 'magicDefense', 'magicProtection'];
 
 const ATTRIBUTE_CAP = 1500;
 const EWECA_CAP = 300;
@@ -90,16 +92,12 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
 function serverSum(panel, key) {
   const { parts } = panel;
   if (ATTACK.includes(key) && panel.dualWield) return null;
-  if (BASE_FIRST.includes(key)) {
+  if (SERVER_PARTS.includes(key)) {
     return Array.isArray(parts?.[key]) && parts[key].every(Number.isFinite) ? sum(parts[key]) : null;
   }
-  if (MOD_ONLY.includes(key)) return num(panel[`${key}Mod`]);
+  if (key === 'magicAttack') return num(panel.magicAttackMod);
   // lifeMax is already base + mod.
   if (['life', 'mana', 'stamina'].includes(key)) return panel.level > 0 ? num(panel[`${key}Max`]) : null;
-  if (key === 'defense' || key === 'protection') {
-    const [base, mod] = [num(parts?.base?.[key]), num(panel[`${key}Mod`])];
-    return base === null || mod === null ? null : base + mod;
-  }
   return null;
 }
 
@@ -108,7 +106,7 @@ export function unclassified(gear, sources = {}, { condition = {} } = {}) {
   const panel = gear.panel ?? {};
   return Object.fromEntries(STATS.map(({ key }) => {
     const server = serverSum(panel, key);
-    const base = MOD_ONLY.includes(key) ? 0 : baseOf(panel.parts, key);
+    const base = NO_BASE.includes(key) ? 0 : baseOf(panel.parts, key);
     if (server === null || base === null) return [key, null];
     return [key, Math.round((server - base - (sources[key] ?? 0) - (condition[key] ?? 0)) * 100) / 100];
   }));

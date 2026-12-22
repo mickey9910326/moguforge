@@ -75,12 +75,12 @@ test('without limits only values that may be over the cap are marked', () => {
 });
 
 test('unclassified is the server sum minus ours, before any cap', () => {
-  const gear = { v: 1, panel: { ...panel, dexMod: 1, parts: { ...panel.parts, dex: [2009, 370, 0, 0, 447, 94] } } };
+  const gear = { v: 1, panel: { ...panel, dexMod: 1, parts: { ...panel.parts, defense: [12, 10, 3], dex: [2009, 370, 0, 0, 447, 94] } } };
   const u = unclassified(gear, { dex: 300, balance: 40, life: 4000, defense: 4 }, { condition: { dex: 94 } });
   assert.equal(u.dex, 517);
   assert.equal(u.balance, 14);
   assert.equal(u.life, 313.9);
-  assert.equal(u.defense, 6);
+  assert.equal(u.defense, 9);
 });
 
 test('unclassified damage uses all four server parts, except with two weapons', () => {
@@ -91,9 +91,15 @@ test('unclassified damage uses all four server parts, except with two weapons', 
   assert.deepEqual([dual.attackMax, dual.attackMin], [null, null]);
 });
 
-test('magic stats compare the equipment sums, which have no base', () => {
-  const u = unclassified({ v: 1, panel: { ...panel, magicDefenseMod: 40, magicProtectionMod: 15 } }, { magicAttack: 80, magicDefense: 42 });
-  assert.deepEqual([u.magicAttack, u.magicDefense, u.magicProtection], [5, -2, 15]);
+test('magic stats have no base; magic defence and protection use the server parts', () => {
+  const parts = { ...panel.parts, magicDefense: [40, 23], magicProtection: [15, 11] };
+  const u = unclassified({ v: 1, panel: { ...panel, parts } }, { magicAttack: 80, magicDefense: 42 });
+  assert.deepEqual([u.magicAttack, u.magicDefense, u.magicProtection], [5, 21, 26]);
+});
+
+test('codes without the four defence parts give no unclassified defence', () => {
+  const u = unclassified({ v: 1, panel: { ...panel, protectionMod: 5, magicDefenseMod: 40, magicProtectionMod: 15 } }, { defense: 1 });
+  for (const k of ['defense', 'protection', 'magicDefense', 'magicProtection']) assert.equal(u[k], null, k);
 });
 
 test('life max already holds the equipment part, so it is not added again', () => {
