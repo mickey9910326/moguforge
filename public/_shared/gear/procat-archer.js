@@ -1,5 +1,4 @@
 // The !alchshooter_dmg_calc command of 普洛貓. The wording and the full-width spaces must stay as they are.
-import { enchantCondition } from './conditions.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
@@ -240,29 +239,9 @@ const MAGNUM_SET = 20;
 const COMBO_SETS = [87, 93]; // 連續攻擊發動機率增加
 const CIRCLE_STEP = 10; // % per level of the magnum shot circle
 const BOWS = [5, 6]; // weapon sets of the erg tables: bow, crossbow
-const PIERCING = 109;
 
 const NONE = '沒有這項';
 const loaded = (index) => Object.keys(index).length > 0;
-
-/**
- * Piercing level: LP plus enchant lines 109, which is what the client shows on an item (iruneko itemrecord-metadata.md). That the worn items add up is assumed.
- * null when the weapon has no LP in the code: older codes left it out.
- */
-export function sharpnessOf(gear, data, weaponSet) {
-  const worn = wornItems(gear, weaponSet);
-  const lp = ({ item }) => parseMeta(item.metadata, ITEM_KEYS).LP;
-  const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
-  if (!main || lp(main) === undefined) return null;
-  const parts = worn.flatMap((e) => {
-    const { item } = e;
-    const name = data.names[item.id] ?? `#${item.id}`;
-    const lines = [[item.prefixEffects, item.enchantPrefix], [item.suffixEffects, item.enchantSuffix]]
-      .flatMap(([list, id]) => (list ?? []).filter((l) => l.code === PIERCING && enchantCondition(l, null, data.optionsets[id], gear).met === true));
-    return [{ name, value: Number(lp(e)) || 0 }, ...lines.map((l) => ({ name: '附魔', value: l.value }))].filter((p) => p.value);
-  });
-  return { value: parts.reduce((n, p) => n + p.value, 0), detail: `${parts.map((p) => `${p.name} ${p.value}`).join('＋') || NONE}（各件相加為推定）` };
-}
 
 /** { [field]: { value, detail } } for what the code tells; see autoFields() of procat.js. */
 export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, manual = {} }) {
@@ -306,8 +285,6 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
     set('arrowBonus', Number(meta.IMRBT) === 6 ? Number(meta.IMRBV) || 0 : 0, nameOf(arrow));
     set('arrowRate', arrowRatio(arrow.id), `${nameOf(arrow)} 本身的效果`);
   }
-  const sharpness = sharpnessOf(gear, data, weaponSet);
-  if (sharpness) set('sharpness', sharpness.value, sharpness.detail);
 
   if (loaded(data.metalware)) {
     const totals = reforgeTotals(gear, data, weaponSet);

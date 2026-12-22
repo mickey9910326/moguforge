@@ -94,3 +94,9 @@ test('each auto field says where it came from', () => {
   assert.equal(a.weaponBonus.detail, '雙槍');
   assert.equal(a.reforgeBulletHit.detail, '雙槍 12');
 });
+
+test('the piercing level of the gun and its enchants goes in by itself, when the code has LP', () => {
+  const gun = (metadata) => ({ items: [main(metadata, { suffixEffects: [{ code: 109, value: 3 }] })] });
+  assert.deepEqual(autoFields(gun('LP:1:5;'), data, { weaponSet: 'I' }).sharpness, { value: 8, detail: '雙槍 5＋附魔 3（各件相加為推定）' });
+  assert.ok(!('sharpness' in autoFields(gun(''), data, { weaponSet: 'I' })));
+});
