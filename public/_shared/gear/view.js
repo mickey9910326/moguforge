@@ -36,13 +36,13 @@ export function buildModel(gear, data, ui) {
 
 const stat = (key) => STATS.find((s) => s.key === key);
 const statValue = (totals, key) => (totals[key].value === null ? '—' : `${shown(totals[key].value)}${stat(key).unit}`);
-const pair = (label, value, extra = '') => `<div class="g-pair"><span>${esc(label)}</span><b>${esc(value)}</b>${extra}</div>`;
+const pair = (label, value, extra = '', state = '') => `<div class="g-pair"><span>${esc(label)}</span><b${state && ` class="g-${state}"`}>${esc(value)}</b>${extra}</div>`;
 const inline = (text) => `<small class="g-inline">${esc(text)}</small>`;
 const heading = (title) => `<h2>${title}</h2>`;
 
 function basicSection({ info }) {
   const by = Object.fromEntries(info.map((r) => [r.label, r]));
-  const rows = (...labels) => `<div class="g-block">${labels.map((l) => pair(l, by[l].value, by[l].missing ? `<small>缺：${esc(by[l].missing)}</small>` : '')).join('')}</div>`;
+  const rows = (...labels) => `<div class="g-block">${labels.map((l) => pair(l, by[l].value, by[l].missing ? `<small>缺：${esc(by[l].missing)}</small>` : '', by[l].state)).join('')}</div>`;
   return `${heading('基本資訊')}<div><div class="g-name">${esc(by['角色名稱'].value)}</div><div class="g-dim">${esc(by['種族'].value)}</div></div>
     ${rows('稱號', '第二稱號')}${rows('當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級')}${rows('當前一代宗師', '一代宗師戰鬥才能')}${rows('角色等級', '累積等級')}`;
 }
@@ -60,7 +60,7 @@ function statsSection({ table: { totals }, classId }) {
     <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
     ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
     ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
-    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入。${capUnknown ? '素質上限未知。' : ''}</p>`;
+    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>`;
 }
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;

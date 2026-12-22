@@ -12,7 +12,7 @@ const COMBAT_TALENTS = [
 
 const thousands = (n) => n.toLocaleString('en-US');
 
-/** Same rules as mogugi's characterInfo.ts, except the cumulated level. value is '—' when the code does not tell. */
+/** Same rules as mogugi's characterInfo.ts. state: 'ok' or 'short' of the goal, on rows that have one. value is '—' when the code does not tell. */
 export function basicInfo(gear, data) {
   const { panel, profile } = gear;
   const race = raceOf(gear);
@@ -21,7 +21,7 @@ export function basicInfo(gear, data) {
   const current = multi?.classes?.find((c) => c.classId === multi.currentClassId);
   const level = panel?.level > 0 ? panel.level : null;
   const row = (label, value, extra) => ({ label, value: value || '—', ...extra });
-  const capped = (label, n, max) => row(label, Number.isFinite(n) ? `${thousands(n)}/${thousands(max)}` : null);
+  const capped = (label, n, max) => (Number.isFinite(n) ? row(label, `${thousands(n)}/${thousands(max)}`, { state: n >= max ? 'ok' : 'short' }) : row(label, null));
   const title = (id) => (id ? data.titles[id]?.local_name ?? `#${id}` : '無');
 
   let mastery = row('一代宗師戰鬥才能', null);
@@ -29,7 +29,7 @@ export function basicInfo(gear, data) {
     const masters = new Set((talent.ownedTitleIds ?? []).map((id) => data.talentTitle[id]).filter((t) => t?.level === 16).map((t) => t.talent));
     const all = COMBAT_TALENTS.filter((t) => t.not !== race);
     const lacking = all.filter((t) => !masters.has(t.id)).map((t) => t.name);
-    mastery = row('一代宗師戰鬥才能', `${all.length - lacking.length}/${all.length}`, lacking.length ? { missing: lacking.join('、') } : {});
+    mastery = row('一代宗師戰鬥才能', `${all.length - lacking.length}/${all.length}`, lacking.length ? { state: 'short', missing: lacking.join('、') } : { state: 'ok' });
   }
   return [
     row('角色名稱', gear.name),
@@ -44,7 +44,7 @@ export function basicInfo(gear, data) {
     row('當前一代宗師', talent && (talent.grandmasterTalentId === NO_GRANDMASTER ? '無' : data.talents[talent.grandmasterTalentId]?.local_name ?? `#${talent.grandmasterTalentId}`)),
     mastery,
     capped('角色等級', level, 200),
-    // No known cap: real characters are over 90,000.
-    row('累積等級', level && Number.isFinite(panel.cumulatedLevel) ? thousands(panel.cumulatedLevel + level) : null),
+    // A goal, not a limit: characters go past it.
+    capped('累積等級', level && panel.cumulatedLevel + level, 40000),
   ];
 }

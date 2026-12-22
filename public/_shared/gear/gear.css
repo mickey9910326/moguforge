@@ -41,6 +41,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 #gear-result small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.5; }
 #gear-result .g-phone { display: none; }
 #gear-result .g-phone b { font: 500 13px var(--font-num); color: var(--gear-value); }
+#gear-result b.g-ok { color: var(--gear-value); }
+#gear-result b.g-short { color: var(--gear-title); }
 #gear-result small.g-warn { color: var(--gear-title); }
 .g-dim, .g-note { color: var(--muted); font-size: 14px; }
 .g-note { font-size: 12px; }

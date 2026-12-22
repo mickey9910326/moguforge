@@ -97,6 +97,15 @@ test('alchemy says that the shared part is missing', () => {
   assert.ok(renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('鍊金術傷害（未含共同值）'));
 });
 
+test('reached goals are coloured, and the stats warn about game updates', () => {
+  const s = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.match(s.basic, /<b class="g-ok">200\/200<\/b>/);
+  const low = gear();
+  low.panel.level = 5;
+  assert.match(renderSections(buildModel(low, data, ui()), ui()).basic, /<b class="g-short">5\/200<\/b>/);
+  assert.ok(s.stats.includes('遊戲改版後可能失真'));
+});
+
 test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
   const two = ui({ weaponSet: 'II', selected: 'p:11' });
   assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));
