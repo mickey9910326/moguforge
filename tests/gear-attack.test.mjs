@@ -33,6 +33,10 @@ test('the part all elements share comes from life, mana and stamina up to their 
   assert.equal(alchemyShared({ life: 6617.49, mana: 5177, stamina: 4690 }, limits, { str: 214, int: 128 }), 983);
   assert.equal(alchemyShared({ life: 7088.61, mana: 5430, stamina: 5009 }, limits, { str: 447, int: 269 }), 1027);
   assert.equal(alchemyShared({ life: 100, mana: null, stamina: 1 }, limits, {}), null);
+  // A black echo stone (95 of each pool) counts past the cap, as the innate values of the others do.
+  const eweca = { str: 0, int: 0 };
+  const [cap, below] = [2500 + limits.life, 3000];
+  assert.equal(alchemyShared({ life: cap + 500, mana: cap + 500, stamina: below }, limits, eweca, { life: 95, mana: 95, stamina: 95 }), Math.trunc((2 * (cap + 95) + below) / 15));
 });
 
 test('dexterity gives at most 50 balance', () => {

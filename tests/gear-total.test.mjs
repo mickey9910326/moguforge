@@ -235,9 +235,9 @@ test('every number of the event medal that is a stat of ours counts, the others 
   const all = Array.from({ length: 32 }, (_, i) => `${i + 1}:f:1;`).join('');
   const [row, ...more] = group(sourceTable({ v: 1, conditions: [{ id: 1175, params: all }, { id: 1175, params: all }] }, buildGearData({})), '活動增益').rows;
   assert.equal(more.length, 0);
-  assert.deepEqual(row.stats, { str: 2, int: 2, dex: 2, will: 2, luck: 2, life: 2, mana: 2, stamina: 2, extraDamage: 1, attackMax: 1, magicAttack: 1,
+  assert.deepEqual(row.stats, { str: 2, int: 2, dex: 2, will: 2, luck: 2, life: 2, mana: 2, stamina: 2, extraDamage: 1, critRate: 1, attackMax: 1, magicAttack: 1,
     alchemyFire: 1, alchemyWater: 1, alchemyWind: 1, alchemyEarth: 1, defense: 1, protection: 1, magicDefense: 1, magicProtection: 1 });
-  assert.equal(row.unmapped, 4); // music twice, speed, critical chance; drops and exp are no stats
+  assert.equal(row.unmapped, 3); // music twice, speed; drops and exp are no stats
   assert.equal(group(sourceTable({ v: 1, conditions: [{ id: 1175, params: '6:f:x;15:f:;' }, { id: 5, params: '' }] }, buildGearData({})), '活動增益'), undefined);
 });
 

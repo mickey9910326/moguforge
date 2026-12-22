@@ -2,6 +2,7 @@
 // and renderOverview() can stand alone (no fold, no input).
 import { esc, pair, skillName, stat, statValue } from './html.js';
 import { shown } from './detail.js';
+import { critOf } from './crit.js';
 
 const statFact = (key) => ({ table }) => [{ label: stat(key).label, value: statValue(table.totals, key) }];
 
@@ -19,6 +20,15 @@ export const HIGHLIGHTS = {
     return [{ label: '魔法陣', value: `第 ${circles.chosen + 1} 組`, note: cells.map((c) => c.text ?? '讀不到的魔法陣').join('、') }];
   },
 };
+
+/** The rate that counts, with the numbers it comes from beside it. */
+function critFact({ crit }) {
+  const { panel, value, cap, final } = critOf(crit);
+  if (panel === null) return { label: '暴擊率', value: '—' };
+  if (value === null) return { label: '暴擊率', value: `${shown(panel)}%`, note: '上限未知' };
+  const lacks = cap.missing.length ? `（未含${cap.missing.join('、')}）` : '';
+  return { label: '暴擊率', value: `${shown(value)}%`, note: `上限 ${shown(cap.value)}%${lacks}，面板 ${shown(panel)}%${final ? `，精靈武器最終暴擊 +${shown(final)}%（推定）` : ''}` };
+}
 
 function mainNumbers({ arcana, table: { totals } }) {
   const one = (key) => ({ label: stat(key).label, value: statValue(totals, key), partial: totals[key].partial });
@@ -56,7 +66,7 @@ export function overviewOf(model) {
     name: by['角色名稱'], race: by['種族'], title: by['稱號'], secondTitle: by['第二稱號'], arcana: by['當前秘法'],
     levels: [['等級', '當前秘法等級'], ['同步', '秘法同步等級'], ['覺醒', '秘法覺醒等級']].filter(([, k]) => by[k] !== '—').map(([label, k]) => `${label} ${by[k]}`),
     main: mainNumbers(model),
-    facts: arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model)),
+    facts: [critFact(model), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model))],
     rates: rates && briefRates(rates),
   };
 }

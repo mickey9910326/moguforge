@@ -1,0 +1,20 @@
+// The commands of 普洛貓, a Discord bot, by the name an arcana gives in `command`.
+import * as gunslinger from './procat.js';
+import * as archer from './procat-archer.js';
+
+const labelsOf = ({ TEMPLATE, FIELDS }) => Object.fromEntries(TEMPLATE.filter(Array.isArray)
+  .map(([label, field]) => [field, FIELDS[field].label ?? (field.startsWith('use') ? `${label.trim()} 次數` : label.trim())]));
+const command = (name, { TEMPLATE, FIELDS }, auto) => ({ name, TEMPLATE, FIELDS, LABELS: labelsOf({ TEMPLATE, FIELDS }), auto });
+
+/** auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) → { [field]: { value, detail } } */
+export const COMMANDS = {
+  gunslinger: command('幻變槍手', gunslinger, ({ gear, data, weaponSet, manualFarm, table, circles }) => (
+    { ...gunslinger.autoFields(gear, data, { weaponSet, manualFarm }), ...gunslinger.panelFields(table), ...gunslinger.circleFields(circles) })),
+  archer: command('秘術遊俠', archer, archer.autoFields),
+};
+export const PROCAT_ONLY = `普洛貓目前只支援${Object.values(COMMANDS).map((c) => c.name).join('與')}`;
+
+/** values: { [field]: number }. Missing fields take their default. */
+export function renderProcat({ TEMPLATE, FIELDS }, values) {
+  return TEMPLATE.map((line) => (typeof line === 'string' ? line : `${line[0]}：${values[line[1]] ?? FIELDS[line[1]].default}`)).join('\n');
+}

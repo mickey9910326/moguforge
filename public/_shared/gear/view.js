@@ -8,12 +8,12 @@ import { BLESSING_STAGES, sourceTable } from './total.js';
 import { statGroups, tableColumns } from './columns.js';
 import { derivedNotes, derivedRows, placeDerived } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
-import { autoFields, circleFields, FIELDS, panelFields, renderProcat, TEMPLATE } from './procat.js';
+import { COMMANDS, PROCAT_ONLY, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
 import { weaponPockets } from './sources.js';
+import { critOf, critParts } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-const PROCAT_ONLY = '普洛貓目前只支援幻變槍手';
 /** Names of skill rank 1 and up, as the game writes them. */
 const RANK_NAMES = ['F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7', '6', '5', '4', '3', '2', '1', '1 段', '2 段', '3 段'];
 
@@ -26,18 +26,19 @@ export function buildModel(gear, data, ui) {
   const sources = sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet });
   const derived = derivedRows(arcana, { gear, data, totals: sources.totals, weaponSet });
   const table = { ...sources, groups: placeDerived(sources.groups, derived) };
-  const procat = arcana.tools.includes('procat');
+  const procat = COMMANDS[arcana.command] ?? null;
   const circles = pickCircles(gear, data, arcana, ui.circles);
-  const auto = procat ? { ...autoFields(gear, data, { weaponSet, manualFarm }), ...panelFields(table), ...circleFields(circles) } : {};
-  const values = Object.fromEntries(Object.entries(FIELDS).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
+  const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) : {};
+  const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
     gear, arcana, table, procat, auto, values, circles,
     info: basicInfo(gear, data),
+    crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
     derived,
     weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups, unmet }),
-    command: procat ? renderProcat(values) : null,
+    command: procat ? renderProcat(procat, values) : null,
   };
 }
 
@@ -64,7 +65,18 @@ function derivedBlock(rows, arcana) {
     ${derivedNotes(arcana).map((n) => `<p class="g-note">${n}</p>`).join('')}`;
 }
 
-function statsSection({ table: { totals, groups, finalDamage }, arcana, derived }, ui) {
+/** From the number of the stat panel to the rate that counts. */
+function critBlock(crit) {
+  const { panel, value, cap, final } = critOf(crit);
+  if (panel === null) return '';
+  const small = (text) => `<small>${esc(text)}</small>`;
+  const lacks = cap.missing.length ? `，未含${cap.missing.join('、')}` : '';
+  return `<div class="g-block g-derived">${pair('面板暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
+    : pair('暴擊率上限', `${shown(cap.value)}%`, small(cap.parts.filter((p) => p.value).map((p) => `${p.label} ${shown(p.value)}`).join('＋') + lacks))}
+    ${final ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`, small('先套上限再加，順序依說明文字推定')) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
+}
+
+function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit }, ui) {
   const { headline, damage, attributes, pools, defence, others } = Object.fromEntries(statGroups(arcana).map((g) => [g.id, g.keys]));
   const open = ui.isOpen('otherStats');
   const block = (keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
@@ -72,7 +84,7 @@ function statsSection({ table: { totals, groups, finalDamage }, arcana, derived 
   const assumed = assuming.length ? `<p class="g-note g-warn">有 ${assuming.reduce((n, r) => n + r.assumed, 0)} 項附魔加成是假設條件成立：${esc(assuming.map((r) => r.name ?? r.label).join('、'))}。不符合的話，在素質來源點該裝備取消勾選。</p>` : '';
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
   return `${block([...headline, ...damage])}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}</div>` : ''}
-    ${derivedBlock(derived, arcana)}${block(attributes)}${block(pools)}${block(defence)}
+    ${critBlock(crit)}${derivedBlock(derived, arcana)}${block(attributes)}${block(pools)}${block(defence)}
     ${others.length ? `<div class="g-block"><button type="button" class="g-fold" data-fold="otherStats" aria-expanded="${open}">其他素質（${others.length} 項）</button></div>${open ? block(others) : ''}` : ''}
     <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
@@ -97,7 +109,7 @@ export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null)
 /** Which magic circle set is in use, and what is in it. */
 function circlesBlock({ circles, arcana, procat, gear }, ui) {
   if (!arcana.circles) return '';
-  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫${procat ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
   const { sets, auto, chosen } = circles;
   const at = gear.magicCircles.setsAt?.slice(0, 16).replace('T', ' ');
   const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
@@ -115,16 +127,16 @@ function ratesSection(model, ui) {
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const merged = rates.filter((r) => r.borrowed);
   const open = ui.isOpen('rateParts');
-  const hasErg = rates.some((r) => r.erg || r.weapon || r.sets);
+  const hasErg = rates.some((r) => r.erg || r.own || r.weapon || r.sets);
   const rows = rates.map((r) => {
     const missing = [...new Set([...r.missing, ...(r.borrowed?.missing ?? [])])];
     const options = RANK_NAMES.map((name, i) => `<option value="${i + 1}"${i + 1 === r.rank ? ' selected' : ''}>${name}</option>`).join('');
     const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段位</small>' : ''}` : '';
     // A circle bonus that is also a field of the command is typed there.
-    const circle = r.circleField && !(procat && r.circleField in FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
+    const circle = r.circleField && !(procat && r.circleField in procat.FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${skillName(ui, r.skill, r.name, 28)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}${r.borrowed?.assumed ? `<small class="g-warn">推定：${esc(r.borrowed.assumed)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
-      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
+      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.own ? `<small>武器 +${shown(r.own)}%</small>` : ''}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
   }).join('');
   return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
     ${circlesBlock(model, ui)}
@@ -181,7 +193,7 @@ function detailSection({ detail: d }) {
 
 const HEAD = {
   attackMax: '最大<br>傷害', attackMin: '最小<br>傷害', magicAttack: '魔法<br>攻擊', alchemyFire: '鍊金<br>火', alchemyWater: '鍊金<br>水',
-  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
+  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
 };
 
 function totalSection({ table, arcana, derived }, ui) {
@@ -208,10 +220,9 @@ function totalSection({ table, arcana, derived }, ui) {
     <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
 }
 
-const LABELS = Object.fromEntries(TEMPLATE.filter(Array.isArray).map(([label, field]) => [field, field.startsWith('use') ? `${label.trim()} 次數` : label.trim()]));
-
 function fieldsSection({ gear, procat, auto, values }, ui) {
   if (!procat) return '';
+  const { FIELDS, LABELS } = procat;
   const balanceCap = gear.panel?.limits?.balance;
   const hints = { balance: Number.isFinite(balanceCap) ? `多數角色會到上限 ${shown(80 + balanceCap)}` : '' };
   const field = (f) => {
@@ -257,7 +268,7 @@ export function summaries({ info, table, arcana, rates, detail, procat, gear }) 
     sources: `${gear.items?.length ?? 0} 件裝備`,
     detail: detail.name,
     total: `${table.groups.filter((g) => Object.keys(g.sum).length).length} 類來源`,
-    procat: procat ? '幻變槍手指令' : PROCAT_ONLY,
+    procat: procat ? `${procat.name}指令` : PROCAT_ONLY,
   };
 }
 

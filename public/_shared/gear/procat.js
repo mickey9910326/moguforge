@@ -359,8 +359,3 @@ export function circleFields(circles) {
   const detail = !circles || circles.chosen === null ? '沒有使用魔法陣' : `魔法陣第 ${circles.chosen + 1} 組`;
   return Object.fromEntries(Object.entries(circles?.values ?? {}).map(([field, value]) => [field, { value, detail }]));
 }
-
-/** values: { [field]: number }. Missing fields take their default. */
-export function renderProcat(values) {
-  return TEMPLATE.map((line) => (typeof line === 'string' ? line : `${line[0]}：${values[line[1]] ?? FIELDS[line[1]].default}`)).join('\n');
-}

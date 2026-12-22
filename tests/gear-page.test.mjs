@@ -40,7 +40,7 @@ test('eight sections in order', () => {
 
 test('other arcana: the command says why it is missing, rates say unsupported', () => {
   const html = page(gear(2));
-  assert.ok(html.includes('普洛貓目前只支援幻變槍手') && html.includes('這個秘法還沒支援'));
+  assert.ok(html.includes('普洛貓目前只支援幻變槍手與秘術遊俠') && html.includes('這個秘法還沒支援'));
   assert.ok(!html.includes('!varigunslinger_dmg_calc'));
 });
 
@@ -119,14 +119,14 @@ test('every stat has one place, the important ones first; only the ones an arcan
   for (const id of [2, 3, 4, 6, 7, 8, 9, 999]) assert.deepEqual(statGroups(arcanaOf(id)).flatMap((g) => g.keys).sort(), STATS.map((s) => s.key).sort(), id);
   for (const id of [7, 9]) {
     assert.deepEqual(statGroups(arcanaOf(id)), [
-      { id: 'headline', keys: ['attackMax', 'attackMin'] }, { id: 'damage', keys: ['critDamage', 'extraDamage', 'balance', 'armorPierce'] },
+      { id: 'headline', keys: ['attackMax', 'attackMin'] }, { id: 'damage', keys: ['critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce'] },
       { id: 'attributes', keys: ['str', 'int', 'dex', 'will', 'luck'] }, { id: 'pools', keys: ['life', 'mana', 'stamina'] },
       { id: 'defence', keys: ['defense', 'protection', 'magicDefense', 'magicProtection'] },
       { id: 'others', keys: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'] }]);
   }
   const bishop = statGroups(arcanaOf(2));
   assert.deepEqual(bishop.at(-1), { id: 'others', keys: [] });
-  assert.deepEqual(bishop[1].keys, ['critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
+  assert.deepEqual(bishop[1].keys, ['critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
 });
 
 test('the other stats are folded in the panel and left out of the table until they are opened', () => {
@@ -337,7 +337,7 @@ test('each card has a real button that controls its body, and a summary', () => 
   assert.equal(s.detail, '雙槍');
   assert.equal(s.total, '4 類來源'); // weapon, farm, eweca, attributes
   assert.equal(s.procat, '幻變槍手指令');
-  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手');
+  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手與秘術遊俠');
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
 });
 
