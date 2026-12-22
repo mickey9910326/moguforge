@@ -159,6 +159,23 @@ test('skills that raise a stat by themselves are read from the text of the curre
   assert.deepEqual(group(sourceTable({ v: 1 }, d), '技能被動').sum, {});
 });
 
+test('armour mastery counts for the armour worn, damage absorption always', () => {
+  const rank = (skill_id, skill_level, effect_description) => ({ skill_id, skill_level, race: 'base', effect_description });
+  const d = buildGearData({ skill_rank: [rank(58003, 10, '保護15增加\\n魔法保護58增加'),
+    rank(23019, 15, '輕盔甲裝備時\\n防禦 20 增加\\n保護 5 增加\\n魔法防禦 16 增加\\n魔法保護 3 增加\\n可套用2個飾品'),
+    rank(23018, 15, '重盔甲裝備時\\n防禦 40 增加\\n保護 10 增加\\n魔法防禦 20 增加\\n魔法保護 5 增加\\n[敏捷 10% 減少]')] });
+  const worn = (id) => group(sourceTable({ v: 1, skillRanks: { 58003: 10, 23018: 15, 23019: 15 }, items: [{ pocket: 5, item: { id } }] }, d), '技能被動').sum;
+  assert.deepEqual(worn(2201156), { defense: 20, protection: 20, magicDefense: 16, magicProtection: 61 });
+  assert.deepEqual(worn(2220003), { defense: 40, protection: 25, magicDefense: 20, magicProtection: 63 });
+  assert.deepEqual(worn(2200076), { protection: 15, magicProtection: 58 });
+});
+
+test('farm rows say when a higher model covers them, eweca says its pools are inferred', () => {
+  const t = table();
+  assert.ok(group(t, '農場物品').rows.every((r) => typeof r.covered === 'boolean'));
+  assert.match(group(t, '艾維卡').rows[0].label, /推定/);
+});
+
 test('the rarity of worn gear raises the base life by a percentage; costumes do not count', () => {
   const armour = (pocket, metadata) => ({ pocket, item: { id: 3, metadata } });
   const t = table({ v: 1, panel: { parts: { base: { life: 3000, mana: 1000 } } }, items: [armour(5, 'IMRBT:1:4;IMRBV:f:11.2;'), armour(8, 'IMRBT:1:4;IMRBV:f:16.799999;'), armour(6, 'IMRBT:1:8;IMRBV:f:10;'), armour(43, 'IMRBT:1:4;IMRBV:f:50;'), armour(10, 'IMRBT:1:6;IMRBV:f:112;')] });
