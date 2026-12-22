@@ -42,7 +42,7 @@ export function buildModel(gear, data, ui) {
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
     derived,
     weapon: mainWeapon(gear, data, weaponSet),
-    detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups, unmet }),
+    detail: detailOf(ui.selected, gear, data, { weaponSet, groups: [...table.lists, ...table.groups], unmet }),
     command: procat ? renderProcat(procat, values) : null,
   };
 }
@@ -90,7 +90,7 @@ function statsSection({ table: { totals, groups, finalDamage }, arcana, derived,
   return `${block([...headline, ...damage])}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}${finalDamage.length > 1 ? pair('最終傷害合計', finalTotalText(finalDamage)) : ''}</div>` : ''}
     ${critBlock(crit)}${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
     ${others.length ? `<div class="g-block"><button type="button" class="g-fold" data-fold="otherStats" aria-expanded="${open}">其他素質（${others.length} 項）</button></div>${open ? block(others) : ''}` : ''}
-    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
+    <p class="g-note">由基礎值與讀得到的來源加總，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;
@@ -186,7 +186,7 @@ function sourcesSection({ gear, table }, ui, data) {
     ? `<form class="g-add" data-form="farm"><input name="name" placeholder="名稱（選填）" aria-label="名稱（選填）" maxlength="40"><select name="stat" aria-label="素質">${statOptions}</select><input name="value" type="number" step="any" required placeholder="數值" aria-label="數值"><button class="btn line" type="submit">新增</button></form>`
     : '<button type="button" class="g-item g-link" data-act="add-farm">＋ 新增農場物品</button>';
   const sets = ['I', 'II'].map((s) => `<button type="button" data-set="${s}" aria-pressed="${ui.weaponSet === s}" aria-label="武器組 ${s}">${s}</button>`).join('');
-  const others = ['skill', 'talent', 'arcana', 'condition'].map((id) => { const g = table.groups.find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
+  const others = ['skill', 'talent', 'arcana', 'condition'].map((id) => { const g = [...table.lists, ...table.groups].find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
   return `<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
     <div class="g-side">${block('遺物', 'g-row g-4', [32, 33, 34, 35].map((p, i) => worn(p, `遺物 ${i + 1}`)).join(''))}
     ${block('回音石', 'g-row g-3', [62, 63, 64].map((p, i) => worn(p, `回音石 ${i + 1}`)).join(''))}${block('歐甘符文', 'g-row g-5', oghams)}
@@ -223,7 +223,7 @@ function totalSection({ table, arcana, derived }, ui) {
   };
   const body = table.groups.map((g) => {
     const open = ui.open.has(g.id);
-    const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.inBase ? '<small>已含在基礎素質</small>' : g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
+    const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
     return head + rows.map((r) => `<tr class="g-child"><th scope="row">${r.label ? `<small>${esc(r.label)}</small>` : ''}${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');

@@ -1,11 +1,12 @@
 // Sources that need the gamedata tables. Each returns rows to list, with `effects` for the stat columns.
 import { RELICS } from './relics.js';
 import { armourKind } from './armour-kind.js';
+import { characterBase } from './base.js';
 import { CONDITION_KEYS, ITEM_KEYS, SET_ROLLS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
 import { ALCHEMY, PARAM, readLines, sumEffects } from './sources.js';
-import { raceOf } from './info.js';
+import { ewecaPart, raceOf } from './info.js';
 import { bowKind, weaponKind } from './weapon-kind.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -228,10 +229,8 @@ function egoEffects(ability, level, base) {
 }
 
 /** Abilities of each ego weapon in the code. */
-export function egoList(gear, data) {
-  const parts = gear.panel?.parts ?? {};
-  const base = { ...parts.base };
-  for (const k of ['str', 'int', 'dex', 'will', 'luck']) base[k] = parts[k]?.[0];
+export function egoList(gear, data, baseMode) {
+  const base = characterBase(gear, data, baseMode);
   return list(gear.egoWeapons).map(({ pocket, type, options }) => {
     const rows = String(options ?? '').split(',').filter(Boolean).map((pair) => {
       const [id, level] = pair.split(':').map(Number);
@@ -278,16 +277,16 @@ const PASSIVE = [
 ];
 
 /** Heavy armour takes a share of the dexterity from base, talents and eweca. Inferred from one giant, exact there. */
-function dexterityLost(text, gear, data) {
+function dexterityLost(text, gear, data, baseMode) {
   const share = Number(/敏捷\s*([\d.]+)\s*%\s*減少/.exec(text)?.[1]);
-  const parts = gear.panel?.parts?.dex;
-  if (!share || !Number.isFinite(parts?.[0])) return [];
+  const base = characterBase(gear, data, baseMode).dex;
+  if (!share || !Number.isFinite(base)) return [];
   const talents = talentList(gear, data).flatMap((t) => t.effects).filter((e) => e.stat === 'dex').reduce((sum, e) => sum + e.value, 0);
-  return [{ stat: 'dex', value: -round((parts[0] + talents + (parts[4] ?? 0)) * share / 100) }];
+  return [{ stat: 'dex', value: -round((base + talents + (ewecaPart(gear).dex ?? 0)) * share / 100) }];
 }
 
 /** weaponId: the weapon in the main hand. */
-export function passiveList(gear, data, weaponId) {
+export function passiveList(gear, data, weaponId, baseMode) {
   const body = (Array.isArray(gear.items) ? gear.items : []).find((i) => i?.pocket === 5);
   const worn = armourKind(body?.item?.id);
   const held = bowKind(weaponId) ?? weaponKind(weaponId);
@@ -296,7 +295,7 @@ export function passiveList(gear, data, weaponId) {
     if (!level || (armour && armour !== worn) || (weapon && weapon !== held)) return [];
     const text = data.rank(id, level, raceOf(gear))?.effect_description ?? '';
     const effects = Object.entries(gives).map(([stat, pattern]) => ({ stat, value: Number(pattern.exec(text)?.[1]) })).filter((e) => e.value);
-    if (armour) effects.push(...dexterityLost(text, gear, data));
+    if (armour) effects.push(...dexterityLost(text, gear, data, baseMode));
     return effects.length ? [{ id, level, name: data.skills[id]?.local_name ?? `#${id}`, effects }] : [];
   });
 }

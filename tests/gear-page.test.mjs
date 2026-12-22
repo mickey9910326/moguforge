@@ -334,7 +334,7 @@ test('each card has a real button that controls its body, and a summary', () => 
   assert.equal(s.basic, '測試・幻變槍手');
   assert.equal(s.stats, '最大傷害 196・最小傷害 58');
   assert.equal(s.detail, '雙槍');
-  assert.equal(s.total, '4 類來源'); // weapon, farm, eweca, attributes
+  assert.equal(s.total, '5 類來源'); // weapon, farm, eweca, attributes
   assert.equal(s.procat, '幻變槍手指令');
   assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手與秘術遊俠');
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));

@@ -137,7 +137,7 @@ function echoDetail(stone) {
 }
 
 function groupDetail(group) {
-  return { label: group.inBase ? '已含在基礎素質' : '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
+  return { label: '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
     { list: group.id, ...section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
 }
 
