@@ -1,8 +1,8 @@
-import { parseParams, parseFarmText } from './effects.js';
+import { paramToStat, parseParams, parseFarmText } from './effects.js';
 
 // gamedata tables the page reads. Not item or race: they are too big for a phone.
 export const TABLES = [
-  'gear_item_name', 'optionset', 'title', 'metalware_ability', 'character_condition',
+  'gear_item_name', 'optionset', 'title', 'metalware_ability', 'metalware_realview', 'character_condition',
   'skill', 'skill_rank', 'talent', 'talent_title', 'talent_level_bonus', 'talent_grandmaster_bonus',
   'arcana', 'arcana_level', 'arcana_class_level', 'arcana_class_level_bonus', 'arcana_awakening_level', 'arcana_awakening_bonus',
   'set_element', 'item_set_element', 'erg_weapon_ability', 'erg_weapon_set', 'echostone_ability',
@@ -48,6 +48,10 @@ export function buildGearData(tables) {
     const levels = [...rows(name)].sort((a, b) => a[column] - b[column]);
     return (exp) => (Number.isFinite(exp) && levels.length ? (levels.find((r) => r.exp > exp) ?? levels.at(-1))[column] : null);
   };
+  // Codes differ in case and spaces between the tables.
+  const plainCode = (code) => String(code ?? '').replace(/\s/g, '').toLowerCase();
+  const steps = new Map([...rows('metalware_ability'), ...rows('metalware_realview')].filter((r) => r.ability_code).map((r) => [plainCode(r.ability_code), r]));
+  const statSteps = new Map([...steps].flatMap(([code, r]) => (paramToStat(code) ? [[paramToStat(code), r]] : [])));
   const ergRows = indexBy(rows('erg_weapon_ability'), (r) => key(r.is_dark, r.erg_type_id, r.erg_level, r.weapon_set_id));
   const egoRows = indexBy(rows('ego_ability'), (r) => r.ego_ability_id);
 
@@ -58,6 +62,8 @@ export function buildGearData(tables) {
     titles: objectBy(rows('title'), 'title_id'),
     optionsets: objectBy(rows('optionset'), 'optionset_id'),
     metalware: objectBy(rows('metalware_ability'), 'ability_id'),
+    step: (code) => steps.get(plainCode(code)) ?? null,
+    stepOfStat: (stat) => statSteps.get(stat) ?? null,
     conditions: objectBy(rows('character_condition'), 'condition_id'),
     skills: objectBy(rows('skill'), 'skill_id'),
     talents: objectBy(rows('talent'), 'talent_id'),

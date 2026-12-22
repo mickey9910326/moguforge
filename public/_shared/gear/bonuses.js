@@ -12,15 +12,32 @@ const split = (effects) => ({ effects: effects.filter((e) => e.stat), unmapped: 
 // Only reforges have these: the damage of the weapon itself.
 const REFORGE = { mwattackmin: 'attackMin', mwattackmax: 'attackMax' };
 
-/** Reforge lines of an item. value is in the unit shown in game; null when the id is not in the table. */
+const statOfCode = (code) => REFORGE[code.toLowerCase()] ?? paramToStat(code);
+const SKILL_VAR = 155;
+const NO_COLUMN = { 93: 'stompdefence' }; // effects of old reforges without a stat column
+
+/** Value of an ability row at a level, in the unit shown in game. */
+function abilityLine(row, level) {
+  const value = round((row.initial_value + row.value_per_level * (level - 1)) * (row.standard ?? 1));
+  const code = (row.ability_code ?? '').replace(/\s/g, '').replace(/^skillvar/i, 'SkillVar');
+  const stat = statOfCode(code);
+  return { level, name: row.name ?? row.local_name ?? null, code, value, effects: stat ? [{ stat, value }] : [] };
+}
+
+/** Old reforges and echo stone awakenings name the effect itself: { code, level, skill, var }. */
+function effectLine({ code, level, skill, var: variable }, data) {
+  const ability = code === SKILL_VAR ? `SkillVar${variable}:${skill}` : NO_COLUMN[code];
+  const row = ability ? data.step(ability) : data.stepOfStat(PARAM[code]?.[0]);
+  return row ? abilityLine(row, level) : { level, name: null, code: ability ?? null, value: null, effects: [] };
+}
+
+/** Reforge lines of an item. value is null when the line is not in the tables. */
 export function metalwareList(item, data) {
-  return list(item.metalware).map(({ id, level }) => {
+  return list(item.metalware).map((line) => {
+    const { id, level } = line;
+    if (!id && line.code) return { id, ...effectLine(line, data) };
     const row = data.metalware[id];
-    if (!row) return { id, level, name: null, code: null, value: null, effects: [] };
-    const value = round((row.initial_value + row.value_per_level * (level - 1)) * (row.standard ?? 1));
-    const code = row.ability_code ?? '';
-    const stat = REFORGE[code.toLowerCase()] ?? paramToStat(code);
-    return { id, level, name: row.name, code, value, effects: stat ? [{ stat, value }] : [] };
+    return row ? { id, ...abilityLine(row, level) } : { id, level, name: null, code: null, value: null, effects: [] };
   });
 }
 
@@ -38,6 +55,8 @@ export function blessEffects(item) {
 const ROLLED = {
   dodge_enhance: 'DGE', magnumshot_enhance: 'MSE', supportshot_enhance: 'SSE', healing_enhance: 'HE', mana_saving: 'MS', fast_attack: 'FA',
   stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_5: 'PR5', stompdefence: 'SD',
+  // Matched by their ranges: 3-5, 1-3 and 2-4 points on the gaius destruction pieces.
+  continuityattack_probability: 'CAP', fleetness_duration: 'FD', weaknesspierce_duration: 'WPD',
 };
 
 function setStats(name) {
@@ -79,13 +98,16 @@ export function setList(items, data) {
 const STONE_STAT = ['str', 'int', 'dex', 'will', null]; // black gives life, mana and stamina; the split is unknown
 
 /** Echo stones. Innate values are the server's `condition` part: pass them there, not as a plain source. */
-export function echoList(gear) {
+export function echoList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 62 && e.pocket <= 64).map(({ pocket, item }) => {
     const meta = parseMeta(item.metadata);
     const colour = item.id >= 53934 && item.id <= 53938 ? item.id - 53934 : (item.id - 3610000) % 5;
     const innate = 1 + String(meta.MIESUI ?? '').split(',').reduce((n, v) => n + (Number(v) || 0), 0);
     const stat = STONE_STAT[colour];
-    return { pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: stat ? [{ stat, value: innate }] : [] };
+    return {
+      pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: stat ? [{ stat, value: innate }] : [],
+      awakening: list(item.awakening).map((line) => effectLine(line, data)),
+    };
   });
 }
 

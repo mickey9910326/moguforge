@@ -89,7 +89,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     return t ? { label, name: t.name, stats: statsOf(t.effects), unmapped: t.unmapped.length } : empty(label);
   };
   const oghams = oghamList(gear, data);
-  const echoes = echoList(gear);
+  const echoes = echoList(gear, data);
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });
 
   const groups = [
@@ -99,7 +99,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
       ...sets.map((s) => ({ label: '套裝', name: s.name, stats: statsOf(s.effects) }))] },
     { id: 'title', name: '稱號', rows: [title('稱號', titleId), title('第二稱號', optionTitleId)] },
     { id: 'relic', name: '遺物', rows: slots('遺物', [32, 33, 34, 35], relicList(gear, data), (r) => ({ pocket: r.pocket, itemId: r.itemId, name: r.name, stats: {}, text: r.text })) },
-    { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf(e.effects) })) },
+    { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf([...e.effects, ...e.awakening.flatMap((a) => a.effects)]) })) },
     { id: 'ogham', name: '歐甘符文', rows: [1, 2, 3, 4, 5].map((slot) => {
       const o = oghams.find((x) => x.slot === slot);
       return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
@@ -119,9 +119,11 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     g.sum = total(g.rows);
     g.inBase = g.rows.some((r) => r.inBase);
   }
-  // The echo stone value is added after the caps, so it goes in apart from the other sources.
-  const sources = total(groups.filter((g) => g.id !== 'echo').flatMap((g) => g.rows.filter((r) => !r.inBase)));
-  const condition = groups.find((g) => g.id === 'echo').sum;
+  // The innate value of echo stones is added after the caps, so it goes in apart from the other sources.
+  const sources = total([
+    ...groups.filter((g) => g.id !== 'echo').flatMap((g) => g.rows.filter((r) => !r.inBase)),
+    { stats: statsOf(echoes.flatMap((e) => e.awakening.flatMap((a) => a.effects))) }]);
+  const condition = statsOf(echoes.flatMap((e) => e.effects));
   return {
     groups,
     totals: statTotals(gear, sources, { condition }),

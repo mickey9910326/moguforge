@@ -1,7 +1,7 @@
 // Arcana skill rates, all in %. Total = base + max(reforge, echo stone) + ogham + circle + relic + erg.
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
-import { metalwareList, oghamList, relicList } from './bonuses.js';
+import { echoList, metalwareList, oghamList, relicList } from './bonuses.js';
 
 // parts: [variable, factor]. A string factor is another variable: the text shows only the product.
 const BASE = {
@@ -80,16 +80,17 @@ export function ergRate(item, weaponSet, data) {
   return Math.max(value(false, meta.IMEET, meta.IMEEL), value(true, meta.IMDEET, meta.IMDEEL));
 }
 
-/** { [ability code]: { level, value } } over the worn items. */
-export function reforgeTotals(items, data) {
+/** { [ability code]: { level, value, echo } }: the worn reforges added up, or the echo stone when it is larger. */
+export function reforgeTotals(gear, data, weaponSet) {
   const out = {};
-  for (const { item } of items) {
-    for (const r of metalwareList(item, data)) {
-      if (!r.code) continue;
-      out[r.code] ??= { level: 0, value: 0 };
-      out[r.code].level += r.level;
-      out[r.code].value += r.value;
-    }
+  for (const r of wornItems(gear, weaponSet).flatMap(({ item }) => metalwareList(item, data))) {
+    if (r.value === null) continue;
+    out[r.code] ??= { level: 0, value: 0, echo: false };
+    out[r.code].level += r.level;
+    out[r.code].value += r.value;
+  }
+  for (const a of echoList(gear, data).flatMap((e) => e.awakening)) {
+    if (a.value > (out[a.code]?.value ?? 0)) out[a.code] = { level: a.level, value: a.value, echo: true };
   }
   return out;
 }
@@ -111,7 +112,7 @@ function oghamTotals(gear, data) {
 export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} } = {}) {
   const defs = ROWS[gear.profile?.multiClass?.currentClassId];
   if (!defs) return null;
-  const reforges = reforgeTotals(wornItems(gear, weaponSet), data);
+  const reforges = reforgeTotals(gear, data, weaponSet);
   const oghams = oghamTotals(gear, data);
   const relics = relicList(gear, data);
   const main = (gear.items ?? []).find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
@@ -127,7 +128,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const erg = d.ergSet ? ergRate(main, d.ergSet, data) : 0;
     return {
       key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null,
-      rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0,
+      rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,
       ogham, circle, relic, erg, total: base === null ? null : round(base + reforge + ogham + circle + relic + erg),
     };
   });
