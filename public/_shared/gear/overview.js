@@ -26,12 +26,13 @@ export const HIGHLIGHTS = {
   finalDamage: ({ table: { finalDamage: list } }) => [...list.map((f) => ({ label: f.name, value: `傷害 ×${shown(1 + f.percent / 100)}` })),
     ...(list.length > 1 ? [{ label: '最終傷害合計', value: finalTotalText(list) }] : [])],
   weapon: ({ weapon }) => (weapon ? [{ label: '主手武器', value: weapon.name, note: weapon.upgrades }] : []),
+  relics: ({ relics }) => (relics.length ? [{ label: '遺物', value: '', lines: relics.map((r) => [r.name, r.level === null ? '等級不明' : `${r.level} 級`]) }] : []),
   ogham: ({ ogham }) => [{ label: '歐甘組合', ...ogham }],
   circles({ circles }) {
     if (!circles) return [];
     if (circles.chosen === null) return [{ label: '魔法陣', value: '沒有使用' }];
     const cells = circles.sets[circles.chosen].cells.filter(Boolean);
-    return [{ label: '魔法陣', value: `第 ${circles.chosen + 1} 組`, lines: cells.map((c) => [c.text ?? '讀不到的魔法陣', `${c.level} 級`]) }];
+    return [{ label: '魔法陣', value: '', lines: cells.map((c) => [c.text ?? '讀不到的魔法陣', `${c.level} 級`]) }];
   },
 };
 

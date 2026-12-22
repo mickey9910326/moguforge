@@ -273,7 +273,7 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
   const [mainPocket, ...offPockets] = weaponPockets(weaponSet);
   const main = worn.find((e) => e.pocket === mainPocket)?.item;
   if (main) {
-    // The propeller is the artisan bonus of ranged weapons; its key on the weapon is taken to be the same as of the others.
+    // The propeller is the artisan bonus of ranged weapons; the user confirms that the materials of all weapon kinds give the same bonus.
     const artisan = artisanDamage(main, gear.capturedAt);
     if (artisan && artisan.active !== null) set('propeller', Number(artisan.active), `${ARTISAN}，${artisan.active ? `到 ${artisan.until}` : `已過期（${artisan.until.slice(0, 10)}）`}`);
     const own = weaponOwn(main.id);
@@ -298,9 +298,11 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
     }
   }
   if (loaded(data.optionsets)) {
-    // The code has the percentage of a relic, not its level.
     const relics = relicList(gear, data);
-    for (const [field, skill] of Object.entries(RELIC)) if (!relics.some((r) => r.skillId === skill || (r.enabled && r.text === null))) set(field, 0, NONE);
+    for (const [field, skill] of Object.entries(RELIC)) {
+      const mine = relics.find((r) => r.skillId === skill);
+      if (mine) { if (mine.level !== null) set(field, mine.level, `${mine.name} ${mine.level} 級`); } else if (!relics.some((r) => r.enabled && r.text === null)) set(field, 0, NONE);
+    }
   }
   if (loaded(data.setElements) && data.itemSets.size) {
     const sets = setList(worn.map((e) => e.item), data);

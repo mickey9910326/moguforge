@@ -1,5 +1,5 @@
 // Not checked with damage: the later hits of act 7, act 9.
-// 壯麗終曲: its text says that each of three puppets deals the first hit of act 7, so all of that rate counts three times. The echo puppet, taken
+// 壯麗終曲: its text says that each of three puppets deals the first hit of act 7, so all that raises that rate counts three times (the user confirms it for reforges, circles, erg and sets). The echo puppet, taken
 // as the last hit (the user says so of the relic), adds what the arcana sync (var13) and the relic say. That these add up with a rate of the puppet is assumed.
 // 旋律衝擊 and 弦音編織 multiply the damage of the owner, not of the puppet; 間奏斬擊 is a share of act 4.
 export default {
@@ -25,5 +25,5 @@ export default {
   ],
   circles: { circleAct1: 'SkillVar1:54102', circleAct2: 'SkillVar1:54101', circleAct4: 'SkillVar1:54103', circleAct7: 'SkillVar1:54105', circleShock: 'SkillVar4:53001' },
   derived: ['puppetAttack', 'puppetCrit'],
-  highlights: ['derived', 'balance', 'finalDamage', 'weapon', 'ogham', 'circles'],
+  highlights: ['derived', 'balance', 'finalDamage', 'weapon', 'relics', 'ogham', 'circles'],
 };

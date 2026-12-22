@@ -2,6 +2,7 @@
 import { finalTotalText } from './final-damage.js';
 import { STATS } from './info.js';
 import { esc, pair, skillName, stat, statValue } from './html.js';
+import { arcanaRelics } from './bonuses.js';
 import { oghamFact, renderOverview } from './overview.js';
 import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
@@ -35,6 +36,7 @@ export function buildModel(gear, data, ui) {
   return {
     gear, arcana, table, procat, auto, values, circles,
     ogham: oghamFact(gear, data),
+    relics: arcanaRelics(gear, data),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),

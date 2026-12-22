@@ -69,9 +69,16 @@ test('the piercing level adds up the worn items, a robe too, but not lines whose
 test('without the sharpness of the weapon, or with a relic whose level is unknown, the player fills it', () => {
   const g = gear();
   g.items[0].item.metadata = '';
-  g.items.push({ pocket: 32, item: { id: 5, metadata: 'IMROM:4:73012;', relicEffects: [{ code: 1, value: 900 }] } });
+  g.items.push({ pocket: 32, item: { id: 5, metadata: 'IMROM:4:73012;', relicEffects: [{ code: 1, value: 901 }] } });
   const { auto } = model(g);
   assert.ok(!('sharpness' in auto) && !('tripleRelic' in auto) && 'streamRelic' in auto);
+});
+
+test('the level of a relic is filled in, 0 for the ones not worn', () => {
+  const g = gear();
+  g.items.push({ pocket: 32, item: { id: 5, metadata: 'IMROM:4:73012;', relicEffects: [{ code: 1, value: 900 }] } });
+  const { values } = model(g);
+  assert.deepEqual([values.tripleRelic, values.streamRelic, values.burstRelic], [6, 0, 0]);
 });
 
 test('rates: the bow adds to the talent skill, and the arcana skill adds the talent skill', () => {

@@ -169,7 +169,7 @@ export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
   if (pocket >= 62 && pocket <= 64) return entry ? echoDetail(echoList(gear, data).find((e) => e.pocket === pocket)) : NOTHING('回音石');
   if (pocket >= 32 && pocket <= 35) {
     const r = relicList(gear, data).find((e) => e.pocket === pocket);
-    return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
+    return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: r.level ? `${r.level} 級` : '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
       enchantSection(entry, gear, data, unmet), blessSection(entry.item)] } : NOTHING('遺物');
   }
   return entry?.item ? itemDetail(entry, gear, data, weaponSet, unmet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');

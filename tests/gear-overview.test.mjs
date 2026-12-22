@@ -56,7 +56,7 @@ test('other facts: the weapon with its upgrades, the circles in use, the puppet 
   const facts = (g, u) => Object.fromEntries(over(g, u).facts.map((f) => [f.label, f]));
   const gun = facts(gear(7, circles), ui({ circles: 0 }));
   assert.deepEqual([gun['主手武器'].value, gun['主手武器'].note], ['魂雙槍', '特殊改造 R7・聚能 S50']);
-  assert.equal(gun['魔法陣'].value, '第 1 組');
+  assert.equal(gun['魔法陣'].value, '');
   assert.ok(!Object.keys(gun).some((l) => l.includes('人偶')));
   assert.ok(!('魔法陣' in facts(gear())), 'the code has no sets');
   assert.equal(facts(gear(9))['人偶最大傷害'].value, '尚無法計算');
@@ -70,6 +70,12 @@ test('the ogham combination in use, with its runes; none and not read are told a
   assert.deepEqual(fact(runes), { label: '歐甘組合', value: '重裝武力：齊射', note: '合計 8 分', lines: [['費爾恩', '3 級'], ['戈爾特', '3 級'], ['奧爾', '2 級']] });
   assert.equal(fact(runes.slice(1)).value, '沒有組合');
   assert.equal(fact(undefined).value, '代碼沒有歐甘資料');
+});
+
+test('the relics of the arcana, a level that cannot be told is not guessed', () => {
+  const relics = [{ name: '重拍強音', level: 0 }, { name: '間奏斬擊', level: 10 }, { name: '壯麗終曲', level: null }];
+  assert.deepEqual(HIGHLIGHTS.relics({ relics }), [{ label: '遺物', value: '', lines: [['重拍強音', '0 級'], ['間奏斬擊', '10 級'], ['壯麗終曲', '等級不明']] }]);
+  assert.deepEqual(HIGHLIGHTS.relics({ relics: [] }), []);
 });
 
 test('rates: arcana skills first with the finished number, the hits of act 2 together, short marks', () => {
@@ -100,5 +106,5 @@ test('no stat of the panel is larger than the others', () => {
 
 test('each magic circle has a line of its own, with its level', () => {
   const circles = { chosen: 0, sets: [{ cells: [{ id: 1, level: 10, text: '甲增加 5%' }, null, { id: 2, level: 7, text: null }] }] };
-  assert.deepEqual(HIGHLIGHTS.circles({ circles }), [{ label: '魔法陣', value: '第 1 組', lines: [['甲增加 5%', '10 級'], ['讀不到的魔法陣', '7 級']] }]);
+  assert.deepEqual(HIGHLIGHTS.circles({ circles }), [{ label: '魔法陣', value: '', lines: [['甲增加 5%', '10 級'], ['讀不到的魔法陣', '7 級']] }]);
 });
