@@ -25,3 +25,15 @@ test('farm text: colon, space, percent and several stats', () => {
 test('an unknown farm label is kept, not dropped', () => {
   assert.deepEqual(parseFarmText('[*神秘力量:+3,移動速度:+1%]'), [{ raw: '神秘力量 +3' }, { raw: '移動速度 +1%' }]);
 });
+
+test('aliases used by titles; wound rate is not damage', () => {
+  assert.deepEqual(parseParams(': :SetParamOnEquip(magicdefence, +30);: : SetParamOnEquip(magicprotect, 15);: : SetParamonEquip(criticaldamage, +1);: : SetParamOnEquip(bonusdamage, +1);: : SetParamOnEquip(Rate, +2);: : SetParamOnEquip(wAttMax, +5);'), [
+    { stat: 'magicDefense', value: 30 }, { stat: 'magicProtection', value: 15 }, { stat: 'critDamage', value: 1 }, { stat: 'extraDamage', value: 1 }, { stat: 'balance', value: 2 }, { raw: 'wAttMax +5' }]);
+});
+
+test('arcana conditions count only for the current arcana', () => {
+  const text = ': IsMultiClassUsing(2) : SetParamOnEquip(ManaMax, +150);';
+  assert.deepEqual(parseParams(text, { classId: 2 }), [{ stat: 'mana', value: 150 }]);
+  assert.deepEqual(parseParams(text, { classId: 7 }), []);
+  assert.deepEqual(parseParams(text), [{ raw: ': IsMultiClassUsing(2) : SetParamOnEquip(ManaMax, +150)' }]);
+});

@@ -1,6 +1,6 @@
 import { parseMeta } from './meta.js';
 
-const ALCHEMY = ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
+export const ALCHEMY = ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
 
 /**
  * Main hand, then off hand pockets of a weapon set. Set I keeps shields in 12 and scores or puppets in 14:
@@ -12,7 +12,7 @@ export function weaponPockets(set) {
 const WEAPON_POCKETS = [...weaponPockets('I'), ...weaponPockets('II')];
 
 // Enchant param codes, iruneko itemrecord/paramcode.csv. Per-weapon damage (dual gun, marionette…) has no column.
-const PARAM = {
+export const PARAM = {
   1: ['life'], 3: ['mana'], 5: ['stamina'], 10: ['str'], 11: ['dex'], 12: ['int'], 13: ['will'], 14: ['luck'],
   15: ['attackMin'], 16: ['attackMax'], 20: ['protection'], 21: ['defense'], 22: ['balance'],
   52: ['magicDefense'], 53: ['magicAttack'], 54: ['magicProtection'],
