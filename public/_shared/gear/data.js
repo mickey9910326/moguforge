@@ -50,7 +50,10 @@ export function buildGearData(tables) {
   };
   // Codes differ in case and spaces between the tables.
   const plainCode = (code) => String(code ?? '').replace(/\s/g, '').toLowerCase();
-  const steps = new Map([...rows('metalware_ability'), ...rows('metalware_realview')].filter((r) => r.ability_code).map((r) => [plainCode(r.ability_code), r]));
+  const steps = new Map();
+  for (const r of [...rows('metalware_ability'), ...rows('metalware_realview')]) {
+    if (r.ability_code) steps.set(plainCode(r.ability_code), { ...steps.get(plainCode(r.ability_code)), ...r });
+  }
   const statSteps = new Map([...steps].flatMap(([code, r]) => (paramToStat(code) ? [[paramToStat(code), r]] : [])));
   const ergRows = indexBy(rows('erg_weapon_ability'), (r) => key(r.is_dark, r.erg_type_id, r.erg_level, r.weapon_set_id));
   const egoRows = indexBy(rows('ego_ability'), (r) => r.ego_ability_id);

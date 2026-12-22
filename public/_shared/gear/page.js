@@ -1,22 +1,162 @@
 import { decodeGear, ERROR_TEXT } from './codec.js';
+import { imageUrl, table } from '../gamedata.js';
+import { loadGearData } from './data.js';
+import { buildModel, freshUi, renderPage, renderSections, PROCAT_ONLY } from './view.js';
 
-const form = document.querySelector('#gear-form');
-const input = document.querySelector('#gear-code');
-const error = document.querySelector('#gear-error');
-const status = document.querySelector('#gear-status');
-const intro = document.querySelector('#gear-intro');
+const $ = (sel, root = document) => root.querySelector(sel);
+const form = $('#gear-form');
+const code = $('#gear-code');
+const error = $('#gear-error');
+const status = $('#gear-status');
+const intro = $('#gear-intro');
+const result = $('#gear-result');
+const actions = [...document.querySelectorAll('[data-procat]')];
+
+let gear = null;
+let data = null;
+let ui = null;
+let model = null;
+let shown = {};
+let reading = 0;
+
+const say = (text) => { status.textContent = text; status.hidden = !text; };
+
+function readImages(root) {
+  // An image that is not published yet gives way to the name of the item.
+  for (const img of root.querySelectorAll('.g-slot img')) {
+    img.addEventListener('error', () => { img.nextElementSibling.hidden = false; img.remove(); }, { once: true });
+  }
+}
+
+function renderAll() {
+  model = buildModel(gear, data, ui);
+  shown = renderSections(model, ui);
+  result.innerHTML = renderPage(model, ui);
+  result.hidden = false;
+  readImages(result);
+  for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.procat ? '' : PROCAT_ONLY; }
+  $('#gear-procat-note').hidden = model.procat;
+}
+
+/** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
+function update(keep) {
+  model = buildModel(gear, data, ui);
+  const next = renderSections(model, ui);
+  for (const [id, html] of Object.entries(next)) {
+    if (html === shown[id] || id === keep) continue;
+    const el = $(`[data-section="${id}"]`, result);
+    const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
+    const at = $('[data-keep-scroll]', el);
+    const [left, top] = at ? [at.scrollLeft, at.scrollTop] : [0, 0];
+    el.innerHTML = html;
+    readImages(el);
+    const now = $('[data-keep-scroll]', el);
+    if (now) now.scrollTo(left, top);
+    if (focused) $(focused, el)?.focus({ preventScroll: true });
+    shown[id] = html;
+  }
+  for (const r of model.rates ?? []) {
+    const cell = $(`[data-total="${r.key}"]`, result);
+    if (cell) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
+  }
+}
+
+function selectorOf(el) {
+  for (const name of ['select', 'set', 'open', 'act', 'rank', 'field']) {
+    if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
+  }
+  return null;
+}
+
+async function copyCommand() {
+  try {
+    await navigator.clipboard.writeText(model.command);
+    say('已複製指令');
+  } catch {
+    getSelection().selectAllChildren($('#gear-command'));
+    say('瀏覽器不讓網頁複製。指令已選取，請按 Ctrl+C 複製。');
+  }
+}
+
+async function load() {
+  const run = ++reading;
+  say('正在載入遊戲資料…');
+  const loaded = await loadGearData(table);
+  if (run !== reading) return;
+  data = loaded.data;
+  ui.failed = loaded.failed;
+  renderAll();
+  say(`已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
+}
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const r = await decodeGear(input.value);
+  const r = await decodeGear(code.value);
   error.hidden = r.ok;
-  status.hidden = !r.ok;
-  intro.hidden = r.ok;
-  input.setAttribute('aria-invalid', String(!r.ok));
+  code.setAttribute('aria-invalid', String(!r.ok));
   if (!r.ok) {
     error.textContent = ERROR_TEXT[r.error];
+    say('');
     return;
   }
-  const items = Array.isArray(r.gear.items) ? r.gear.items.length : 0;
-  status.textContent = `已讀取${r.gear.name ? `「${r.gear.name}」` : ''}的裝備代碼，共 ${items} 件裝備。`;
+  gear = r.gear;
+  ui = { ...freshUi(), img: imageUrl };
+  intro.hidden = true;
+  await load();
+});
+
+const ACTIONS = {
+  retry: load,
+  copy: copyCommand,
+  edit: () => $('#gear-procat')?.scrollIntoView({ block: 'start' }),
+  more: () => { ui.moreFields = !ui.moreFields; update(); },
+  'add-farm': () => { ui.addingFarm = true; update(); $('[data-form="farm"] input', result)?.focus(); },
+  'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
+  'close-all': () => { ui.open = new Set(); update(); },
+};
+
+for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.procat]());
+
+result.addEventListener('click', (e) => {
+  const el = e.target.closest('button');
+  if (!el) return;
+  const { act, select, set, open } = el.dataset;
+  if (act) ACTIONS[act]?.();
+  else if (set && set !== ui.weaponSet) {
+    // Keep looking at the same hand after the switch.
+    const pocket = ui.selected === 'p:10' || ui.selected === 'p:11' ? `p:${set === 'I' ? 10 : 11}` : ui.selected;
+    ui = { ...ui, weaponSet: set, selected: pocket };
+    update();
+  } else if (open) {
+    if (!ui.open.delete(open)) ui.open.add(open);
+    update();
+  } else if (select) {
+    ui.selected = select;
+    update();
+    const detail = $('#gear-detail', result);
+    if (detail.getBoundingClientRect().top > innerHeight * 0.6) detail.scrollIntoView({ block: 'start' });
+  }
+});
+
+result.addEventListener('input', (e) => {
+  const { field, rank } = e.target.dataset;
+  if (field) {
+    // A half-typed or cleared number goes back to the automatic or default value.
+    const value = e.target.value === '' ? NaN : Number(e.target.value);
+    if (Number.isFinite(value)) ui.manual[field] = value; else delete ui.manual[field];
+    update(e.target.closest('[data-section]').dataset.section);
+  } else if (rank) {
+    ui.ranks[rank] = Number(e.target.value);
+    update();
+  }
+});
+
+result.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const value = Number(f.get('value'));
+  if (!f.get('value') || !Number.isFinite(value)) return;
+  ui.manualFarm = [...ui.manualFarm, { name: String(f.get('name')).trim() || '自己新增的農場物品', effects: [{ stat: f.get('stat'), value }] }];
+  ui.addingFarm = false;
+  update();
 });

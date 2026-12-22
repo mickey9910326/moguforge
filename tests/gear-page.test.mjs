@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGearData } from '../public/_shared/gear/data.js';
+import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
+
+const tables = {
+  gear_item_name: [{ item_id: 1, local_name: '雙槍' }, { item_id: 2, local_name: '鐮刀' }, { item_id: 9, local_name: '模型', description: '[*暴擊傷害:+5%]' }],
+  arcana: [{ class_id: 7, local_name: '幻變槍手' }, { class_id: 2, local_name: '聖詠者' }],
+  farm_facility: [{ facility_id: 2, kit_item_id: 9 }],
+  skill_rank: [{ skill_id: 54303, skill_level: 15, race: 'base', var2: 1300, effect_description: '1300%' }],
+  metalware_ability: [{ ability_id: 5430302, name: '十字槍擊傷害值倍率', ability_code: 'SkillVar2:54303', initial_value: 5, value_per_level: 5, standard: 1, sub_desc: '% 增加' }],
+  optionset: [{ optionset_id: 21651, local_name: '關鍵的' }],
+};
+const data = buildGearData(tables);
+const gear = (classId = 7) => ({
+  v: 1, name: '測試', panel: { charType: 10002, level: 200, parts: { str: [100, 0, 0, 0, 7, 0] }, limits: {} },
+  profile: { titles: { titleId: 0, optionTitleId: 0 }, multiClass: { currentClassId: classId, classes: [] } }, skillRanks: { 54303: 15 },
+  items: [{ pocket: 10, item: { id: 1, attackMin: 26, attackMax: 158, enchantPrefix: 21651, metalware: [{ id: 5430302, level: 12 }], metadata: 'EHTY:2:1024;EHLV:4:7;IMEET:1:1;IMEEL:2:50;' } }, { pocket: 11, item: { id: 2 } }],
+  farm: [{ facility: 2, text: '' }],
+});
+const ui = (more = {}) => ({ ...freshUi(), img: (kind, id) => `https://img/${kind}/${id}.png`, ...more });
+const page = (g, u = ui(), d = data) => renderPage(buildModel(g, d, u), u);
+
+test('names from the code are escaped', () => {
+  assert.ok(!page({ ...gear(), name: '<img src=x>' }).includes('<img src=x>'));
+  const u = ui({ manualFarm: [{ name: '<b>x</b>', effects: [{ stat: 'critDamage', value: 1 }] }] });
+  assert.ok(!page(gear(), u).includes('<b>x</b>'));
+});
+
+test('seven sections in order', () => {
+  const html = page(gear());
+  const at = ['基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}</h2>`));
+  assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
+});
+
+test('other arcana: the command says why it is missing, rates say unsupported', () => {
+  const html = page(gear(2));
+  assert.ok(html.includes('普洛貓目前只支援幻變槍手') && html.includes('這個秘法還沒支援'));
+  assert.ok(!html.includes('!varigunslinger_dmg_calc'));
+});
+
+test('gamedata failure still renders, with ids for names and a retry button', () => {
+  const html = page(gear(), ui({ failed: ['gear_item_name'] }), buildGearData({}));
+  assert.ok(html.includes('#1') && html.includes('data-act="retry"'));
+});
+
+test('main hand is the default detail: enhancement, erg, enchant and reforge in % with the level small', () => {
+  const s = renderSections(buildModel(gear(), data, ui()), ui());
+  for (const t of ['雙槍', '特殊改造 R7', '聚能 S50', '26 ~ 158', '關鍵的', '60%', 'Lv.12']) assert.ok(s.detail.includes(t), t);
+});
+
+test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
+  const two = ui({ weaponSet: 'II', selected: 'p:11' });
+  assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));
+  const farm = ui({ selected: 'farm:item:9' });
+  assert.match(renderSections(buildModel(gear(), data, farm), farm).detail, /模型[\s\S]*暴擊傷害[\s\S]*5%/);
+});
+
+test('groups are folded until opened; the table ends with totals and the check rows', () => {
+  const closed = renderSections(buildModel(gear(), data, ui()), ui()).total;
+  assert.ok(!closed.includes('>主手<'));
+  const u = ui({ open: new Set(['weapon']) });
+  const open = renderSections(buildModel(gear(), data, u), u).total;
+  assert.ok(open.includes('>主手<') && open.includes('>副手<'));
+  assert.ok(open.indexOf('艾維卡') > 0 && open.indexOf('未歸類') > open.indexOf('艾維卡'));
+});
+
+test('manual fields go to the command and the rates', () => {
+  const u = ui({ manual: { circleCross: 30, attackMax: 2617 } });
+  const m = buildModel(gear(), data, u);
+  assert.ok(m.command.includes('最大攻擊力（沒裝子彈）：2617') && m.command.includes('　魔法陣十字槍擊倍率增傷％：30'));
+  assert.equal(m.rates[0].total, 1300 + 60 + 30);
+  assert.ok(renderSections(m, u).fields.includes('請自填'));
+});
+
+test('an empty code renders every section', () => {
+  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表</h2>'));
+});

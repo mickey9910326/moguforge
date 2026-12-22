@@ -26,7 +26,11 @@
 <body>
 <em-nav current=""></em-nav>
 <main class="gear">
-  <h1>裝備模擬</h1>
+  <header class="g-header">
+    <h1>裝備模擬</h1>
+    <div class="g-actions"><button type="button" class="btn primary" data-procat="copy" hidden>匯出普洛貓指令</button><button type="button" class="btn line" data-procat="edit" hidden>編輯</button></div>
+    <p id="gear-procat-note" class="g-dim" hidden>普洛貓目前只支援幻變槍手</p>
+  </header>
   <form id="gear-form">
     <input id="gear-code" type="text" aria-label="裝備代碼" aria-describedby="gear-error" placeholder="mogugi-gear:1:…" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="btn line" type="submit">讀取</button>
@@ -36,6 +40,7 @@
   <section class="card" id="gear-intro">
     <p>在 mogugi 按「輸出裝備代碼」，把代碼貼到這裡。</p>
   </section>
+  <div id="gear-result" hidden></div>
 
   <footer>魔古工坊 ‧ 非官方玩家工具，與遊戲營運商無關</footer>
 </main>

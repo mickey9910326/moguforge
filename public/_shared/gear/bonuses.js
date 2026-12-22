@@ -16,12 +16,15 @@ const statOfCode = (code) => REFORGE[code.toLowerCase()] ?? paramToStat(code);
 const SKILL_VAR = 155;
 const NO_COLUMN = { 93: 'stompdefence' }; // effects of old reforges without a stat column
 
-/** Value of an ability row at a level, in the unit shown in game. */
+/**
+ * Value of an ability row at a level, in the unit shown in game.
+ * metalware_realview keeps the unit in local_name and the name, with the step in brackets, in description.
+ */
 function abilityLine(row, level) {
   const value = round((row.initial_value + row.value_per_level * (level - 1)) * (row.standard ?? 1));
   const code = (row.ability_code ?? '').replace(/\s/g, '').replace(/^skillvar/i, 'SkillVar');
   const stat = statOfCode(code);
-  return { level, name: row.name ?? row.local_name ?? null, code, value, effects: stat ? [{ stat, value }] : [] };
+  return { level, name: row.name ?? row.description?.replace(/\s*\([^()]*\)\s*$/, '') ?? null, code, value, unit: /^\s*(%|cm|m|秒|度)/.exec(row.sub_desc ?? row.local_name ?? '')?.[1] ?? '', effects: stat ? [{ stat, value }] : [] };
 }
 
 /** Old reforges and echo stone awakenings name the effect itself: { code, level, skill, var }. */
