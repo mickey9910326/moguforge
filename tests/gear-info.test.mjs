@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATS, panelStats, headline } from '../public/_shared/gear/info.js';
+import { STATS, statTotals, headline } from '../public/_shared/gear/info.js';
 
 const panel = {
-  level: 200, lifeMax: 7935.9, manaMax: 5908, staminaMax: 5406.5,
-  str: 1740.5, strMod: 383, strTotal: 1899, dexTotal: 1900, intTotal: 700, willTotal: 800, luckTotal: 900,
-  attackMin: 100, attackMax: 200,
-  parts: { attackMin: [100, 700, 400, 21], attackMax: [200, 1500, 800, 40], weaponAttack: { melee: [21, 40], dualGun: [30, 48] } },
-  balance: 30, balanceTotal: 84,
-  magicAttackMod: 85, defenseMod: 10, protectionMod: 11, magicDefenseMod: 40, magicProtectionMod: 15,
+  level: 200, lifeMax: 7935.9, str: 1740.5, strMod: 383, balance: 30, attackMax: 200, magicAttackMod: 85, defenseMod: 10,
+  parts: {
+    base: { life: 3622, mana: 3526, stamina: 3454.5, defense: 12, protection: 0 },
+    attackMin: [5, 700, 400, 21], attackMax: [8, 1500, 800, 40], balance: [30, 40, 14],
+    str: [1740.5, 383, 0, 0, 0, 0], int: [700, 1, 0, 0, 0, 0], dex: [1922, 1, 0, 0, 0, 0], will: [800, 1, 0, 0, 0, 0], luck: [900, 1, 0, 0, 0, 0],
+  },
 };
 
 test('23 stats in the order the page shows them', () => {
@@ -19,40 +19,33 @@ test('23 stats in the order the page shows them', () => {
   assert.deepEqual(STATS.filter((s) => s.unit === '%').map((s) => s.key), ['critDamage', 'extraDamage', 'balance']);
 });
 
-test('the five attributes and balance use the window totals', () => {
-  const p = panelStats({ v: 1, panel });
-  assert.deepEqual(['str', 'dex', 'int', 'will', 'luck', 'balance'].map((k) => p[k].value), [1899, 1900, 700, 800, 900, 84]);
-  assert.deepEqual(['life', 'mana', 'stamina'].map((k) => p[k].value), [7935.9, 5908, 5406.5]);
+test('a stat is the character base plus the sources, not the server totals', () => {
+  const s = statTotals({ v: 1, panel }, { str: 100, life: 50, balance: 4, defense: 3 });
+  assert.deepEqual(s.str, { value: 1840.5, base: 1740.5 });
+  assert.deepEqual(s.dex, { value: 1922, base: 1922 });
+  assert.deepEqual(['life', 'mana', 'stamina', 'balance', 'defense', 'protection'].map((k) => s[k].value), [3672, 3526, 3454.5, 34, 15, 0]);
 });
 
-test('codes without totals show unknown, never the old parts added up', () => {
-  const { strTotal, balanceTotal, ...old } = panel;
-  const p = panelStats({ v: 1, panel: old });
-  assert.equal(p.str.value, null);
-  assert.equal(p.balance.value, null);
-  assert.equal(panelStats({ v: 1, panel: { ...panel, strTotal: null } }).str.value, null);
+test('damage lacks the str and dex bonus and says so', () => {
+  const s = statTotals({ v: 1, panel }, { attackMax: 1200, attackMin: 600 });
+  assert.deepEqual(s.attackMax, { value: 1208, base: 8, withoutStatBonus: true });
+  assert.deepEqual(s.attackMin, { value: 605, base: 5, withoutStatBonus: true });
 });
 
-test('damage is unknown: the gear part leaves out the weapon type bonus and stays apart', () => {
-  const p = panelStats({ v: 1, panel });
-  assert.deepEqual(p.attackMax, { value: null, gearPart: 2500 });
-  assert.deepEqual(p.attackMin, { value: null, gearPart: 1200 });
-  assert.deepEqual(panelStats({ v: 1, panel: { ...panel, parts: null } }).attackMax, { value: null });
-  assert.deepEqual(panelStats({ v: 1, panel: { ...panel, parts: { attackMax: [1, null, 3, 4] } } }).attackMax, { value: null });
-});
-
-test('five fields are equipment only; alchemy, pierce, crit and extra damage are unknown', () => {
-  const p = panelStats({ v: 1, panel });
-  for (const k of ['magicAttack', 'defense', 'protection', 'magicDefense', 'magicProtection']) assert.equal(p[k].equipOnly, true, k);
-  assert.equal(p.magicAttack.value, 85);
-  for (const k of ['alchemyFire', 'armorPierce', 'critDamage', 'extraDamage']) assert.equal(p[k].value, null, k);
-});
-
-test('no panel, null panel or no character snapshot give unknowns, not zeros', () => {
-  for (const gear of [{ v: 1 }, { v: 1, panel: null }]) {
-    assert.ok(STATS.every((s) => panelStats(gear)[s.key].value === null));
+test('an unread base gives unknown even when sources are known', () => {
+  for (const gear of [{ v: 1 }, { v: 1, panel: null }, { v: 1, panel: { ...panel, parts: null } }, { v: 1, panel: { ...panel, parts: { str: [null, 1], base: {} } } }]) {
+    const s = statTotals(gear, { str: 100, life: 50 });
+    assert.deepEqual(s.str, { value: null, base: null });
+    assert.equal(s.life.value, null);
   }
-  assert.equal(panelStats({ v: 1, panel: { level: 0, lifeMax: 25 } }).life.value, null);
+});
+
+test('stats the game sends no base for are the sources alone, unknown without any', () => {
+  const s = statTotals({ v: 1, panel }, { critDamage: 35 });
+  assert.deepEqual(s.critDamage, { value: 35, sourcesOnly: true });
+  for (const k of ['extraDamage', 'magicAttack', 'alchemyFire', 'armorPierce', 'magicDefense', 'magicProtection']) {
+    assert.deepEqual(s[k], { value: null, sourcesOnly: true }, k);
+  }
 });
 
 test('headline follows the arcana', () => {

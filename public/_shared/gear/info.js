@@ -25,39 +25,29 @@ export const STATS = [
   { key: 'magicProtection', label: '魔保', unit: '' },
 ];
 
-// Never fall back to str + strMod or balance: those are parts, not what the game window shows.
-const TOTAL_FIELD = {
-  balance: 'balanceTotal', str: 'strTotal', int: 'intTotal', dex: 'dexTotal', will: 'willTotal', luck: 'luckTotal',
-};
-// Meaningless until the character snapshot (level) arrived.
-const SNAPSHOT_FIELD = { life: 'lifeMax', mana: 'manaMax', stamina: 'staminaMax' };
-const EQUIP_FIELD = {
-  magicAttack: 'magicAttackMod', defense: 'defenseMod', protection: 'protectionMod',
-  magicDefense: 'magicDefenseMod', magicProtection: 'magicProtectionMod',
-};
-
-const num = (v) => (Number.isFinite(v) ? v : null);
-
-// parts.attackMax is [base, gear, base mod, melee bonus]; the last only fits melee weapons.
-function gearAttack(parts) {
-  const common = Array.isArray(parts) ? parts.slice(0, 3) : [];
-  return common.length === 3 && common.every(Number.isFinite) ? common.reduce((a, b) => a + b) : null;
-}
+// The game window totals are not used: a stat is the character base plus every source we can read.
+// Each of these arrays starts with the base; the rest are server sums, kept only for checking.
+const BASE_FIRST = ['attackMax', 'attackMin', 'balance', 'str', 'int', 'dex', 'will', 'luck'];
+const BASE_FIELD = ['life', 'mana', 'stamina', 'defense', 'protection'];
+const ATTACK = ['attackMax', 'attackMin'];
 
 /**
- * Per stat `{ value, equipOnly?, gearPart? }`; value null = unknown.
- * gearPart is damage without the weapon type, str and dex bonuses, so it is not the window value.
+ * sources: { [stat]: sum over all sources }.
+ * Per stat `{ value, base }`, or `{ value, sourcesOnly }` where the game sends no base; value null = unknown.
+ * withoutStatBonus marks damage, which in game also grows with str and dex.
  */
-export function panelStats(gear) {
-  const panel = gear.panel ?? {};
+export function statTotals(gear, sources = {}) {
+  const parts = gear.panel?.parts ?? {};
   const out = {};
   for (const { key } of STATS) {
-    if (TOTAL_FIELD[key]) out[key] = { value: num(panel[TOTAL_FIELD[key]]) };
-    else if (SNAPSHOT_FIELD[key]) out[key] = { value: panel.level > 0 ? num(panel[SNAPSHOT_FIELD[key]]) : null };
-    else if (EQUIP_FIELD[key]) out[key] = { value: num(panel[EQUIP_FIELD[key]]), equipOnly: true };
-    else out[key] = { value: null };
-    const part = key === 'attackMax' || key === 'attackMin' ? gearAttack(panel.parts?.[key]) : null;
-    if (part !== null) out[key].gearPart = part;
+    if (!BASE_FIRST.includes(key) && !BASE_FIELD.includes(key)) {
+      out[key] = { value: sources[key] ?? null, sourcesOnly: true };
+      continue;
+    }
+    const raw = BASE_FIRST.includes(key) ? parts[key]?.[0] : parts.base?.[key];
+    const base = Number.isFinite(raw) ? raw : null;
+    out[key] = { value: base === null ? null : base + (sources[key] ?? 0), base };
+    if (ATTACK.includes(key)) out[key].withoutStatBonus = true;
   }
   return out;
 }
