@@ -36,6 +36,10 @@ test('a condition without a rank needs the skill at any rank', () => {
   assert.equal(itemEffects(entry, {}).inactive.length, 1);
 });
 
+test('code 265 is critical damage', () => {
+  assert.deepEqual(sumEffects(itemEffects({ pocket: 5, item: { id: 1, prefixEffects: [{ code: 265, value: 3 }] } }).enchant), { critDamage: 3 });
+});
+
 test('an unknown effect code is kept as unmapped', () => {
   assert.deepEqual(itemEffects({ pocket: 5, item: { id: 1, prefixEffects: [{ code: 9999, value: 3 }] } }).unmapped, [{ code: 9999, value: 3 }]);
 });

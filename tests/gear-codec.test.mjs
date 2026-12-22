@@ -4,9 +4,9 @@ import { encodeGear, decodeGear, ERROR_TEXT } from '../public/_shared/gear/codec
 
 const errorOf = async (text) => (await decodeGear(text)).error;
 
-test('round trip keeps unknown fields', async () => {
+test('round trip keeps what the page knows and drops the rest', async () => {
   const r = await decodeGear(await encodeGear({ v: 1, items: [], later: { a: 1 } }));
-  assert.deepEqual(r, { ok: true, gear: { v: 1, items: [], later: { a: 1 } } });
+  assert.deepEqual(r, { ok: true, gear: { v: 1, items: [] } });
 });
 
 test('non-ASCII names survive', async () => {

@@ -69,6 +69,23 @@ test('damage says beside the number that str and dex are not counted; magic atta
   assert.ok(other.includes('最大傷害（未含力量、敏捷） <b>') && !/魔法攻擊力<small>/.test(other));
 });
 
+test('enchant lines that are not counted are mentioned, in the detail and in the table', () => {
+  const g = gear();
+  g.items[0].item.prefixEffects = [{ code: 9999, value: 3 }, { code: 16, value: 5, condSkill: 54303, condRank: 1 }];
+  const u = ui({ open: new Set(['weapon']) });
+  const known = renderSections(buildModel(g, data, u), u);
+  assert.ok(known.detail.includes('另有 1 項') && known.total.includes('另有 1 項未計入'));
+  delete g.skillRanks;
+  assert.ok(renderSections(buildModel(g, data, u), u).detail.includes('沒有技能段位資料，有 1 項加成沒有計入'));
+});
+
+test('a relic shows its enchant', () => {
+  const g = gear();
+  g.items.push({ pocket: 32, item: { id: 9, enchantSuffix: 21651, suffixEffects: [{ code: 16, value: 16 }], metadata: 'IMROM:4:1;' } });
+  const u = ui({ selected: 'p:32' });
+  assert.match(renderSections(buildModel(g, data, u), u).detail, /關鍵的[\s\S]*最大傷害[\s\S]*\+16/);
+});
+
 test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
   const two = ui({ weaponSet: 'II', selected: 'p:11' });
   assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));

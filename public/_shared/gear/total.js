@@ -1,7 +1,7 @@
 // The source table: every group, its rows, and how they add up to the stat panel.
-import { itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
+import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
-import { blessEffects, echoList, egoList, metalwareList, oghamList, relicList, setList, talentList, titleEffects } from './bonuses.js';
+import { blessEffects, echoList, egoList, grandmaster, metalwareList, oghamList, relicList, setList, talentList, titleEffects } from './bonuses.js';
 import { ewecaPart, raceOf, statTotals, unclassified } from './info.js';
 import { rateNames } from './rates.js';
 
@@ -49,13 +49,14 @@ function arcanaRows(gear, data) {
     const level = data.arcanaLevel(c.exp);
     const name = data.arcana[c.classId]?.local_name ?? `#${c.classId}`;
     const values = String(data.arcanaBonus(c.classId, level, raceOf(gear))?.stat_bonus ?? '').split('|').map(Number);
-    rows.push({ label: `Lv.${level}`, name, inBase: true, stats: statsOf(STAT_BONUS.map((stat, i) => ({ stat, value: values[i] || 0 }))) });
+    rows.push({ label: level === null ? '等級未知' : `Lv.${level}`, name, inBase: true, stats: statsOf(STAT_BONUS.map((stat, i) => ({ stat, value: values[i] || 0 }))) });
     if (c.classId !== currentClassId) continue;
     const awake = data.awakeningLevel(c.awakeningExp);
     const b = data.awakeningBonus(c.classId, awake);
     if (b) {
       rows.push({ label: `覺醒 Lv.${awake}`, name, stats: statsOf([
-        { stat: 'attackMin', value: b.attack_min ?? 0 }, { stat: 'attackMax', value: b.attack_max ?? 0 }, { stat: 'magicAttack', value: b.magic_damage ?? 0 }]) });
+        { stat: 'attackMin', value: b.attack_min ?? 0 }, { stat: 'attackMax', value: b.attack_max ?? 0 }, { stat: 'magicAttack', value: b.magic_damage ?? 0 },
+        ...ALCHEMY.map((stat) => ({ stat, value: b.alchemy_damage ?? 0 }))]) });
     }
   }
   return rows;
@@ -90,6 +91,11 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
   };
   const oghams = oghamList(gear, data);
   const echoes = echoList(gear, data);
+  const master = grandmaster(gear, data);
+  const relicRow = (r) => {
+    const { stats, unmapped } = itemRow('', at(r.pocket), gear, data);
+    return { pocket: r.pocket, itemId: r.itemId, name: r.name, stats: r.enabled ? stats : {}, unmapped, text: r.text };
+  };
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });
 
   const groups = [
@@ -98,7 +104,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
       ...ARMOUR.map(([p, label]) => itemRow(label, at(p), gear, data)),
       ...sets.map((s) => ({ label: '套裝', name: s.name, stats: statsOf(s.effects) }))] },
     { id: 'title', name: '稱號', rows: [title('稱號', titleId), title('第二稱號', optionTitleId)] },
-    { id: 'relic', name: '遺物', rows: slots('遺物', [32, 33, 34, 35], relicList(gear, data), (r) => ({ pocket: r.pocket, itemId: r.itemId, name: r.name, stats: {}, text: r.text })) },
+    { id: 'relic', name: '遺物', rows: slots('遺物', [32, 33, 34, 35], relicList(gear, data), relicRow) },
     { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf([...e.effects, ...e.awakening.flatMap((a) => a.effects)]) })) },
     { id: 'ogham', name: '歐甘符文', rows: [1, 2, 3, 4, 5].map((slot) => {
       const o = oghams.find((x) => x.slot === slot);
@@ -108,7 +114,9 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: '農場', key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
-    { id: 'talent', name: '才能等級加成', rows: talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })) },
+    { id: 'talent', name: '才能等級加成', rows: [
+      ...talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })),
+      ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },
     { id: 'arcana', name: '秘法等級加成', rows: arcanaRows(gear, data) },
     { id: 'eweca', name: '艾維卡', note: '由代碼帶入', rows: [{ label: '由代碼帶入', name: '艾維卡', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
   ];
@@ -124,10 +132,13 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
   const sources = total([
     ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows.filter((r) => !r.inBase)),
     { stats: statsOf(echoes.flatMap((e) => e.awakening.flatMap((a) => a.effects))) }]);
+  // The window adds the grandmaster damage by itself, so the server sum lacks it (iruneko character-parameter.md).
+  const inServer = { ...sources };
+  for (const { stat, value } of master?.effects ?? []) if (stat === 'attackMax' || stat === 'attackMin') inServer[stat] -= value;
   const condition = statsOf(echoes.flatMap((e) => e.effects));
   return {
     groups,
     totals: statTotals(gear, sources, { condition }),
-    unclassified: unclassified(gear, sources, { condition }),
+    unclassified: unclassified(gear, inServer, { condition }),
   };
 }

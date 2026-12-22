@@ -12,14 +12,16 @@ export const TABLES = [
 const RACE_MASK = { human: 1, elf: 2, giant: 4 };
 
 const indexBy = (rows, keyOf) => new Map(rows.map((r) => [keyOf(r), r]));
-const objectBy = (rows, key) => Object.fromEntries(rows.map((r) => [r[key], r]));
+// No prototype: ids come from the code, and "constructor" must find nothing.
+const lookup = (entries) => Object.assign(Object.create(null), Object.fromEntries(entries));
+const objectBy = (rows, key) => lookup(rows.map((r) => [r[key], r]));
 const key = (...parts) => parts.join('|');
 
 /** tables: { [name]: rows }. A missing table makes its lookups return null (or nothing), never throw. */
 export function buildGearData(tables) {
   const rows = (name) => tables[name] ?? [];
 
-  const names = Object.fromEntries(rows('gear_item_name').map((r) => [r.item_id, r.local_name]));
+  const names = lookup(rows('gear_item_name').map((r) => [r.item_id, r.local_name]));
   const farm = { facilities: {}, items: {} };
   const giving = new Set();
   for (const f of rows('farm_facility')) {
@@ -82,6 +84,7 @@ export function buildGearData(tables) {
     talentBonus: (talent, level, race) => rows('talent_level_bonus')
       .filter((r) => r.talent_id === talent && r.talent_level === level && r.race_mask & RACE_MASK[race])
       .flatMap((r) => parseParams(r.bonus)),
+    grandmasterBonus: (talent) => rows('talent_grandmaster_bonus').filter((r) => r.talent_id === talent).flatMap((r) => parseParams(r.bonus)),
     arcanaLevel: levelFinder('arcana_class_level', 'level'),
     awakeningLevel: levelFinder('arcana_awakening_level', 'awakening_level'),
     awakeningBonus: (classId, level) => awakeBonus.get(key(classId, level)) ?? null,

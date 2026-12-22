@@ -5,8 +5,8 @@ import { parseMeta } from './meta.js';
 import { itemEffects, sumEffects, totemList, wornItems } from './sources.js';
 import { blessEffects, echoList, egoList, metalwareList, oghamList, relicList, setList } from './bonuses.js';
 
-const ENHANCE_TYPE = { 256: 'N', 512: 'S', 1024: 'R' };
-const ERG_TYPE = { 1: 'S', 2: 'A', 3: 'B' };
+const ENHANCE_TYPE = { __proto__: null, 256: 'N', 512: 'S', 1024: 'R' };
+const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
   5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
 };
@@ -29,9 +29,20 @@ const unmappedRow = (n) => (n ? { text: `另有 ${n} 項效果不在素質欄位
 function enchantRows(title, id, lines, entry, gear, data) {
   if (!id) return [];
   const only = { pocket: entry.pocket, item: { prefixEffects: lines } };
-  const { enchant, inactive } = itemEffects(only, gear.skillRanks);
+  const { enchant, inactive, unmapped } = itemEffects(only, gear.skillRanks);
+  const unread = gear.skillRanks ? 0 : unmapped.filter((l) => l.condSkill).length;
   return [{ label: title, value: data.optionsets[id]?.local_name ?? `#${id}` }, ...statRows(sumEffects(enchant)),
-    ...inactive.map((l) => ({ text: `${data.skills[l.condSkill]?.local_name ?? `#${l.condSkill}`}段位不足，有一項加成沒有生效。` }))];
+    ...inactive.map((l) => ({ text: `${data.skills[l.condSkill]?.local_name ?? `#${l.condSkill}`}段位不足，有一項加成沒有生效。` })),
+    unread ? { text: `代碼沒有技能段位資料，有 ${unread} 項加成沒有計入。` } : null, unmappedRow(unmapped.length - unread)];
+}
+
+const enchantSection = (entry, gear, data) => section('魔力賦予', [
+  ...enchantRows('接頭', entry.item.enchantPrefix, entry.item.prefixEffects, entry, gear, data),
+  ...enchantRows('接尾', entry.item.enchantSuffix, entry.item.suffixEffects, entry, gear, data)]);
+
+function blessSection(item) {
+  const bless = blessEffects(item);
+  return section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]);
 }
 
 function itemDetail(entry, gear, data, weaponSet) {
@@ -43,7 +54,6 @@ function itemDetail(entry, gear, data, weaponSet) {
     ERG_TYPE[meta.IMEET] && Number(meta.IMEEL) ? `聚能 ${ERG_TYPE[meta.IMEET]}${meta.IMEEL}` : null,
     Number(meta.IMDEET) && Number(meta.IMDEEL) ? `黑暗聚能 ${meta.IMDEEL} 級` : null,
   ].filter(Boolean).join('・');
-  const bless = blessEffects(item);
   const ego = egoList(gear, data).find((e) => e.pocket === pocket);
   const setIds = new Set((data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id));
   const sets = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => setIds.has(s.id));
@@ -54,11 +64,9 @@ function itemDetail(entry, gear, data, weaponSet) {
         row('攻擊', range(item.attackMin, item.attackMax)), row('平衡性', percent(item.balance)), row('暴擊率', percent(item.critical)),
         row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null),
         Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
-      section('魔力賦予', [
-        ...enchantRows('接頭', item.enchantPrefix, item.prefixEffects, entry, gear, data),
-        ...enchantRows('接尾', item.enchantSuffix, item.suffixEffects, entry, gear, data)]),
+      enchantSection(entry, gear, data),
       section('細工', metalwareList(item, data).map(lineRow)),
-      section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]),
+      blessSection(item),
       section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
       section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),
     ],
@@ -116,7 +124,8 @@ export function detailOf(selected, gear, data, { weaponSet, groups }) {
   if (pocket >= 62 && pocket <= 64) return entry ? echoDetail(echoList(gear, data).find((e) => e.pocket === pocket)) : NOTHING('回音石');
   if (pocket >= 32 && pocket <= 35) {
     const r = relicList(gear, data).find((e) => e.pocket === pocket);
-    return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }])] } : NOTHING('遺物');
+    return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
+      enchantSection(entry, gear, data), blessSection(entry.item)] } : NOTHING('遺物');
   }
   return entry?.item ? itemDetail(entry, gear, data, weaponSet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');
 }

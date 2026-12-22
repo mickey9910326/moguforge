@@ -74,7 +74,7 @@ test('erg needs the dark flag and the type together; ego reads its starred numbe
 test('missing tables give null lookups, not errors', () => {
   const d = buildGearData({});
   assert.deepEqual([d.rank(1, 1, 'human'), d.awakeningLevel(5), d.arcanaBonus(1, 1, 'human'), d.awakeningBonus(1, 1), d.erg({}), d.ego(1, 101)], [null, null, null, null, null, null]);
-  assert.deepEqual([d.talentBonus(1, 1, 'human'), d.farm, d.names], [[], { facilities: {}, items: {} }, {}]);
+  assert.deepEqual([d.talentBonus(1, 1, 'human'), d.farm, { ...d.names }], [[], { facilities: {}, items: {} }, {}]);
 });
 
 test('loading keeps what works and names what failed', async () => {

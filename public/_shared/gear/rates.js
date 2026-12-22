@@ -58,7 +58,7 @@ const ROWS = {
     { key: 'act7Rest', name: '第七幕（之後被擊）', skill: 54105, part: 'rest', pending: '沒有實測資料' },
     { key: 'act9', name: '第九幕', skill: 54106, part: 'hit', pending: '沒有實測資料' },
     { key: 'strong', name: '重拍強音', skill: 59161, part: 'hit', code: 'SkillVar1:59161', note: '另加第二幕傷害' },
-    { key: 'gait', name: '律動步伐', skill: 59162, part: 'hit', note: '另加第一幕傷害' },
+    { key: 'gait', name: '律動步伐', skill: 59162, part: 'hit', code: 'SkillVar7:59162', note: '另加第一幕傷害' },
     { key: 'weave', name: '弦音編織', skill: 59164, part: 'hit', code: 'SkillVar1:59164', note: '另加旋律衝擊傷害' },
     { key: 'interlude', name: '間奏斬擊', skill: 59165, part: 'hit', code: 'SkillVar5:59165', note: '採計第四幕傷害的比例' },
     { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', note: '另加第七幕傷害', pending: '倍率尚未核對' },

@@ -22,7 +22,7 @@ test('every template field is described once, and defaults fill what is missing'
 });
 
 test('values of the sample character are not defaults', () => {
-  for (const f of ['attackMax', 'attackMin', 'balance', 'armorPierce', 'sharpness', 'farmCrit', 'circleBulletCap', 'circleRetreat', 'relicScope', 'relicArtillery', 'specialR']) assert.equal(FIELDS[f].default, 0, f);
+  for (const f of ['attackMax', 'attackMin', 'balance', 'armorPierce', 'sharpness', 'farmCrit', 'circleBulletCap', 'circleRetreat', 'relicScope', 'relicArtillery', 'specialR', 'outfitSun', 'outfitAcademy']) assert.equal(FIELDS[f].default, 0, f);
 });
 
 const row = (ability_id, ability_code) => ({ ability_id, ability_code, name: ability_code, initial_value: 1, value_per_level: 1, standard: 1 });
@@ -66,6 +66,17 @@ test('lists and flags', () => {
 test('what the code does not carry is left to the player', () => {
   const v = values({ items: [main()] });
   for (const f of ['farmCrit', 'farmBarrier', 'totemCrit', 'titleBonus', 'egoAttack', 'weaponBonus', 'ergBullet', 'balance', 'attackMax', 'specialR']) assert.ok(!(f in v), f);
+});
+
+test('a table that did not load leaves its fields to the player instead of giving 0', () => {
+  const g = { items: [main()], farm: [{ facility: 2, text: '' }], totems: [] };
+  const without = (...names) => {
+    const tables = { gear_item_name: [{ item_id: 1 }], farm_facility: [{ facility_id: 2, kit_item_id: 9 }], set_element: [{ set_element_id: 49 }], item_set_element: [{ item_id: 7, set_element_id: 49, element_name: 'y' }] };
+    for (const n of names) delete tables[n];
+    return autoFields(g, buildGearData(tables), {});
+  };
+  assert.ok('farmCrit' in without() && 'setCrit' in without());
+  for (const [table, field] of [['gear_item_name', 'farmCrit'], ['farm_facility', 'farmCrit'], ['farm_facility', 'farmBarrier'], ['item_set_element', 'setCrit']]) assert.ok(!(field in without(table)), `${table} ${field}`);
 });
 
 test('each auto field says where it came from', () => {

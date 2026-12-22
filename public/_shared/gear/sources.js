@@ -23,7 +23,7 @@ export const PARAM = {
   1: ['life'], 3: ['mana'], 5: ['stamina'], 10: ['str'], 11: ['dex'], 12: ['int'], 13: ['will'], 14: ['luck'],
   15: ['attackMin'], 16: ['attackMax'], 20: ['protection'], 21: ['defense'], 22: ['balance'],
   52: ['magicDefense'], 53: ['magicAttack'], 54: ['magicProtection'],
-  94: ['alchemyFire'], 95: ['alchemyEarth'], 96: ['alchemyWind'], 97: ['alchemyWater'], 241: ALCHEMY,
+  94: ['alchemyFire'], 95: ['alchemyEarth'], 96: ['alchemyWind'], 97: ['alchemyWater'], 241: ALCHEMY, 265: ['critDamage'],
 };
 const NO_VALUE_CODE = 153; // a flag line, not a stat
 
@@ -72,6 +72,7 @@ const TOTEM_META = {
 };
 // Extra charm option: id MIETBI, value MIETBV.
 const CHARM_BONUS = {
+  __proto__: null,
   10: 'defense', 11: 'attackMax', 12: 'attackMin', 13: 'magicAttack', 14: 'magicDefense',
   15: 'alchemyWater', 16: 'alchemyFire', 17: 'alchemyWind', 18: 'alchemyEarth', 59: 'extraDamage',
 };

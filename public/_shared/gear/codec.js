@@ -1,4 +1,6 @@
 // `mogugi-gear:1:<base64url(deflate-raw(JSON))>`; same rules as mogugi's overlayShareCodec.ts.
+import { normalizeGear } from './normalize.js';
+
 export const PREFIX = 'mogugi-gear:';
 export const VERSION = 1;
 export const MAX_TEXT = 1_048_576;
@@ -58,7 +60,7 @@ async function decodeToken(token) {
     return fail(e.message === 'tooBig' ? 'tooBig' : 'broken');
   }
   if (typeof gear !== 'object' || gear === null || typeof gear.v !== 'number') return fail('broken');
-  return gear.v > VERSION ? fail('newer') : { ok: true, gear };
+  return gear.v > VERSION ? fail('newer') : { ok: true, gear: normalizeGear(gear) };
 }
 
 // Whitespace may be a wrapped line or the end of the code, so on 'broken' retry cut at each gap.

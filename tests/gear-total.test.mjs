@@ -68,6 +68,37 @@ test('totals: base + sources that are not in the base, echo stone after the caps
   assert.equal(t.totals.defense.value, null);
 });
 
+test('relic enchants and holy water count when the relic has an arcana option', () => {
+  const relic = (metadata) => ({ ...gear, items: [...gear.items, { pocket: 33, item: { id: 9, prefixEffects: [{ code: 16, value: 16 }], blessEffects: [{ code: 54, value: 2 }], metadata } }] });
+  assert.deepEqual(group(table(relic('IMROM:4:73021;')), '遺物').sum, { attackMax: 16, magicProtection: 2 });
+  assert.deepEqual(group(table(relic('')), '遺物').sum, {});
+});
+
+test('the alchemist awakening gives alchemy damage', () => {
+  const d = buildGearData({ arcana_class_level: [{ level: 1, exp: 0 }], arcana_awakening_level: [{ awakening_level: 1, exp: 0 }], arcana_awakening_bonus: [{ class_id: 8, awakening_level: 1, alchemy_damage: 16 }] });
+  const g = { v: 1, profile: { multiClass: { currentClassId: 8, classes: [{ classId: 8, exp: 1, awakeningExp: 1 }] } } };
+  assert.deepEqual(group(sourceTable(g, d), '秘法等級加成').sum, { alchemyFire: 16, alchemyWater: 16, alchemyWind: 16, alchemyEarth: 16 });
+});
+
+// iruneko character-parameter.md: the window adds the grandmaster damage to the server sum.
+test('the current grandmaster counts; its damage is not in the server sum, its magic attack is', () => {
+  const d = buildGearData({ talent: [{ talent_id: 8, local_name: '人偶' }], talent_grandmaster_bonus: [
+    { talent_id: 8, bonus: ': : SetParamOnEquip(marionette_life, 65);: : SetParamOnEquip(grandmasterbonus_attack_max, +30);: : SetParamOnEquip(grandmasterbonus_attack_min, +30);' },
+    { talent_id: 2, bonus: ': : SetParamOnEquip(MagicAttack, +20);' }] });
+  const g = (id) => ({ v: 1, panel: { magicAttackMod: 20, parts: { attackMax: [0, 10, 0, 0], attackMin: [0, 10, 0, 0] } }, profile: { talent: { grandmasterTalentId: id, ownedTitleIds: [] } } });
+  const t = sourceTable(g(8), d);
+  assert.deepEqual(group(t, '才能等級加成').rows.map((r) => [r.label, r.name, r.stats, r.unmapped]), [['一代宗師', '人偶', { attackMax: 30, attackMin: 30 }, 1]]);
+  assert.deepEqual([t.totals.attackMax.value, t.unclassified.attackMax, t.unclassified.attackMin], [30, 10, 10]);
+  const magic = sourceTable(g(2), d);
+  assert.deepEqual([magic.totals.magicAttack.value, magic.unclassified.magicAttack], [20, 0]);
+  assert.deepEqual(group(sourceTable(g(255), d), '才能等級加成').rows, []);
+});
+
+test('without the level or title tables the counts are unknown, not zero', () => {
+  const by = Object.fromEntries(basicInfo(gear, buildGearData({})).map((r) => [r.label, r.value]));
+  assert.deepEqual([by['秘法綜合等級'], by['當前秘法等級'], by['一代宗師戰鬥才能']], ['—', '—', '—']);
+});
+
 test('the other weapon set changes only 武器', () => {
   const a = table().groups, b = table(gear, { weaponSet: 'II' }).groups;
   assert.equal(b[0].sum.attackMax, 90);

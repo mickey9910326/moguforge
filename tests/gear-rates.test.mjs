@@ -50,6 +50,13 @@ test('gunslinger rows: reforge sums over worn items, circle on the cap row, reli
   assert.deepEqual([r.cannon.base, r.cannon.total], [null, null]);
 });
 
+test('the gait of the puppeteer takes its ogham bonus', () => {
+  const d = buildGearData({ skill_rank: [rank(59162, 15, { var1: 3 }, '300%')], ogham_ability: [{ ogham_ability_id: 2070, ability_code: 'SkillVar7:59162', value: 0.5, description: '律動步伐傷害值倍率增加[*100] %' }] });
+  const g = { profile: { multiClass: { currentClassId: 9 } }, skillRanks: { 59162: 15 }, ogham: [{ kind: 1, slot: 1, options: [2070] }] };
+  const r = by(rateRows(g, d, {})).gait;
+  assert.deepEqual([r.ogham, r.total], [50, 350]);
+});
+
 test('the other weapon set brings its own reforges and no erg', () => {
   const r = by(rateRows(gun, data, { weaponSet: 'II' }));
   assert.deepEqual([r.bulletHit.reforge, r.bulletHit.erg], [37, 0]);

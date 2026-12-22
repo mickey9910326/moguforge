@@ -17,6 +17,7 @@ export function basicInfo(gear, data) {
   const { panel, profile } = gear;
   const race = raceOf(gear);
   const { titles, talent, multiClass: multi } = profile ?? {};
+  const levels = multi?.classes?.map((c) => data.arcanaLevel(c.exp));
   const current = multi?.classes?.find((c) => c.classId === multi.currentClassId);
   const level = panel?.level > 0 ? panel.level : null;
   const row = (label, value, extra) => ({ label, value: value || '—', ...extra });
@@ -24,7 +25,7 @@ export function basicInfo(gear, data) {
   const title = (id) => (id ? data.titles[id]?.local_name ?? `#${id}` : '無');
 
   let mastery = row('一代宗師戰鬥才能', null);
-  if (race && talent) {
+  if (race && talent && Object.keys(data.talentTitle).length) {
     const masters = new Set((talent.ownedTitleIds ?? []).map((id) => data.talentTitle[id]).filter((t) => t?.level === 16).map((t) => t.talent));
     const all = COMBAT_TALENTS.filter((t) => t.not !== race);
     const lacking = all.filter((t) => !masters.has(t.id)).map((t) => t.name);
@@ -39,7 +40,7 @@ export function basicInfo(gear, data) {
     capped('當前秘法等級', current && data.arcanaLevel(current.exp), 50),
     capped('秘法同步等級', current?.arcanaLevel, 10),
     row('秘法覺醒等級', current && data.awakeningLevel(current.awakeningExp)?.toString()),
-    capped('秘法綜合等級', race && multi?.classes ? multi.classes.reduce((n, c) => n + data.arcanaLevel(c.exp), 0) : null, ARCANA_COUNT[race] * 50),
+    capped('秘法綜合等級', race && levels && !levels.includes(null) ? levels.reduce((n, v) => n + v, 0) : null, ARCANA_COUNT[race] * 50),
     row('當前一代宗師', talent && (talent.grandmasterTalentId === NO_GRANDMASTER ? '無' : data.talents[talent.grandmasterTalentId]?.local_name ?? `#${talent.grandmasterTalentId}`)),
     mastery,
     capped('角色等級', level, 200),

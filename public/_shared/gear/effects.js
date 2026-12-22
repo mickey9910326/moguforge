@@ -7,6 +7,7 @@ const PARAM = {
   def: 'defense', prot: 'protection', protect: 'protection', magicdefence: 'magicDefense', magicprotect: 'magicProtection',
   critical_damage_bonus: 'critDamage', criticaldamage: 'critDamage', bonusdamage: 'extraDamage',
   alchemy_fire: 'alchemyFire', alchemy_water: 'alchemyWater', alchemy_wind: 'alchemyWind', alchemy_earth: 'alchemyEarth',
+  grandmasterbonus_attack_max: 'attackMax', grandmasterbonus_attack_min: 'attackMin',
 };
 
 export const LABEL = {

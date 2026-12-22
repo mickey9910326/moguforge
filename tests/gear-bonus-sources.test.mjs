@@ -75,7 +75,7 @@ test('titles, ogham and relics', () => {
   assert.deepEqual([rune.slot, rune.name, rune.lines], [2, '戈爾特', ['雙槍最大傷害增加10', '火屬性鍊金術傷害增加3', '間奏斬擊傷害值倍率增加3 %']]);
   assert.deepEqual(rune.effects, [{ stat: 'alchemyFire', value: 3 }]);
   assert.deepEqual(relicList({ items: [{ pocket: 32, item: { id: 3600007, metadata: 'IMROM:4:73020;', relicEffects: [{ code: 2558, value: 400 }] } }] }, data),
-    [{ pocket: 32, itemId: 3600007, name: '穆利亞斯的遺物', text: '毀滅砲擊傷害增加400%(上限400%)', skillId: 59122, variable: 3, value: 400 }]);
+    [{ pocket: 32, itemId: 3600007, name: '穆利亞斯的遺物', enabled: true, text: '毀滅砲擊傷害增加400%(上限400%)', skillId: 59122, variable: 3, value: 400 }]);
 });
 
 test('ego weapon: level times the starred step; the share of a base stat stops at its maximum', () => {

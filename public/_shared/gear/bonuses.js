@@ -133,7 +133,7 @@ export function oghamList(gear, data) {
   });
 }
 
-/** Relics with an arcana skill bonus; value is the percentage shown in game. */
+/** Relics with an arcana skill bonus; value is the percentage shown in game. enabled: enchants on it only work with such an option. */
 export function relicList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 32 && e.pocket <= 35).map(({ pocket, item }) => {
     const option = data.optionsets[parseMeta(item.metadata).IMROM];
@@ -141,7 +141,8 @@ export function relicList(gear, data) {
     const m = /relic_of_murias\s*,\s*[\d.]+\s*,\s*(\d+)\s*,\s*(\d+)/.exec(option?.option_list ?? '');
     return {
       pocket, itemId: item.id, name: option?.local_name ?? data.names[item.id] ?? null,
-      text: option ? option.description.replace('{0}', value ?? '?') : null,
+      enabled: Boolean(Number(parseMeta(item.metadata).IMROM)),
+      text: option ? String(option.description ?? '').replace('{0}', value ?? '?') : null,
       skillId: m ? Number(m[1]) : null, variable: m ? Number(m[2]) : null, value,
     };
   });
@@ -192,4 +193,11 @@ export function talentList(gear, data) {
   return [...levels].sort((a, b) => a[0] - b[0]).map(([talent, level]) => ({
     talent, name: data.talents[talent]?.local_name ?? null, level, ...split(data.talentBonus(talent, level, race)),
   }));
+}
+
+/** The bonus of the current grandmaster talent, or null when there is none. */
+export function grandmaster(gear, data) {
+  const id = gear.profile?.talent?.grandmasterTalentId;
+  const bonus = data.grandmasterBonus(id);
+  return bonus.length ? { talent: id, name: data.talents[id]?.local_name ?? null, ...split(bonus) } : null;
 }

@@ -28,6 +28,10 @@ function readImages(root) {
   }
 }
 
+/** The scroll areas inside a section, by name. */
+const scrollAreas = (el) => [...el.querySelectorAll('[data-keep-scroll]')];
+const fieldsOf = (el) => $('[data-form="farm"]', el)?.elements;
+
 function renderAll() {
   model = buildModel(gear, data, ui);
   shown = renderSections(model, ui);
@@ -46,12 +50,14 @@ function update(keep) {
     if (html === shown[id] || id === keep) continue;
     const el = $(`[data-section="${id}"]`, result);
     const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
-    const at = $('[data-keep-scroll]', el);
-    const [left, top] = at ? [at.scrollLeft, at.scrollTop] : [0, 0];
+    const at = scrollAreas(el).map((a) => [a.dataset.keepScroll, a.scrollLeft, a.scrollTop]);
+    const typed = [...(fieldsOf(el) ?? [])].filter((f) => f.name).map((f) => [f.name, f.value]);
     el.innerHTML = html;
     readImages(el);
-    const now = $('[data-keep-scroll]', el);
-    if (now) now.scrollTo(left, top);
+    for (const [name, left, top] of at) $(`[data-keep-scroll="${name}"]`, el)?.scrollTo(left, top);
+    // A half-typed farm item survives a click elsewhere.
+    const again = fieldsOf(el);
+    if (again) for (const [name, value] of typed) again.namedItem(name).value = value;
     if (focused) $(focused, el)?.focus({ preventScroll: true });
     shown[id] = html;
   }
@@ -61,6 +67,8 @@ function update(keep) {
 }
 
 function selectorOf(el) {
+  if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
+  if (el.form?.dataset.form && el.name) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
   for (const name of ['select', 'set', 'open', 'act', 'rank', 'field']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
@@ -77,20 +85,32 @@ async function copyCommand() {
   }
 }
 
-async function load() {
-  const run = ++reading;
+async function load(run = ++reading) {
   say('正在載入遊戲資料…');
   const loaded = await loadGearData(table);
   if (run !== reading) return;
   data = loaded.data;
   ui.failed = loaded.failed;
-  renderAll();
+  try {
+    renderAll();
+  } catch (e) {
+    console.error(e);
+    result.hidden = true;
+    for (const b of actions) b.hidden = true;
+    $('#gear-procat-note').hidden = true;
+    error.textContent = '這份代碼的內容有問題，無法顯示';
+    error.hidden = false;
+    say('');
+    return;
+  }
   say(`已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  const run = ++reading;
   const r = await decodeGear(code.value);
+  if (run !== reading) return;
   error.hidden = r.ok;
   code.setAttribute('aria-invalid', String(!r.ok));
   if (!r.ok) {
@@ -101,11 +121,11 @@ form.addEventListener('submit', async (e) => {
   gear = r.gear;
   ui = { ...freshUi(), img: imageUrl };
   intro.hidden = true;
-  await load();
+  await load(run);
 });
 
 const ACTIONS = {
-  retry: load,
+  retry: () => load(),
   copy: copyCommand,
   edit: () => $('#gear-procat')?.scrollIntoView({ block: 'start' }),
   more: () => { ui.moreFields = !ui.moreFields; update(); },
@@ -158,4 +178,5 @@ result.addEventListener('submit', (e) => {
   ui.manualFarm = [...ui.manualFarm, { name: String(f.get('name')).trim() || '自己新增的農場物品', effects: [{ stat: f.get('stat'), value }] }];
   ui.addingFarm = false;
   update();
+  $('[data-act="add-farm"]', result)?.focus();
 });

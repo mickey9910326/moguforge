@@ -169,8 +169,8 @@ export const FIELDS = {
   auraDakoda: { from: 'auto', default: 0 },
   stardustShape: { from: 'manual', default: 0, ask: true },
   farmBarrier: { from: 'auto', default: 0 },
-  outfitSun: { from: 'fixed', default: 0 },
-  outfitAcademy: { from: 'fixed', default: 1 },
+  outfitSun: { from: 'auto', default: 0 },
+  outfitAcademy: { from: 'auto', default: 0 },
   setGaius: { from: 'auto', default: 0 },
   setFinalGaius: { from: 'auto', default: 0 },
   egoActive: { from: 'manual', default: 1 },
@@ -239,7 +239,7 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
       }
     }
     if (loaded(data.names)) outfits(worn);
-    if (loaded(data.setElements)) {
+    if (loaded(data.setElements) && data.itemSets.size) {
       const sets = setList(worn.map((e) => e.item), data);
       fromRows('setCrit', 'critDamage', sets.filter((s) => s.active).map((s) => ({ name: s.name, stats: sumEffects(s.effects) })));
       if (loaded(data.names)) gaius(worn, sets);
@@ -253,7 +253,8 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     fromRows('titleCrit', 'critDamage', rows);
     fromRows('titleBonus', 'extraDamage', rows);
   }
-  if (Array.isArray(gear.farm) || manualFarm.length) {
+  const farmKnown = loaded(data.names) && loaded(data.farm.facilities);
+  if (Array.isArray(gear.farm) ? farmKnown : manualFarm.length) {
     const total = farmTotal(farmList(gear, data, manualFarm));
     set('farmCrit', total.critDamage ?? 0, '農場物品合計');
     set('farmBonus', total.extraDamage ?? 0, '農場物品合計');
