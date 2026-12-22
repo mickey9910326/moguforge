@@ -1,5 +1,6 @@
 // Turns a decoded code into HTML strings. No DOM here, so the tests can read the result.
-import { STATS, displayed, headline } from './info.js';
+import { STATS, displayed } from './info.js';
+import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
 import { rateFormula, rateRows } from './rates.js';
@@ -8,7 +9,6 @@ import { weaponPockets } from './sources.js';
 import { detailOf, shown, signed } from './detail.js';
 
 const PROCAT_ONLY = '普洛貓目前只支援幻變槍手';
-const GUNSLINGER = 7;
 const TOP_RANK = 18;
 
 export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, unmet: new Set(), moreFields: false, addingFarm: false, failed: [], img: () => '' });
@@ -20,15 +20,15 @@ export function esc(v) {
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
   const { weaponSet, manualFarm, manual, ranks, blessing, unmet } = ui;
-  const classId = gear.profile?.multiClass?.currentClassId;
+  const arcana = arcanaOf(gear.profile?.multiClass?.currentClassId);
   const table = sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet });
-  const procat = classId === GUNSLINGER;
+  const procat = arcana.tools.includes('procat');
   const auto = procat ? autoFields(gear, data, { weaponSet, manualFarm }) : {};
   const pierce = table.totals.armorPierce.value;
   if (procat && pierce !== null) auto.armorPierce = { value: displayed('armorPierce', pierce), detail: '素質資訊的防禦貫通' };
   const values = Object.fromEntries(Object.entries(FIELDS).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
-    gear, classId, table, procat, auto, values,
+    gear, arcana, table, procat, auto, values,
     info: basicInfo(gear, data),
     rates: rateRows(gear, data, { weaponSet, ranks, manual }),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups, unmet }),
@@ -53,8 +53,8 @@ function basicSection({ info, gear }, ui) {
     <div class="g-block">${blessing}</div>`;
 }
 
-function statsSection({ table: { totals, groups }, classId }) {
-  const big = headline(classId);
+function statsSection({ table: { totals, groups }, arcana }) {
+  const big = arcana.headline;
   const small = [['attackMax', 'attackMin'], ['magicAttack'], ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']].filter((g) => !big.includes(g[0]));
   const smallText = (g) => (g.length === 4
     ? `鍊金術傷害${totals[g[0]].partial ? `（${totals[g[0]].partial}）` : ''} ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
@@ -76,15 +76,15 @@ const input = (field, value, label) => `<input type="number" inputmode="decimal"
 export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r.total !== r.base)
   .map((r) => `<li>${esc(r.name)}${r.fromClient ? '＊' : ''}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
 
-function ratesSection({ rates, classId }, ui) {
+function ratesSection({ rates, procat }, ui) {
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const hasErg = rates.some((r) => r.erg || r.weapon);
   const rows = rates.map((r) => {
     const options = Array.from({ length: TOP_RANK }, (_, i) => i + 1).map((n) => `<option value="${n}"${n === r.rank ? ' selected' : ''}>${n} 段</option>`).join('');
     const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段</small>' : ''}` : `<small>${esc(r.rank)} 段</small>`;
-    // The gunslinger types the circle bonus in the command section.
-    const circle = r.circleField && classId !== GUNSLINGER ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
+    // A circle bonus that is also a field of the command is typed there.
+    const circle = r.circleField && !(procat && r.circleField in FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
       <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
@@ -205,11 +205,11 @@ export function renderSections(model, ui) {
 const TITLES = { basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令' };
 
 /** One line per card, shown beside its title while it is folded. */
-export function summaries({ info, table, classId, rates, detail, procat, gear }) {
+export function summaries({ info, table, arcana, rates, detail, procat, gear }) {
   const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
   return {
     basic: `${by['角色名稱']}・${by['當前秘法']}`,
-    stats: headline(classId).map((k) => `${stat(k).label} ${statValue(table.totals, k)}`).join('・'),
+    stats: arcana.headline.map((k) => `${stat(k).label} ${statValue(table.totals, k)}`).join('・'),
     rates: rates ? `${rates.length} 項倍率` : '這個秘法還沒支援',
     sources: `${gear.items?.length ?? 0} 件裝備`,
     detail: detail.name,

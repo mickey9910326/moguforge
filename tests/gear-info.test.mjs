@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATS, attributeTotal, converted, displayed, statTotals, unclassified, headline, raceOf, ewecaPart } from '../public/_shared/gear/info.js';
+import { STATS, attributeTotal, converted, displayed, statTotals, unclassified, raceOf, ewecaPart } from '../public/_shared/gear/info.js';
 
 const panel = {
   level: 200, lifeMax: 7935.9, str: 1740.5, strMod: 383, balance: 30, attackMax: 200, magicAttackMod: 85, defenseMod: 10,
@@ -137,13 +137,6 @@ test('unclassified is unknown where the server sum is not readable', () => {
   assert.ok(Object.values(unclassified({ v: 1 }, { str: 5 })).every((v) => v === null));
 });
 
-test('headline follows the arcana', () => {
-  assert.deepEqual(headline(2), ['magicAttack']);
-  assert.deepEqual(headline(3), ['magicAttack']);
-  assert.deepEqual(headline(8), ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
-  assert.deepEqual(headline(7), ['attackMax', 'attackMin']);
-  assert.deepEqual(headline(undefined), ['attackMax', 'attackMin']);
-});
 
 test('race comes from panel.charType', () => {
   assert.deepEqual([8000, 8002, 9000, 9002, 10000, 10002, 7999, 8003, undefined].map((charType) => raceOf({ panel: { charType } })),

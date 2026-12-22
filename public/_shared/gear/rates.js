@@ -1,4 +1,5 @@
 // Arcana skill rates, all in %. Total = (base + max(reforge, echo stone) + ogham + circle + relic + erg) x (1 + weapon / 100).
+import { arcanaOf } from './arcana/index.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
@@ -35,42 +36,10 @@ export function baseRate(data, skillId, level) {
   return out;
 }
 
-// code: the ability shared by reforges, echo stones and ogham. circle: field of the hand-filled magic circle bonus.
-// fromClient: the way the parts combine was read in the game client (tw v175); for the other rows adding up is an assumption.
-const CROSS_NOTE = '另加十字槍擊傷害';
-const ROWS = {
-  7: [
-    { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross' },
-    { key: 'bulletHit', name: '彈雨（每發）', skill: 54307, part: 'hit', code: 'SkillVar2:54307', darkErg: 1, weapon: 'bullet', fromClient: true },
-    { key: 'bulletCap', name: '彈雨（倍率上限）', skill: 54307, part: 'cap', code: 'SkillVar8:54307', circle: 'circleBulletCap', weapon: 'bullet', fromClient: true },
-    { key: 'charge', name: '衝射（每發）', skill: 54306, part: 'hit', code: 'SkillVar2:54306', circle: 'circleCharge', erg: { set: 1, column: 'add_var2' }, weapon: 'charge', fromClient: true },
-    { key: 'retreat', name: '退遠（每發）', skill: 54305, part: 'hit', code: 'SkillVar2:54305', circle: 'circleRetreat', fromClient: true },
-    { key: 'artillery', name: '重裝武力', skill: 59121, part: 'hit', code: 'SkillVar3:59121', note: CROSS_NOTE },
-    { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', note: '另加衝射傷害' },
-    { key: 'scope', name: '死亡準星', skill: 59123, part: 'hit', code: 'SkillVar3:59123', note: '另加退遠傷害' },
-  ],
-  9: [
-    { key: 'act1', name: '第一幕', skill: 54102, part: 'hit', code: 'SkillVar1:54102', circle: 'circleAct1' },
-    { key: 'act2a', name: '第二幕（第 1 段）', skill: 54101, part: 'hit1', code: 'marionette_smash_damage', circle: 'circleAct2' },
-    { key: 'act2b', name: '第二幕（第 2 段）', skill: 54101, part: 'hit2', code: 'marionette_smash_damage' },
-    { key: 'act2c', name: '第二幕（第 3 段）', skill: 54101, part: 'hit3', code: 'marionette_smash_damage' },
-    { key: 'act4', name: '第四幕', skill: 54103, part: 'hit', code: 'SkillVar1:54103', circle: 'circleAct4' },
-    { key: 'act6', name: '第六幕', skill: 54104, part: 'hit', code: 'SkillVar1:54104' },
-    { key: 'act7First', name: '第七幕（首次被擊）', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', darkErg: 4, fromClient: true },
-    { key: 'act7Rest', name: '第七幕（之後被擊）', skill: 54105, part: 'rest', pending: '沒有實測資料' },
-    { key: 'act9', name: '第九幕', skill: 54106, part: 'hit', pending: '沒有實測資料' },
-    { key: 'strong', name: '重拍強音', skill: 59161, part: 'hit', code: 'SkillVar1:59161', note: '另加第二幕傷害' },
-    { key: 'gait', name: '律動步伐', skill: 59162, part: 'hit', code: 'SkillVar7:59162', note: '另加第一幕傷害' },
-    { key: 'weave', name: '弦音編織', skill: 59164, part: 'hit', code: 'SkillVar1:59164', note: '另加旋律衝擊傷害' },
-    { key: 'interlude', name: '間奏斬擊', skill: 59165, part: 'hit', code: 'SkillVar5:59165', note: '採計第四幕傷害的比例' },
-    { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', note: '另加第七幕傷害', pending: '倍率尚未核對' },
-  ],
-};
-
 /** { [ability code]: row name } of the arcana, to show which reforge lines raise a rate. */
 export function rateNames(classId) {
   const out = {};
-  for (const d of ROWS[classId] ?? []) if (d.code) out[d.code] ??= d.name.replace(/（第 1 段）$/, '');
+  for (const d of arcanaOf(classId).rates ?? []) if (d.code) out[d.code] ??= d.name.replace(/（第 1 段）$/, '');
   return out;
 }
 
@@ -124,7 +93,7 @@ function oghamTotals(gear, data) {
  * ranks: { [skillId]: rank } picked by the player; manual: the circle fields.
  */
 export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} } = {}) {
-  const defs = ROWS[gear.profile?.multiClass?.currentClassId];
+  const defs = arcanaOf(gear.profile?.multiClass?.currentClassId).rates;
   if (!defs) return null;
   const reforges = reforgeTotals(gear, data, weaponSet);
   const oghams = oghamTotals(gear, data);
