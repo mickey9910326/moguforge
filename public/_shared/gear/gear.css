@@ -1,0 +1,22 @@
+main.gear { max-width: 1272px; gap: 14px; }
+.gear h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; }
+
+/* Green text on the light theme needs a deeper shade than --accent to stay readable. */
+:root { --gear-value: var(--accent-hi); }
+:root[data-theme="mist"] { --gear-value: color-mix(in srgb, var(--accent) 75%, #000); }
+
+#gear-form { display: flex; gap: 8px; }
+#gear-code {
+  flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px;
+  font: 16px var(--font-num); color: var(--ink);
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px;
+}
+#gear-code::placeholder { color: var(--muted); opacity: 1; }
+#gear-code:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+#gear-code[aria-invalid="true"] { border-color: var(--cap); }
+.gear .btn { min-height: 44px; cursor: pointer; white-space: nowrap; font-family: inherit; }
+.gear .btn.line { background: transparent; border-color: var(--accent); color: var(--gear-value); }
+
+.gear p { margin: 0; }
+#gear-error { border-left: 3px solid var(--cap); padding: 4px 12px; }
+#gear-status { color: var(--gear-value); }
