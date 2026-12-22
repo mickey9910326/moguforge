@@ -9,6 +9,7 @@ const tables = {
   farm_facility: [{ facility_id: 2, kit_item_id: 9 }],
   skill_rank: [{ skill_id: 54303, skill_level: 15, race: 'base', var2: 1300, effect_description: '1300%' }],
   metalware_ability: [{ ability_id: 5430302, name: '十字槍擊傷害值倍率', ability_code: 'SkillVar2:54303', initial_value: 5, value_per_level: 5, standard: 1, sub_desc: '% 增加' }],
+  ego_ability: [{ ego_ability_id: 170102, ego_weapon_type: 17, local_name: '精靈打磨', description: '武器暴擊傷害值[*3%]增加', max_level: 5 }, { ego_ability_id: 170203, ego_weapon_type: 17, local_name: '幸運一擊', description: '以[10%]的機率[*0.5秒]間', max_level: 5 }],
   optionset: [{ optionset_id: 21651, local_name: '關鍵的' }],
 };
 const data = buildGearData(tables);
@@ -47,6 +48,17 @@ test('gamedata failure still renders, with ids for names and a retry button', ()
 test('main hand is the default detail: enhancement, erg, enchant and reforge in % with the level small', () => {
   const s = renderSections(buildModel(gear(), data, ui()), ui());
   for (const t of ['雙槍', '特殊改造 R7', '聚能 S50', '26 ~ 158', '關鍵的', '60%', 'Lv.12']) assert.ok(s.detail.includes(t), t);
+});
+
+test('ego texts show the number of the current level', () => {
+  const s = renderSections(buildModel({ ...gear(), egoWeapons: [{ pocket: 10, type: 17, options: '102:5,203:3' }] }, data, ui()), ui()).detail;
+  assert.ok(s.includes('武器暴擊傷害值15%增加') && s.includes('以10%的機率1.5秒間'));
+});
+
+test('the command asks for skill uses, and a phone sees the total beside the skill name', () => {
+  const s = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.ok(s.fields.includes('十字槍擊 次數'));
+  assert.equal(s.rates.match(/data-total="cross"/g).length, 2);
 });
 
 test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {

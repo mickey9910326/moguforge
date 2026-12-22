@@ -14,6 +14,8 @@ const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
 
 export const shown = (v) => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '—');
 export const signed = (v) => (v > 0 ? `+${shown(v)}` : shown(v));
+/** "[*3%]" is the step of each level, "[5%]" a fixed number. */
+const atLevel = (text, level) => plainText(text).replace(/\[(\*?)([\d.]+)([^\]]*)\]/g, (_, step, n, unit) => `${shown(Number(n) * (step ? level : 1))}${unit}`);
 const range = (min, max) => (min || max ? `${min ?? 0} ~ ${max ?? 0}` : null);
 const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replaceAll('\\n', '\n').trim();
 
@@ -57,7 +59,7 @@ function itemDetail(entry, gear, data, weaponSet) {
         ...enchantRows('接尾', item.enchantSuffix, item.suffixEffects, entry, gear, data)]),
       section('細工', metalwareList(item, data).map(lineRow)),
       section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]),
-      section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: plainText(r.description) }))),
+      section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
       section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),
     ],
   };

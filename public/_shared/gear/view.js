@@ -37,6 +37,7 @@ export function buildModel(gear, data, ui) {
 const stat = (key) => STATS.find((s) => s.key === key);
 const statValue = (totals, key) => (totals[key].value === null ? '—' : `${shown(totals[key].value)}${stat(key).unit}`);
 const pair = (label, value, extra = '') => `<div class="g-pair"><span>${esc(label)}</span><b>${esc(value)}</b>${extra}</div>`;
+const inline = (text) => `<small class="g-inline">${esc(text)}</small>`;
 const heading = (title) => `<h2>${title}</h2>`;
 
 function basicSection({ info }) {
@@ -59,7 +60,7 @@ function statsSection({ table: { totals }, classId }) {
     <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
     ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
     ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
-    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入。最大、最小傷害與平衡性未含力量、敏捷的加成。${capUnknown ? '素質上限未知。' : ''}</p>`;
+    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入。最大、最小傷害未含力量、敏捷的加成。${capUnknown ? '素質上限未知。' : ''}</p>`;
 }
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;
@@ -73,7 +74,7 @@ function ratesSection({ rates, classId }, ui) {
     const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段</small>' : ''}` : `<small>${r.rank} 段</small>`;
     // The gunslinger types the circle bonus in the command section.
     const circle = r.circleField && classId !== GUNSLINGER ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
-    return `<tr><th scope="row">${esc(r.name)}${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
+    return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${r.reforgeLevel}</small>` : ''}</td>
       <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
   }).join('');
@@ -120,7 +121,7 @@ function sourcesSection({ gear, table }, ui, data) {
 
 function detailSection({ detail: d }) {
   const line = (r) => (r.text !== undefined ? `<p class="g-text">${esc(r.text)}</p>`
-    : pair(r.label, r.value, r.note || r.help ? `<small>${esc(r.note ?? r.help)}</small>` : ''));
+    : pair(r.label, r.value, r.note ? inline(r.note) : r.help ? `<small>${esc(r.help)}</small>` : ''));
   return `${heading('明細')}<div><div class="g-dim">${esc(d.label)}</div><div class="g-name g-name2">${esc(d.name)}</div>${d.sub ? `<div class="g-dim">${esc(d.sub)}</div>` : ''}</div>
     ${d.sections.filter((s) => s.rows.length).map((s) => `<div class="g-block g-detail"><h3>${esc(s.title)}</h3>${s.rows.map(line).join('')}</div>`).join('')}`;
 }
@@ -152,7 +153,7 @@ function totalSection({ table }, ui) {
     <tfoot><tr><th scope="row">素質資訊</th>${STATS.map(({ key }) => `<td>${statValue(table.totals, key)}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
 }
 
-const LABELS = Object.fromEntries(TEMPLATE.filter(Array.isArray).map(([label, field]) => [field, label.trim()]));
+const LABELS = Object.fromEntries(TEMPLATE.filter(Array.isArray).map(([label, field]) => [field, field.startsWith('use') ? `${label.trim()} 次數` : label.trim()]));
 
 function fieldsSection({ procat, auto, values }, ui) {
   if (!procat) return '';

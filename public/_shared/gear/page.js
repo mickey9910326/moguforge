@@ -56,8 +56,7 @@ function update(keep) {
     shown[id] = html;
   }
   for (const r of model.rates ?? []) {
-    const cell = $(`[data-total="${r.key}"]`, result);
-    if (cell) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
+    for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
   }
 }
 
