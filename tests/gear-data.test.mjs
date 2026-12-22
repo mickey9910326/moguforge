@@ -87,3 +87,18 @@ test('loading keeps what works and names what failed', async () => {
   assert.equal(data.names[40001], '劍');
   assert.equal(TABLES.includes('item') || TABLES.includes('race'), false);
 });
+
+test('an empty or null column is the same as one that is left out', () => {
+  for (const none of ['', null]) {
+    const d = buildGearData({
+      arcana_class_level_bonus: [{ class_id: 4, level: 1, race: none, stat_bonus: '1|0|2' }, { class_id: 4, level: 1, race: 'elf', stat_bonus: '5|0|2' }],
+    });
+    assert.deepEqual([d.arcanaBonus(4, 1, 'human')?.stat_bonus, d.arcanaBonus(4, 1, 'elf')?.stat_bonus], ['1|0|2', '5|0|2']);
+  }
+});
+
+test('the rows given are not changed', () => {
+  const row = { class_id: 4, level: 1, race: '', stat_bonus: '1' };
+  buildGearData({ arcana_class_level_bonus: [row] });
+  assert.equal(row.race, '');
+});
