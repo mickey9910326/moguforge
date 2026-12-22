@@ -106,7 +106,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     itemRow('主手', at(main), gear, data, unmet),
     ...(offHeld.length > 1 ? offHeld.map((p) => itemRow(`副手（${p}）`, at(p), gear, data, unmet)) : [itemRow('副手', at(offHeld[0] ?? off[0]), gear, data, unmet)]),
     ...egos.map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),
-    ...(bullets.length ? [{ label: '已裝填的子彈', name: null, stats: statsOf(bullets), pocket: main }] : []),
+    ...(bullets.length ? [{ label: '子彈（假設已裝填）', name: null, stats: statsOf(bullets), pocket: main }] : []),
   ];
   const sets = setList(worn.map((e) => e.item), data).filter((s) => s.active);
   const { titleId, optionTitleId } = gear.profile?.titles ?? {};
