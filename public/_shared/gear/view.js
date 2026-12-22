@@ -3,6 +3,7 @@ import { STATS, displayed } from './info.js';
 import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
+import { derivedNotes, derivedRows } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
 import { autoFields, FIELDS, renderProcat, TEMPLATE } from './procat.js';
 import { weaponPockets } from './sources.js';
@@ -31,6 +32,7 @@ export function buildModel(gear, data, ui) {
     gear, arcana, table, procat, auto, values,
     info: basicInfo(gear, data),
     rates: rateRows(gear, data, { weaponSet, ranks, manual }),
+    derived: derivedRows(arcana, { gear, data, totals: table.totals, weaponSet }),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups, unmet }),
     command: procat ? renderProcat(values) : null,
   };
@@ -53,7 +55,16 @@ function basicSection({ info, gear }, ui) {
     <div class="g-block">${blessing}</div>`;
 }
 
-function statsSection({ table: { totals, groups }, arcana }) {
+/** Numbers of the current arcana below the stats: the value, then what it is made of or what is missing. */
+function derivedBlock(rows, arcana) {
+  if (!rows.length) return '';
+  const partText = ({ label, value, assumed }) => `${esc(label)} ${shown(value)}${assumed ? '（推定）' : ''}`;
+  return `<div class="g-block g-derived">${rows.map((r) => pair(r.label, r.value === null ? '尚無法計算' : `${shown(r.value)}${r.unit}`,
+    `<small>${r.value === null ? `缺：${esc(r.missing.join('、'))}` : r.parts.map(partText).join('＋')}</small>`)).join('')}</div>
+    ${derivedNotes(arcana).map((n) => `<p class="g-note">${n}</p>`).join('')}`;
+}
+
+function statsSection({ table: { totals, groups }, arcana, derived }) {
   const big = arcana.headline;
   const small = [['attackMax', 'attackMin'], ['magicAttack'], ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']].filter((g) => !big.includes(g[0]));
   const smallText = (g) => (g.length === 4
@@ -67,7 +78,7 @@ function statsSection({ table: { totals, groups }, arcana }) {
     <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
     ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
     ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
-    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
+    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}${derivedBlock(derived, arcana)}`;
 }
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;

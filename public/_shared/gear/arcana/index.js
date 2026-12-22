@@ -12,9 +12,10 @@ import melodicPuppeteer from './melodic-puppeteer.js';
  * rates: skill rates, or null. code: the ability shared by reforges, echo stones and ogham; circle: field of the hand-filled
  *   magic circle bonus; fromClient: the way the parts combine was read in the game client (tw v175), for the others adding up is an assumption.
  * sync: what the client adds for the arcana sync: { kind: weapon kind or 'alchemy', column of arcana_level }, or null.
+ * derived: names of the numbers in derived.js that belong to the arcana.
  * tools: names of the tools the page shows, like the command of 普洛貓.
  */
-const NOTHING = { headline: ['attackMax', 'attackMin'], rates: null, sync: null, tools: [] };
+const NOTHING = { headline: ['attackMax', 'attackMin'], rates: null, sync: null, derived: [], tools: [] };
 const ARCANA = Object.fromEntries([bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 

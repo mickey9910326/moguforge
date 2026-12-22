@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGearData } from '../public/_shared/gear/data.js';
+import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
+import { derivedRows } from '../public/_shared/gear/derived.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
+
+const rank = (skill_id, vars, skill_level = 15) => ({ skill_id, skill_level, race: 'base', ...vars });
+const tables = {
+  skill_rank: [rank(54081, { var2: 80, var3: 190 }), rank(54082, { var2: 80, var3: 190 }), rank(54082, { var2: 70, var3: 170 }, 14), rank(54001, { var1: 30, var2: 55 }), rank(59160, { var1: 20, var2: 25 })],
+  erg_weapon_ability: [{ weapon_set_id: 4, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 150 }],
+  metalware_ability: [{ ability_id: 5400102, name: '人偶操縱術連結人偶時最大傷害值獎勵', ability_code: 'SkillVar2:54001', initial_value: 1, value_per_level: 1, standard: 1 }],
+  title: [{ title_id: 8104, local_name: '特別絕對支配', effect: ': : SetParamOnEquip(marionette_damage_max, +8);' }],
+};
+const data = buildGearData(tables);
+// The puppeteer of iruneko puppet-damage.md, 2026-10-31: window 1269 to 2559, puppet window 1979 to 3479.
+const gear = () => ({
+  profile: { multiClass: { currentClassId: 9, classes: [] } }, skillRanks: { 54001: 15, 54081: 15, 54082: 15, 59160: 15, 54103: 18, 54104: 18 },
+  items: [
+    { pocket: 6, item: { id: 1, metalware: [{ id: 5400102, level: 20 }], prefixEffects: [{ code: 178, value: 164 }] } },
+    { pocket: 10, item: { id: 1070014, metadata: 'IMEET:1:1;IMEEL:2:50;IMEWSI:2:4;', prefixEffects: [{ code: 178, value: 50, cond: { func: 14, a: 54103, b: 18 << 8 } }],
+      suffixEffects: [{ code: 177, value: 80 }, { code: 178, value: 65, cond: { func: 14, a: 54104, b: 18 << 8 } }] } },
+  ],
+});
+const totals = { attackMax: { value: 2559.7 }, attackMin: { value: 1269 } };
+const rows = (g, t = totals, weaponSet = 'I') => derivedRows(arcanaOf(9), { gear: g, data, totals: t, weaponSet });
+
+test('the attack of the puppet gives the two window screenshots', () => {
+  const [max, min] = rows(gear());
+  assert.deepEqual([max.label, max.value, min.label, min.value], ['人偶最大傷害', 3479, '人偶最小傷害', 1979]);
+  assert.deepEqual(max.parts.map((p) => p.value), [2559, 279, 190, 1, 200, 150, 20, 55, 25]);
+  assert.deepEqual(min.parts.map((p) => p.value), [1269, 80, 80, 200, 300, 30, 20]);
+  for (const r of [max, min]) assert.equal(r.parts.reduce((n, p) => n + p.value, 0), r.value);
+});
+
+test('the part the server keeps apart from the owner matches the packets: 469 and 310', () => {
+  const [max, min] = rows(gear());
+  assert.deepEqual([max.fixed, min.fixed], [469, 310]);
+});
+
+test('an enchant line whose rank is not met does not count', () => {
+  const g = gear();
+  g.skillRanks[54104] = 15;
+  assert.equal(rows(g)[0].value, 3479 - 65);
+});
+
+test('titles count too', () => {
+  const g = gear();
+  g.profile.titles = { titleId: 0, optionTitleId: 8104 };
+  assert.equal(rows(g)[0].value, 3487);
+});
+
+test('both puppets are listed when their ranks give other numbers', () => {
+  const g = gear();
+  g.skillRanks[54082] = 14;
+  assert.deepEqual(rows(g).map((r) => [r.label, r.value]), [['小丑人偶最大傷害', 3479], ['小丑人偶最小傷害', 1979], ['巨像人偶最大傷害', 3459], ['巨像人偶最小傷害', 1969]]);
+});
+
+test('what is missing is named instead of guessed', () => {
+  const missing = (r) => r.map((x) => [x.value, x.missing.join('、')]);
+  assert.deepEqual(missing(rows({ ...gear(), skillRanks: undefined })), [[null, '技能段位'], [null, '技能段位']]);
+  assert.deepEqual(missing(rows(gear(), { attackMax: { value: null }, attackMin: { value: 1, partial: '未含素質換算' } })), [[null, '角色最大傷害'], [null, '角色最小傷害']]);
+  assert.deepEqual(missing(rows(gear(), totals, 'II')), [[null, '主手沒有拿手把'], [null, '主手沒有拿手把']]);
+  const none = derivedRows(arcanaOf(9), { gear: gear(), data: buildGearData({}), totals, weaponSet: 'I' });
+  assert.deepEqual(missing(none), [[null, '遊戲資料'], [null, '遊戲資料']]);
+});
+
+test('the page shows the puppet, its parts, and that the sum was checked; other arcana have no such block', () => {
+  const stats = (g) => { const u = freshUi(); return renderSections(buildModel(g, data, u), u).stats; };
+  const html = stats(gear());
+  assert.match(html, /人偶最大傷害/);
+  assert.ok(html.includes('尚無法計算') && html.includes('缺：角色最大傷害')); // no panel in this code
+  const g = gear();
+  g.profile.multiClass.currentClassId = 7;
+  assert.doesNotMatch(stats(g), /人偶最大傷害/);
+  assert.deepEqual(derivedRows(arcanaOf(7), { gear: g, data, totals, weaponSet: 'I' }), []);
+});
