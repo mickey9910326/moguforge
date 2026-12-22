@@ -77,7 +77,7 @@ test('without limits only values that may be over the cap are marked', () => {
 test('unclassified is the server sum minus ours, before any cap', () => {
   const gear = { v: 1, panel: { ...panel, dexMod: 1, parts: { ...panel.parts, defense: [12, 10, 3], dex: [2009, 370, 0, 0, 447, 94] } } };
   const u = unclassified(gear, { dex: 300, balance: 40, life: 4000, defense: 4 }, { condition: { dex: 94 } });
-  assert.equal(u.dex, 517);
+  assert.equal(u.dex, 70); // eweca 447 is reported apart
   assert.equal(u.balance, 14);
   assert.equal(u.life, 313.9);
   assert.equal(u.defense, 9);
