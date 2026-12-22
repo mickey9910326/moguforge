@@ -1,4 +1,5 @@
 // The !varigunslinger_dmg_calc command of 普洛貓, a Discord bot. The wording and the full-width spaces must stay as they are.
+import { DAGDA } from './final-damage.js';
 import { enchantCondition } from './conditions.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
@@ -351,7 +352,8 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
   function outfits(worn) {
     const at = (pocket) => { const e = worn.find((x) => x.pocket === pocket); return e ? nameOf(e.item) : ''; };
     const flag = (field, pocket, start) => set(field, Number(at(pocket).startsWith(start)), at(pocket) || '沒有裝備');
-    flag('auraDakoda', 51, '達可達的強力威光');
+    const aura = worn.some((e) => e.pocket === 51 && e.item.id === DAGDA.id);
+    set('auraDakoda', Number(aura), aura ? DAGDA.name : at(51) || '沒有裝備');
     flag('outfitSun', 5, '特別的日月之神');
     flag('outfitAcademy', 5, '特別的皇家學會戶外服裝');
   }

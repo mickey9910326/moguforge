@@ -1,5 +1,6 @@
 // The character at a glance. It only picks from the model, so its numbers are the ones of the sections below,
 // and renderOverview() can stand alone (no fold, no input).
+import { finalTotalText } from './final-damage.js';
 import { esc, pair, skillName, stat, statValue } from './html.js';
 import { shown } from './detail.js';
 import { critOf } from './crit.js';
@@ -11,7 +12,8 @@ export const HIGHLIGHTS = {
   balance: statFact('balance'),
   armorPierce: statFact('armorPierce'),
   derived: ({ derived }) => derived.map((r) => ({ label: r.label, value: r.value === null ? '尚無法計算' : `${shown(r.value)}${r.unit}` })),
-  finalDamage: ({ table }) => table.finalDamage.map((f) => ({ label: f.name, value: `傷害 ×${shown(1 + f.percent / 100)}` })),
+  finalDamage: ({ table: { finalDamage: list } }) => [...list.map((f) => ({ label: f.name, value: `傷害 ×${shown(1 + f.percent / 100)}` })),
+    ...(list.length > 1 ? [{ label: '最終傷害合計', value: finalTotalText(list) }] : [])],
   weapon: ({ weapon }) => (weapon ? [{ label: '主手武器', value: weapon.name, note: weapon.upgrades }] : []),
   circles({ circles }) {
     if (!circles) return [];
