@@ -1,12 +1,14 @@
 // Which cards of the gear page are open. A choice of the player is stored; the page may also open a card for now.
 export const CARDS = ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'];
+/** Parts inside a card that start folded at every width. */
+export const INNER = ['otherStats', 'otherColumns'];
 const FOLDED_WHEN_NARROW = ['sources', 'detail', 'total'];
 const KEY = 'mw-gear-folds';
 
 function read(storage) {
   try {
     const saved = JSON.parse(storage.getItem(KEY));
-    return Object.fromEntries(CARDS.filter((id) => typeof saved[id] === 'boolean').map((id) => [id, saved[id]]));
+    return Object.fromEntries([...CARDS, ...INNER].filter((id) => typeof saved[id] === 'boolean').map((id) => [id, saved[id]]));
   } catch { return {}; } // no storage, or not ours
 }
 
@@ -15,7 +17,7 @@ export function createFolds(storage) {
   const chosen = read(storage);
   const now = { ...chosen };
   return {
-    isOpen: (id, narrow) => now[id] ?? (!narrow || !FOLDED_WHEN_NARROW.includes(id)),
+    isOpen: (id, narrow) => now[id] ?? (!INNER.includes(id) && (!narrow || !FOLDED_WHEN_NARROW.includes(id))),
     set(id, open) {
       now[id] = open;
       chosen[id] = open;

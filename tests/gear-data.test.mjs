@@ -49,6 +49,7 @@ test('awakening level is the first one whose total exp is not used up', () => {
   const d = buildGearData(tables);
   assert.deepEqual([95200, 140650, 170800].map(d.awakeningLevel), [16, 20, 22]);
   assert.equal(d.awakeningLevel(undefined), null);
+  assert.deepEqual([d.awakeningMax, buildGearData({}).awakeningMax], [22, null]);
   assert.deepEqual([0, 600, 1206, 99999].map(d.arcanaLevel), [1, 2, 3, 3]);
   assert.equal(d.awakeningBonus(7, 22).arcana_skill_bonus_damage, 22);
 });

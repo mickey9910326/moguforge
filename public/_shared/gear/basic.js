@@ -39,7 +39,7 @@ export function basicInfo(gear, data) {
     row('當前秘法', multi && (multi.currentClassId ? data.arcana[multi.currentClassId]?.local_name ?? `#${multi.currentClassId}` : '無')),
     capped('當前秘法等級', current && data.arcanaLevel(current.exp), 50),
     capped('秘法同步等級', current?.arcanaLevel, 10),
-    row('秘法覺醒等級', current && data.awakeningLevel(current.awakeningExp)?.toString()),
+    capped('秘法覺醒等級', current && data.awakeningLevel(current.awakeningExp), data.awakeningMax),
     capped('秘法綜合等級', race && levels && !levels.includes(null) ? levels.reduce((n, v) => n + v, 0) : null, ARCANA_COUNT[race] * 50),
     row('當前一代宗師', talent && (talent.grandmasterTalentId === NO_GRANDMASTER ? '無' : data.talents[talent.grandmasterTalentId]?.local_name ?? `#${talent.grandmasterTalentId}`)),
     mastery,

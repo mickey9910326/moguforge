@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { buildModel, freshUi, renderPage, renderSections, summaries } from '../public/_shared/gear/view.js';
+import { STATS } from '../public/_shared/gear/info.js';
+import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
+import { statGroups } from '../public/_shared/gear/columns.js';
 import { CARDS, createFolds } from '../public/_shared/gear/folds.js';
 
 const tables = {
@@ -85,7 +88,7 @@ test('damage says beside the number when the attribute part is unknown; magic at
   assert.match(s, /最大傷害<small>未含素質換算<\/small><\/span><b>/);
   const singer = { ...gear(), profile: { multiClass: { currentClassId: 2, classes: [] } } };
   const other = renderSections(buildModel(blank(singer), data, ui()), ui()).stats;
-  assert.ok(other.includes('最大傷害（未含素質換算） <b>') && !/魔法攻擊力<small>/.test(other));
+  assert.ok(/最大傷害<\/span><b>—?[^<]*<\/b><small>未含素質換算/.test(other) && !/魔法攻擊力<small>/.test(other));
 });
 
 test('enchant lines that are not counted are mentioned, in the detail and in the table', () => {
@@ -112,12 +115,45 @@ test('the balance field tells the cap most characters reach', () => {
   assert.ok(renderSections(buildModel(g, data, ui()), ui()).fields.includes('多數角色會到上限 84'));
 });
 
+test('every stat has one place, the important ones first; only the ones an arcana names are folded away', () => {
+  for (const id of [2, 3, 4, 6, 7, 8, 9, 999]) assert.deepEqual(statGroups(arcanaOf(id)).flatMap((g) => g.keys).sort(), STATS.map((s) => s.key).sort(), id);
+  for (const id of [7, 9]) {
+    assert.deepEqual(statGroups(arcanaOf(id)), [
+      { id: 'headline', keys: ['attackMax', 'attackMin'] }, { id: 'damage', keys: ['critDamage', 'extraDamage', 'balance', 'armorPierce'] },
+      { id: 'attributes', keys: ['str', 'int', 'dex', 'will', 'luck'] }, { id: 'pools', keys: ['life', 'mana', 'stamina'] },
+      { id: 'defence', keys: ['defense', 'protection', 'magicDefense', 'magicProtection'] },
+      { id: 'others', keys: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'] }]);
+  }
+  const bishop = statGroups(arcanaOf(2));
+  assert.deepEqual(bishop.at(-1), { id: 'others', keys: [] });
+  assert.deepEqual(bishop[1].keys, ['critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
+});
+
+test('the other stats are folded in the panel and left out of the table until they are opened', () => {
+  const shut = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.match(shut.stats, /data-fold="otherStats" aria-expanded="false"[^>]*>其他素質（5 項）/);
+  assert.ok(!shut.stats.includes('魔法攻擊力') && !shut.total.includes('魔法<br>攻擊'));
+  assert.match(shut.total, /data-fold="otherColumns" aria-expanded="false"[^>]*>顯示全部欄位（還有 5 欄）/);
+  const u = ui({ isOpen: () => true });
+  const open = renderSections(buildModel(gear(), data, u), u);
+  assert.ok(open.stats.includes('魔法攻擊力') && open.total.includes('魔法<br>攻擊') && open.total.includes('只顯示主要欄位'));
+  assert.equal(shut.total.match(/<th scope="col">/g).length + 5, open.total.match(/<th scope="col">/g).length);
+  assert.ok(!renderSections(buildModel(gear(2), data, ui()), ui()).stats.includes('otherStats'));
+});
+
+test('the numbers of the puppet are columns of its arcana only', () => {
+  const total = (id) => renderSections(buildModel(gear(id), data, ui()), ui()).total;
+  assert.ok(['人偶<br>最大傷害', '人偶<br>最小傷害', '人偶<br>暴擊傷害'].every((t) => total(9).includes(t)));
+  assert.ok(!total(7).includes('人偶'));
+});
+
 test('alchemy says when the shared part is missing, and stats show no fraction', () => {
   const g = gear();
-  assert.ok(renderSections(buildModel(g, data, ui()), ui()).stats.includes('鍊金術傷害（未含素質換算）'));
+  const u = ui({ isOpen: () => true });
+  assert.match(renderSections(buildModel(g, data, u), u).stats, /鍊金術傷害（火）<\/span><b>—<\/b><small>未含素質換算/);
   Object.assign(g.panel.parts, { will: [1200.5, 0, 0, 0, 0, 0], base: { life: 1500, mana: 1500, stamina: 1500 } });
-  const s = renderSections(buildModel(g, data, ui()), ui()).stats;
-  assert.ok(s.includes('鍊金術傷害 ') && s.includes('<b>301</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
+  const s = renderSections(buildModel(g, data, u), u).stats;
+  assert.ok(s.includes('<b>301</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
 });
 
 test('the armour pierce of the command comes from the stat panel until the player types one', () => {
@@ -213,6 +249,14 @@ test('a wide page starts open, a one-column page without sources, detail and tot
   const folds = createFolds(memory());
   assert.deepEqual(openOf(folds, false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
   assert.deepEqual(openOf(folds, true), ['basic', 'stats', 'rates', 'procat']);
+});
+
+test('the unimportant stats start folded at every width and are remembered like a card', () => {
+  const store = memory();
+  const folds = createFolds(store);
+  for (const id of ['otherStats', 'otherColumns']) assert.ok(!folds.isOpen(id, false) && !folds.isOpen(id, true));
+  folds.set('otherStats', true);
+  assert.ok(createFolds(store).isOpen('otherStats', true) && !createFolds(store).isOpen('otherColumns', true));
 });
 
 test('what the player folds is remembered; what the page opens by itself is not', () => {

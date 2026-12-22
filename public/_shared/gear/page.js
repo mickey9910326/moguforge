@@ -2,7 +2,7 @@ import { decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { buildModel, freshUi, rateFormulas, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
-import { CARDS, createFolds } from './folds.js';
+import { CARDS, createFolds, INNER } from './folds.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const form = $('#gear-form');
@@ -92,7 +92,7 @@ function update(keep) {
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
   if (el.form?.dataset.form && el.name) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
-  for (const name of ['select', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles']) {
+  for (const name of ['select', 'fold', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -145,7 +145,7 @@ form.addEventListener('submit', async (e) => {
     return;
   }
   gear = r.gear;
-  ui = { ...freshUi(), img: imageUrl };
+  ui = { ...freshUi(), img: imageUrl, isOpen };
   intro.hidden = true;
   await load(run);
 });
@@ -168,7 +168,7 @@ result.addEventListener('click', (e) => {
   const { act, select, set, open, fold } = el.dataset;
   if (fold) {
     folds.set(fold, !isOpen(fold));
-    applyFolds();
+    if (INNER.includes(fold)) update(); else applyFolds();
   } else if (act) ACTIONS[act]?.();
   else if (set && set !== ui.weaponSet) {
     // Keep looking at the same hand after the switch.
