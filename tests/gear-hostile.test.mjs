@@ -97,3 +97,11 @@ test('conditions and the blessing keep only what has the right shape', () => {
   assert.deepEqual(g, { v: 1, conditions: [{ id: 1175, params: '6:f:36;' }, { id: 747, params: '' }], blessing: 3 });
   for (const blessing of [5, -1, 1.5, '3', null]) assert.equal('blessing' in normalizeGear({ v: 1, blessing }), false);
 });
+
+test('the condition of an effect keeps only three numbers', () => {
+  const effects = [{ code: 16, value: 1, cond: { func: 6, a: 87, b: 15, x: '<i>' } }, { code: 16, value: 1, cond: { func: '6', a: 87, b: 15 } }, { code: 16, value: 1, cond: 'x' }];
+  const g = normalizeGear({ v: 1, profile: { supportRace: 2 }, items: [{ pocket: 5, item: { id: 1, prefixEffects: effects } }] });
+  assert.deepEqual(g.items[0].item.prefixEffects, [{ code: 16, value: 1, cond: { func: 6, a: 87, b: 15 } }, { code: 16, value: 1 }, { code: 16, value: 1 }]);
+  assert.deepEqual(g.profile, { supportRace: 2 });
+  assert.equal('supportRace' in normalizeGear({ v: 1, profile: { supportRace: '2' } }).profile, false);
+});

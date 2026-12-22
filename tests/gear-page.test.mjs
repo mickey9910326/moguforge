@@ -239,3 +239,10 @@ test('an enchant condition the code cannot tell is assumed, said in plain sight,
   assert.ok(!/力量<\/span><b>\+20/.test(off.detail));
   assert.ok(!off.stats.includes('假設條件成立'));
 });
+
+test('the detail tells why a condition of an enchant is not met', () => {
+  const d = { ...data, optionsets: { 7: { local_name: '鱷魚', description: '在幫助巨人時力量增加20', option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +20);' } } };
+  const g = { ...gear(), profile: { supportRace: 1 }, items: [{ pocket: 16, item: { id: 1, enchantSuffix: 7, suffixEffects: [{ code: 10, value: 20, condSkill: 2, cond: { func: 21, a: 2, b: 0 } }] } }] };
+  const u = ui({ selected: 'p:16' });
+  assert.match(renderSections(buildModel(g, d, u), u).detail, /條件不符合，沒有生效：在幫助巨人時力量增加20/);
+});

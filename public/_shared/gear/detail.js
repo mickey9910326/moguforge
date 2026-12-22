@@ -31,11 +31,11 @@ function enchantRows(title, side, entry, gear, data, unmet) {
   const id = entry.item[idKey];
   if (!id) return [];
   const only = { pocket: entry.pocket, item: { [idKey]: id, [linesKey]: entry.item[linesKey] } };
-  const { enchant, open, inactive, unmapped } = itemEffects(only, gear.skillRanks, { optionsets: data.optionsets, unmet });
-  const unread = gear.skillRanks ? 0 : unmapped.filter((l) => l.condSkill).length;
+  const { enchant, open, inactive, unmapped } = itemEffects(only, gear, { optionsets: data.optionsets, unmet });
+  const unread = gear.skillRanks ? 0 : unmapped.filter((l) => l.condSkill || l.cond).length;
   return [{ label: title, value: data.optionsets[id]?.local_name ?? `#${id}` }, ...statRows(sumEffects(enchant)),
     ...open.map((o) => ({ check: o.key, on: o.met, text: o.text })),
-    ...inactive.map((l) => ({ text: `${data.skills[l.condSkill]?.local_name ?? `#${l.condSkill}`}段位不足，有一項加成沒有生效。` })),
+    ...inactive.map((l) => ({ text: l.skill ? `${data.skills[l.skill]?.local_name ?? `#${l.skill}`}段位不足，有一項加成沒有生效。` : `條件不符合，沒有生效：${l.text}` })),
     unread ? { text: `代碼沒有技能段位資料，有 ${unread} 項加成沒有計入。` } : null, unmappedRow(unmapped.length - unread)];
 }
 

@@ -42,6 +42,7 @@ const panel = object((v) => {
 
 const profile = object((v) => {
   const out = {};
+  take(out, v, 'supportRace', (n) => (isNumber(n) ? n : undefined));
   take(out, v, 'titles', object(scalars));
   take(out, v, 'talent', object((t) => {
     const talent = scalars(t);
@@ -56,9 +57,17 @@ const profile = object((v) => {
   return out;
 });
 
+/** Effect lines; cond is kept only whole. */
+const effects = listOf((v) => {
+  if (!isObject(v) || !isNumber(v.code) || !isNumber(v.value)) return undefined;
+  const out = scalars(v);
+  take(out, v, 'cond', object(({ func, a, b }) => ([func, a, b].every(isNumber) ? { func, a, b } : undefined)));
+  return out;
+});
+
 const item = (v) => {
   const out = scalars(v);
-  for (const key of ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects']) take(out, v, key, rows('code', 'value'));
+  for (const key of ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects']) take(out, v, key, effects);
   take(out, v, 'metalware', rows('id', 'level'));
   take(out, v, 'awakening', rows('code', 'level'));
   take(out, v, 'metadata', text);
