@@ -4,7 +4,7 @@ import { parseMeta } from './meta.js';
 import { sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
 import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
-import { ergRate } from './rates.js';
+import { gunOwn } from './rates.js';
 
 /** A line as it is, or [label, field]. */
 export const TEMPLATE = [
@@ -156,7 +156,7 @@ export const FIELDS = {
   weaponBonus: { from: 'auto', default: 0 },
   specialR: { from: 'manual', default: 0, ask: true, common: true },
   specialS: { from: 'manual', default: 0, ask: true },
-  chargeMultiply: { from: 'manual', default: 0, ask: true, common: true },
+  chargeMultiply: { from: 'auto', default: 0, common: true },
   ergBullet: { from: 'auto', default: 0 },
   ergCharge: { from: 'auto', default: 0 },
   ergCooldown: { from: 'auto', default: 0 },
@@ -277,10 +277,12 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
   function mainHand({ pocket, item }) {
     const meta = parseMeta(item.metadata, ITEM_KEYS);
     if (Number(meta.IMRBT) === 6 && Number.isFinite(Number(meta.IMRBV))) set('weaponBonus', Number(meta.IMRBV), nameOf(item));
+    const own = gunOwn(item.id);
+    if (own.bullet) set('ergBullet', own.bullet, `${nameOf(item)} 本身的效果`);
+    if (own.charge) set('chargeMultiply', own.charge, `${nameOf(item)} 本身的效果`);
     const erg = data.erg({ dark: false, type: Number(meta.IMEET), level: Number(meta.IMEEL), weaponSet: 1 });
     if (Number(meta.IMEWSI) === 1 && erg) {
       const detail = `${nameOf(item)} 聚能 ${meta.IMEEL} 級`;
-      set('ergBullet', ergRate(item, 1, data), detail);
       set('ergCharge', Number(erg.add_var2) || 0, detail);
       set('ergCooldown', Number(erg.add_var3) || 0, detail);
     }

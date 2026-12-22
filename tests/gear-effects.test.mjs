@@ -22,6 +22,11 @@ test('farm text: colon, space, percent and several stats', () => {
   assert.deepEqual(parseFarmText('可設置於浪漫農場的畫架.'), []);
 });
 
+test('farm text without a plus sign', () => {
+  assert.deepEqual(parseFarmText('[*最大攻擊力 +3, 魔法攻擊力 +3, 額外傷害 1%]\\n(可和一般)'), [{ stat: 'attackMax', value: 3 }, { stat: 'magicAttack', value: 3 }, { stat: 'extraDamage', value: 1 }]);
+  assert.deepEqual(parseFarmText('[*額外傷害值: 1%]'), [{ stat: 'extraDamage', value: 1 }]);
+});
+
 test('an unknown farm label is kept, not dropped', () => {
   assert.deepEqual(parseFarmText('[*神秘力量:+3,移動速度:+1%]'), [{ raw: '神秘力量 +3' }, { raw: '移動速度 +1%' }]);
 });

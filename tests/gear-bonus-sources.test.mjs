@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import {
-  metalwareList, setList, echoList, titleEffects, oghamList, relicList, egoList, talentList, blessEffects,
+  metalwareList, setList, echoList, titleEffects, oghamList, relicList, egoList, talentList, blessEffects, artisanEffects, upgradeEffects, ergEffects,
 } from '../public/_shared/gear/bonuses.js';
 
 // Values are from tw v175.
@@ -45,6 +45,32 @@ test('reforge value = first level + step per level; skill lines and wound rate a
 test('holy water', () => {
   assert.deepEqual(blessEffects({ blessEffects: [{ code: 16, value: 25 }, { code: 247, value: 9 }] }),
     { effects: [{ stat: 'attackMax', value: 25 }], unmapped: [{ code: 247, value: 9 }] });
+});
+
+test('artisan upgrades, upgrades and holy fire: lines of one code add up', () => {
+  assert.deepEqual(upgradeEffects({ upgradeEffects: [{ code: 94, value: 2 }, { code: 94, value: 3 }, { code: 94, value: 5 }, { code: 226, value: 25 }], fireEffects: [{ code: 16, value: 3 }] }),
+    { effects: [{ stat: 'alchemyFire', value: 2 }, { stat: 'alchemyFire', value: 3 }, { stat: 'alchemyFire', value: 5 }, { stat: 'attackMax', value: 3 }], unmapped: [{ code: 226, value: 25 }], inactive: [], open: [] });
+  assert.deepEqual(artisanEffects({ artisanEffects: [{ code: 22, value: 9 }, { code: 16, value: 12 }, { code: 14, value: 22 }] }).effects,
+    [{ stat: 'balance', value: 9 }, { stat: 'attackMax', value: 12 }, { stat: 'luck', value: 22 }]);
+  assert.deepEqual(artisanEffects({}).effects, []);
+});
+
+test('a condition on an upgrade line is judged like one of an enchant', () => {
+  const item = { artisanEffects: [{ code: 16, value: 12, cond: { func: 6, a: 7, b: 100 } }] };
+  assert.deepEqual(artisanEffects(item, { panel: { level: 200 } }).effects, [{ stat: 'attackMax', value: 12 }]);
+  const low = artisanEffects(item, { panel: { level: 50 } });
+  assert.deepEqual([low.effects, low.inactive.length], [[], 1]);
+});
+
+test('basic effect of the erg, by weapon set', () => {
+  const erg = (set, value) => ({ weapon_set_id: set, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: value });
+  const d = buildGearData({ erg_weapon_ability: [erg(1, 20), erg(4, 150), erg(8, 20), erg(10, 50), erg(19, 20), { ...erg(1, 30), is_dark: 1 }] });
+  const of = (set, more = '') => ergEffects({ metadata: `IMEET:1:1;IMEEL:2:50;IMEWSI:2:${set};${more}` }, d);
+  assert.deepEqual(of(1, 'IMDEET:1:1;IMDEEL:2:50;'), { level: 50, effects: [{ stat: 'attackMin', value: 20 }, { stat: 'attackMax', value: 20 }], unmapped: [] });
+  assert.deepEqual(of(8).effects, [{ stat: 'magicAttack', value: 20 }]);
+  assert.deepEqual(of(10).effects.map((e) => e.value), [50, 50, 50, 50]);
+  assert.deepEqual([of(4).effects, of(4).unmapped.length, of(19).effects, of(19).unmapped.length], [[], 1, [], 1]);
+  assert.equal(ergEffects({ metadata: '' }, d), null);
 });
 
 test('set points: fixed or rolled value plus added points, active at the threshold', () => {

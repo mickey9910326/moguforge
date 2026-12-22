@@ -75,7 +75,7 @@ const input = (field, value, label) => `<input type="number" inputmode="decimal"
 function ratesSection({ rates, classId }, ui) {
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
-  const hasErg = rates.some((r) => r.erg);
+  const hasErg = rates.some((r) => r.erg || r.weapon);
   const rows = rates.map((r) => {
     const options = Array.from({ length: TOP_RANK }, (_, i) => i + 1).map((n) => `<option value="${n}"${n === r.rank ? ' selected' : ''}>${n} 段</option>`).join('');
     const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段</small>' : ''}` : `<small>${esc(r.rank)} 段</small>`;
@@ -83,10 +83,10 @@ function ratesSection({ rates, classId }, ui) {
     const circle = r.circleField && classId !== GUNSLINGER ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
-      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
+      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ${percent(r.weapon)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
   }).join('');
-  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="g-note">細工與回音石取較高的一個。歐甘直接相加、一般聚能與黑暗聚能取較高的一個，這兩點是推定，還沒有實測。</p>`;
+  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="g-note">細工與回音石取較高的一個。歐甘、聚能與武器本身的加成都直接相加，這是推定，還沒有實測。</p>`;
 }
 
 const SLOTS = [[16, '左飾品'], [8, '頭'], [17, '右飾品'], ['main', '主手'], [5, '衣服'], ['off', '副手'], [6, '手'], [7, '腳'], [9, '長袍']];

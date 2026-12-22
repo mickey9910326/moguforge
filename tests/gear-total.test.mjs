@@ -251,3 +251,16 @@ test('the client adds the ego weapon and loaded bullets to the damage, so the se
     ['主手', { attackMax: 60 }], ['副手', {}], ['精靈武器', { attackMax: 15, attackMin: 15 }], ['子彈（假設已裝填）', { attackMax: 5, attackMin: 4 }]]);
   assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [90, 20]);
 });
+
+test('erg and artisan upgrades are rows of their own; upgrades count with the item', () => {
+  const d = buildGearData({ erg_weapon_ability: [{ weapon_set_id: 1, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20 }] });
+  const g = { v: 1, panel: { parts: { attackMax: [0, 12, 40, 0], attackMin: [0, 0, 20, 0], luck: [0, 0, 0, 0, 22, 0] } }, items: [
+    { pocket: 10, item: { id: 5, attackMax: 20, metadata: 'IMEET:1:1;IMEEL:2:50;IMEWSI:2:1;', artisanEffects: [{ code: 16, value: 12 }, { code: 14, value: 22 }], upgradeEffects: [{ code: 1, value: 60 }, { code: 226, value: 25 }] } },
+    { pocket: 11, item: { id: 6, artisanEffects: [{ code: 16, value: 99 }] } },
+    { pocket: 5, item: { id: 7, artisanEffects: [{ code: 10, value: 4 }] } }] };
+  const t = sourceTable(g, d);
+  assert.deepEqual(group(t, '武器').rows.filter((r) => ['主手', '聚能', '工匠改造'].includes(r.label)).map((r) => [r.label, r.stats, r.unmapped ?? 0]),
+    [['主手', { attackMax: 20, life: 60 }, 1], ['聚能', { attackMin: 20, attackMax: 20 }, 0], ['工匠改造', { attackMax: 12, luck: 22 }, 0]]);
+  assert.deepEqual(group(t, '防具・飾品').rows.filter((r) => r.label === '工匠改造').map((r) => r.stats), [{ str: 4 }]);
+  assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [0, 0]);
+});

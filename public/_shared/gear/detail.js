@@ -4,7 +4,7 @@ import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { itemEffects, sumEffects, totemList, wornItems } from './sources.js';
-import { blessEffects, echoList, egoList, metalwareList, oghamList, relicList, setList } from './bonuses.js';
+import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
 
 const ENHANCE_TYPE = { __proto__: null, 256: 'N', 512: 'S', 1024: 'R' };
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
@@ -49,6 +49,18 @@ function blessSection(item) {
   return section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]);
 }
 
+/** Lines with conditions, as in the enchant section; what has no column is named by its code. */
+function linesSection(title, { effects, open, inactive, unmapped }) {
+  return section(title, [...statRows(sumEffects(effects)), ...open.map((o) => ({ check: o.key, on: o.met, text: o.text })),
+    ...inactive.map((l) => ({ text: `條件不符合，沒有生效：${l.text}` })),
+    unmapped.length ? { text: `另有 ${unmapped.length} 項效果沒有計入（代碼 ${[...new Set(unmapped.map((l) => l.code))].join('、')}）。` } : null]);
+}
+
+function ergSection(item, data) {
+  const erg = ergEffects(item, data);
+  return section('聚能基本效果', erg ? [...statRows(sumEffects(erg.effects)), unmappedRow(erg.unmapped.length)] : []);
+}
+
 function itemDetail(entry, gear, data, weaponSet, unmet) {
   const { item, pocket } = entry;
   const meta = parseMeta(item.metadata, ITEM_KEYS);
@@ -71,6 +83,9 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
       enchantSection(entry, gear, data, unmet),
       section('細工', metalwareList(item, data).map(lineRow)),
       blessSection(item),
+      ergSection(item, data),
+      linesSection('工匠改造', artisanEffects(item, gear, { pocket, unmet })),
+      linesSection('改造・聖火（依資料推定，未對面板）', upgradeEffects(item, gear, { pocket, unmet })),
       section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
       section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),
     ],

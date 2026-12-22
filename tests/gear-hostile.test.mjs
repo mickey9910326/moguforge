@@ -19,7 +19,7 @@ const full = () => ({
   panel: { charType: 10002, level: 200, cumulatedLevel: 5, dualWield: false, parts: { str: [1000, null, 0, 0, 40, 0], base: { life: 5 }, weaponAttack: { melee: [1, 2] } }, limits: { str: 950 } },
   profile: { titles: { titleId: 1, optionTitleId: 0 }, talent: { grandmasterTalentId: 17, ownedTitleIds: [1, 2] }, multiClass: { currentClassId: 7, classes: [{ classId: 7, exp: 5, arcanaLevel: 1, awakeningExp: 0 }] } },
   items: [{ pocket: 10, item: { id: 1, attackMax: 5, enchantPrefix: 3, metalware: [{ id: 5430302, level: 2 }, { id: 0, level: 3, code: 155, skill: 54303, var: 2 }], prefixEffects: [{ code: 16, value: 5, condSkill: 54303, condRank: 1 }],
-    suffixEffects: [], blessEffects: [{ code: 16, value: 1 }], metadata: 'EHLV:4:7;' } }, { pocket: 32, item: { id: 2, relicEffects: [{ code: 1, value: 20 }], metadata: 'IMROM:4:1;' } },
+    suffixEffects: [], blessEffects: [{ code: 16, value: 1 }], artisanEffects: [{ code: 16, value: 1 }], upgradeEffects: [{ code: 94, value: 1 }, { code: 94, value: 2 }], fireEffects: [{ code: 10, value: 3, cond: { func: 6, a: 7, b: 1 } }], metadata: 'EHLV:4:7;' } }, { pocket: 32, item: { id: 2, relicEffects: [{ code: 1, value: 20 }], metadata: 'IMROM:4:1;' } },
   { pocket: 62, item: { id: 53934, awakening: [{ code: 155, level: 3, skill: 54303, var: 2 }] } }],
   farm: [{ facility: 2, text: '' }], ogham: [{ kind: 1, level: 2, slot: 1, options: [5] }], totems: [{ pocket: 3, item: { id: 9, attackMax: 3 } }],
   skillRanks: { 54303: 15 }, egoWeapons: [{ pocket: 10, type: 1, options: '101:5' }],

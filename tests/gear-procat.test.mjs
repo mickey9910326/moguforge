@@ -44,7 +44,10 @@ const values = (gear, set = 'I') => Object.fromEntries(Object.entries(autoFields
 
 test('weapon, erg and ego fields come from the main hand', () => {
   const v = values({ items: [main('IMRBT:1:6;IMRBV:f:112;IMEET:1:1;IMEEL:2:50;IMEWSI:2:1;', { metalware: [{ id: 5430702, level: 12 }] })], egoWeapons: [{ pocket: 10, type: 17, options: '101:5,102:5,105:1,202:5,304:5' }] });
-  assert.deepEqual([v.weaponBonus, v.ergBullet, v.ergCharge, v.ergCooldown], [112, 20, 80, 20]);
+  assert.deepEqual([v.weaponBonus, v.ergCharge, v.ergCooldown], [112, 80, 20]);
+  assert.ok(!('ergBullet' in v) && !('chargeMultiply' in v), 'not known for this gun');
+  const soul = values({ items: [{ pocket: 10, item: { id: 1270029, metadata: '' } }] });
+  assert.deepEqual([soul.ergBullet, soul.chargeMultiply], [20, 20]);
   assert.deepEqual([v.egoAttack, v.egoCrit, v.egoFinalCrit, v.egoWeakness, v.egoSummon], [10, 15, 5, 10, 25]);
 });
 

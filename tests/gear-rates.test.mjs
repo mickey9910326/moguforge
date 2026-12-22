@@ -18,7 +18,7 @@ const data = buildGearData({
   ],
   metalware_ability: [reforge(5410301, 'SkillVar1:54103', 5), reforge(5410501, 'SkillVar1:54105', 8), reforge(3006, 'marionette_smash_damage', 3), reforge(5430702, 'SkillVar2:54307', 1), reforge(5430708, 'SkillVar8:54307', 5)],
   erg_weapon_ability: [{ weapon_set_id: 4, is_dark: 1, erg_type_id: 1, erg_level: 38, base_var1: 266 }, { weapon_set_id: 4, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 150 },
-    { weapon_set_id: 1, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20 }],
+    { weapon_set_id: 1, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20, add_var2: 80 }, { weapon_set_id: 1, is_dark: 1, erg_type_id: 1, erg_level: 23, base_var1: 13.8 }],
   ogham_ability: [{ ogham_ability_id: 1520, ability_code: 'SkillVar1:54103', value: 10, description: '第四幕傷害值倍率增加[*1] %' }, { ogham_ability_id: 7, ability_code: 'SkillVar3:59121', value: 0.27, description: '重裝武力傷害值倍率增加[*100] %' }],
   optionset: [{ optionset_id: 73020, description: '重裝武力傷害增加{0}%', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.4, 59121, 3, 100);' }],
 });
@@ -27,7 +27,7 @@ const worn = (pocket, metalware, metadata = '') => ({ pocket, item: { id: 1, met
 const gun = {
   profile: { multiClass: { currentClassId: 7 } }, skillRanks: { 54303: 15, 54307: 15, 54306: 15, 54305: 15, 59121: 15, 59122: 15 },
   items: [worn(6, [{ id: 5430702, level: 12 }, { id: 5430708, level: 2 }]), worn(7, [{ id: 5430702, level: 5 }]), worn(11, [{ id: 5430702, level: 20 }]),
-    worn(10, [], 'IMEET:1:1;IMEEL:2:50;IMEWSI:2:1;'), { pocket: 32, item: { id: 3600007, metadata: 'IMROM:4:73020;', relicEffects: [{ code: 2558, value: 400 }] } }],
+    { pocket: 10, item: { id: 1270029, metalware: [], metadata: 'IMEET:1:1;IMEEL:2:50;IMEWSI:2:1;IMDEET:1:1;IMDEEL:2:23;' } }, { pocket: 32, item: { id: 3600007, metadata: 'IMROM:4:73020;', relicEffects: [{ code: 2558, value: 400 }] } }],
   ogham: [{ kind: 1, slot: 1, options: [7] }],
 };
 
@@ -44,10 +44,17 @@ test('gunslinger rows: reforge sums over worn items, circle on the cap row, reli
   const rows = rateRows(gun, data, { weaponSet: 'I', manual: { circleBulletCap: 50 } });
   assert.deepEqual(rows.map((r) => r.key), ['cross', 'bulletHit', 'bulletCap', 'charge', 'retreat', 'artillery', 'cannon', 'scope']);
   const r = by(rows);
-  assert.deepEqual([r.bulletHit.reforge, r.bulletHit.reforgeLevel, r.bulletHit.circle, r.bulletHit.erg, r.bulletHit.total], [17, 17, 0, 20, 137]);
+  assert.deepEqual([r.bulletHit.reforge, r.bulletHit.reforgeLevel, r.bulletHit.circle, r.bulletHit.erg, r.bulletHit.total], [17, 17, 0, 13.8, 150.8]);
   assert.deepEqual([r.bulletCap.reforge, r.bulletCap.circle, r.bulletCap.total], [10, 50, 660]);
   assert.deepEqual([r.artillery.base, r.artillery.ogham, r.artillery.relic, r.artillery.total], [600, 27, 400, 1027]);
   assert.deepEqual([r.cannon.base, r.cannon.total], [null, null]);
+});
+
+test('the damage a gun itself adds to each bullet, and the erg on the charge', () => {
+  const r = by(rateRows(gun, data, {}));
+  assert.deepEqual([r.bulletHit.weapon, r.charge.weapon, r.charge.erg, r.charge.total], [20, 0, 80, 272]);
+  const other = { ...gun, items: gun.items.map((e) => (e.pocket === 10 ? { ...e, item: { ...e.item, id: 1270001 } } : e)) };
+  assert.equal(by(rateRows(other, data, {})).bulletHit.weapon, 0);
 });
 
 test('the gait of the puppeteer takes its ogham bonus', () => {
