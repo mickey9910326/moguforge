@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
-import { exportBuild, writeBuild, TABLES } from '../tools/gamedata/export.mjs';
+import { exportBuild, writeBuild, TABLES, GEAR_TABLES } from '../tools/gamedata/export.mjs';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const PNG_A = Buffer.from('89504e47-a', 'utf8');
@@ -24,7 +24,7 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
   db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(1, PNG_A, 'x');
   db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(2, PNG_A, 'x');
   db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(3, PNG_B, 'x');
-  for (const t of TABLES) {
+  for (const t of [...TABLES, ...(schema >= 16 ? GEAR_TABLES : [])]) {
     if (t === drop) continue;
     if (t === 'meta') {
       db.exec('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
@@ -32,7 +32,7 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
       ins.run('region', region); ins.run('game_version', version); ins.run('built_at_iso', '2026-12-10T04:53:30+08:00');
     } else if (t === 'item') {
       db.exec(`CREATE TABLE item (item_id INTEGER PRIMARY KEY, local_name TEXT, local_name_key TEXT, xml TEXT,
-        attack_min INTEGER, note TEXT, icon_id INTEGER${extraBlob ? ', raw BLOB' : ''})`);
+        attack_min INTEGER, note TEXT, category TEXT, icon_id INTEGER${extraBlob ? ', raw BLOB' : ''})`);
       const ins = db.prepare('INSERT INTO item (item_id, local_name, local_name_key, xml, attack_min, note, icon_id) VALUES (?,?,?,?,?,?,?)');
       ins.run(2000, '乙', 'item.2', '<x/>', 5, '', 2);
       ins.run(1000, '甲', 'item.1', '<x/>', null, 'n', 1);
@@ -52,6 +52,12 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
       db.exec('CREATE TABLE race_skill (race_id INTEGER, skill_id INTEGER, lv INTEGER, PRIMARY KEY (race_id, skill_id))');
       const ins = db.prepare('INSERT INTO race_skill VALUES (?, ?, ?)');
       ins.run(2, 1, 1); ins.run(1, 2, 1); ins.run(1, 1, 1);
+    } else if (t === 'ogham_script') {
+      db.exec('CREATE TABLE ogham_script (ogham_script_id INTEGER PRIMARY KEY, initial TEXT, icon_id INTEGER)');
+      db.prepare('INSERT INTO ogham_script VALUES (?, ?, ?)').run(4, 'S', 3);
+    } else if (t === 'farm_facility') {
+      db.exec('CREATE TABLE farm_facility (facility_id INTEGER PRIMARY KEY, kit_item_id INTEGER, xml TEXT)');
+      db.prepare('INSERT INTO farm_facility VALUES (?, ?, ?)').run(20, 3000, '<x/>');
     } else {
       db.exec(`CREATE TABLE ${t} (id INTEGER PRIMARY KEY, v TEXT)`);
       db.prepare(`INSERT INTO ${t} VALUES (1, 'a')`).run();
@@ -85,6 +91,35 @@ test('exportBuild transforms rows and collects per-id images', () => {
   assert.equal(b.latest.schema, 15);
   assert.equal(b.latest.game_version, '173');
   assert.equal(b.manifest.built_at, '2026-12-10T04:53:30+08:00');
+});
+
+test('schema 16 adds the gear tables and ogham icons', () => {
+  const b = exportBuild(fixture({ schema: 16 }), 'tw-v173.2');
+  assert.equal(b.dir, 'v173.2-s16');
+  for (const t of GEAR_TABLES) assert.ok(b.tables.has(t), t);
+  assert.deepEqual(JSON.parse(b.tables.get('ogham_script')), [{ ogham_script_id: 4, initial: 'S', icon: sha(PNG_B) }]);
+  assert.equal(b.images.ogham.get('4').sha256, sha(PNG_B));
+  assert.equal(b.imagesIndex.oghamimage['4'], sha(PNG_B));
+  assert.throws(() => exportBuild(fixture({ schema: 16, drop: 'talent_title' }), 'tw-v173'), /talent_title/);
+});
+
+test('gear_item_name lists equipment, totems and farm kits only', () => {
+  const path = fixture({ schema: 16 });
+  const db = new DatabaseSync(path);
+  const ins = db.prepare('INSERT INTO item (item_id, local_name, category) VALUES (?, ?, ?)');
+  ins.run(4000, '劍', '/equip/righthand/');
+  ins.run(4001, '圖騰', '/usable/totem/');
+  ins.run(4002, '藥水', '/usable/potion/');
+  ins.run(4003, null, '/equip/head/');
+  db.close();
+  const b = exportBuild(path, 'tw-v173');
+  assert.deepEqual(JSON.parse(b.tables.get('gear_item_name')), [
+    { item_id: 3000, local_name: '丙' }, { item_id: 4000, local_name: '劍' }, { item_id: 4001, local_name: '圖騰' }]);
+});
+
+test('older schemas export no gear tables', () => {
+  const b = exportBuild(fixture(), 'tw-v173');
+  assert.deepEqual([...b.tables.keys()].sort(), [...TABLES].sort());
 });
 
 test('writeBuild lays out the bucket keys with gzipped tables and a matching manifest', () => {

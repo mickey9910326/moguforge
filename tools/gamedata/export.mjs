@@ -6,18 +6,37 @@ import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { parseTag, dirName } from './tags.mjs';
 
-export const SUPPORTED_SCHEMAS = [14, 15];
+export const SUPPORTED_SCHEMAS = [14, 15, 16];
 export const TABLES = [
   'item', 'skill', 'race', 'race_skill', 'title', 'character_condition', 'optionset',
   'metalware_ability', 'item_upgrade', 'manual_form', 'magic_circle_ability',
   'autobot', 'autobot_buffer', 'autobot_collect_category', 'meta',
 ];
+// Added by schema 16 for the gear page.
+export const GEAR_TABLES = [
+  'skill_rank',
+  'talent', 'talent_level_bonus', 'talent_grandmaster_bonus', 'talent_title',
+  'arcana', 'arcana_skill', 'arcana_class_level', 'arcana_class_level_bonus', 'arcana_level',
+  'arcana_skill_level', 'arcana_awakening_level', 'arcana_awakening_bonus',
+  'set_element', 'item_set_element',
+  'erg_weapon_ability', 'erg_level', 'erg_weapon_set',
+  'echostone_ability', 'echostone_ability_stone',
+  'ogham_script', 'ogham_ability', 'ogham_combination',
+  'ego_ability', 'ego_weapon_type',
+  'farm_facility', 'farm_bonus', 'farm_set_bonus',
+];
+// The item table is about 60 MB of JSON, too much for a phone; the gear page only needs these names.
+const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name FROM item
+  WHERE local_name <> '' AND (category LIKE '/equip%' OR category LIKE '%totem%' OR category LIKE '%privatefarmkit%'
+    OR item_id IN (SELECT kit_item_id FROM farm_facility))
+  ORDER BY item_id`;
 // kind -> source table. URL path is `${kind}image/{region}/{id}/{id}.png`.
 export const IMAGE_SOURCES = {
   inv: 'item',
   skill: 'skill',
   charactercondition: 'character_condition',
   title: 'title',
+  ogham: 'ogham_script', // schema 16
 };
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -42,7 +61,8 @@ export function exportBuild(dbPath, tag) {
     const schema = Number(db.prepare('PRAGMA user_version').get().user_version);
     if (!SUPPORTED_SCHEMAS.includes(schema)) throw new Error(`unsupported schema ${schema}`);
     const have = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
-    for (const name of TABLES) if (!have.has(name)) throw new Error(`missing table ${name}`);
+    const names = schema >= 16 ? [...TABLES, ...GEAR_TABLES] : TABLES;
+    for (const name of names) if (!have.has(name)) throw new Error(`missing table ${name}`);
 
     const meta = Object.fromEntries(db.prepare('SELECT key, value FROM meta').all().map((r) => [r.key, r.value]));
     if (meta.region !== t.region) throw new Error(`tag region ${t.region} != meta region ${meta.region}`);
@@ -62,7 +82,7 @@ export function exportBuild(dbPath, tag) {
     const images = Object.fromEntries(Object.keys(IMAGE_SOURCES).map((k) => [k, new Map()]));
     const kindOf = Object.fromEntries(Object.entries(IMAGE_SOURCES).map(([k, tbl]) => [tbl, k]));
 
-    for (const name of TABLES) {
+    for (const name of names) {
       const cols = db.prepare(`PRAGMA table_info(${name})`).all();
       const pk = cols.filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
       const order = pk.length ? pk.map((c) => `"${c}"`).join(', ') : 'rowid';
@@ -88,6 +108,9 @@ export function exportBuild(dbPath, tag) {
         rows.push(row);
       }
       tables.set(name, Buffer.from(JSON.stringify(rows)));
+    }
+    if (schema >= 16) {
+      tables.set('gear_item_name', Buffer.from(JSON.stringify(db.prepare(GEAR_ITEM_NAME_SQL).all())));
     }
 
     const dir = dirName(tag, schema);
