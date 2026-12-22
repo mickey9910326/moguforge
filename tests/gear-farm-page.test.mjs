@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMeta } from '../public/_shared/gear/meta.js';
 import { farmList, farmTotal } from '../public/_shared/gear/farm.js';
+import { buildGearData } from '../public/_shared/gear/data.js';
 
 const data = {
   farm: {
@@ -32,6 +33,35 @@ test('of ordinary models only the highest value of a stat counts; special models
   const list = farmList(gear({ facility: 1, text: '' }, { facility: 2, text: '' }, { facility: 3, text: '' }, rossini('')), d, []);
   assert.deepEqual(farmTotal(list), { will: 10, stamina: 115 });
   assert.deepEqual(list.map((r) => r.covered), [false, false, true, false]);
+});
+
+// The game text of the models: a kind does not stack with itself, special models, dolls and actors stack with ordinary ones.
+const model = (facility_id, local_name, text, is_enhanceable = 1) => ({ facility_id, kit_item_id: facility_id + 1000, local_name, additional_bonus_id: 1, is_enhanceable, description: text });
+const built = (rows, sets = []) => buildGearData({ farm_facility: rows, farm_set_bonus: sets, gear_item_name: rows.map((r) => ({ item_id: r.kit_item_id, local_name: r.local_name, description: r.description })) });
+const placed = (...ids) => gear(...ids.map((facility) => ({ facility, text: '' })));
+
+test('special models, dolls and actors each count only their highest, and add up across kinds', () => {
+  const d = built([
+    model(1, '一般甲模型', '[*力量: +10]\\n(無法重複套用)', 0), model(2, '一般乙模型', '[*力量: +3]\\n(無法重複套用)', 0),
+    model(3, '特別甲特別模型', '[*力量: +5]\\n(與一般模型的能力值重複套用, 特別模型間能力值無法重複)'), model(4, '特別乙', '[*力量: +4]\\n(無法重複套用)'),
+    model(5, '托爾維斯', '[*力量: +6]\\n(與一般模型能力值重複套用,臨時演員模型之間能力值無法疊加)'),
+    model(6, '熊熊人形模偶', '[*力量: +2]\\n(可和一般\\人形模偶重複套用能力值, 人形模偶能力值不可重複)'),
+    model(7, '佩洛姆人形模偶', '[*力量: +1]\\n(與一般模型的能力值重複套用,特別模型間能力值無法重複)')]);
+  assert.deepEqual(farmTotal(farmList(placed(1, 2, 3, 4, 5, 6, 7), d)), { str: 10 + 5 + 6 + 2 });
+});
+
+test('a set effect counts from the models placed and competes with ordinary models', () => {
+  const animals = [1096, 1097, 1098, 1099].map((id) => model(id, `動物${id}`, id === 1096 ? '[*幸運 +10]\\n(無法重複)' : '[*敏捷: +10]\\n(無法重複)', 0));
+  const d = built(animals, [{ set_bonus_id: 5, local_name: '動物模型', set_effect: '<SetEffectList SetFacility="1096, 1097, 1098, 1099">\r\n<SetEffect Count="4" MoveSpeed="2" />\r\n<SetEffect Count="2" Luck="20" />\r\n</SetEffectList>' }]);
+  assert.deepEqual(farmTotal(farmList(placed(1096, 1097, 1098, 1099), d)), { dex: 10, luck: 20 });
+  assert.deepEqual(farmTotal(farmList(placed(1096, 1096), d)), { luck: 10 });
+  assert.deepEqual(farmList(placed(1096, 1097, 1098, 1099), d).find((r) => r.key === 'set:5').unmapped, ['MoveSpeed +2']);
+});
+
+test('the goddess statue adds its first line on top of the models', () => {
+  const statue = { facility_id: 693, kit_item_id: 5030010, local_name: '女神像', description: '說明\\n[防禦: +1,魔法防禦: +1,保護: +1,魔法保護: +1,戰鬥經驗值: +1%]\\n使用時\\n[防禦: +5,魔法防禦: +5]' };
+  const d = buildGearData({ farm_facility: [statue, model(1, '憤怒模型', '[*防禦: +3]', 0)], gear_item_name: [{ item_id: 5030010, local_name: '浪漫農場女神像' }, { item_id: 1001, local_name: '憤怒模型', description: '[*防禦: +3]' }] });
+  assert.deepEqual(farmTotal(farmList(placed(693, 1), d)), { defense: 4, magicDefense: 1, protection: 1, magicProtection: 1 });
 });
 
 test('models without stats are not listed', () => {

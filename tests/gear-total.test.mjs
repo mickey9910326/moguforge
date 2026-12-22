@@ -170,6 +170,14 @@ test('armour mastery counts for the armour worn, damage absorption always', () =
   assert.deepEqual(worn(2200076), { protection: 15, magicProtection: 58 });
 });
 
+// One giant fits exactly: (1614.75 + 302 + 447) / 10 leaves a whole number.
+test('heavy armour takes a tenth of the base, talent and eweca dexterity', () => {
+  const d = buildGearData({ skill_rank: [{ skill_id: 23018, skill_level: 15, race: 'base', effect_description: '重盔甲裝備時\\n防禦 40 增加\\n[敏捷 10% 減少]' }] });
+  const g = { v: 1, skillRanks: { 23018: 15 }, panel: { parts: { dex: [1615, 0, 0, 0, 447, 0] } }, items: [{ pocket: 5, item: { id: 2220003 } }] };
+  assert.deepEqual(group(sourceTable(g, d), '技能被動').sum, { defense: 40, dex: -206.2 });
+  assert.equal(group(sourceTable({ ...g, items: [] }, d), '技能被動').sum.dex, undefined);
+});
+
 test('farm rows say when a higher model covers them, eweca says its pools are inferred', () => {
   const t = table();
   assert.ok(group(t, '農場物品').rows.every((r) => typeof r.covered === 'boolean'));
