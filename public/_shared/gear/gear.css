@@ -59,6 +59,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-big { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .g-big > div { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; background: var(--surface-2); }
 .g-big span { font-size: 13px; color: var(--muted); }
+.g-big small { display: block; }
 .g-big b { font: 500 28px/1.2 var(--font-num); }
 .g-small { font-size: 13px; color: var(--muted); }
 .g-small b { font-family: var(--font-num); color: var(--ink); }

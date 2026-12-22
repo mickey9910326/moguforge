@@ -35,7 +35,7 @@ const group = (t, name) => t.groups.find((g) => g.name === name);
 test('basic info rows, in the order of the design', () => {
   const rows = basicInfo(gear, data);
   assert.deepEqual(rows.map((r) => r.label), ['角色名稱', '種族', '稱號', '第二稱號', '當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級', '當前一代宗師', '一代宗師戰鬥才能', '角色等級', '累積等級']);
-  assert.deepEqual(rows.map((r) => r.value), ['測試', '人類', '愛恨的終結', '無', '幻變槍手', '3/50', '10/10', '2', '3/500', '雙槍手', '1/12', '123/200', '1,123/40,000']);
+  assert.deepEqual(rows.map((r) => r.value), ['測試', '人類', '愛恨的終結', '無', '幻變槍手', '3/50', '10/10', '2', '3/500', '雙槍手', '1/12', '123/200', '1,123']);
   assert.ok(basicInfo({ v: 1 }, data).every((r) => r.value === '—'));
 });
 

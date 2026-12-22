@@ -61,6 +61,14 @@ test('the command asks for skill uses, and a phone sees the total beside the ski
   assert.equal(s.rates.match(/data-total="cross"/g).length, 2);
 });
 
+test('damage says beside the number that str and dex are not counted; magic attack has no such mark', () => {
+  const s = renderSections(buildModel(gear(), data, ui()), ui()).stats;
+  assert.match(s, /最大傷害<small>未含力量、敏捷<\/small><\/span><b>/);
+  const singer = { ...gear(), profile: { multiClass: { currentClassId: 2, classes: [] } } };
+  const other = renderSections(buildModel(singer, data, ui()), ui()).stats;
+  assert.ok(other.includes('最大傷害（未含力量、敏捷） <b>') && !/魔法攻擊力<small>/.test(other));
+});
+
 test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
   const two = ui({ weaponSet: 'II', selected: 'p:11' });
   assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));

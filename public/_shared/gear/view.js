@@ -52,15 +52,17 @@ function statsSection({ table: { totals }, classId }) {
   const small = [['attackMax', 'attackMin'], ['magicAttack'], ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']].filter((g) => !big.includes(g[0]));
   const smallText = (g) => (g.length === 4
     ? `鍊金術傷害 ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
-    : g.map((k) => `<span>${stat(k).label} <b>${statValue(totals, k)}</b></span>`).join('　'));
+    : g.map((k) => `<span>${stat(k).label}${partial(k) ? `（${NO_ATTRIBUTES}）` : ''} <b>${statValue(totals, k)}</b></span>`).join('　'));
+  const NO_ATTRIBUTES = '未含力量、敏捷';
+  const partial = (k) => totals[k].withoutStatBonus;
   const block = (...keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k))).join('')}</div>`;
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
   return `${heading('素質資訊')}
-    <div class="g-big">${big.map((k) => `<div><span>${stat(k).label}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
+    <div class="g-big">${big.map((k) => `<div><span>${stat(k).label}${partial(k) ? `<small>${NO_ATTRIBUTES}</small>` : ''}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
     <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
     ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
     ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
-    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入。最大、最小傷害未含力量、敏捷的加成。${capUnknown ? '素質上限未知。' : ''}</p>`;
+    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入。${capUnknown ? '素質上限未知。' : ''}</p>`;
 }
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;

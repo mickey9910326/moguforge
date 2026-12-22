@@ -12,7 +12,7 @@ const COMBAT_TALENTS = [
 
 const thousands = (n) => n.toLocaleString('en-US');
 
-/** Same rules as mogugi's characterInfo.ts. value is '—' when the code does not tell. */
+/** Same rules as mogugi's characterInfo.ts, except the cumulated level. value is '—' when the code does not tell. */
 export function basicInfo(gear, data) {
   const { panel, profile } = gear;
   const race = raceOf(gear);
@@ -43,6 +43,7 @@ export function basicInfo(gear, data) {
     row('當前一代宗師', talent && (talent.grandmasterTalentId === NO_GRANDMASTER ? '無' : data.talents[talent.grandmasterTalentId]?.local_name ?? `#${talent.grandmasterTalentId}`)),
     mastery,
     capped('角色等級', level, 200),
-    capped('累積等級', level && panel.cumulatedLevel + level, 40000),
+    // No known cap: real characters are over 90,000.
+    row('累積等級', level && Number.isFinite(panel.cumulatedLevel) ? thousands(panel.cumulatedLevel + level) : null),
   ];
 }
