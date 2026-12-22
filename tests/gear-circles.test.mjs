@@ -42,6 +42,12 @@ test('the same sets give the puppeteer another choice; a range bonus counts as a
   assert.deepEqual(pickCircles(g, data, puppet, 2).values, { circleAct1: 0, circleAct2: 40, circleAct4: 0, circleAct7: 80 });
 });
 
+test('ground circles are never about an arcana', () => {
+  const c = pickCircles(gear(NONE, [at(102), at(102), null], NONE, NONE), data, gun);
+  assert.deepEqual([c.chosen, c.auto, c.values.circleCross, c.missing], [null, null, 0, []]);
+  assert.equal(pickCircles(gear(NONE, [at(102), at(102), null], NONE, NONE), data, gun, 1).values.circleCross, 0);
+});
+
 test('the player may pick another set or none', () => {
   const g = gear([at(295), null, null], [at(299), null, null], NONE, NONE);
   assert.deepEqual([pickCircles(g, data, gun, 1).chosen, pickCircles(g, data, gun, 1).auto, pickCircles(g, data, gun, 1).values.circleBulletCap], [1, 0, 50]);

@@ -89,17 +89,18 @@ export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r
   .map((r) => `<li>${esc(r.name)}${r.fromClient ? '＊' : ''}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
 
 /** Which magic circle set is in use, and what is in it. */
-function circlesBlock({ circles, arcana, procat }, ui) {
+function circlesBlock({ circles, arcana, procat, gear }, ui) {
   if (!arcana.circles) return '';
-  if (!circles) return `<p class="g-note">代碼沒有魔法陣組合，有用魔法陣的話請自己填${procat ? '普洛貓指令的魔法陣欄位' : '表格的魔法陣欄'}。</p>`;
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫${procat ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
   const { sets, auto, chosen } = circles;
+  const at = gear.magicCircles.setsAt?.slice(0, 16).replace('T', ' ');
   const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
   const options = [option('auto', `自動（${auto === null ? '沒有相關的組合' : `第 ${auto + 1} 組`}）`),
     ...sets.map((s, i) => { const empty = s.cells.every((c) => !c); return option(i, `第 ${i + 1} 組${empty ? '（空的）' : ''}`, empty); }), option('none', '不使用')].join('');
   const cells = chosen === null ? [] : sets[chosen].cells.filter(Boolean);
   const line = (c) => (c.text === null ? `<li class="g-warn">讀不到這個魔法陣${c.id ? `（#${esc(c.id)}）` : ''}</li>` : `<li>${esc(c.text)}<small>${esc(c.level)} 級</small></li>`);
   return `<div class="g-circles"><label class="g-pair"><span>魔法陣組合</span><select data-circles="set" aria-label="魔法陣組合">${options}</select></label>
-    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">自動會選第一個有這個秘法技能的組合。組合是登入時的設定，在遊戲裡改過的話，要重新登入再輸出代碼。</p></div>`;
+    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">自動會選第一個有這個秘法技能的組合。組合取自登入時${at ? `（${esc(at)}）` : ''}，在遊戲裡改過的話，要重新登入再輸出代碼。</p></div>`;
 }
 
 function ratesSection(model, ui) {

@@ -122,3 +122,13 @@ test('magic circle sets are kept whole or not at all', () => {
   }
   assert.equal(normalizeGear({ v: 1, magicCircles: 7 }).magicCircles, undefined);
 });
+
+test('the time of the magic circle sets is kept only as an ISO time; the sets stay either way', () => {
+  const none = [null, null, null];
+  const sets = [none, none, none, none];
+  const read = (setsAt) => normalizeGear({ v: 1, magicCircles: { setsAt, sets } }).magicCircles;
+  for (const good of ['2026-12-22T16:38:12+08:00', '2026-12-22T16:38:12', '2026-12-22T08:38:12Z']) assert.deepEqual(read(good), { setsAt: good, sets });
+  for (const bad of [undefined, null, 5, '', '2026-12-22', '2026-12-22 16:38:12', '2026-13-22T16:38:12+08:00', '2026-12-22T25:38:12', '2026-12-22T16:38:12+08:00 x', '<b>', ['2026-12-22T16:38:12']]) {
+    assert.deepEqual(read(bad), { sets }, JSON.stringify(bad));
+  }
+});

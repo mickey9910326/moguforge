@@ -180,9 +180,17 @@ test('the circle set in use is chosen in the rates and goes to the rates and the
   assert.equal(buildModel(g, CIRCLES, ui({ manual: { circleCross: 5 } })).values.circleCross, 5);
 });
 
+test('the choice of the circle set tells when the sets were read, when the code does', () => {
+  const g = withCircles([null, null, null], [{ ability: 295, level: 10 }, null, null]);
+  const rates = () => renderSections(buildModel(g, CIRCLES, ui()), ui()).rates;
+  assert.ok(rates().includes('組合取自登入時，'));
+  g.magicCircles.setsAt = '2026-12-22T16:38:12+08:00';
+  assert.ok(rates().includes('組合取自登入時（2026-12-22 16:38），'));
+});
+
 test('without circles in the code the player fills them in; an arcana without rates has no choice', () => {
   const s = renderSections(buildModel(gear(), CIRCLES, ui()), ui()).rates;
-  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣組合'));
+  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫'));
   assert.ok(!renderSections(buildModel(gear(2), CIRCLES, ui()), ui()).rates.includes('魔法陣組合'));
   const m = buildModel(withCircles(), CIRCLES, ui());
   assert.equal(m.auto.circleCross.value, 0);
