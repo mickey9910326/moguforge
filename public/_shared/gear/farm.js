@@ -1,4 +1,5 @@
 import { parseMeta } from './meta.js';
+import { sumEffects } from './sources.js';
 
 // Enhancement keys of the special models; KEY + L is the times used, ETL the total.
 const ENHANCE = {
@@ -17,12 +18,6 @@ function enhancement(text) {
   return { effects, unmapped };
 }
 
-function sumByStat(effects) {
-  const out = {};
-  for (const { stat, value } of effects) out[stat] = (out[stat] ?? 0) + value;
-  return out;
-}
-
 /**
  * One row per model that gives stats. Copies of a model do not stack: each stat takes its best copy.
  * data: { farm: { facilities: { [facility]: itemId }, items: { [itemId]: Effect[] } }, names }
@@ -33,7 +28,7 @@ export function farmList(gear, data, manual = []) {
     if (!placed) continue;
     const itemId = data.farm.facilities[placed.facility] ?? null;
     const extra = enhancement(placed.text);
-    const stats = sumByStat([...(data.farm.items[itemId] ?? []), ...extra.effects]);
+    const stats = sumEffects([...(data.farm.items[itemId] ?? []), ...extra.effects]);
     if (!Object.keys(stats).length && !extra.unmapped.length) continue;
     const key = itemId ? `item:${itemId}` : `facility:${placed.facility}`;
     if (!rows.has(key)) rows.set(key, { key, itemId, name: data.names[itemId] ?? null, best: {}, unmapped: [] });
@@ -51,5 +46,5 @@ export function farmList(gear, data, manual = []) {
 
 /** Different models add up. */
 export function farmTotal(list) {
-  return sumByStat(list.flatMap((row) => row.effects));
+  return sumEffects(list.flatMap((row) => row.effects));
 }
