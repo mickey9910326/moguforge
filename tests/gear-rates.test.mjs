@@ -1,0 +1,79 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGearData } from '../public/_shared/gear/data.js';
+import { baseRate, rateRows } from '../public/_shared/gear/rates.js';
+
+// tw v175 rows, texts shortened.
+const rank = (skill_id, skill_level, vars, effect_description) => ({ skill_id, skill_level, race: 'base', ...vars, effect_description });
+const reforge = (ability_id, ability_code, step) => ({ ability_id, ability_code, name: ability_code, initial_value: step, value_per_level: step, standard: 1 });
+const data = buildGearData({
+  skill_rank: [
+    rank(54303, 15, { var2: 1300 }, '傷害值倍率1300%'), rank(54303, 18, { var2: 1625 }, '傷害值倍率1625%'),
+    rank(54307, 15, { var2: 100, var8: 600, var9: 120 }, '每1發傷害值倍率100%\\n每1發傷害值倍率增加120%\\n最大傷害值倍率限制600%'),
+    rank(54306, 15, { var2: 192, var3: 4 }, '傷害值倍率768%'), rank(54305, 15, { var1: 4, var2: 300 }, '傷害值倍率1200%'),
+    rank(59121, 15, { var3: 6 }, '以基本傷害的600% + 十字槍擊傷害'), rank(59122, 15, { var3: 4 }, '以基本傷害的500%'),
+    rank(54103, 15, { var1: 840 }, '傷害值倍率840%'), rank(54103, 18, { var1: 1020 }, '傷害值倍率1020%'),
+    rank(54105, 15, { var1: 2580, var5: 100 }, '首次被擊傷害值倍率2580%\\n之後被擊傷害值倍率100%'),
+    rank(54101, 15, { var1: 392, var4: 392, var5: 560 }, '傷害值倍率1344%(392%+392%+560%)'),
+  ],
+  metalware_ability: [reforge(5410301, 'SkillVar1:54103', 5), reforge(5410501, 'SkillVar1:54105', 8), reforge(3006, 'marionette_smash_damage', 3), reforge(5430702, 'SkillVar2:54307', 1), reforge(5430708, 'SkillVar8:54307', 5)],
+  erg_weapon_ability: [{ weapon_set_id: 4, is_dark: 1, erg_type_id: 1, erg_level: 38, base_var1: 266 }, { weapon_set_id: 4, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 150 },
+    { weapon_set_id: 1, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20 }],
+  ogham_ability: [{ ogham_ability_id: 1520, ability_code: 'SkillVar1:54103', value: 10, description: '第四幕傷害值倍率增加[*1] %' }, { ogham_ability_id: 7, ability_code: 'SkillVar3:59121', value: 0.27, description: '重裝武力傷害值倍率增加[*100] %' }],
+  optionset: [{ optionset_id: 73020, description: '重裝武力傷害增加{0}%', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.4, 59121, 3, 100);' }],
+});
+const by = (rows) => Object.fromEntries(rows.map((r) => [r.key, r]));
+const worn = (pocket, metalware, metadata = '') => ({ pocket, item: { id: 1, metalware, metadata } });
+const gun = {
+  profile: { multiClass: { currentClassId: 7 } }, skillRanks: { 54303: 15, 54307: 15, 54306: 15, 54305: 15, 59121: 15, 59122: 15 },
+  items: [worn(6, [{ id: 5430702, level: 12 }, { id: 5430708, level: 2 }]), worn(7, [{ id: 5430702, level: 5 }]), worn(11, [{ id: 5430702, level: 20 }]),
+    worn(10, [], 'IMEET:1:1;IMEEL:2:50;IMEWSI:2:1;'), { pocket: 32, item: { id: 3600007, metadata: 'IMROM:4:73020;', relicEffects: [{ code: 2558, value: 400 }] } }],
+  ogham: [{ kind: 1, slot: 1, options: [7] }],
+};
+
+test('base rates come from the official text of that rank', () => {
+  assert.deepEqual(baseRate(data, 54303, 15), { hit: 1300 });
+  assert.deepEqual(baseRate(data, 54307, 15), { hit: 100, cap: 600, chain: 120 });
+  assert.deepEqual([baseRate(data, 54306, 15), baseRate(data, 54305, 15)], [{ hit: 192 }, { hit: 300 }]);
+  assert.deepEqual([baseRate(data, 54103, 15), baseRate(data, 54103, 18)], [{ hit: 840 }, { hit: 1020 }]);
+  assert.equal(baseRate(data, 59122, 15), null); // 400 is not in the text
+  assert.equal(baseRate(data, 54303, 3), null);
+});
+
+test('gunslinger rows: reforge sums over worn items, circle on the cap row, relic and ogham by skill', () => {
+  const rows = rateRows(gun, data, { weaponSet: 'I', manual: { circleBulletCap: 50 } });
+  assert.deepEqual(rows.map((r) => r.key), ['cross', 'bulletHit', 'bulletCap', 'charge', 'retreat', 'artillery', 'cannon', 'scope']);
+  const r = by(rows);
+  assert.deepEqual([r.bulletHit.reforge, r.bulletHit.reforgeLevel, r.bulletHit.circle, r.bulletHit.erg, r.bulletHit.total], [17, 17, 0, 20, 137]);
+  assert.deepEqual([r.bulletCap.reforge, r.bulletCap.circle, r.bulletCap.total], [10, 50, 660]);
+  assert.deepEqual([r.artillery.base, r.artillery.ogham, r.artillery.relic, r.artillery.total], [600, 27, 400, 1027]);
+  assert.deepEqual([r.cannon.base, r.cannon.total], [null, null]);
+});
+
+test('the other weapon set brings its own reforges and no erg', () => {
+  const r = by(rateRows(gun, data, { weaponSet: 'II' }));
+  assert.deepEqual([r.bulletHit.reforge, r.bulletHit.erg], [37, 0]);
+});
+
+test('no rank in the code: the highest rank, marked as assumed; the player can pick another', () => {
+  const g = { ...gun, skillRanks: undefined };
+  assert.deepEqual([by(rateRows(g, data, {})).cross.base, by(rateRows(g, data, {})).cross.assumedRank], [1625, true]);
+  const picked = by(rateRows(g, data, { ranks: { 54303: 15 } })).cross;
+  assert.deepEqual([picked.base, picked.assumedRank], [1300, false]);
+});
+
+test('puppeteer: act 7 worked example from iruneko, act 2 reforge on every hit', () => {
+  const g = { profile: { multiClass: { currentClassId: 9 } }, skillRanks: { 54103: 18, 54105: 15, 54101: 15 }, ogham: [{ options: [1520] }],
+    items: [worn(10, [{ id: 5410501, level: 19 }, { id: 5410301, level: 9 }, { id: 3006, level: 20 }], 'IMEET:1:1;IMEEL:2:50;IMDEET:1:1;IMDEEL:2:38;IMEWSI:2:4;'), worn(17, [{ id: 5410301, level: 3 }])] };
+  const r = by(rateRows(g, data, { weaponSet: 'I' }));
+  assert.equal(r.act7First.total, 2580 + 152 + 266);
+  assert.deepEqual([r.act7Rest.total, r.act7Rest.erg], [100, 0]);
+  assert.deepEqual([r.act4.reforge, r.act4.ogham, r.act4.total], [60, 10, 1090]);
+  assert.deepEqual([r.act2a.total, r.act2b.total, r.act2c.total], [452, 452, 620]);
+  assert.equal(r.finale.total, null);
+});
+
+test('unsupported arcana returns null', () => {
+  assert.equal(rateRows({ profile: { multiClass: { currentClassId: 2 } } }, data, {}), null);
+  assert.equal(rateRows({}, data, {}), null);
+});

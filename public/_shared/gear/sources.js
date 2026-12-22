@@ -10,6 +10,13 @@ export function weaponPockets(set) {
   return set === 'II' ? [11, 13] : [10, 12, 14];
 }
 const WEAPON_POCKETS = [...weaponPockets('I'), ...weaponPockets('II')];
+const LOOKS_ONLY = [43, 44, 45, 46, 47, 48, 90, 91, 92]; // costume pockets
+
+/** Items that count: everything worn except costumes and the other weapon set. */
+export function wornItems(gear, set) {
+  const other = weaponPockets(set === 'II' ? 'I' : 'II');
+  return (Array.isArray(gear.items) ? gear.items : []).filter((e) => e?.item && !LOOKS_ONLY.includes(e.pocket) && !other.includes(e.pocket));
+}
 
 // Enchant param codes, iruneko itemrecord/paramcode.csv. Per-weapon damage (dual gun, marionette…) has no column.
 export const PARAM = {
