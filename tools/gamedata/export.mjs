@@ -24,6 +24,7 @@ export const GEAR_TABLES = [
   'ogham_script', 'ogham_ability', 'ogham_combination',
   'ego_ability', 'ego_weapon_type',
   'farm_facility', 'farm_bonus', 'farm_set_bonus',
+  'metalware_realview', // steps of old reforges and echo stone awakenings
 ];
 // The item table is about 60 MB of JSON, too much for a phone; the gear page only needs these names,
 // plus the description of farm models, which states their stats.
