@@ -3,10 +3,10 @@
 import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
+import { specialUpgrade } from './special.js';
 import { itemEffects, sumEffects, totemList, wornItems } from './sources.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
 
-const ENHANCE_TYPE = { __proto__: null, 256: 'N', 512: 'S', 1024: 'R' };
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
   5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
@@ -61,12 +61,20 @@ function ergSection(item, data) {
   return section('聚能基本效果', erg ? [...statRows(sumEffects(erg.effects)), unmappedRow(erg.unmapped.length)] : []);
 }
 
+function specialSection(up) {
+  if (!up) return section('特殊改造', []);
+  const note = !up.type ? '代碼看不出是 R 型還是 S 型，沒有計入。' : !up.known ? '沒有這把武器在這個階段的數值，沒有計入。'
+    : up.type === 'S' ? '數值依 Mabinogi World Wiki，未對面板。' : '數值依 Mabinogi World Wiki。';
+  return section(`特殊改造 ${up.label}`, [...statRows(sumEffects(up.effects)), { text: note }]);
+}
+
 function itemDetail(entry, gear, data, weaponSet, unmet) {
   const { item, pocket } = entry;
   const meta = parseMeta(item.metadata, ITEM_KEYS);
+  const special = specialUpgrade(item);
   const percent = (v) => (v ? `${shown(v)}%` : null);
   const sub = [
-    Number(meta.EHLV) ? `特殊改造 ${ENHANCE_TYPE[meta.EHTY] ?? ''}${meta.EHLV}` : null,
+    special ? `特殊改造 ${special.label}` : null,
     ERG_TYPE[meta.IMEET] && Number(meta.IMEEL) ? `聚能 ${ERG_TYPE[meta.IMEET]}${meta.IMEEL}` : null,
     Number(meta.IMDEET) && Number(meta.IMDEEL) ? `黑暗聚能 ${meta.IMDEEL} 級` : null,
   ].filter(Boolean).join('・');
@@ -83,6 +91,7 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
       enchantSection(entry, gear, data, unmet),
       section('細工', metalwareList(item, data).map(lineRow)),
       blessSection(item),
+      specialSection(special),
       ergSection(item, data),
       linesSection('工匠改造', artisanEffects(item, gear, { pocket, unmet })),
       linesSection('改造・聖火（依資料推定，未對面板）', upgradeEffects(item, gear, { pocket, unmet })),

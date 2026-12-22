@@ -74,7 +74,7 @@ test('the battle service is read from the conditions, when the code has them', (
 
 test('what the code does not carry is left to the player', () => {
   const v = values({ items: [main()] });
-  for (const f of ['farmCrit', 'farmBarrier', 'totemCrit', 'titleBonus', 'egoAttack', 'weaponBonus', 'ergBullet', 'balance', 'attackMax', 'specialR']) assert.ok(!(f in v), f);
+  for (const f of ['farmCrit', 'farmBarrier', 'totemCrit', 'titleBonus', 'egoAttack', 'weaponBonus', 'ergBullet', 'balance', 'attackMax']) assert.ok(!(f in v), f);
 });
 
 test('a table that did not load leaves its fields to the player instead of giving 0', () => {
