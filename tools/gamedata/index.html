@@ -23,7 +23,9 @@
 <pre>https://mabires.moguforge.com/invimage/tw/{id}/{id}.png                  物品（item_id）
 https://mabires.moguforge.com/skillimage/tw/{id}/{id}.png                技能（skill_id）
 https://mabires.moguforge.com/characterconditionimage/tw/{id}/{id}.png   狀態（condition_id）
-https://mabires.moguforge.com/titleimage/tw/{id}/{id}.png                稱號（title_id）</pre>
+https://mabires.moguforge.com/titleimage/tw/{id}/{id}.png                稱號（title_id）
+https://mabires.moguforge.com/oghamimage/tw/{id}/{id}.png                歐甘符文（ogham_script_id）
+https://mabires.moguforge.com/arcanaimage/tw/{id}/{id}.png               秘法徽章（class_id）</pre>
 <p>路徑格式參考 <a href="https://prilus.gitlab.io/">prilus</a> 的圖示路徑，原本用 prilus 格式的工具換掉網域就能使用。
 圖示是我們自己從遊戲用戶端解出來的，不是從 prilus 轉載。</p>
 <p>沒有圖示的 id 會回 404。目前只有台服（<code>tw</code>）。圖示快取一天，改版時有變的圖會更新。</p>
@@ -45,7 +47,7 @@ GET https://mabires.moguforge.com/gamedata/tw/v173.2-s15/item.json
 
 <h2>不會改變的部分</h2>
 <ul>
-  <li>圖示路徑 <code>{kind}image/{region}/{id}/{id}.png</code>，以及四種 kind。</li>
+  <li>圖示路徑 <code>{kind}image/{region}/{id}/{id}.png</code>，以及上面列出的各種 kind。</li>
   <li><code>gamedata/{region}/latest.json</code> 的位置，和它的 <code>tag</code>、<code>schema</code>、<code>dir</code> 欄位。</li>
   <li>版本目錄裡表檔的命名規則 <code>{table}.json</code>。</li>
 </ul>

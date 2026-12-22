@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { parseTag, dirName } from './tags.mjs';
 
-export const SUPPORTED_SCHEMAS = [14, 15, 16];
+export const SUPPORTED_SCHEMAS = [14, 15, 16, 17];
 export const TABLES = [
   'item', 'skill', 'race', 'race_skill', 'title', 'character_condition', 'optionset',
   'metalware_ability', 'item_upgrade', 'manual_form', 'magic_circle_ability',
@@ -42,6 +42,7 @@ export const IMAGE_SOURCES = {
   charactercondition: 'character_condition',
   title: 'title',
   ogham: 'ogham_script', // schema 16
+  arcana: 'arcana', // badges, schema 17
 };
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
