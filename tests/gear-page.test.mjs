@@ -160,6 +160,35 @@ test('the battle service has a line of its own in the stats, the source table an
   assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('獨立乘區'));
 });
 
+const CIRCLES = buildGearData({ ...tables, magic_circle_ability: [[295, 54303, 'addskillvar(54303, var2, *5);', '十字槍擊<b>傷害值倍率增加 [*5]% (*1等級)'], [277, 54105, 'addskillvar(54105, var1, *8);', '第七幕傷害值倍率增加[*8]%  (*1等級)']]
+  .map(([ability_id, skill_id, ability_code, description]) => ({ ability_id, type: 2, skill_id, ability_code, description })) });
+const NONE = [null, null, null];
+const withCircles = (...sets) => ({ ...gear(), magicCircles: { sets: [...sets, NONE, NONE, NONE, NONE].slice(0, 4) } });
+
+test('the circle set in use is chosen in the rates and goes to the rates and the command', () => {
+  const g = withCircles([{ ability: 277, level: 10 }, null, null], [{ ability: 295, level: 10 }, { ability: 0, level: 0 }, null]);
+  const m = buildModel(g, CIRCLES, ui());
+  assert.equal(m.rates[0].total, 1300 + 60 + 50);
+  assert.ok(m.command.includes('　魔法陣十字槍擊倍率增傷％：50'));
+  const s = renderSections(m, ui());
+  assert.match(s.rates, /<select data-circles[^>]*><option value="auto" selected>自動（第 2 組）<\/option>/);
+  assert.match(s.rates, /<option value="2" disabled>第 3 組（空的）/);
+  assert.ok(s.rates.includes('十字槍擊&lt;b&gt;傷害值倍率增加 50%') && s.rates.includes('讀不到這個魔法陣') && s.rates.includes('重新登入'));
+  const off = ui({ circles: 'none' });
+  assert.equal(buildModel(g, CIRCLES, off).rates[0].total, 1300 + 60);
+  assert.match(renderSections(buildModel(g, CIRCLES, off), off).rates, /<option value="none" selected>不使用/);
+  assert.equal(buildModel(g, CIRCLES, ui({ manual: { circleCross: 5 } })).values.circleCross, 5);
+});
+
+test('without circles in the code the player fills them in; an arcana without rates has no choice', () => {
+  const s = renderSections(buildModel(gear(), CIRCLES, ui()), ui()).rates;
+  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣組合'));
+  assert.ok(!renderSections(buildModel(gear(2), CIRCLES, ui()), ui()).rates.includes('魔法陣組合'));
+  const m = buildModel(withCircles(), CIRCLES, ui());
+  assert.equal(m.auto.circleCross.value, 0);
+  assert.match(renderSections(m, ui()).rates, /自動（沒有相關的組合）/);
+});
+
 test('reached goals are coloured, and the stats warn about game updates', () => {
   const s = renderSections(buildModel(gear(), data, ui()), ui());
   assert.match(s.basic, /<b class="g-ok">200\/200<\/b>/);

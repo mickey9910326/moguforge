@@ -110,3 +110,15 @@ test('the condition of an effect keeps only three numbers', () => {
   assert.deepEqual(g.profile, { supportRace: 2 });
   assert.equal('supportRace' in normalizeGear({ v: 1, profile: { supportRace: '2' } }).profile, false);
 });
+
+test('magic circle sets are kept whole or not at all', () => {
+  const read = (sets) => normalizeGear({ v: 1, magicCircles: { sets, name: 'x' } }).magicCircles;
+  const none = [null, null, null];
+  const cell = { ability: 273, level: 10 };
+  assert.deepEqual(read([[{ ...cell, maker: 'x', eid: 5 }, null, { ability: 0, level: 0 }], none, none, none]), { sets: [[cell, null, { ability: 0, level: 0 }], none, none, none] });
+  for (const bad of [undefined, 'x', [], [none, none, none], [none, none, none, none, none], [none, none, none, [null, null]], [none, none, none, 5],
+    ...[5, 'x', [], {}, { ability: 1 }, { ability: -1, level: 1 }, { ability: 1.5, level: 1 }, { ability: '1', level: 1 }].map((c) => [none, none, none, [c, null, null]])]) {
+    assert.equal(read(bad), undefined, JSON.stringify(bad));
+  }
+  assert.equal(normalizeGear({ v: 1, magicCircles: 7 }).magicCircles, undefined);
+});

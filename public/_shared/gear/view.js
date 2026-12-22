@@ -5,14 +5,15 @@ import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
 import { derivedNotes, derivedRows } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
-import { autoFields, FIELDS, panelFields, renderProcat, TEMPLATE } from './procat.js';
+import { autoFields, circleFields, FIELDS, panelFields, renderProcat, TEMPLATE } from './procat.js';
+import { pickCircles } from './circles.js';
 import { weaponPockets } from './sources.js';
 import { detailOf, finalDamageText, shown, signed } from './detail.js';
 
 const PROCAT_ONLY = '普洛貓目前只支援幻變槍手';
 const TOP_RANK = 18;
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, unmet: new Set(), moreFields: false, addingFarm: false, failed: [], img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, addingFarm: false, failed: [], img: () => '' });
 
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -24,12 +25,13 @@ export function buildModel(gear, data, ui) {
   const arcana = arcanaOf(gear.profile?.multiClass?.currentClassId);
   const table = sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet });
   const procat = arcana.tools.includes('procat');
-  const auto = procat ? { ...autoFields(gear, data, { weaponSet, manualFarm }), ...panelFields(table) } : {};
+  const circles = pickCircles(gear, data, arcana, ui.circles);
+  const auto = procat ? { ...autoFields(gear, data, { weaponSet, manualFarm }), ...panelFields(table), ...circleFields(circles) } : {};
   const values = Object.fromEntries(Object.entries(FIELDS).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
-    gear, arcana, table, procat, auto, values,
+    gear, arcana, table, procat, auto, values, circles,
     info: basicInfo(gear, data),
-    rates: rateRows(gear, data, { weaponSet, ranks, manual }),
+    rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
     derived: derivedRows(arcana, { gear, data, totals: table.totals, weaponSet }),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups, unmet }),
     command: procat ? renderProcat(values) : null,
@@ -86,7 +88,22 @@ const input = (field, value, label) => `<input type="number" inputmode="decimal"
 export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r.total !== r.base)
   .map((r) => `<li>${esc(r.name)}${r.fromClient ? '＊' : ''}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
 
-function ratesSection({ rates, procat }, ui) {
+/** Which magic circle set is in use, and what is in it. */
+function circlesBlock({ circles, arcana, procat }, ui) {
+  if (!arcana.circles) return '';
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣組合，有用魔法陣的話請自己填${procat ? '普洛貓指令的魔法陣欄位' : '表格的魔法陣欄'}。</p>`;
+  const { sets, auto, chosen } = circles;
+  const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
+  const options = [option('auto', `自動（${auto === null ? '沒有相關的組合' : `第 ${auto + 1} 組`}）`),
+    ...sets.map((s, i) => { const empty = s.cells.every((c) => !c); return option(i, `第 ${i + 1} 組${empty ? '（空的）' : ''}`, empty); }), option('none', '不使用')].join('');
+  const cells = chosen === null ? [] : sets[chosen].cells.filter(Boolean);
+  const line = (c) => (c.text === null ? `<li class="g-warn">讀不到這個魔法陣${c.id ? `（#${esc(c.id)}）` : ''}</li>` : `<li>${esc(c.text)}<small>${esc(c.level)} 級</small></li>`);
+  return `<div class="g-circles"><label class="g-pair"><span>魔法陣組合</span><select data-circles="set" aria-label="魔法陣組合">${options}</select></label>
+    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">自動會選第一個有這個秘法技能的組合。組合是登入時的設定，在遊戲裡改過的話，要重新登入再輸出代碼。</p></div>`;
+}
+
+function ratesSection(model, ui) {
+  const { rates, procat } = model;
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const hasErg = rates.some((r) => r.erg || r.weapon || r.sets);
@@ -100,6 +117,7 @@ function ratesSection({ rates, procat }, ui) {
       <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
   }).join('');
   return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${circlesBlock(model, ui)}
     <ul class="g-note g-formulas" aria-label="倍率的組成">${rateFormulas(rates)}</ul>
     <p class="g-note">各來源的合併方式為推定，遊戲內無法直接核對。細工與回音石取較高的一個，標「＊」的技能依遊戲程式的算式計算，其他技能以直接相加推定。</p>`;
 }
