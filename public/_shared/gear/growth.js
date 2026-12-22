@@ -3,8 +3,8 @@
 //
 // Two snapshots of one giant, exploration level 1 then 4 and age 10 then 12: strength, dexterity and will rose by 2.25 and luck by 3,
 // which is three levels and nothing for the age. So AgeTable.xml and JobAgeTable.xml are not used here.
-// Taking off all of this, the skills and the arcana leaves will 7 and luck 6 for characters of level 133, 172 and 200.
-// Only the last one had a known exploration level; for the other two it was chosen to fit.
+// Taking off all of this, the skills and the arcana leaves will 7 and luck 6 for three characters of level 133, 172 and 200 with
+// exploration level 15, 1 and 50. What that rest is, and more of the other stats, is not known.
 
 const STATS = ['str', 'int', 'dex', 'will', 'luck', 'life', 'mana', 'stamina'];
 /** RaceStatTable.xml: the three races have the same numbers. */
@@ -48,7 +48,7 @@ export const TALENT_GROWTH = {
 /** { start, rows: [{ label, level, stats }], missing }. Levels start at 1, which adds nothing; missing: what the code does not have. */
 export function ownBase(gear) {
   const talent = TALENT_GROWTH[gear.profile?.trainingTalent];
-  const levels = [['等級', gear.panel?.level], ['探險等級', gear.profile?.explorationLevel]];
+  const levels = [['等級', gear.panel?.level], ['探險等級', gear.panel?.exploLevel]];
   const known = levels.filter(([, level]) => level >= 1);
   const missing = [...(talent ? [] : ['修練才能']), ...levels.filter((l) => !known.includes(l)).map(([label]) => label)];
   const gained = (level) => Object.fromEntries(STATS.map((k) => [k, (level - 1) * (LEVEL[k] + (talent[k] ?? 0))]).filter(([, v]) => v));

@@ -45,12 +45,12 @@ const panel = object((v) => {
 
 const whole = (most) => (n) => (Number.isInteger(n) && n >= 0 && n <= most ? n : undefined);
 
-/** trainingTalent: a talent id, and 0 is one; age, rebirths, maxLevel and explorationLevel are stats 46, 43, 42 and 171. Older codes lack the five. */
+/** trainingTalent: a talent id, and 0 is one; age, rebirths and maxLevel are stats 46, 43 and 42. Older codes lack the four. */
 const profile = object((v) => {
   const out = {};
   take(out, v, 'supportRace', (n) => (isNumber(n) ? n : undefined));
   take(out, v, 'trainingTalent', whole(255));
-  for (const key of ['age', 'rebirths', 'maxLevel', 'explorationLevel']) take(out, v, key, whole(65535));
+  for (const key of ['age', 'rebirths', 'maxLevel']) take(out, v, key, whole(65535));
   take(out, v, 'titles', object(scalars));
   take(out, v, 'talent', object((t) => {
     const talent = scalars(t);
