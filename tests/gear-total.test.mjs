@@ -241,3 +241,13 @@ test('what missing attributes cost the parts made from them is shown as unclassi
   assert.equal(t.totals.armorPierce.value, 26);
   assert.deepEqual([t.unclassified.armorPierce, t.unclassified.attackMax, t.unclassified.str, t.unclassified.alchemyFire], [1, 10, 25, 20]);
 });
+
+// Client.exe v175 0x140c2d230 (ego) and 0x140c31d50 (loaded bullets).
+test('the client adds the ego weapon and loaded bullets to the damage, so the server sum lacks them', () => {
+  const g = { ...gear, items: [{ pocket: 10, item: { id: 1270029, attackMax: 60, metadata: 'GBAMAX:2:5;GBAMIN:2:4;' } }], profile: undefined,
+    panel: { ...gear.panel, parts: { ...gear.panel.parts, attackMax: [0, 100, 50, 0], attackMin: [0, 0, 20, 0] } } };
+  const t = table(g);
+  assert.deepEqual(group(t, '武器').rows.map((r) => [r.label, r.stats]), [
+    ['主手', { attackMax: 60 }], ['副手', {}], ['精靈武器', { attackMax: 15, attackMin: 15 }], ['已裝填的子彈', { attackMax: 5, attackMin: 4 }]]);
+  assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [90, 20]);
+});
