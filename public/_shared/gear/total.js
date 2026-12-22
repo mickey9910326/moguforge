@@ -78,17 +78,19 @@ const slots = (label, pockets, found, toRow) => pockets.map((p, i) => {
   return hit ? { label: `${label} ${i + 1}`, ...toRow(hit) } : empty(`${label} ${i + 1}`, { pocket: p });
 });
 
+export const BLESSING_STAGES = [1, 2, 3, 4];
+
 function farmLabel({ covered, pet }) {
   if (pet && !pet.resting) return '寵物小屋（沒有寵物）';
   if (covered) return pet ? '寵物小屋（有更高的，未生效）' : '農場（有更高的，未生效）';
-  return pet ? '寵物小屋（小屋之間取最高，推定）' : '農場';
+  return pet ? '寵物小屋' : '農場';
 }
 
 /**
  * { groups: [{ name, note, rows, sum, inBase }], totals, unclassified }.
  * inBase rows are listed but not added: the server already counts them in the character base.
  */
-export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {}) {
+export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null } = {}) {
   const worn = wornItems(gear, weaponSet);
   const at = (pocket) => worn.find((e) => e.pocket === pocket);
   const pockets = weaponPockets(weaponSet);
@@ -140,6 +142,9 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: `${p.level} 段`, ...plain(p) })) },
+    // Not in the code. The game text gives every attribute +1 per stage.
+    ...(BLESSING_STAGES.includes(blessing) ? [{ id: 'blessing', name: '布蘿妮的祝福', note: '自己填', rows: [
+      { label: '自己填', name: `第 ${blessing} 階`, stats: Object.fromEntries(['str', 'int', 'dex', 'will', 'luck'].map((k) => [k, blessing])) }] }] : []),
     { id: 'talent', name: '才能等級加成', rows: [
       ...talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })),
       ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },

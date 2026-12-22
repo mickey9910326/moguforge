@@ -200,3 +200,13 @@ test('manual fields go to the command and the rates', () => {
 test('an empty code renders every section', () => {
   assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表<small'));
 });
+
+test('the blessing is chosen in the basic card, empty at first, and then listed as a source', () => {
+  const without = renderSections(buildModel(gear(), data, ui()), ui());
+  assert.match(without.basic, /<select data-blessing="stage" aria-label="布蘿妮的祝福階數"><option value="0" selected>未填<\/option>/);
+  assert.ok(!without.total.includes('布蘿妮的祝福'));
+  const u = ui({ blessing: 4 });
+  const s = renderSections(buildModel(gear(), data, u), u);
+  assert.match(s.basic, /<option value="4" selected>第 4 階<\/option>/);
+  assert.ok(s.total.includes('布蘿妮的祝福'));
+});

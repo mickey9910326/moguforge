@@ -181,8 +181,17 @@ test('heavy armour takes a tenth of the base, talent and eweca dexterity', () =>
 test('pet house slots say in the table whether a pet rests there', () => {
   const d = buildGearData({ farm_facility: [{ facility_id: 600, kit_item_id: 54585, local_name: '雲朵坐墊(2階段)', description: '* 休息中效果\\n- 力量 +2, 生命值 +10' }] });
   const g = { v: 1, items: [], farm: [{ facility: 600, text: 'PHSLOT2:s:1,2;' }] };
-  assert.deepEqual(group(sourceTable(g, d), '農場物品').rows.map((r) => r.label), ['寵物小屋（沒有寵物）', '寵物小屋（小屋之間取最高，推定）']);
+  assert.deepEqual(group(sourceTable(g, d), '農場物品').rows.map((r) => r.label), ['寵物小屋（沒有寵物）', '寵物小屋']);
   assert.deepEqual(group(sourceTable(g, d), '農場物品').sum, { life: 10 });
+});
+
+test('the stage of the blessing is typed in: each stage gives one of every attribute', () => {
+  const g = { v: 1, items: [], panel: { parts: { str: [10, 0, 0, 0, 0, 0] } } };
+  const d = buildGearData({});
+  const five = { str: 3, int: 3, dex: 3, will: 3, luck: 3 };
+  assert.deepEqual(group(sourceTable(g, d, { blessing: 3 }), '布蘿妮的祝福').sum, five);
+  assert.equal(sourceTable(g, d, { blessing: 3 }).totals.str.value - sourceTable(g, d).totals.str.value, 3);
+  for (const blessing of [undefined, null, 0, 5, -1, 1.5, '3']) assert.equal(group(sourceTable(g, d, { blessing }), '布蘿妮的祝福'), undefined);
 });
 
 test('farm rows say when a higher model covers them, eweca says its pools are inferred', () => {

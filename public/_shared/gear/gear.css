@@ -67,6 +67,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-pair > b { font-family: var(--font-num); text-align: right; margin-left: auto; overflow-wrap: anywhere; }
 .g-pair > small { flex-basis: 100%; }
 #gear-result .g-pair > .g-inline { flex-basis: auto; min-width: 42px; text-align: right; line-height: inherit; }
+.g-pair:has(select) { align-items: center; }
 .g-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 .g-big { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .g-big > div { border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; background: var(--surface-2); }

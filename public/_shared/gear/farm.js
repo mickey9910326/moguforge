@@ -47,8 +47,8 @@ function keepHighest(rows) {
 }
 
 /**
- * One row per slot; only a slot with a pet in it gives its effect. The slots add to the models (confirmed in the game).
- * That only the highest of a stat counts among them is inferred: with sums one character has 10 life too much.
+ * One row per slot; only a slot with a pet in it gives its effect. The slots add to the models,
+ * and only the highest of a stat counts among them. A player confirmed both.
  */
 function petRows(placed, houses) {
   return placed.flatMap(({ facility, text }) => {

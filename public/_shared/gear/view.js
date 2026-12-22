@@ -1,7 +1,7 @@
 // Turns a decoded code into HTML strings. No DOM here, so the tests can read the result.
 import { STATS, displayed, headline } from './info.js';
 import { basicInfo } from './basic.js';
-import { sourceTable } from './total.js';
+import { BLESSING_STAGES, sourceTable } from './total.js';
 import { rateRows } from './rates.js';
 import { autoFields, FIELDS, renderProcat, TEMPLATE } from './procat.js';
 import { weaponPockets } from './sources.js';
@@ -11,7 +11,7 @@ const PROCAT_ONLY = '普洛貓目前只支援幻變槍手';
 const GUNSLINGER = 7;
 const TOP_RANK = 18;
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], moreFields: false, addingFarm: false, failed: [], img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, moreFields: false, addingFarm: false, failed: [], img: () => '' });
 
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -19,9 +19,9 @@ export function esc(v) {
 
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
-  const { weaponSet, manualFarm, manual, ranks } = ui;
+  const { weaponSet, manualFarm, manual, ranks, blessing } = ui;
   const classId = gear.profile?.multiClass?.currentClassId;
-  const table = sourceTable(gear, data, { weaponSet, manualFarm });
+  const table = sourceTable(gear, data, { weaponSet, manualFarm, blessing });
   const procat = classId === GUNSLINGER;
   const auto = procat ? autoFields(gear, data, { weaponSet, manualFarm }) : {};
   const pierce = table.totals.armorPierce.value;
@@ -41,11 +41,12 @@ const statValue = (totals, key) => (totals[key].value === null ? '—' : `${show
 const pair = (label, value, extra = '', state = '') => `<div class="g-pair"><span>${esc(label)}</span><b${state && ` class="g-${state}"`}>${esc(value)}</b>${extra}</div>`;
 const inline = (text) => `<small class="g-inline">${esc(text)}</small>`;
 
-function basicSection({ info }) {
+function basicSection({ info }, ui) {
   const by = Object.fromEntries(info.map((r) => [r.label, r]));
   const rows = (...labels) => `<div class="g-block">${labels.map((l) => pair(l, by[l].value, by[l].missing ? `<small>缺：${esc(by[l].missing)}</small>` : '', by[l].state)).join('')}</div>`;
   return `<div><div class="g-name">${esc(by['角色名稱'].value)}</div><div class="g-dim">${esc(by['種族'].value)}</div></div>
-    ${rows('稱號', '第二稱號')}${rows('當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級')}${rows('當前一代宗師', '一代宗師戰鬥才能')}${rows('角色等級', '累積等級')}`;
+    ${rows('稱號', '第二稱號')}${rows('當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級')}${rows('當前一代宗師', '一代宗師戰鬥才能')}${rows('角色等級', '累積等級')}
+    <div class="g-block"><div class="g-pair"><span>布蘿妮的祝福</span><select data-blessing="stage" aria-label="布蘿妮的祝福階數">${[0, ...BLESSING_STAGES].map((n) => `<option value="${n}"${n === ui.blessing ? ' selected' : ''}>${n ? `第 ${n} 階` : '未填'}</option>`).join('')}</select><small>代碼沒有階數，請自己選；每階五維各 +1。</small></div></div>`;
 }
 
 function statsSection({ table: { totals }, classId }) {
@@ -184,7 +185,7 @@ function noticeSection(ui) {
 /** { [section id]: html }; page.js puts each into its own element. */
 export function renderSections(model, ui) {
   return {
-    notice: noticeSection(ui), basic: basicSection(model), stats: statsSection(model), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
+    notice: noticeSection(ui), basic: basicSection(model, ui), stats: statsSection(model), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
     detail: detailSection(model), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
