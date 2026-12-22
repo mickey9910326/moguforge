@@ -33,9 +33,9 @@ test('different models add up, and models without stats are not listed', () => {
 });
 
 test('unknown enhancement keys are kept aside, not counted', () => {
-  const [row] = farmList(gear(rossini('EMA:1:7;EMAL:1:7;ETL:1:7;EXX_AD:1:3')), data, []);
-  assert.deepEqual(row.unmapped, ['EMA:7']);
-  assert.deepEqual(farmTotal([row]), { stamina: 15 });
+  const [row] = farmList(gear(rossini('EMS:1:1;EMSL:1:1;EMA:1:2;EMAL:1:2;ETL:1:3;EXX_AD:1:3')), data, []);
+  assert.deepEqual(row.unmapped, ['EMS:1']);
+  assert.deepEqual(farmTotal([row]), { stamina: 15, magicAttack: 2 });
 });
 
 test('an enhanced model the data does not know is still listed', () => {

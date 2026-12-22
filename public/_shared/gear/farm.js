@@ -2,7 +2,7 @@ import { parseMeta } from './meta.js';
 
 // Enhancement keys of the special models; KEY + L is the times used, ETL the total.
 const ENHANCE = {
-  EST: 'str', EDX: 'dex', EIN: 'int', EWL: 'will', EAT: 'attackMax', ECD: 'critDamage', EBD: 'extraDamage',
+  EST: 'str', EDX: 'dex', EIN: 'int', EWL: 'will', EAT: 'attackMax', EMA: 'magicAttack', ECD: 'critDamage', EBD: 'extraDamage',
 };
 
 function enhancement(text) {
