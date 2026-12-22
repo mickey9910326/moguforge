@@ -38,7 +38,7 @@ function pages(gear, data) {
 // mogugi puts nothing but these keys in a code, so a key read here and missing there would never arrive.
 test('every metadata key named in the modules is in keys.js', () => {
   const named = new Set();
-  for (const file of readdirSync(GEAR).filter((f) => f.endsWith('.js') && f !== 'keys.js')) {
+  for (const file of readdirSync(GEAR, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.js') && f !== 'keys.js')) {
     const source = readFileSync(new URL(file, GEAR), 'utf8');
     for (const [, key] of source.matchAll(/(?:\bmeta|parseMeta\([^;\n]*?\))\??\.([A-Z][A-Z0-9_]*)\b/g)) named.add(key);
     // A call without a list would let any key through.
