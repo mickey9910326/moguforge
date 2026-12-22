@@ -42,9 +42,9 @@ test('basic info rows, in the order of the design', () => {
   assert.ok(basicInfo({ v: 1 }, data).every((r) => r.value === '—'));
 });
 
-test('fifteen groups in order; empty slots are listed with no value', () => {
+test('sixteen groups in order; empty slots are listed with no value', () => {
   const t = table();
-  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成', '武器傷害加成', '艾維卡', '素質換算']);
+  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '技能被動', '才能等級加成', '秘法等級加成', '武器傷害加成', '艾維卡', '素質換算']);
   assert.deepEqual([group(t, '遺物').rows.length, group(t, '回音石').rows.length, group(t, '歐甘符文').rows.length, group(t, '威光・星塵').rows.length], [4, 3, 5, 2]);
   assert.deepEqual(group(t, '遺物').rows[3].stats, {});
 });
@@ -123,7 +123,7 @@ test('set I lists both off hand pockets when both are filled', () => {
 
 test('a code with almost nothing still gives a table', () => {
   const t = table({ v: 1, items: [] });
-  assert.equal(t.groups.length, 15);
+  assert.equal(t.groups.length, 16);
   assert.deepEqual(group(t, '素質換算').sum, {});
   assert.deepEqual(group(t, '艾維卡').sum, {});
   assert.equal(t.totals.str.value, null);
@@ -145,4 +145,31 @@ test('armour pierce adds the server part, and says when the code has none', () =
   const old = table(g({})), now = table(g({ armorPierce: [4] }));
   assert.deepEqual([old.totals.armorPierce.value, now.totals.armorPierce.value], [20, 24]);
   assert.deepEqual([pierce(old), pierce(now)], ['代碼沒有這一項，當作 0', '由代碼帶入']);
+});
+
+test('skills that raise a stat by themselves are read from the text of the current rank', () => {
+  const rank = (skill_id, skill_level, effect_description) => ({ skill_id, skill_level, race: 'base', effect_description });
+  const d = buildGearData({ skill: [{ skill_id: 20001, local_name: '防禦' }], skill_rank: [
+    rank(20001, 16, '基本防禦 +34\\n防禦成功時防禦增加 90, 保護增加 45'), rank(20001, 17, '基本防禦 +38\\n防禦成功時防禦增加 100, 保護增加 45'),
+    rank(59023, 15, '基本防禦+15\\n維持防禦最多3秒'), rank(23002, 18, '近距離攻擊最大傷害額外增加26點\\n生命值+180'),
+    rank(27209, 15, '最大魔法值+25'), rank(27211, 15, '最大魔法值+150'), rank(58002, 10, '防禦315增加')] });
+  const t = sourceTable({ v: 1, skillRanks: { 20001: 16, 59023: 15, 23002: 18, 27209: 15, 27211: 15, 58002: 10 } }, d);
+  assert.deepEqual(group(t, '技能被動').sum, { defense: 49, life: 180, mana: 175 });
+  assert.equal(group(t, '技能被動').rows[0].name, '防禦');
+  assert.deepEqual(group(sourceTable({ v: 1 }, d), '技能被動').sum, {});
+});
+
+test('the rarity of worn gear raises the base life by a percentage; costumes do not count', () => {
+  const armour = (pocket, metadata) => ({ pocket, item: { id: 3, metadata } });
+  const t = table({ v: 1, panel: { parts: { base: { life: 3000, mana: 1000 } } }, items: [armour(5, 'IMRBT:1:4;IMRBV:f:11.2;'), armour(8, 'IMRBT:1:4;IMRBV:f:16.799999;'), armour(6, 'IMRBT:1:8;IMRBV:f:10;'), armour(43, 'IMRBT:1:4;IMRBV:f:50;'), armour(10, 'IMRBT:1:6;IMRBV:f:112;')] });
+  const row = group(t, '防具・飾品').rows.find((r) => r.label === '裝備等級');
+  assert.deepEqual(row.stats, { life: 840, mana: 100 });
+  assert.deepEqual([t.totals.life.value, t.totals.mana.value], [3840, 1100]);
+});
+
+test('what missing attributes cost the parts made from them is shown as unclassified', () => {
+  const limits = { str: 950, dex: 950, life: 2000, mana: 2000, stamina: 2000 };
+  const t = table({ v: 1, panel: { level: 1, lifeMax: 1300, manaMax: 1000, staminaMax: 1000, limits, parts: { attackMax: [0, 0, 0, 0], attackMin: [0, 0, 0, 0], str: [500, 25, 0, 0, 0, 0], dex: [400, 15, 0, 0, 0, 0], base: { life: 1000, mana: 1000, stamina: 1000 } } } });
+  assert.equal(t.totals.armorPierce.value, 26);
+  assert.deepEqual([t.unclassified.armorPierce, t.unclassified.attackMax, t.unclassified.str, t.unclassified.alchemyFire], [1, 10, 25, 20]);
 });
