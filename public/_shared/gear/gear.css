@@ -11,6 +11,9 @@ main.gear { max-width: 1272px; gap: 14px; }
   font: 16px var(--font-num); color: var(--ink);
   background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px;
 }
+.g-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gear .g-examples .btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.g-example-note { border-left: 3px solid var(--gold); padding: 4px 12px; font-size: 14px; }
 #gear-code::placeholder { color: var(--muted); opacity: 1; }
 #gear-code:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 #gear-code[aria-invalid="true"] { border-color: var(--cap); }

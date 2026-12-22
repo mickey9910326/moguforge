@@ -11,6 +11,8 @@ const error = $('#gear-error');
 const status = $('#gear-status');
 const intro = $('#gear-intro');
 const result = $('#gear-result');
+const exampleNote = $('#gear-example-note');
+const examples = [...document.querySelectorAll('[data-example]')];
 const actions = [...document.querySelectorAll('[data-procat]')];
 
 const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
@@ -23,6 +25,7 @@ let ui = null;
 let model = null;
 let shown = {};
 let reading = 0;
+let example = null; // the button of the sample on show
 
 const say = (text) => { status.textContent = text; status.hidden = !text; };
 
@@ -133,10 +136,48 @@ async function load(run = ++reading) {
     say('');
     return;
   }
-  say(`已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
+  say(example ? '' : `已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
 oneColumn.addEventListener('change', applyFolds);
+
+function markExample(button) {
+  example = button;
+  for (const b of examples) b.setAttribute('aria-pressed', String(b === button));
+  exampleNote.hidden = !button;
+  exampleNote.textContent = button ? `目前顯示的是範例角色（${button.textContent}），不是你的角色。貼上自己的代碼後按「讀取」就會換掉。` : '';
+}
+
+async function open(run) {
+  ui = { ...freshUi(), img: imageUrl, isOpen };
+  intro.hidden = true;
+  await load(run);
+}
+
+/** The code of a sample stays out of the input, so it is not mistaken for the player's own. */
+async function openExample(button) {
+  const run = ++reading;
+  error.hidden = true;
+  code.removeAttribute('aria-invalid');
+  say('正在載入範例…');
+  let r = null;
+  try {
+    const res = await fetch(`/_shared/gear/examples/${button.dataset.example}.txt`);
+    if (res.ok) r = await decodeGear((await res.text()).trim());
+  } catch { /* offline: r stays null */ }
+  if (run !== reading) return;
+  if (!r?.ok) {
+    error.textContent = '範例載入失敗，請稍後再試';
+    error.hidden = false;
+    say('');
+    return;
+  }
+  gear = r.gear;
+  markExample(button);
+  await open(run);
+}
+
+for (const b of examples) b.addEventListener('click', () => openExample(b));
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -151,9 +192,8 @@ form.addEventListener('submit', async (e) => {
     return;
   }
   gear = r.gear;
-  ui = { ...freshUi(), img: imageUrl, isOpen };
-  intro.hidden = true;
-  await load(run);
+  markExample(null);
+  await open(run);
 });
 
 const ACTIONS = {
