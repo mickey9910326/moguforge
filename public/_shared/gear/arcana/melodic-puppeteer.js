@@ -2,9 +2,9 @@ export default {
   id: 9,
   rates: [
     { key: 'act1', name: '第一幕', skill: 54102, part: 'hit', code: 'SkillVar1:54102', circle: 'circleAct1' },
-    { key: 'act2a', name: '第二幕（第 1 段）', skill: 54101, part: 'hit1', code: 'marionette_smash_damage', circle: 'circleAct2' },
-    { key: 'act2b', name: '第二幕（第 2 段）', skill: 54101, part: 'hit2', code: 'marionette_smash_damage' },
-    { key: 'act2c', name: '第二幕（第 3 段）', skill: 54101, part: 'hit3', code: 'marionette_smash_damage' },
+    { key: 'act2a', name: '第二幕（第 1 段）', skill: 54101, part: 'hit1', code: 'marionette_smash_damage', circle: 'circleAct2', weapon: 'act2', fromClient: true },
+    { key: 'act2b', name: '第二幕（第 2 段）', skill: 54101, part: 'hit2', code: 'marionette_smash_damage', weapon: 'act2', fromClient: true },
+    { key: 'act2c', name: '第二幕（第 3 段）', skill: 54101, part: 'hit3', code: 'marionette_smash_damage', weapon: 'act2', fromClient: true },
     { key: 'act4', name: '第四幕', skill: 54103, part: 'hit', code: 'SkillVar1:54103', circle: 'circleAct4' },
     { key: 'act6', name: '第六幕', skill: 54104, part: 'hit', code: 'SkillVar1:54104' },
     { key: 'act7First', name: '第七幕（首次被擊）', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', darkErg: 4, fromClient: true },

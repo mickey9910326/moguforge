@@ -29,7 +29,7 @@ test('the attack of the puppet gives the two window screenshots', () => {
   const [max, min] = rows(gear());
   assert.deepEqual([max.label, max.value, min.label, min.value], ['人偶最大傷害', 3479, '人偶最小傷害', 1979]);
   assert.deepEqual(max.parts.map((p) => p.value), [2559, 279, 190, 1, 200, 150, 20, 55, 25]);
-  assert.deepEqual(min.parts.map((p) => p.value), [1269, 80, 80, 200, 300, 30, 20]);
+  assert.deepEqual(min.parts.map((p) => p.value), [1269, 80, 80, 200, 150, 150, 30, 20]);
   for (const r of [max, min]) assert.equal(r.parts.reduce((n, p) => n + p.value, 0), r.value);
 });
 
@@ -42,6 +42,23 @@ test('an enchant line whose rank is not met does not count', () => {
   const g = gear();
   g.skillRanks[54104] = 15;
   assert.equal(rows(g)[0].value, 3479 - 65);
+});
+
+test('the second share of the erg in the minimum is its own line, marked as assumed', () => {
+  const [max, min] = rows(gear());
+  assert.deepEqual(min.parts.filter((p) => p.assumed).map((p) => [p.label, p.value]), [['手把聚能的第二份', 150]]);
+  assert.ok(!max.parts.some((p) => p.assumed));
+});
+
+test('reforges, ogham and echo stones with puppet damage count', () => {
+  const d = buildGearData({ ...tables, metalware_ability: [...tables.metalware_ability,
+    { ability_id: 3000, name: '人偶最大傷害值', ability_code: 'marionette_damage_max', initial_value: 1, value_per_level: 1, standard: 1 },
+    { ability_id: 3001, name: '人偶最小傷害值', ability_code: 'marionette_damage_min', initial_value: 0.5, value_per_level: 0.5, standard: 1 }],
+  ogham_ability: [{ ogham_ability_id: 130, ability_code: 'marionette_damage_max', value: 10, description: '人偶最大傷害值增加[*1] ' }] });
+  const of = (change) => { const g = gear(); change(g); return derivedRows(arcanaOf(9), { gear: g, data: d, totals, weaponSet: 'I' }).map((r) => r.value); };
+  assert.deepEqual(of((g) => g.items[1].item.metalware = [{ id: 3000, level: 20 }, { id: 3001, level: 20 }]), [3499, 1989]);
+  assert.deepEqual(of((g) => { g.ogham = [{ kind: 1, slot: 1, options: [130] }]; }), [3489, 1979]);
+  assert.deepEqual(of((g) => g.items.push({ pocket: 62, item: { id: 53935, metadata: '', awakening: [{ code: 178, level: 3 }, { code: 177, level: 2 }] } })), [3482, 1980]);
 });
 
 test('titles count too', () => {

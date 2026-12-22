@@ -44,15 +44,16 @@ export function rateNames(classId) {
 }
 
 /**
- * bullet_storm_damage and xml_shooting_rush_damage of itemDB_Weapon.xml (tw171, not in gamedata). The client multiplies the
- * finished damage by 1 + value / 100, for the bullet storm after its rate cap (v175 0x142AA4A01, 0x142CAA71D). Only these guns have them.
+ * bullet_storm_damage, xml_shooting_rush_damage and xml_angry_rush_damage (act 2) of itemDB_Weapon.xml (tw171, not in gamedata). The client multiplies the
+ * finished damage by 1 + value / 100, for the bullet storm after its rate cap (v175 0x142AA4A01, 0x142CAA71D; act 2 is checked with packets, iruneko puppet-damage.md). Only these weapons have them.
  */
-const GUN_OWN = {
+const WEAPON_OWN = {
   __proto__: null,
   1270006: { bullet: 15 }, 1270036: { bullet: 15 }, 1270040: { bullet: 15 }, 1270045: { bullet: 15 },
   1270029: { bullet: 20, charge: 20 }, 1270049: { bullet: 20, charge: 20 },
+  1070014: { act2: 20 }, 1070028: { act2: 20 },
 };
-export const gunOwn = (itemId) => GUN_OWN[itemId] ?? {};
+export const weaponOwn = (itemId) => WEAPON_OWN[itemId] ?? {};
 
 /** Erg of the main weapon: the dark one raises a skill, the normal one does so only in its extra columns. */
 function ergRate(item, { darkErg, erg }, data) {
@@ -109,7 +110,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const circle = Number(manual[d.circle]) || 0;
     const relic = relics.filter((r) => r.skillId === d.skill).reduce((n, r) => n + (r.value ?? 0), 0);
     const erg = ergRate(main, d, data);
-    const weapon = gunOwn(main?.id)[d.weapon] ?? 0;
+    const weapon = weaponOwn(main?.id)[d.weapon] ?? 0;
     return {
       key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null, fromClient: d.fromClient ?? false,
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,

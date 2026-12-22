@@ -4,7 +4,7 @@ import { parseMeta } from './meta.js';
 import { sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
 import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
-import { gunOwn } from './rates.js';
+import { weaponOwn } from './rates.js';
 import { specialUpgrade } from './special.js';
 
 /** A line as it is, or [label, field]. */
@@ -285,7 +285,7 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
       set('specialR', up?.type === 'R' ? given.critDamage : 0, detail);
       set('specialS', up?.type === 'S' ? given.extraDamage : 0, detail);
     }
-    const own = gunOwn(item.id);
+    const own = weaponOwn(item.id);
     if (own.bullet) set('ergBullet', own.bullet, `${nameOf(item)} 本身的效果`);
     if (own.charge) set('chargeMultiply', own.charge, `${nameOf(item)} 本身的效果`);
     const erg = data.erg({ dark: false, type: Number(meta.IMEET), level: Number(meta.IMEEL), weaponSet: 1 });

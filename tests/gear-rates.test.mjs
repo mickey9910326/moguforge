@@ -100,6 +100,14 @@ test('puppeteer: act 7 worked example from iruneko, act 2 reforge on every hit',
   assert.equal(r.finale.total, null);
 });
 
+test('a handle raises the final damage of every hit of act 2; other handles do not', () => {
+  const g = (id) => ({ profile: { multiClass: { currentClassId: 9 } }, skillRanks: { 54101: 15 }, items: [{ pocket: 10, item: { id, metalware: [{ id: 3006, level: 20 }], metadata: '' } }] });
+  const r = by(rateRows(g(1070014), data, {}));
+  assert.deepEqual([r.act2a.total, r.act2b.total, r.act2c.total], [542.4, 542.4, 744]); // iruneko: (392 + 60) and (560 + 60), times 1.2
+  assert.equal(rateFormula(r.act2a), '（技能 392＋細工 60）× 武器 1.2');
+  assert.equal(by(rateRows(g(1070002), data, {})).act2a.total, 452);
+});
+
 test('unsupported arcana returns null', () => {
   assert.equal(rateRows({ profile: { multiClass: { currentClassId: 2 } } }, data, {}), null);
   assert.equal(rateRows({}, data, {}), null);
