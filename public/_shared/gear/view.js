@@ -133,7 +133,7 @@ function ratesSection(model, ui) {
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const merged = rates.filter((r) => r.borrowed);
   const open = ui.isOpen('rateParts');
-  const leftOut = [...new Set(['額外傷害', '秘法技能額外傷害', ...rates.flatMap((r) => r.leftOut)])];
+  const leftOut = [...new Set(['額外傷害', '秘法額外傷害', ...rates.flatMap((r) => r.leftOut)])];
   const hasErg = rates.some((r) => r.erg || r.own || r.weapon || r.sets);
   const rows = rates.map((r) => {
     const missing = [...new Set([...r.missing, ...(r.borrowed?.missing ?? [])])];

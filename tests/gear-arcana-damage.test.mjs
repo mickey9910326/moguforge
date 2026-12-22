@@ -22,8 +22,8 @@ test('it is listed beside the extra damage and not added to it', () => {
   const m = model(NEW);
   assert.equal(m.table.totals.arcanaDamage.value, 1.8);
   assert.equal(m.table.totals.extraDamage.value, 1); // of an event buff of this character
-  assert.deepEqual(overviewOf(m).cells.filter((f) => /額外傷害/.test(f.label)).map((f) => [f.label, f.value]), [['額外傷害', '1%'], ['秘法技能額外傷害', '1.8%']]);
-  assert.match(renderSections(m, { ...freshUi(), img: () => null, isOpen: () => true }).rates, /未計入：額外傷害、秘法技能額外傷害/);
+  assert.deepEqual(overviewOf(m).cells.filter((f) => /額外傷害/.test(f.label)).map((f) => [f.label, f.value]), [['額外傷害', '1%'], ['秘法額外傷害', '1.8%']]);
+  assert.match(renderSections(m, { ...freshUi(), img: () => null, isOpen: () => true }).rates, /未計入：額外傷害、秘法額外傷害/);
 });
 
 test('an older code asks for a new one instead of showing a smaller number', () => {
