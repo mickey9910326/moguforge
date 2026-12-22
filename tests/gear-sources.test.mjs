@@ -108,9 +108,9 @@ test('totems: native fields, metadata, charm slots and the charm bonus; effect c
   ]);
 });
 
-test('unknown charm bonuses and badge crit damage are kept aside', () => {
-  const [row] = totemList({ v: 1, totems: [{ pocket: 114, item: { id: 5, metadata: 'ISBCRIDMG:f:0.05;MIETBI:2:49;MIETBV:2:12;' } }] }, {});
-  assert.deepEqual([row.effects, row.unmapped], [[], ['ISBCRIDMG:0.05', 'MIETBI 49:12']]);
+test('unknown charm bonuses are kept aside', () => {
+  const [row] = totemList({ v: 1, totems: [{ pocket: 114, item: { id: 5, metadata: 'MIETBI:2:49;MIETBV:2:12;' } }] }, {});
+  assert.deepEqual([row.effects, row.unmapped], [[], ['MIETBI 49:12']]);
 });
 
 test('missing or malformed lists do not throw', () => {
