@@ -30,10 +30,26 @@ test('conditional enchant lines need the skill rank', () => {
   assert.equal(unread.unmapped.length, 3);
 });
 
-test('a condition without a rank needs the skill at any rank', () => {
-  const entry = { pocket: 16, item: { id: 1, prefixEffects: [{ code: 10, value: 20, condSkill: 2 }] } };
-  assert.deepEqual(sumEffects(itemEffects(entry, { 2: 0 }).enchant), { str: 20 });
-  assert.equal(itemEffects(entry, {}).inactive.length, 1);
+// Codes write every condition as condSkill; only the text of the enchant tells which kind it is.
+test('conditions that are no skill are told apart by the text of the enchant', () => {
+  const options = {
+    7: { option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +20);\n: IsGreaterEqualSkillLv(35007,10) : SetParamOnEquip(AttMax, +29);' },
+    8: { option_list: ':explolv>=15 : SetParamOnEquip(AttMax, +(8~15));' },
+    9: { option_list: ': IsGreaterEqualSpecializationLv(10014, 8) : SetParamOnEquip(AttMax, +(13~15));' },
+    10: { option_list: ': IsUsingTitle(43004) : SetParamOnEquip(Dex, 5);\n: IsLessEqualSkillLv(20002,4) : SetParamOnEquip(AttMax, 3);' },
+  };
+  const read = (id, line, ranks) => itemEffects({ pocket: 16, item: { id: 1, enchantSuffix: id, suffixEffects: [line] } }, ranks, options);
+  for (const [id, line] of [[7, { code: 10, value: 20, condSkill: 2 }], [8, { code: 16, value: 13, condSkill: 87 }], [9, { code: 16, value: 14, condSkill: 10014, condRank: 8 }]]) {
+    const e = read(id, line, undefined);
+    assert.deepEqual([e.enchant.map((x) => x.value), e.assumed, e.inactive, e.unmapped], [[line.value], [line], [], []]);
+  }
+  const skill = { code: 16, value: 29, condSkill: 35007, condRank: 10 };
+  assert.equal(read(7, skill, { 35007: 9 }).inactive.length, 1);
+  assert.equal(read(7, skill, { 35007: 10 }).enchant.length, 1);
+  const upTo = { code: 16, value: 3, condSkill: 20002, condRank: 4 };
+  assert.deepEqual([read(10, upTo, { 20002: 4 }).enchant.length, read(10, upTo, { 20002: 5 }).inactive.length], [1, 1]);
+  assert.equal(read(10, { code: 11, value: 5, condSkill: 43004 }, { 43004: 1 }).unmapped.length, 1);
+  assert.equal(read(99, { code: 10, value: 20, condSkill: 2 }, {}).unmapped.length, 1);
 });
 
 test('code 265 is critical damage', () => {

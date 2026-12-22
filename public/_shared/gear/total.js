@@ -18,7 +18,7 @@ const empty = (label, extra) => ({ label, name: null, stats: {}, ...extra });
 export function itemRow(label, entry, gear, data) {
   if (!entry) return empty(label);
   const { item, pocket } = entry;
-  const own = itemEffects(entry, gear.skillRanks);
+  const own = itemEffects(entry, gear.skillRanks, data.optionsets);
   const bless = blessEffects(item);
   const reforge = metalwareList(item, data);
   const names = rateNames(gear.profile?.multiClass?.currentClassId);

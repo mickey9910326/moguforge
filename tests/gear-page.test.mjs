@@ -223,3 +223,12 @@ test('event bonuses are one of the other sources, only when there are any', () =
   assert.match(s({ ...gear(), conditions: [{ id: 1175, params: '6:f:36' }] }), /data-select="group:condition"[^>]*><span>活動增益<\/span><b>1 項/);
   assert.ok(!s(gear()).includes('group:condition'));
 });
+
+test('the detail says when a condition of an enchant could not be read and was taken as met', () => {
+  const d = { ...data, optionsets: { 7: { local_name: '鱷魚', option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +20);' } } };
+  const g = { ...gear(), items: [{ pocket: 16, item: { id: 1, enchantSuffix: 7, suffixEffects: [{ code: 10, value: 20, condSkill: 2 }] } }] };
+  const u = ui({ selected: 'p:16' });
+  const { detail } = renderSections(buildModel(g, d, u), u);
+  assert.match(detail, /力量<\/span><b>\+20/);
+  assert.match(detail, /代碼沒有這個條件的資料，當作符合/);
+});

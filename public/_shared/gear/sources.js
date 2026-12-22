@@ -36,11 +36,27 @@ export function sumEffects(effects) {
   return out;
 }
 
+// Conditions the code tells nothing about. Who wears such an enchant most likely meets them.
+const ASSUMED = /^(isgreaterequalspecializationlv|issupportrace)$/;
+
 /**
- * Effects of the item itself and its enchants. skillRanks: raw ranks from the code, undefined if unread.
- * inactive = the character does not meet the skill condition; unmapped = no column, or condition unknown.
+ * Whether a line with a condition works: 'met', 'unmet', 'assumed' or 'unknown'. The code writes a skill, a trait, a race and
+ * an exploration level alike, so the text of the enchant (optionset.option_list) has to tell the kind.
  */
-export function itemEffects({ pocket, item }, skillRanks) {
+function judge({ condSkill, condRank }, text, skillRanks) {
+  const name = new RegExp(`(\\w+)\\(\\s*${condSkill}\\s*[,)]`).exec(text ?? '')?.[1].toLowerCase();
+  if (ASSUMED.test(name ?? '')) return 'assumed';
+  if (condRank === undefined) return !name && /explolv\s*>=/i.test(text ?? '') ? 'assumed' : 'unknown';
+  if (!skillRanks || (name && !name.endsWith('skilllv'))) return 'unknown';
+  const rank = skillRanks[condSkill];
+  return (name === 'islessequalskilllv' ? !(rank > condRank) : rank >= condRank) ? 'met' : 'unmet';
+}
+
+/**
+ * Effects of the item itself and its enchants. skillRanks: raw ranks from the code, undefined if unread. optionsets: by id.
+ * assumed = lines in enchant whose condition was taken as met; inactive = the character does not meet the skill condition; unmapped = no column, or condition unknown.
+ */
+export function itemEffects({ pocket, item }, skillRanks, optionsets = {}) {
   const base = [];
   const add = (stat, value) => { if (Number.isFinite(value) && value) base.push({ stat, value }); };
   if (WEAPON_POCKETS.includes(pocket)) for (const stat of ['attackMin', 'attackMax', 'balance']) add(stat, item[stat]);
@@ -53,13 +69,19 @@ export function itemEffects({ pocket, item }, skillRanks) {
   const enchant = [];
   const inactive = [];
   const unmapped = [];
-  for (const line of [...list(item.prefixEffects), ...list(item.suffixEffects)]) {
+  const assumed = [];
+  const lines = (effects, id) => list(effects).map((line) => ({ line, text: optionsets[id]?.option_list }));
+  for (const { line, text } of [...lines(item.prefixEffects, item.enchantPrefix), ...lines(item.suffixEffects, item.enchantSuffix)]) {
     if (line.code === NO_VALUE_CODE) continue;
-    if (!PARAM[line.code] || (line.condSkill && !skillRanks)) unmapped.push(line);
-    else if (line.condSkill && !(skillRanks[line.condSkill] >= (line.condRank ?? 0))) inactive.push(line);
-    else enchant.push(...effectsOf(PARAM[line.code], line.value));
+    const verdict = line.condSkill ? judge(line, text, skillRanks) : 'met';
+    if (!PARAM[line.code] || verdict === 'unknown') unmapped.push(line);
+    else if (verdict === 'unmet') inactive.push(line);
+    else {
+      if (verdict === 'assumed') assumed.push(line);
+      enchant.push(...effectsOf(PARAM[line.code], line.value));
+    }
   }
-  return { base, enchant, inactive, unmapped };
+  return { base, enchant, assumed, inactive, unmapped };
 }
 
 // iruneko itemrecord-totem.md; EHTOPT1-8 are the fixed slots of enhanceable charms.

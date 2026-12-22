@@ -28,10 +28,11 @@ const unmappedRow = (n) => (n ? { text: `另有 ${n} 項效果不在素質欄位
 
 function enchantRows(title, id, lines, entry, gear, data) {
   if (!id) return [];
-  const only = { pocket: entry.pocket, item: { prefixEffects: lines } };
-  const { enchant, inactive, unmapped } = itemEffects(only, gear.skillRanks);
+  const only = { pocket: entry.pocket, item: { enchantPrefix: id, prefixEffects: lines } };
+  const { enchant, assumed, inactive, unmapped } = itemEffects(only, gear.skillRanks, data.optionsets);
   const unread = gear.skillRanks ? 0 : unmapped.filter((l) => l.condSkill).length;
   return [{ label: title, value: data.optionsets[id]?.local_name ?? `#${id}` }, ...statRows(sumEffects(enchant)),
+    ...assumed.map((l) => ({ text: `有一項加成（${l.value > 0 ? '+' : ''}${l.value}）要看特性、探險等級或支援的種族。代碼沒有這個條件的資料，當作符合。` })),
     ...inactive.map((l) => ({ text: `${data.skills[l.condSkill]?.local_name ?? `#${l.condSkill}`}段位不足，有一項加成沒有生效。` })),
     unread ? { text: `代碼沒有技能段位資料，有 ${unread} 項加成沒有計入。` } : null, unmappedRow(unmapped.length - unread)];
 }
