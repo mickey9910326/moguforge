@@ -4,6 +4,8 @@ import { farmList } from './farm.js';
 import { blessEffects, echoList, egoList, grandmaster, metalwareList, oghamList, relicList, setList, talentList, titleEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, statTotals, unclassified } from './info.js';
 import { rateNames } from './rates.js';
+import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
+import { weaponKind } from './weapon-kind.js';
 
 const ARMOUR = [[8, '頭'], [5, '衣服'], [6, '手'], [7, '腳'], [9, '長袍'], [16, '左飾品'], [17, '右飾品']];
 const STAT_BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'];
@@ -42,7 +44,7 @@ function skillRows(gear, data) {
   return rows;
 }
 
-function arcanaRows(gear, data) {
+function arcanaRows(gear, data, sync) {
   const { classes = [], currentClassId } = gear.profile?.multiClass ?? {};
   const rows = [];
   for (const c of classes) {
@@ -51,6 +53,9 @@ function arcanaRows(gear, data) {
     const values = String(data.arcanaBonus(c.classId, level, raceOf(gear))?.stat_bonus ?? '').split('|').map(Number);
     rows.push({ label: level === null ? '等級未知' : `Lv.${level}`, name, inBase: true, stats: statsOf(STAT_BONUS.map((stat, i) => ({ stat, value: values[i] || 0 }))) });
     if (c.classId !== currentClassId) continue;
+    if (sync.attack || sync.alchemy) {
+      rows.push({ label: `同步 Lv.${c.arcanaLevel}`, name, stats: statsOf([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))]) });
+    }
     const awake = data.awakeningLevel(c.awakeningExp);
     const b = data.awakeningBonus(c.classId, awake);
     if (b) {
@@ -60,6 +65,12 @@ function arcanaRows(gear, data) {
     }
   }
   return rows;
+}
+
+/** Stat 99, the part of the server. Codes made before mogugi read it do not have it. */
+function pierceRow(gear) {
+  const value = gear.panel?.parts?.armorPierce?.[0];
+  return Number.isFinite(value) ? { label: '由代碼帶入', name: '防禦貫通', stats: value ? { armorPierce: value } : {} } : { label: '代碼沒有這一項，當作 0', name: '防禦貫通', stats: {} };
 }
 
 const slots = (label, pockets, found, toRow) => pockets.map((p, i) => {
@@ -96,6 +107,11 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     const { stats, unmapped } = itemRow('', at(r.pocket), gear, data);
     return { pocket: r.pocket, itemId: r.itemId, name: r.name, stats: r.enabled ? stats : {}, unmapped, text: r.text };
   };
+  const kind = weaponKind(at(main)?.item.id);
+  const race = raceOf(gear);
+  const current = (gear.profile?.multiClass?.classes ?? []).find((c) => c.classId === classId);
+  const sync = syncBonus(classId, kind, data.arcanaSync(classId, current?.arcanaLevel));
+  const mastery = masteryAttack(kind, gear.panel?.parts?.weaponAttack);
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });
 
   const groups = [
@@ -117,7 +133,8 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     { id: 'talent', name: '才能等級加成', rows: [
       ...talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })),
       ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },
-    { id: 'arcana', name: '秘法等級加成', rows: arcanaRows(gear, data) },
+    { id: 'arcana', name: '秘法等級加成', rows: arcanaRows(gear, data, sync) },
+    { id: 'mastery', name: '武器傷害加成', note: '由代碼帶入', rows: [{ label: '由代碼帶入', name: '手上武器種類的傷害', stats: round(Object.fromEntries(Object.entries(mastery).filter(([, v]) => v))) }] },
     { id: 'eweca', name: '艾維卡', note: '由代碼帶入', rows: [{ label: '由代碼帶入', name: '艾維卡', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
   ];
   const total = (rows) => round(rows.reduce((sum, r) => {
@@ -134,18 +151,38 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
   const sources = total([
     ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows.filter((r) => !r.inBase)),
     { stats: statsOf(echoes.flatMap((e) => e.awakening.flatMap((a) => a.effects))) }]);
-  // The window adds the grandmaster damage by itself, so the server sum lacks it (iruneko character-parameter.md).
-  const inServer = { ...sources };
-  for (const { stat, value } of master?.effects ?? []) if (stat === 'attackMax' || stat === 'attackMin') inServer[stat] -= value;
+  // The client adds these to the window by itself, so the server sum lacks them (iruneko character-parameter.md).
+  const inServer = { ...sources, attackMax: (sources.attackMax ?? 0) - mastery.attackMax, attackMin: (sources.attackMin ?? 0) - mastery.attackMin };
+  const lacking = (list, stats) => { for (const { stat, value } of list) if (stats.includes(stat)) inServer[stat] -= value; };
+  lacking(master?.effects ?? [], ['attackMax', 'attackMin']);
+  lacking(sets.flatMap((s) => s.effects), ['attackMax', 'magicAttack', ...ALCHEMY]);
+  lacking([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))].filter((e) => e.value), ['attackMax', ...ALCHEMY]);
   const condition = statsOf(echoes.flatMap((e) => e.effects));
   // The game turns attribute totals into defence and magic on top of the server sum.
-  const given = converted(statTotals(gear, sources, { condition }));
+  const before = statTotals(gear, sources, { condition });
+  const valueOf = (keys) => Object.fromEntries(keys.map((k) => [k, before[k].value]));
+  const given = converted(before);
+  const attack = attributeAttack(kind, valueOf(['str', 'int', 'dex', 'will', 'luck']), race);
+  const balance = balanceBonus(before.dex.value);
+  const alchemy = alchemyShared(valueOf(['life', 'mana', 'stamina']), gear.panel?.limits, ewecaPart(gear));
   const labelOf = (key) => STATS.find((s) => s.key === key).label;
-  groups.push(summed({ id: 'converted', name: '素質換算', note: '由五維總值換算', rows: CONVERSIONS.filter(({ stat }) => given[stat])
-    .map(({ stat, from, per }) => ({ label: `（${labelOf(from)}－10）÷${per}`, name: labelOf(stat), stats: { [stat]: given[stat] } })) }));
+  groups.push(summed({ id: 'converted', name: '素質換算', note: '依目前算出的五維與生命、魔法、耐力，來源補齊後會變', rows: CONVERSIONS.filter(({ stat }) => given[stat])
+    .map(({ stat, from, per }) => ({ label: `（${labelOf(from)}－10）÷${per}`, name: labelOf(stat), stats: { [stat]: given[stat] } }))
+    .concat(
+      attack ? [{ label: attackFrom(kind, race), name: '最大、最小傷害', stats: round(attack) }] : [],
+      balance ? [{ label: '敏捷（算式推定）', name: '平衡性', stats: { balance } }] : [],
+      alchemy ? [{ label: '生命＋魔法＋耐力（上限推定）', name: '鍊金術傷害', stats: Object.fromEntries(ALCHEMY.map((stat) => [stat, alchemy])) }] : [],
+      given.armorPierce !== undefined ? [pierceRow(gear)] : [],
+    ) }));
+  const all = total([{ stats: sources }, { stats: groups.at(-1).sum }]);
+  const totals = statTotals(gear, all, { condition });
+  const missing = (keys, known) => { if (known === null) for (const k of keys) totals[k].partial = '未含素質換算'; };
+  missing(['attackMax', 'attackMin'], attack);
+  missing(['balance'], balance);
+  missing(ALCHEMY, alchemy);
   return {
     groups,
-    totals: statTotals(gear, total([{ stats: sources }, { stats: given }]), { condition }),
+    totals,
     unclassified: unclassified(gear, inServer, { condition }),
   };
 }

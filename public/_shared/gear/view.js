@@ -1,5 +1,5 @@
 // Turns a decoded code into HTML strings. No DOM here, so the tests can read the result.
-import { STATS, headline } from './info.js';
+import { STATS, displayed, headline } from './info.js';
 import { basicInfo } from './basic.js';
 import { sourceTable } from './total.js';
 import { rateRows } from './rates.js';
@@ -24,6 +24,8 @@ export function buildModel(gear, data, ui) {
   const table = sourceTable(gear, data, { weaponSet, manualFarm });
   const procat = classId === GUNSLINGER;
   const auto = procat ? autoFields(gear, data, { weaponSet, manualFarm }) : {};
+  const pierce = table.totals.armorPierce.value;
+  if (procat && pierce !== null) auto.armorPierce = { value: displayed('armorPierce', pierce), detail: '素質資訊的防禦貫通' };
   const values = Object.fromEntries(Object.entries(FIELDS).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
     gear, classId, table, procat, auto, values,
@@ -35,7 +37,7 @@ export function buildModel(gear, data, ui) {
 }
 
 const stat = (key) => STATS.find((s) => s.key === key);
-const statValue = (totals, key) => (totals[key].value === null ? '—' : `${shown(totals[key].value)}${stat(key).unit}`);
+const statValue = (totals, key) => (totals[key].value === null ? '—' : `${shown(displayed(key, totals[key].value))}${stat(key).unit}`);
 const pair = (label, value, extra = '', state = '') => `<div class="g-pair"><span>${esc(label)}</span><b${state && ` class="g-${state}"`}>${esc(value)}</b>${extra}</div>`;
 const inline = (text) => `<small class="g-inline">${esc(text)}</small>`;
 
@@ -50,7 +52,7 @@ function statsSection({ table: { totals }, classId }) {
   const big = headline(classId);
   const small = [['attackMax', 'attackMin'], ['magicAttack'], ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']].filter((g) => !big.includes(g[0]));
   const smallText = (g) => (g.length === 4
-    ? `鍊金術傷害（${totals[g[0]].partial}） ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
+    ? `鍊金術傷害${totals[g[0]].partial ? `（${totals[g[0]].partial}）` : ''} ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
     : g.map((k) => `<span>${stat(k).label}${totals[k].partial ? `（${totals[k].partial}）` : ''} <b>${statValue(totals, k)}</b></span>`).join('　'));
   const block = (...keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);

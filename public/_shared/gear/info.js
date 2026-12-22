@@ -40,16 +40,18 @@ const ATTRIBUTE_CAP = 1500;
 const EWECA_CAP = 300;
 const BALANCE_CAP = 80;
 
-const PARTIAL = {
-  attackMax: '未含力量、敏捷', attackMin: '未含力量、敏捷', balance: '未含素質換算',
-  ...Object.fromEntries(['Fire', 'Water', 'Wind', 'Earth'].map((k) => [`alchemy${k}`, '未含共同值'])),
-};
-
 // What attribute totals give, checked with two characters: iruneko analysis 20261222_character-window-formulas.md.
 export const CONVERSIONS = [
   { stat: 'defense', from: 'str', per: 10 }, { stat: 'magicDefense', from: 'will', per: 10 },
   { stat: 'magicProtection', from: 'int', per: 20 }, { stat: 'magicAttack', from: 'int', per: 5 },
+  { stat: 'armorPierce', from: 'dex', per: 15 },
 ];
+
+/** The window drops the fraction of everything but the percentages of damage. */
+export function displayed(key, value) {
+  const { unit } = STATS.find((s) => s.key === key);
+  return unit === '%' && key !== 'balance' ? value : Math.trunc(value + Math.sign(value) * 1e-6);
+}
 
 const num = (v) => (Number.isFinite(v) ? v : null);
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -79,7 +81,6 @@ function baseOf(parts, key) {
  * Eweca is read from the code here, not passed in sources: the cap treats it differently.
  * sources: { [stat]: sum over all sources } except `condition`, which holds echo stone innate values.
  * Per stat `{ value, base }`, or `{ value, sourcesOnly }` where the game sends no base; value null = unknown.
- * partial says what the game adds that we cannot: the formula or the source is not known.
  * capUnknown marks an uncapped value that may be over a cap the code does not tell.
  */
 export function statTotals(gear, sources = {}, { condition = {} } = {}) {
@@ -89,7 +90,6 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
   for (const { key } of STATS) {
     if (!BASE_FIRST.includes(key) && !BASE_FIELD.includes(key)) {
       out[key] = { value: sources[key] ?? null, sourcesOnly: true };
-      if (PARTIAL[key]) out[key].partial = PARTIAL[key];
       continue;
     }
     const base = baseOf(parts, key);
@@ -97,7 +97,6 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
     const late = condition[key] ?? 0;
     const eweca = fromEweca[key] ?? 0;
     out[key] = { value: base === null ? null : base + added + eweca + late, base };
-    if (PARTIAL[key]) out[key].partial = PARTIAL[key];
     const isAttribute = ATTRIBUTES.includes(key);
     if (base === null || !(isAttribute || key === 'balance')) continue;
     const extra = num(limits?.[key]);
@@ -113,6 +112,8 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
 function serverSum(panel, key) {
   const { parts } = panel;
   if (ATTACK.includes(key) && panel.dualWield) return null;
+  // The fourth attack part is the melee value again; masteryAttack counts it for the weapons that use it.
+  if (ATTACK.includes(key)) return Array.isArray(parts?.[key]) && parts[key].slice(0, 3).every(Number.isFinite) ? sum(parts[key].slice(0, 3)) : null;
   if (SERVER_PARTS.includes(key)) {
     return Array.isArray(parts?.[key]) && parts[key].every(Number.isFinite) ? sum(parts[key]) : null;
   }

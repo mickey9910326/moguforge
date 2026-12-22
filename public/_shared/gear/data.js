@@ -57,6 +57,11 @@ export function buildGearData(tables) {
     if (r.ability_code) steps.set(plainCode(r.ability_code), { ...steps.get(plainCode(r.ability_code)), ...r });
   }
   const statSteps = new Map([...steps].flatMap(([code, r]) => (paramToStat(code) ? [[paramToStat(code), r]] : [])));
+  const itemSets = new Map();
+  for (const r of rows('item_set_element')) {
+    if (itemSets.has(r.item_id)) itemSets.get(r.item_id).push(r); else itemSets.set(r.item_id, [r]);
+  }
+  const syncRows = indexBy(rows('arcana_level'), (r) => key(r.class_id, r.arcana_level));
   const ergRows = indexBy(rows('erg_weapon_ability'), (r) => key(r.is_dark, r.erg_type_id, r.erg_level, r.weapon_set_id));
   const egoRows = indexBy(rows('ego_ability'), (r) => r.ego_ability_id);
 
@@ -79,7 +84,7 @@ export function buildGearData(tables) {
     oghamAbility: objectBy(rows('ogham_ability'), 'ogham_ability_id'),
     oghamCombos: rows('ogham_combination'),
     setElements: objectBy(rows('set_element'), 'set_element_id'),
-    itemSets: Map.groupBy(rows('item_set_element'), (r) => r.item_id),
+    itemSets,
 
     talentBonus: (talent, level, race) => rows('talent_level_bonus')
       .filter((r) => r.talent_id === talent && r.talent_level === level && r.race_mask & RACE_MASK[race])
@@ -89,6 +94,7 @@ export function buildGearData(tables) {
     awakeningLevel: levelFinder('arcana_awakening_level', 'awakening_level'),
     awakeningBonus: (classId, level) => awakeBonus.get(key(classId, level)) ?? null,
     arcanaBonus: (classId, level, race) => byRace(classBonus, race, classId, level),
+    arcanaSync: (classId, level) => syncRows.get(key(classId, level)) ?? null,
     rank: (skillId, level, race) => byRace(ranks, race, skillId, level),
     erg: ({ dark, type, level, weaponSet }) => ergRows.get(key(dark ? 1 : 0, type, level, weaponSet)) ?? null,
     ego(type, localId) {

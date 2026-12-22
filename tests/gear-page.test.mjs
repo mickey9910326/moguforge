@@ -62,12 +62,14 @@ test('the command asks for skill uses, and a phone sees the total beside the ski
   assert.equal(s.rates.match(/data-total="cross"/g).length, 2);
 });
 
-test('damage says beside the number that str and dex are not counted; magic attack has no such mark', () => {
-  const s = renderSections(buildModel(gear(), data, ui()), ui()).stats;
-  assert.match(s, /最大傷害<small>未含力量、敏捷<\/small><\/span><b>/);
+test('damage says beside the number when the attribute part is unknown; magic attack has no such mark', () => {
+  const blank = (g) => ({ ...g, panel: { ...g.panel, parts: {} } });
+  const s = renderSections(buildModel(blank(gear()), data, ui()), ui()).stats;
+  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('未含素質換算</small></span><b>'));
+  assert.match(s, /最大傷害<small>未含素質換算<\/small><\/span><b>/);
   const singer = { ...gear(), profile: { multiClass: { currentClassId: 2, classes: [] } } };
-  const other = renderSections(buildModel(singer, data, ui()), ui()).stats;
-  assert.ok(other.includes('最大傷害（未含力量、敏捷） <b>') && !/魔法攻擊力<small>/.test(other));
+  const other = renderSections(buildModel(blank(singer), data, ui()), ui()).stats;
+  assert.ok(other.includes('最大傷害（未含素質換算） <b>') && !/魔法攻擊力<small>/.test(other));
 });
 
 test('enchant lines that are not counted are mentioned, in the detail and in the table', () => {
@@ -94,8 +96,19 @@ test('the balance field tells the cap most characters reach', () => {
   assert.ok(renderSections(buildModel(g, data, ui()), ui()).fields.includes('多數角色會到上限 84'));
 });
 
-test('alchemy says that the shared part is missing', () => {
-  assert.ok(renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('鍊金術傷害（未含共同值）'));
+test('alchemy says when the shared part is missing, and stats show no fraction', () => {
+  const g = gear();
+  assert.ok(renderSections(buildModel(g, data, ui()), ui()).stats.includes('鍊金術傷害（未含素質換算）'));
+  Object.assign(g.panel.parts, { will: [1200.5, 0, 0, 0, 0, 0], base: { life: 1500, mana: 1500, stamina: 1500 } });
+  const s = renderSections(buildModel(g, data, ui()), ui()).stats;
+  assert.ok(s.includes('鍊金術傷害 ') && s.includes('<b>300</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
+});
+
+test('the armour pierce of the command comes from the stat panel until the player types one', () => {
+  const g = gear();
+  g.panel.parts.dex = [310, 0, 0, 0, 0, 0];
+  assert.ok(buildModel(g, data, ui()).values.armorPierce === 20);
+  assert.equal(buildModel(g, data, ui({ manual: { armorPierce: 7 } })).values.armorPierce, 7);
 });
 
 test('reached goals are coloured, and the stats warn about game updates', () => {
@@ -151,7 +164,7 @@ test('each card has a real button that controls its body, and a summary', () => 
   }
   const s = summaries(m);
   assert.equal(s.basic, '測試・幻變槍手');
-  assert.equal(s.stats, '最大傷害 158・最小傷害 26');
+  assert.equal(s.stats, '最大傷害 196・最小傷害 58');
   assert.equal(s.detail, '雙槍');
   assert.equal(s.total, '4 類來源'); // weapon, farm, eweca, attributes
   assert.equal(s.procat, '幻變槍手指令');

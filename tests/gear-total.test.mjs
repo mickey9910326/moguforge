@@ -42,9 +42,9 @@ test('basic info rows, in the order of the design', () => {
   assert.ok(basicInfo({ v: 1 }, data).every((r) => r.value === '—'));
 });
 
-test('fourteen groups in order; empty slots are listed with no value', () => {
+test('fifteen groups in order; empty slots are listed with no value', () => {
   const t = table();
-  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成', '艾維卡', '素質換算']);
+  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成', '武器傷害加成', '艾維卡', '素質換算']);
   assert.deepEqual([group(t, '遺物').rows.length, group(t, '回音石').rows.length, group(t, '歐甘符文').rows.length, group(t, '威光・星塵').rows.length], [4, 3, 5, 2]);
   assert.deepEqual(group(t, '遺物').rows[3].stats, {});
 });
@@ -67,14 +67,14 @@ test('totals: base + sources that are not in the base, echo stone after the caps
   assert.equal(t.totals.str.value, 1000 + 130 + 40 + 130);
   assert.equal(t.unclassified.str, 200 - 130);
   assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase, group(t, '艾維卡').note], [{ str: 40 }, false, '由代碼帶入']);
-  assert.equal(t.totals.attackMax.value, 60 + 15 + 33 + 11);
+  assert.equal(t.totals.attackMax.value, 60 + 15 + 33 + 11 + (1300 - 10) / 2.5);
   assert.equal(t.totals.defense.value, null);
 });
 
 test('the attribute bonus is a source of its own and not part of the server sum', () => {
   const g = { v: 1, panel: { magicAttackMod: 88, limits: { str: 950, int: 950 }, parts: { base: { defense: 95 }, defense: [95, 69, 7], str: [2555, 0, 0, 0, 0, 0], int: [2693, 0, 0, 0, 0, 0] } }, items: [{ pocket: 5, item: { id: 3, defense: 60 } }] };
   const t = table(g);
-  assert.deepEqual(group(t, '素質換算').sum, { magicAttack: 488, defense: 244, magicProtection: 122 });
+  assert.deepEqual(group(t, '素質換算').sum, { attackMax: 976, attackMin: 813.33, magicAttack: 488, defense: 244, magicProtection: 122 });
   assert.equal(t.totals.defense.value, 95 + 60 + 244);
   assert.deepEqual([t.unclassified.defense, t.unclassified.magicAttack], [16, 88]);
 });
@@ -123,8 +123,26 @@ test('set I lists both off hand pockets when both are filled', () => {
 
 test('a code with almost nothing still gives a table', () => {
   const t = table({ v: 1, items: [] });
-  assert.equal(t.groups.length, 14);
+  assert.equal(t.groups.length, 15);
   assert.deepEqual(group(t, '素質換算').sum, {});
   assert.deepEqual(group(t, '艾維卡').sum, {});
   assert.equal(t.totals.str.value, null);
+});
+
+test('dual guns: attributes, the damage of the weapon kind and the arcana sync are rows of their own', () => {
+  const d = buildGearData({ arcana_level: [{ class_id: 7, arcana_level: 10, var1: 100 }], arcana_class_level: [{ level: 1, exp: 0 }] });
+  const g = { v: 1, panel: { charType: 10001, limits: {}, parts: { attackMax: [0, 20, 60, 26], attackMin: [0, 0, 0, 13], str: [410, 0, 0, 0, 0, 0], int: [210, 0, 0, 0, 0, 0], dex: [10, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0], weaponAttack: { melee: [13, 26], dualGun: [30, 178] } } },
+    profile: { multiClass: { currentClassId: 7, classes: [{ classId: 7, exp: 1, arcanaLevel: 10 }] } }, items: [{ pocket: 10, item: { id: 1270029, attackMax: 60 } }] };
+  const t = sourceTable(g, d);
+  assert.deepEqual([group(t, '武器傷害加成').sum, group(t, '秘法等級加成').sum], [{ attackMin: 30, attackMax: 178 }, { attackMax: 100 }]);
+  assert.deepEqual([t.totals.attackMax.value, t.totals.attackMin.value], [60 + 178 + 100 + 150, 30 + 120]);
+  assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [20, 0]);
+});
+
+test('armour pierce adds the server part, and says when the code has none', () => {
+  const g = (more) => ({ v: 1, panel: { parts: { dex: [310, 0, 0, 0, 0, 0], ...more } } });
+  const pierce = (t) => group(t, '素質換算').rows.at(-1).label;
+  const old = table(g({})), now = table(g({ armorPierce: [4] }));
+  assert.deepEqual([old.totals.armorPierce.value, now.totals.armorPierce.value], [20, 24]);
+  assert.deepEqual([pierce(old), pierce(now)], ['代碼沒有這一項，當作 0', '由代碼帶入']);
 });

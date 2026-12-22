@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATS, attributeTotal, converted, statTotals, unclassified, headline, raceOf, ewecaPart } from '../public/_shared/gear/info.js';
+import { STATS, attributeTotal, converted, displayed, statTotals, unclassified, headline, raceOf, ewecaPart } from '../public/_shared/gear/info.js';
 
 const panel = {
   level: 200, lifeMax: 7935.9, str: 1740.5, strMod: 383, balance: 30, attackMax: 200, magicAttackMod: 85, defenseMod: 10,
@@ -27,10 +27,10 @@ test('a stat is the character base plus the sources, not the server totals', () 
   assert.deepEqual(['life', 'mana', 'stamina', 'balance', 'defense', 'protection'].map((k) => s[k].value), [3672, 3526, 3454.5, 34, 15, 0]);
 });
 
-test('damage lacks the str and dex bonus and says so', () => {
+test('damage is the base plus the sources', () => {
   const s = statTotals({ v: 1, panel }, { attackMax: 1200, attackMin: 600 });
-  assert.deepEqual(s.attackMax, { value: 1208, base: 8, partial: '未含力量、敏捷' });
-  assert.deepEqual(s.attackMin, { value: 605, base: 5, partial: '未含力量、敏捷' });
+  assert.deepEqual(s.attackMax, { value: 1208, base: 8 });
+  assert.deepEqual(s.attackMin, { value: 605, base: 5 });
 });
 
 test('an unread base gives unknown even when sources are known', () => {
@@ -70,15 +70,15 @@ test('eweca counts in the attribute totals and may pass the cap by at most 300',
 
 // iruneko analysis 20261222_character-window-formulas.md: window (y) minus the server's base parts.
 test('defence and magic grow with the attributes as in the game window', () => {
-  const of = (str, int, will) => converted({ str: { value: str }, int: { value: int }, will: { value: will } });
-  assert.deepEqual(of(2880, 2719, 2163), { defense: 287, magicDefense: 215, magicProtection: 135, magicAttack: 541 });
-  assert.deepEqual(of(2555, 2693, 1710), { defense: 254, magicDefense: 170, magicProtection: 134, magicAttack: 536 });
+  const of = (str, int, will, dex = null) => converted({ str: { value: str }, int: { value: int }, will: { value: will }, dex: { value: dex } });
+  assert.deepEqual(of(2880, 2719, 2163, 2870), { defense: 287, magicDefense: 215, magicProtection: 135, magicAttack: 541, armorPierce: 190 });
+  assert.deepEqual(of(2555, 2693, 1710, 2413), { defense: 254, magicDefense: 170, magicProtection: 134, magicAttack: 536, armorPierce: 160 });
   assert.deepEqual(of(null, 5, null), { magicProtection: 0, magicAttack: 0 });
 });
 
-test('alchemy damage lacks the part all elements share, balance the part from attributes', () => {
-  const s = statTotals({ v: 1, panel }, { alchemyFire: 13 });
-  assert.deepEqual([s.alchemyFire.partial, s.balance.partial, s.attackMax.partial, s.str.partial], ['未含共同值', '未含素質換算', '未含力量、敏捷', undefined]);
+// The window showed 1710 for 1710.5 and 7088 for 7088.6.
+test('shown stats lose their fraction, damage percentages keep it', () => {
+  assert.deepEqual([displayed('will', 1710.5), displayed('life', 7088.6), displayed('balance', 83.9), displayed('extraDamage', 3.5), displayed('attackMin', 1145.9999999)], [1710, 7088, 83, 3.5, 1146]);
 });
 
 test('attributes are capped at 1500 + limit; echo stone values go on top of the cap', () => {
@@ -93,7 +93,7 @@ test('balance is capped at 80 + limit', () => {
 
 test('without limits only values that may be over the cap are marked', () => {
   const s = statTotals({ v: 1, panel: { ...panel, limits: null } }, { balance: 60, luck: 10 });
-  assert.deepEqual(s.balance, { value: 90, base: 30, partial: '未含素質換算', capUnknown: true });
+  assert.deepEqual(s.balance, { value: 90, base: 30, capUnknown: true });
   assert.deepEqual(s.dex, { value: 1922, base: 1922, capUnknown: true });
   assert.deepEqual(s.luck, { value: 910, base: 900 });
 });
@@ -107,10 +107,10 @@ test('unclassified is the server sum minus ours, before any cap', () => {
   assert.equal(u.defense, 9);
 });
 
-test('unclassified damage uses all four server parts, except with two weapons', () => {
+test('unclassified damage leaves out the melee part, which only some weapons use, and is unknown with two weapons', () => {
   const sources = { attackMax: 1540, attackMin: 700 };
   const u = unclassified({ v: 1, panel }, sources);
-  assert.deepEqual([u.attackMax, u.attackMin], [800, 421]);
+  assert.deepEqual([u.attackMax, u.attackMin], [760, 400]);
   const dual = unclassified({ v: 1, panel: { ...panel, dualWield: true } }, sources);
   assert.deepEqual([dual.attackMax, dual.attackMin], [null, null]);
 });
