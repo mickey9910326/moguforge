@@ -44,7 +44,8 @@ test('the cap: 33, grandmaster talents, the arcana levels and the farm model', (
   assert.equal(critCap(gear({ farm: [{ facility: 1218, text: '' }, { facility: 1218, text: '' }] }), data).value, 50.5);
   assert.equal(critCap(gear({}, { limits: { critical: null } }), data).value, null);
   assert.deepEqual(critCap(gear({ farm: undefined }), data).missing, ['農場']);
-  assert.deepEqual(critCap(gear(), data), { value: 49.5, missing: [] });
+  // The page does not list the parts; mogugi does.
+  assert.deepEqual(critCap(gear(), data).parts.map((p) => p.value), [33, 2.5, 14, 0]);
 });
 
 const model = (g, ui = {}) => buildModel(g, data, { ...freshUi(), img: () => '', ...ui });
