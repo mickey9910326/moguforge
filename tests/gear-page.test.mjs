@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
-import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi, renderPage, renderSections, summaries } from '../public/_shared/gear/view.js';
+import { CARDS, createFolds } from '../public/_shared/gear/folds.js';
 
 const tables = {
   gear_item_name: [{ item_id: 1, local_name: '雙槍' }, { item_id: 2, local_name: '鐮刀' }, { item_id: 9, local_name: '模型', description: '[*暴擊傷害:+5%]' }],
@@ -30,7 +31,7 @@ test('names from the code are escaped', () => {
 
 test('seven sections in order', () => {
   const html = page(gear());
-  const at = ['基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}</h2>`));
+  const at = ['基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
   assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
 });
 
@@ -106,6 +107,58 @@ test('reached goals are coloured, and the stats warn about game updates', () => 
   assert.ok(s.stats.includes('遊戲改版後可能失真'));
 });
 
+const memory = (start = {}) => ({ ...start, getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; } });
+const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow));
+
+test('a wide page starts open, a one-column page only with stats, rates and sources', () => {
+  const folds = createFolds(memory());
+  assert.deepEqual(openOf(folds, false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['stats', 'rates', 'sources']);
+});
+
+test('what the player folds is remembered; what the page opens by itself is not', () => {
+  const store = memory();
+  const folds = createFolds(store);
+  folds.set('stats', false);
+  folds.show('detail');
+  assert.deepEqual(openOf(folds, true), ['rates', 'sources', 'detail']);
+  assert.deepEqual(openOf(createFolds(store), true), ['rates', 'sources']);
+  folds.set('detail', false);
+  folds.show('detail');
+  assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
+});
+
+test('folding works without storage and with junk in it', () => {
+  const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
+  for (const store of [null, broken, memory({ 'mw-gear-folds': '{' }), memory({ 'mw-gear-folds': 'null' }), memory({ 'mw-gear-folds': '{"stats":"x"}' })]) {
+    const folds = createFolds(store);
+    assert.ok(folds.isOpen('stats', true));
+    folds.set('stats', false);
+    assert.ok(!folds.isOpen('stats', true));
+  }
+});
+
+test('each card has a real button that controls its body, and a summary', () => {
+  const u = ui();
+  const g = gear();
+  Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
+  const m = buildModel(g, data, u);
+  const html = renderPage(m, u, (id) => id !== 'total');
+  for (const id of CARDS) {
+    const open = id !== 'total';
+    assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
+    assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
+  }
+  const s = summaries(m);
+  assert.equal(s.basic, '測試・幻變槍手');
+  assert.equal(s.stats, '最大傷害 158・最小傷害 26');
+  assert.equal(s.detail, '雙槍');
+  assert.equal(s.total, '4 類來源'); // weapon, farm, eweca, attributes
+  assert.equal(s.procat, '幻變槍手指令');
+  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手');
+  assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
+});
+
 test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
   const two = ui({ weaponSet: 'II', selected: 'p:11' });
   assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));
@@ -132,5 +185,5 @@ test('manual fields go to the command and the rates', () => {
 });
 
 test('an empty code renders every section', () => {
-  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表</h2>'));
+  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表<small'));
 });

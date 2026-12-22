@@ -38,12 +38,11 @@ const stat = (key) => STATS.find((s) => s.key === key);
 const statValue = (totals, key) => (totals[key].value === null ? '—' : `${shown(totals[key].value)}${stat(key).unit}`);
 const pair = (label, value, extra = '', state = '') => `<div class="g-pair"><span>${esc(label)}</span><b${state && ` class="g-${state}"`}>${esc(value)}</b>${extra}</div>`;
 const inline = (text) => `<small class="g-inline">${esc(text)}</small>`;
-const heading = (title) => `<h2>${title}</h2>`;
 
 function basicSection({ info }) {
   const by = Object.fromEntries(info.map((r) => [r.label, r]));
   const rows = (...labels) => `<div class="g-block">${labels.map((l) => pair(l, by[l].value, by[l].missing ? `<small>缺：${esc(by[l].missing)}</small>` : '', by[l].state)).join('')}</div>`;
-  return `${heading('基本資訊')}<div><div class="g-name">${esc(by['角色名稱'].value)}</div><div class="g-dim">${esc(by['種族'].value)}</div></div>
+  return `<div><div class="g-name">${esc(by['角色名稱'].value)}</div><div class="g-dim">${esc(by['種族'].value)}</div></div>
     ${rows('稱號', '第二稱號')}${rows('當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級')}${rows('當前一代宗師', '一代宗師戰鬥才能')}${rows('角色等級', '累積等級')}`;
 }
 
@@ -55,8 +54,7 @@ function statsSection({ table: { totals }, classId }) {
     : g.map((k) => `<span>${stat(k).label}${totals[k].partial ? `（${totals[k].partial}）` : ''} <b>${statValue(totals, k)}</b></span>`).join('　'));
   const block = (...keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
-  return `${heading('素質資訊')}
-    <div class="g-big">${big.map((k) => `<div><span>${stat(k).label}${totals[k].partial ? `<small>${totals[k].partial}</small>` : ''}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
+  return `<div class="g-big">${big.map((k) => `<div><span>${stat(k).label}${totals[k].partial ? `<small>${totals[k].partial}</small>` : ''}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
     <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
     ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
     ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
@@ -66,7 +64,7 @@ function statsSection({ table: { totals }, classId }) {
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;
 
 function ratesSection({ rates, classId }, ui) {
-  if (!rates) return `${heading('秘法技能倍率')}<p class="g-dim">這個秘法還沒支援</p>`;
+  if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const hasErg = rates.some((r) => r.erg);
   const rows = rates.map((r) => {
@@ -78,7 +76,7 @@ function ratesSection({ rates, classId }, ui) {
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
       <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
   }).join('');
-  return `${heading('秘法技能倍率')}<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="g-note">細工與回音石取較高的一個。歐甘直接相加、一般聚能與黑暗聚能取較高的一個，這兩點是推定，還沒有實測。</p>`;
 }
 
@@ -111,7 +109,7 @@ function sourcesSection({ gear, table }, ui, data) {
     : '<button type="button" class="g-item g-link" data-act="add-farm">＋ 新增農場物品</button>';
   const sets = ['I', 'II'].map((s) => `<button type="button" data-set="${s}" aria-pressed="${ui.weaponSet === s}" aria-label="武器組 ${s}">${s}</button>`).join('');
   const others = ['skill', 'talent', 'arcana'].map((id) => { const g = table.groups.find((x) => x.id === id); return `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
-  return `${heading('素質來源')}<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
+  return `<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
     <div class="g-side">${block('遺物', 'g-row g-4', [32, 33, 34, 35].map((p, i) => worn(p, `遺物 ${i + 1}`)).join(''))}
     ${block('回音石', 'g-row g-3', [62, 63, 64].map((p, i) => worn(p, `回音石 ${i + 1}`)).join(''))}${block('歐甘符文', 'g-row g-5', oghams)}
     ${block('威光・星塵', 'g-row g-2', worn(51, '威光') + worn(54, '星塵'))}</div></div>
@@ -122,7 +120,7 @@ function sourcesSection({ gear, table }, ui, data) {
 function detailSection({ detail: d }) {
   const line = (r) => (r.text !== undefined ? `<p class="g-text">${esc(r.text)}</p>`
     : pair(r.label, r.value, r.note ? inline(r.note) : r.help ? `<small>${esc(r.help)}</small>` : ''));
-  return `${heading('明細')}<div><div class="g-dim">${esc(d.label)}</div><div class="g-name g-name2">${esc(d.name)}</div>${d.sub ? `<div class="g-dim">${esc(d.sub)}</div>` : ''}</div>
+  return `<div><div class="g-dim">${esc(d.label)}</div><div class="g-name g-name2">${esc(d.name)}</div>${d.sub ? `<div class="g-dim">${esc(d.sub)}</div>` : ''}</div>
     ${d.sections.filter((s) => s.rows.length).map((s) => `<div class="g-block g-detail"><h3>${esc(s.title)}</h3>${s.rows.map(line).join('')}</div>`).join('')}`;
 }
 
@@ -147,7 +145,7 @@ function totalSection({ table }, ui) {
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));
   const check = (title, note, get) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${cells(get)}<td class="g-none">—</td></tr>`;
-  return `${heading('素質來源總表')}<div class="g-bar"><span class="g-dim">點來源可展開每一項，左右捲動看全部欄位</span><button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
+  return `<div class="g-bar"><span class="g-dim">點來源可展開每一項，左右捲動看全部欄位</span><button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${STATS.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
     <tbody>${body}${check('未歸類', '伺服器合計扣掉以上來源', (k) => table.unclassified[k])}</tbody>
     <tfoot><tr><th scope="row">素質資訊</th>${STATS.map(({ key }) => `<td>${statValue(table.totals, key)}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
@@ -189,13 +187,31 @@ export function renderSections(model, ui) {
   };
 }
 
-/** The whole result area. */
-export function renderPage(model, ui) {
+const TITLES = { basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令' };
+
+/** One line per card, shown beside its title while it is folded. */
+export function summaries({ info, table, classId, rates, detail, procat, gear }) {
+  const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
+  return {
+    basic: `${by['角色名稱']}・${by['當前秘法']}`,
+    stats: headline(classId).map((k) => `${stat(k).label} ${statValue(table.totals, k)}`).join('・'),
+    rates: rates ? `${rates.length} 項倍率` : '這個秘法還沒支援',
+    sources: `${gear.items?.length ?? 0} 件裝備`,
+    detail: detail.name,
+    total: `${table.groups.filter((g) => Object.keys(g.sum).length).length} 類來源`,
+    procat: procat ? '幻變槍手指令' : PROCAT_ONLY,
+  };
+}
+
+/** The whole result area. isOpen: (card id) => whether it is unfolded. */
+export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
-  const card = (id) => `<section class="card g-${id}" id="gear-${id}" data-section="${id}">${s[id]}</section>`;
+  const line = summaries(model);
+  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${TITLES[id]}<small data-summary="${id}">${esc(line[id])}</small></button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
+  const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
-    <div class="g-top">${card('basic')}${card('stats')}${card('rates')}</div><div class="g-mid">${card('sources')}${card('detail')}</div>${card('total')}
-    <section class="card" id="gear-procat">${heading('普洛貓指令')}<div class="g-procat"><div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div></div></section>`;
+    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
+    ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}`;
 }
 
 export { PROCAT_ONLY, signed };

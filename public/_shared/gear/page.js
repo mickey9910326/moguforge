@@ -1,7 +1,8 @@
 import { decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
-import { buildModel, freshUi, renderPage, renderSections, PROCAT_ONLY } from './view.js';
+import { buildModel, freshUi, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
+import { CARDS, createFolds } from './folds.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const form = $('#gear-form');
@@ -11,6 +12,10 @@ const status = $('#gear-status');
 const intro = $('#gear-intro');
 const result = $('#gear-result');
 const actions = [...document.querySelectorAll('[data-procat]')];
+
+const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
+const folds = createFolds((() => { try { return localStorage; } catch { return null; } })());
+const isOpen = (id) => folds.isOpen(id, oneColumn.matches);
 
 let gear = null;
 let data = null;
@@ -35,11 +40,26 @@ const fieldsOf = (el) => $('[data-form="farm"]', el)?.elements;
 function renderAll() {
   model = buildModel(gear, data, ui);
   shown = renderSections(model, ui);
-  result.innerHTML = renderPage(model, ui);
+  result.innerHTML = renderPage(model, ui, isOpen);
   result.hidden = false;
   readImages(result);
   for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.procat ? '' : PROCAT_ONLY; }
   $('#gear-procat-note').hidden = model.procat;
+}
+
+/** Folding only hides: typed values and scroll positions stay in the page. */
+function applyFolds() {
+  for (const id of CARDS) {
+    const head = $(`[data-fold="${id}"]`, result);
+    if (!head) return;
+    head.setAttribute('aria-expanded', String(isOpen(id)));
+    $(`#gear-${id}-body`, result).hidden = !isOpen(id);
+  }
+}
+
+function reveal(id) {
+  folds.show(id);
+  applyFolds();
 }
 
 /** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
@@ -61,6 +81,7 @@ function update(keep) {
     if (focused) $(focused, el)?.focus({ preventScroll: true });
     shown[id] = html;
   }
+  for (const [id, line] of Object.entries(summaries(model))) $(`[data-summary="${id}"]`, result).textContent = line;
   for (const r of model.rates ?? []) {
     for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
   }
@@ -80,6 +101,7 @@ async function copyCommand() {
     await navigator.clipboard.writeText(model.command);
     say('已複製指令');
   } catch {
+    reveal('procat'); // hidden text cannot be selected
     getSelection().selectAllChildren($('#gear-command'));
     say('瀏覽器不讓網頁複製。指令已選取，請按 Ctrl+C 複製。');
   }
@@ -106,6 +128,8 @@ async function load(run = ++reading) {
   say(`已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
+oneColumn.addEventListener('change', applyFolds);
+
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const run = ++reading;
@@ -127,7 +151,7 @@ form.addEventListener('submit', async (e) => {
 const ACTIONS = {
   retry: () => load(),
   copy: copyCommand,
-  edit: () => $('#gear-procat')?.scrollIntoView({ block: 'start' }),
+  edit: () => { reveal('procat'); $('#gear-procat')?.scrollIntoView({ block: 'start' }); },
   more: () => { ui.moreFields = !ui.moreFields; update(); },
   'add-farm': () => { ui.addingFarm = true; update(); $('[data-form="farm"] input', result)?.focus(); },
   'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
@@ -139,8 +163,11 @@ for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.pro
 result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
-  const { act, select, set, open } = el.dataset;
-  if (act) ACTIONS[act]?.();
+  const { act, select, set, open, fold } = el.dataset;
+  if (fold) {
+    folds.set(fold, !isOpen(fold));
+    applyFolds();
+  } else if (act) ACTIONS[act]?.();
   else if (set && set !== ui.weaponSet) {
     // Keep looking at the same hand after the switch.
     const pocket = ui.selected === 'p:10' || ui.selected === 'p:11' ? `p:${set === 'I' ? 10 : 11}` : ui.selected;
@@ -152,6 +179,7 @@ result.addEventListener('click', (e) => {
   } else if (select) {
     ui.selected = select;
     update();
+    reveal('detail');
     const detail = $('#gear-detail', result);
     if (detail.getBoundingClientRect().top > innerHeight * 0.6) detail.scrollIntoView({ block: 'start' });
   }
