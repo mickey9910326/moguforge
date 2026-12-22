@@ -6,7 +6,7 @@ import { critOf } from './crit.js';
 
 const statFact = (key) => ({ table }) => [{ label: stat(key).label, value: statValue(table.totals, key) }];
 
-/** What `highlights` of an arcana can name. Each gives [{ label, value, note }]; what the code does not have is left out. */
+/** What `highlights` of an arcana can name. Each gives [{ label, value, note, lines: [[text, value]] }]; what the code does not have is left out. */
 export const HIGHLIGHTS = {
   balance: statFact('balance'),
   armorPierce: statFact('armorPierce'),
@@ -17,7 +17,7 @@ export const HIGHLIGHTS = {
     if (!circles) return [];
     if (circles.chosen === null) return [{ label: '魔法陣', value: '沒有使用' }];
     const cells = circles.sets[circles.chosen].cells.filter(Boolean);
-    return [{ label: '魔法陣', value: `第 ${circles.chosen + 1} 組`, note: cells.map((c) => c.text ?? '讀不到的魔法陣').join('、') }];
+    return [{ label: '魔法陣', value: `第 ${circles.chosen + 1} 組`, lines: cells.map((c) => [c.text ?? '讀不到的魔法陣', `${c.level} 級`]) }];
   },
 };
 
@@ -71,6 +71,6 @@ export function renderOverview(model, ui) {
     <div>${esc(o.arcana)} <span class="g-dim">${esc(o.levels.join('・'))}</span></div></div>
     <div class="g-block g-two g-titles">${pair('稱號', o.title)}${pair('第二稱號', o.secondTitle)}</div>
     <div class="g-main">${o.main.map((m) => `<div><span>${esc(m.label)}</span><b>${esc(m.value)}</b>${note(m.partial)}</div>`).join('')}</div>
-    ${o.facts.length ? `<div class="g-block g-facts">${o.facts.map((f) => (f.note ? `<div class="g-wide-fact">${pair(f.label, f.value, note(f.note))}</div>` : pair(f.label, f.value))).join('')}</div>` : ''}
+    ${o.facts.length ? `<div class="g-block g-facts">${o.facts.map((f) => `<div>${pair(f.label, f.value, note(f.note))}${(f.lines ?? []).map(([text, value]) => `<div class="g-pair g-line"><span>${esc(text)}</span><b>${esc(value)}</b></div>`).join('')}</div>`).join('')}</div>` : ''}
     ${o.rates ? `<ul class="g-block g-brief" aria-label="相關技能倍率">${o.rates.map((r) => `<li>${skillName(ui, r.skill, r.name, 24)}<b>${esc(r.value)}${note(r.marks.join('・'))}</b></li>`).join('')}</ul>` : ''}</div>`;
 }

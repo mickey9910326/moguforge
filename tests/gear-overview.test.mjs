@@ -87,3 +87,8 @@ test('no stat of the panel is larger than the others', () => {
   assert.ok(!s.includes('g-big'));
   assert.ok(s.indexOf('最大傷害') < s.indexOf('暴擊傷害'));
 });
+
+test('each magic circle has a line of its own, with its level', () => {
+  const circles = { chosen: 0, sets: [{ cells: [{ id: 1, level: 10, text: '甲增加 5%' }, null, { id: 2, level: 7, text: null }] }] };
+  assert.deepEqual(HIGHLIGHTS.circles({ circles }), [{ label: '魔法陣', value: '第 1 組', lines: [['甲增加 5%', '10 級'], ['讀不到的魔法陣', '7 級']] }]);
+});
