@@ -32,7 +32,7 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
       ins.run('region', region); ins.run('game_version', version); ins.run('built_at_iso', '2026-12-10T04:53:30+08:00');
     } else if (t === 'item') {
       db.exec(`CREATE TABLE item (item_id INTEGER PRIMARY KEY, local_name TEXT, local_name_key TEXT, xml TEXT,
-        attack_min INTEGER, note TEXT, category TEXT, icon_id INTEGER${extraBlob ? ', raw BLOB' : ''})`);
+        attack_min INTEGER, note TEXT, category TEXT, description TEXT, icon_id INTEGER${extraBlob ? ', raw BLOB' : ''})`);
       const ins = db.prepare('INSERT INTO item (item_id, local_name, local_name_key, xml, attack_min, note, icon_id) VALUES (?,?,?,?,?,?,?)');
       ins.run(2000, '乙', 'item.2', '<x/>', 5, '', 2);
       ins.run(1000, '甲', 'item.1', '<x/>', null, 'n', 1);
@@ -56,8 +56,9 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
       db.exec('CREATE TABLE ogham_script (ogham_script_id INTEGER PRIMARY KEY, initial TEXT, icon_id INTEGER)');
       db.prepare('INSERT INTO ogham_script VALUES (?, ?, ?)').run(4, 'S', 3);
     } else if (t === 'farm_facility') {
-      db.exec('CREATE TABLE farm_facility (facility_id INTEGER PRIMARY KEY, kit_item_id INTEGER, xml TEXT)');
-      db.prepare('INSERT INTO farm_facility VALUES (?, ?, ?)').run(20, 3000, '<x/>');
+      db.exec('CREATE TABLE farm_facility (facility_id INTEGER PRIMARY KEY, kit_item_id INTEGER, additional_bonus_id INTEGER, xml TEXT)');
+      const ins = db.prepare('INSERT INTO farm_facility VALUES (?, ?, ?, ?)');
+      ins.run(20, 3000, 7, '<x/>'); ins.run(21, 1000, null, '<x/>');
     } else {
       db.exec(`CREATE TABLE ${t} (id INTEGER PRIMARY KEY, v TEXT)`);
       db.prepare(`INSERT INTO ${t} VALUES (1, 'a')`).run();
@@ -103,7 +104,7 @@ test('schema 16 adds the gear tables and ogham icons', () => {
   assert.throws(() => exportBuild(fixture({ schema: 16, drop: 'talent_title' }), 'tw-v173'), /talent_title/);
 });
 
-test('gear_item_name lists equipment, totems and farm kits only', () => {
+test('gear_item_name lists equipment, totems and farm kits; kits with a bonus keep their description', () => {
   const path = fixture({ schema: 16 });
   const db = new DatabaseSync(path);
   const ins = db.prepare('INSERT INTO item (item_id, local_name, category) VALUES (?, ?, ?)');
@@ -111,10 +112,11 @@ test('gear_item_name lists equipment, totems and farm kits only', () => {
   ins.run(4001, '圖騰', '/usable/totem/');
   ins.run(4002, '藥水', '/usable/potion/');
   ins.run(4003, null, '/equip/head/');
+  db.exec("UPDATE item SET description = '[*力量:+' || item_id || ']'");
   db.close();
   const b = exportBuild(path, 'tw-v173');
   assert.deepEqual(JSON.parse(b.tables.get('gear_item_name')), [
-    { item_id: 3000, local_name: '丙' }, { item_id: 4000, local_name: '劍' }, { item_id: 4001, local_name: '圖騰' }]);
+    { item_id: 1000, local_name: '甲' }, { item_id: 3000, local_name: '丙', description: '[*力量:+3000]' }, { item_id: 4000, local_name: '劍' }, { item_id: 4001, local_name: '圖騰' }]);
 });
 
 test('older schemas export no gear tables', () => {

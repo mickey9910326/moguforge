@@ -25,8 +25,12 @@ export const GEAR_TABLES = [
   'ego_ability', 'ego_weapon_type',
   'farm_facility', 'farm_bonus', 'farm_set_bonus',
 ];
-// The item table is about 60 MB of JSON, too much for a phone; the gear page only needs these names.
-const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name FROM item
+// The item table is about 60 MB of JSON, too much for a phone; the gear page only needs these names,
+// plus the description of farm models, which states their stats.
+const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
+    CASE WHEN item_id IN (SELECT kit_item_id FROM farm_facility WHERE additional_bonus_id IS NOT NULL)
+      THEN description END AS description
+  FROM item
   WHERE local_name <> '' AND (category LIKE '/equip%' OR category LIKE '%totem%' OR category LIKE '%privatefarmkit%'
     OR item_id IN (SELECT kit_item_id FROM farm_facility))
   ORDER BY item_id`;
@@ -110,7 +114,8 @@ export function exportBuild(dbPath, tag) {
       tables.set(name, Buffer.from(JSON.stringify(rows)));
     }
     if (schema >= 16) {
-      tables.set('gear_item_name', Buffer.from(JSON.stringify(db.prepare(GEAR_ITEM_NAME_SQL).all())));
+      tables.set('gear_item_name', Buffer.from(JSON.stringify(db.prepare(GEAR_ITEM_NAME_SQL).all()
+        .map(({ description, ...row }) => (description ? { ...row, description } : row)))));
     }
 
     const dir = dirName(tag, schema);
