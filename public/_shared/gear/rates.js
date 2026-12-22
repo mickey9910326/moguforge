@@ -65,6 +65,13 @@ const ROWS = {
   ],
 };
 
+/** { [ability code]: row name } of the arcana, to show which reforge lines raise a rate. */
+export function rateNames(classId) {
+  const out = {};
+  for (const d of ROWS[classId] ?? []) if (d.code) out[d.code] ??= d.name.replace(/（第 1 段）$/, '');
+  return out;
+}
+
 /** Erg of the main weapon. Dark erg replaced the normal one in the only measured case, so the larger counts. */
 export function ergRate(item, weaponSet, data) {
   const meta = parseMeta(item?.metadata);

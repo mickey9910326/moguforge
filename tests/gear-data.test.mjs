@@ -11,7 +11,8 @@ const tables = {
   talent_level_bonus: [{ talent_id: 3, talent_level: 16, race_mask: 1, bonus: ': : SetParamOnEquip(Dex, +90);' },
     { talent_id: 3, talent_level: 16, race_mask: 2, bonus: ': : SetParamOnEquip(Dex, +80);' }, { talent_id: 3, talent_level: 15, race_mask: 7, bonus: ': : SetParamOnEquip(Dex, +70);' }],
   arcana_awakening_level: [{ awakening_level: 15, exp: 87835 }, { awakening_level: 16, exp: 99585 }, { awakening_level: 20, exp: 153955 }, { awakening_level: 21, exp: 169389 }, { awakening_level: 22, exp: 185560 }],
-  arcana_class_level_bonus: [{ class_id: 4, level: 1, race: 'base', stat_bonus: '1|0|2' }, { class_id: 4, level: 2, race: 'base', stat_bonus: '1|0|2' }, { class_id: 4, level: 2, race: 'elf', stat_bonus: '0|0|0|9' }],
+  arcana_class_level_bonus: [{ class_id: 4, level: 1, stat_bonus: '1|0|2' }, { class_id: 4, level: 2, stat_bonus: '1|0|2' }, { class_id: 4, level: 2, race: 'elf', stat_bonus: '0|0|0|9' }],
+  arcana_class_level: [{ level: 1, exp: 600 }, { level: 2, exp: 1206 }, { level: 3, exp: 0 }],
   arcana_awakening_bonus: [{ class_id: 7, awakening_level: 22, attack_min: 11, attack_max: 11, arcana_skill_bonus_damage: 22 }],
   erg_weapon_ability: [{ weapon_set_id: 4, is_dark: 1, erg_type_id: 1, erg_level: 38, base_var1: 266 }, { weapon_set_id: 4, is_dark: 0, erg_type_id: 1, erg_level: 38, base_var1: 90 }],
   erg_weapon_set: [{ weapon_set_id: 4, effect_text: '第七幕 : 狂亂的奔走傷害增加 {0}%' }],
@@ -48,6 +49,7 @@ test('awakening level is the first one whose total exp is not used up', () => {
   const d = buildGearData(tables);
   assert.deepEqual([95200, 140650, 170800].map(d.awakeningLevel), [16, 20, 22]);
   assert.equal(d.awakeningLevel(undefined), null);
+  assert.deepEqual([0, 600, 1206, 99999].map(d.arcanaLevel), [1, 2, 3, 3]);
   assert.equal(d.awakeningBonus(7, 22).arcana_skill_bonus_damage, 22);
 });
 

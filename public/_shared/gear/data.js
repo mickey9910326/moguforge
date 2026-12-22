@@ -41,9 +41,13 @@ export function buildGearData(tables) {
 
   const byRace = (map, race, ...id) => map.get(key(...id, race)) ?? map.get(key(...id, 'base')) ?? null;
   const ranks = indexBy(rows('skill_rank'), (r) => key(r.skill_id, r.skill_level, r.race));
-  const classBonus = indexBy(rows('arcana_class_level_bonus'), (r) => key(r.class_id, r.level, r.race));
+  const classBonus = indexBy(rows('arcana_class_level_bonus'), (r) => key(r.class_id, r.level, r.race ?? 'base'));
   const awakeBonus = indexBy(rows('arcana_awakening_bonus'), (r) => key(r.class_id, r.awakening_level));
-  const awakeLevels = [...rows('arcana_awakening_level')].sort((a, b) => a.awakening_level - b.awakening_level);
+  // Both level tables hold the total exp that finishes each level, and 0 for the last one.
+  const levelFinder = (name, column) => {
+    const levels = [...rows(name)].sort((a, b) => a[column] - b[column]);
+    return (exp) => (Number.isFinite(exp) && levels.length ? (levels.find((r) => r.exp > exp) ?? levels.at(-1))[column] : null);
+  };
   const ergRows = indexBy(rows('erg_weapon_ability'), (r) => key(r.is_dark, r.erg_type_id, r.erg_level, r.weapon_set_id));
   const egoRows = indexBy(rows('ego_ability'), (r) => r.ego_ability_id);
 
@@ -69,9 +73,8 @@ export function buildGearData(tables) {
     talentBonus: (talent, level, race) => rows('talent_level_bonus')
       .filter((r) => r.talent_id === talent && r.talent_level === level && r.race_mask & RACE_MASK[race])
       .flatMap((r) => parseParams(r.bonus)),
-    // The table holds the total exp that finishes each level.
-    awakeningLevel: (exp) => (Number.isFinite(exp) && awakeLevels.length
-      ? (awakeLevels.find((r) => r.exp > exp) ?? awakeLevels.at(-1)).awakening_level : null),
+    arcanaLevel: levelFinder('arcana_class_level', 'level'),
+    awakeningLevel: levelFinder('arcana_awakening_level', 'awakening_level'),
     awakeningBonus: (classId, level) => awakeBonus.get(key(classId, level)) ?? null,
     arcanaBonus: (classId, level, race) => byRace(classBonus, race, classId, level),
     rank: (skillId, level, race) => byRace(ranks, race, skillId, level),
