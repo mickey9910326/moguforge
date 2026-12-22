@@ -44,7 +44,7 @@ test('the cap: 33, grandmaster talents, the arcana levels and the farm model', (
   assert.equal(critCap(gear({ farm: [{ facility: 1218, text: '' }, { facility: 1218, text: '' }] }), data).value, 50.5);
   assert.equal(critCap(gear({}, { limits: { critical: null } }), data).value, null);
   assert.deepEqual(critCap(gear({ farm: undefined }), data).missing, ['農場']);
-  assert.deepEqual(critCap(gear(), data).parts.map((p) => p.value), [33, 2.5, 14, 0]);
+  assert.deepEqual(critCap(gear(), data), { value: 49.5, missing: [] });
 });
 
 const model = (g, ui = {}) => buildModel(g, data, { ...freshUi(), img: () => '', ...ui });
@@ -59,14 +59,13 @@ test('the final critical chance of the ego weapon in use goes on top of the cap'
   assert.deepEqual(of(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } })), [10, 5], 'below the cap');
 });
 
-test('the stat panel lists the panel number, the cap, the final chance and the sum; the parts of the cap are behind a fold, one on each line', () => {
+test('the stat panel lists the panel number, the cap, the final chance and the sum, and never what the cap is made of', () => {
   const html = renderSections(model(gear({ egoWeapons: ego(10, 1) })), { ...freshUi() }).stats;
   for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '精靈武器最終暴擊機率', '+5%', '實際暴擊率', '54.5%']) assert.ok(html.includes(t), t);
-  assert.ok(!html.includes('等級獎勵') && html.includes('data-fold="critCap" aria-expanded="false"'));
-  const open = renderSections(model(gear()), { ...freshUi(), isOpen: (id) => id === 'critCap' }).stats;
-  assert.match(open, /<ul class="g-parts"><li><span>基礎<\/span><b>33%<\/b><\/li><li><span>才能等級獎勵<\/span><b>2\.5%<\/b><\/li><li><span>秘法等級獎勵<\/span><b>14%<\/b><\/li><li><span>上限<\/span><b>49\.5%<\/b><\/li><\/ul>/);
-  assert.ok(!/基礎 ?33＋/.test(open));
+  const open = renderSections(model(gear()), { ...freshUi(), isOpen: () => true }).stats;
+  for (const text of [html, open]) assert.ok(!/上限的組成|critCap|等級獎勵|結界模型/.test(text));
   assert.ok(renderSections(model(gear({}, { limits: { critical: null } })), { ...freshUi() }).stats.includes('上限未知'));
+  assert.ok(renderSections(model(gear({ farm: undefined })), { ...freshUi() }).stats.includes('上限未含農場'));
 });
 
 test('the overview shows the limited rate with both numbers beside it', () => {

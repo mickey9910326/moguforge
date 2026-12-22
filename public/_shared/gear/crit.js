@@ -13,7 +13,7 @@ const capOfModel = (data, id) => list(data.farm.items[id])
   .reduce((n, e) => n + (Number(/^暴擊率?上限增加\s*\+?([\d.]+)%?$/.exec(e.raw ?? '')?.[1]) || 0), 0);
 
 /**
- * { value, parts, missing }. The part of the arcana levels is what the server sends at login; the client has no table of it.
+ * { value, missing }. The part of the arcana levels is what the server sends at login; the client has no table of it.
  * value null: the code does not have that part. missing: smaller parts it lacks.
  */
 export function critCap(gear, data) {
@@ -21,16 +21,12 @@ export function critCap(gear, data) {
   const missing = [];
   if (!Array.isArray(gear.profile?.talent?.ownedTitleIds)) missing.push('才能');
   if (!Array.isArray(gear.farm)) missing.push('農場');
-  if (!Number.isFinite(arcana)) return { value: null, parts: [], missing };
+  if (!Number.isFinite(arcana)) return { value: null, missing };
   const talents = talentList(gear, data).flatMap((t) => t.unmapped)
     .reduce((n, raw) => n + (Number(/^critical_rate_bonus\s*\+?([\d.]+)$/i.exec(raw)?.[1]) || 0) / PER_PERCENT, 0);
   // Two of the same model count once.
   const models = new Set(list(gear.farm).map((f) => data.farm.facilities[f.facility]));
-  const parts = [
-    { label: '基礎', value: BASE_CAP }, { label: '才能等級獎勵', value: round(talents) }, { label: '秘法等級獎勵', value: arcana },
-    { label: '結界模型', value: Math.max(0, ...[...models].map((id) => capOfModel(data, id))) },
-  ];
-  return { value: round(parts.reduce((n, p) => n + p.value, 0)), parts, missing };
+  return { value: round(BASE_CAP + talents + arcana + Math.max(0, ...[...models].map((id) => capOfModel(data, id)))), missing };
 }
 
 /** "武器最終暴擊機率[5%]增加 (超過上限套用)" of the ego weapons in the hands. */
