@@ -11,7 +11,7 @@ const PROCAT_ONLY = '普洛貓目前只支援幻變槍手';
 const GUNSLINGER = 7;
 const TOP_RANK = 18;
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, moreFields: false, addingFarm: false, failed: [], img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, unmet: new Set(), moreFields: false, addingFarm: false, failed: [], img: () => '' });
 
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -19,9 +19,9 @@ export function esc(v) {
 
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
-  const { weaponSet, manualFarm, manual, ranks, blessing } = ui;
+  const { weaponSet, manualFarm, manual, ranks, blessing, unmet } = ui;
   const classId = gear.profile?.multiClass?.currentClassId;
-  const table = sourceTable(gear, data, { weaponSet, manualFarm, blessing });
+  const table = sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet });
   const procat = classId === GUNSLINGER;
   const auto = procat ? autoFields(gear, data, { weaponSet, manualFarm }) : {};
   const pierce = table.totals.armorPierce.value;
@@ -31,7 +31,7 @@ export function buildModel(gear, data, ui) {
     gear, classId, table, procat, auto, values,
     info: basicInfo(gear, data),
     rates: rateRows(gear, data, { weaponSet, ranks, manual }),
-    detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups }),
+    detail: detailOf(ui.selected, gear, data, { weaponSet, groups: table.groups, unmet }),
     command: procat ? renderProcat(values) : null,
   };
 }
@@ -53,19 +53,21 @@ function basicSection({ info, gear }, ui) {
     <div class="g-block">${blessing}</div>`;
 }
 
-function statsSection({ table: { totals }, classId }) {
+function statsSection({ table: { totals, groups }, classId }) {
   const big = headline(classId);
   const small = [['attackMax', 'attackMin'], ['magicAttack'], ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']].filter((g) => !big.includes(g[0]));
   const smallText = (g) => (g.length === 4
     ? `鍊金術傷害${totals[g[0]].partial ? `（${totals[g[0]].partial}）` : ''} ${['火', '水', '風', '土'].map((n, i) => `<span>${n} <b>${statValue(totals, g[i])}</b></span>`).join('　')}`
     : g.map((k) => `<span>${stat(k).label}${totals[k].partial ? `（${totals[k].partial}）` : ''} <b>${statValue(totals, k)}</b></span>`).join('　'));
   const block = (...keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
+  const assuming = groups.flatMap((g) => g.rows).filter((r) => r.assumed);
+  const assumed = assuming.length ? `<p class="g-note g-warn">有 ${assuming.reduce((n, r) => n + r.assumed, 0)} 項附魔加成是假設條件成立：${esc(assuming.map((r) => r.name ?? r.label).join('、'))}。不符合的話，在素質來源點該裝備取消勾選。</p>` : '';
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
   return `<div class="g-big">${big.map((k) => `<div><span>${stat(k).label}${totals[k].partial ? `<small>${totals[k].partial}</small>` : ''}</span><b>${statValue(totals, k)}</b></div>`).join('')}</div>
     <div class="g-small">${small.map((g) => `<div>${smallText(g)}</div>`).join('')}</div>
     ${block('critDamage', 'extraDamage', 'balance', 'armorPierce')}${block('str', 'int', 'dex', 'will', 'luck')}
     ${block('life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection')}
-    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>`;
+    <p class="g-note">由基礎素質加上讀得到的來源算出，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
 
 const input = (field, value, label) => `<input type="number" inputmode="decimal" step="any" data-field="${field}" value="${esc(value)}" aria-label="${esc(label)}">`;
@@ -125,7 +127,8 @@ function sourcesSection({ gear, table }, ui, data) {
 }
 
 function detailSection({ detail: d }) {
-  const line = (r) => (r.text !== undefined ? `<p class="g-text">${esc(r.text)}</p>`
+  const line = (r) => (r.check ? `<label class="g-ask"><input type="checkbox" data-met="${esc(r.check)}"${r.on ? ' checked' : ''}><span>${esc(r.text)}<small>${r.on ? '代碼看不出是否符合，先當作符合；不符合請取消勾選' : '你取消了，沒有計入'}</small></span></label>`
+    : r.text !== undefined ? `<p class="g-text">${esc(r.text)}</p>`
     : pair(r.label, r.value, r.note ? inline(r.note) : r.help ? `<small>${esc(r.help)}</small>` : ''));
   return `<div><div class="g-dim">${esc(d.label)}</div><div class="g-name g-name2">${esc(d.name)}</div>${d.sub ? `<div class="g-dim">${esc(d.sub)}</div>` : ''}</div>
     ${d.sections.filter((s) => s.rows.length).map((s) => `<div class="g-block g-detail"><h3>${esc(s.title)}</h3>${s.rows.map(line).join('')}</div>`).join('')}`;
@@ -148,7 +151,7 @@ function totalSection({ table }, ui) {
     const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.inBase ? '<small>已含在基礎素質</small>' : g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
-    return head + rows.map((r) => `<tr class="g-child"><th scope="row"><small>${esc(r.label)}</small>${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.unmapped ? `<small>另有 ${r.unmapped} 項未計入</small>` : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');
+    return head + rows.map((r) => `<tr class="g-child"><th scope="row"><small>${esc(r.label)}</small>${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.unmapped ? `<small>另有 ${r.unmapped} 項未計入</small>` : ''}${r.assumed ? `<small class="g-warn">${r.assumed} 項條件是假設成立</small>` : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));
   const check = (title, note, get) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${cells(get)}<td class="g-none">—</td></tr>`;

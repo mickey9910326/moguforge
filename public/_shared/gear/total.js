@@ -15,10 +15,10 @@ const statsOf = (effects) => round(Object.fromEntries(Object.entries(sumEffects(
 const empty = (label, extra) => ({ label, name: null, stats: {}, ...extra });
 
 /** All a piece of gear gives on its own: stats, unmapped lines, and rates of the current arcana. */
-export function itemRow(label, entry, gear, data) {
+export function itemRow(label, entry, gear, data, unmet) {
   if (!entry) return empty(label);
   const { item, pocket } = entry;
-  const own = itemEffects(entry, gear.skillRanks, data.optionsets);
+  const own = itemEffects(entry, gear.skillRanks, { optionsets: data.optionsets, unmet });
   const bless = blessEffects(item);
   const reforge = metalwareList(item, data);
   const names = rateNames(gear.profile?.multiClass?.currentClassId);
@@ -27,6 +27,7 @@ export function itemRow(label, entry, gear, data) {
     stats: statsOf([...own.base, ...own.enchant, ...bless.effects, ...reforge.flatMap((r) => r.effects)]),
     rates: reforge.flatMap((r) => (names[r.code] ? [{ name: names[r.code], value: r.value }] : [])),
     unmapped: own.unmapped.length + bless.unmapped.length,
+    assumed: own.open.filter((o) => o.met).length,
   };
 }
 
@@ -90,15 +91,15 @@ function farmLabel({ covered, pet }) {
  * { groups: [{ name, note, rows, sum, inBase }], totals, unclassified }.
  * inBase rows are listed but not added: the server already counts them in the character base.
  */
-export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null } = {}) {
+export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null, unmet } = {}) {
   const worn = wornItems(gear, weaponSet);
   const at = (pocket) => worn.find((e) => e.pocket === pocket);
   const pockets = weaponPockets(weaponSet);
   const [main, ...off] = pockets;
   const offHeld = off.filter(at);
   const weapon = [
-    itemRow('主手', at(main), gear, data),
-    ...(offHeld.length > 1 ? offHeld.map((p) => itemRow(`副手（${p}）`, at(p), gear, data)) : [itemRow('副手', at(offHeld[0] ?? off[0]), gear, data)]),
+    itemRow('主手', at(main), gear, data, unmet),
+    ...(offHeld.length > 1 ? offHeld.map((p) => itemRow(`副手（${p}）`, at(p), gear, data, unmet)) : [itemRow('副手', at(offHeld[0] ?? off[0]), gear, data, unmet)]),
     ...egoList(gear, data).filter((e) => pockets.includes(e.pocket)).map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),
   ];
   const sets = setList(worn.map((e) => e.item), data).filter((s) => s.active);
@@ -112,8 +113,8 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const echoes = echoList(gear, data);
   const master = grandmaster(gear, data);
   const relicRow = (r) => {
-    const { stats, unmapped } = itemRow('', at(r.pocket), gear, data);
-    return { pocket: r.pocket, itemId: r.itemId, name: r.name, stats: r.enabled ? stats : {}, unmapped, text: r.text };
+    const { stats, unmapped, assumed } = itemRow('', at(r.pocket), gear, data, unmet);
+    return { pocket: r.pocket, itemId: r.itemId, name: r.name, stats: r.enabled ? stats : {}, unmapped, assumed: r.enabled ? assumed : 0, text: r.text };
   };
   const kind = weaponKind(at(main)?.item.id);
   const race = raceOf(gear);
@@ -131,7 +132,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const groups = [
     { id: 'weapon', name: '武器', rows: weapon },
     { id: 'armour', name: '防具・飾品', rows: [
-      ...ARMOUR.map(([p, label]) => itemRow(label, at(p), gear, data)),
+      ...ARMOUR.map(([p, label]) => itemRow(label, at(p), gear, data, unmet)),
       ...sets.map((s) => ({ label: '套裝', name: s.name, stats: statsOf(s.effects) })),
       ...(rarity.length ? [{ label: '裝備等級', name: rarity.map((e) => `${labelOf(e.stat)} ${e.percent}%`).join('、'), stats: statsOf(rarity) }] : [])] },
     { id: 'title', name: '稱號', rows: [title('稱號', titleId), title('第二稱號', optionTitleId)] },
@@ -141,7 +142,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
       const o = oghams.find((x) => x.slot === slot);
       return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
     }) },
-    { id: 'aura', name: '威光・星塵', rows: [itemRow('威光', at(51), gear, data), itemRow('星塵', at(54), gear, data)] },
+    { id: 'aura', name: '威光・星塵', rows: [itemRow('威光', at(51), gear, data, unmet), itemRow('星塵', at(54), gear, data, unmet)] },
     { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: farmLabel(r), covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },

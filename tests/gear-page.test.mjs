@@ -224,11 +224,18 @@ test('event bonuses are one of the other sources, only when there are any', () =
   assert.ok(!s(gear()).includes('group:condition'));
 });
 
-test('the detail says when a condition of an enchant could not be read and was taken as met', () => {
-  const d = { ...data, optionsets: { 7: { local_name: '鱷魚', option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +20);' } } };
+test('an enchant condition the code cannot tell is assumed, said in plain sight, and can be switched off', () => {
+  const d = { ...data, optionsets: { 7: { local_name: '鱷魚', description: '在幫助巨人時力量增加20', option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +20);' } } };
   const g = { ...gear(), items: [{ pocket: 16, item: { id: 1, enchantSuffix: 7, suffixEffects: [{ code: 10, value: 20, condSkill: 2 }] } }] };
-  const u = ui({ selected: 'p:16' });
-  const { detail } = renderSections(buildModel(g, d, u), u);
-  assert.match(detail, /力量<\/span><b>\+20/);
-  assert.match(detail, /代碼沒有這個條件的資料，當作符合/);
+  const show = (more) => { const u = ui({ selected: 'p:16', open: new Set(['armour']), ...more }); return renderSections(buildModel(g, d, u), u); };
+  const on = show();
+  assert.match(on.detail, /<input type="checkbox" data-met="16:s:0" checked>/);
+  assert.match(on.detail, /在幫助巨人時力量增加20/);
+  assert.match(on.detail, /力量<\/span><b>\+20/);
+  assert.match(on.total, /1 項條件是假設成立/);
+  assert.match(on.stats, /1 項附魔加成是假設條件成立/);
+  const off = show({ unmet: new Set(['16:s:0']) });
+  assert.match(off.detail, /data-met="16:s:0">/);
+  assert.ok(!/力量<\/span><b>\+20/.test(off.detail));
+  assert.ok(!off.stats.includes('假設條件成立'));
 });

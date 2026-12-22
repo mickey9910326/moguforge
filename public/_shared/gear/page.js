@@ -90,7 +90,7 @@ function update(keep) {
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
   if (el.form?.dataset.form && el.name) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
-  for (const name of ['select', 'set', 'open', 'act', 'rank', 'field', 'blessing']) {
+  for (const name of ['select', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -186,12 +186,15 @@ result.addEventListener('click', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing } = e.target.dataset;
+  const { field, rank, blessing, met } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
     if (Number.isFinite(value)) ui.manual[field] = value; else delete ui.manual[field];
     update(e.target.closest('[data-section]').dataset.section);
+  } else if (met) {
+    if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
+    update();
   } else if (blessing) {
     ui.blessing = Number(e.target.value);
     update();

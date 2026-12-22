@@ -81,6 +81,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-detail .g-pair > span { color: var(--ink); }
 .g-detail .g-pair > b { color: var(--gear-value); }
 .g-text { white-space: pre-line; font-size: 14px; }
+.g-ask { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 4px 0; cursor: pointer; }
+.g-ask small { display: block; }
 
 /* tables scroll inside their own box; the first column stays */
 .g-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }

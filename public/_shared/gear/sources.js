@@ -1,3 +1,4 @@
+import { LABEL, paramToStat } from './effects.js';
 import { parseMeta } from './meta.js';
 
 export const ALCHEMY = ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
@@ -36,27 +37,32 @@ export function sumEffects(effects) {
   return out;
 }
 
-// Conditions the code tells nothing about. Who wears such an enchant most likely meets them.
-const ASSUMED = /^(isgreaterequalspecializationlv|issupportrace)$/;
+const CLAUSE = /:\s*([^:;]*?)\s*:\s*SetParam\w*\(\s*(\w+)\s*,\s*\+?\(?\s*(-?\d+)(?:\s*~\s*(\d+))?/gi;
+const between = (value, low, high) => value >= Number(low) && value <= Number(high ?? low);
 
 /**
- * Whether a line with a condition works: 'met', 'unmet', 'assumed' or 'unknown'. The code writes a skill, a trait, a race and
- * an exploration level alike, so the text of the enchant (optionset.option_list) has to tell the kind.
+ * The condition of a line. The code writes a skill, a trait, a race and an exploration level alike, so the text of the
+ * enchant tells the kind. → { kind: 'least' or 'most' (skill rank) or 'open' (the code cannot tell), text }
  */
-function judge({ condSkill, condRank }, text, skillRanks) {
-  const name = new RegExp(`(\\w+)\\(\\s*${condSkill}\\s*[,)]`).exec(text ?? '')?.[1].toLowerCase();
-  if (ASSUMED.test(name ?? '')) return 'assumed';
-  if (condRank === undefined) return !name && /explolv\s*>=/i.test(text ?? '') ? 'assumed' : 'unknown';
-  if (!skillRanks || (name && !name.endsWith('skilllv'))) return 'unknown';
-  const rank = skillRanks[condSkill];
-  return (name === 'islessequalskilllv' ? !(rank > condRank) : rank >= condRank) ? 'met' : 'unmet';
+function conditionOf({ value, condSkill, condRank }, stat, option) {
+  const clause = [...String(option?.option_list ?? '').matchAll(CLAUSE)]
+    .find(([, cond, param, low, high]) => cond && paramToStat(param) === stat && between(value, low, high) && (!cond.includes('(') || new RegExp(`\\(\\s*${condSkill}\\b`).test(cond)))?.[1];
+  if (/^IsGreaterEqualSkillLv\s*\(/i.test(clause ?? '')) return { kind: 'least' };
+  if (/^IsLessEqualSkillLv\s*\(/i.test(clause ?? '')) return { kind: 'most' };
+  if (!clause && condRank !== undefined) return { kind: 'least' };
+  const names = Object.keys(LABEL).filter((name) => LABEL[name] === stat);
+  const line = String(option?.description ?? '').split(/\\n|\n/).find((text) => text.includes('時') && names.some((name) => text.includes(name))
+    && [...text.matchAll(/(\d+)(?:\s*~\s*(\d+))?/g)].some(([, low, high]) => between(Math.abs(value), low, high)));
+  return { kind: 'open', text: line?.trim() ?? clause ?? '條件不明' };
 }
 
 /**
- * Effects of the item itself and its enchants. skillRanks: raw ranks from the code, undefined if unread. optionsets: by id.
- * assumed = lines in enchant whose condition was taken as met; inactive = the character does not meet the skill condition; unmapped = no column, or condition unknown.
+ * Effects of the item itself and its enchants. skillRanks: raw ranks from the code, undefined if unread.
+ * optionsets: by id. unmet: keys of the open conditions the player switched off.
+ * inactive = the character does not meet the skill condition; unmapped = no column, or ranks unread;
+ * open = conditions the code cannot tell, taken as met unless switched off: [{ key, text, met }].
  */
-export function itemEffects({ pocket, item }, skillRanks, optionsets = {}) {
+export function itemEffects({ pocket, item }, skillRanks, { optionsets = {}, unmet = new Set() } = {}) {
   const base = [];
   const add = (stat, value) => { if (Number.isFinite(value) && value) base.push({ stat, value }); };
   if (WEAPON_POCKETS.includes(pocket)) for (const stat of ['attackMin', 'attackMax', 'balance']) add(stat, item[stat]);
@@ -69,19 +75,28 @@ export function itemEffects({ pocket, item }, skillRanks, optionsets = {}) {
   const enchant = [];
   const inactive = [];
   const unmapped = [];
-  const assumed = [];
-  const lines = (effects, id) => list(effects).map((line) => ({ line, text: optionsets[id]?.option_list }));
-  for (const { line, text } of [...lines(item.prefixEffects, item.enchantPrefix), ...lines(item.suffixEffects, item.enchantSuffix)]) {
-    if (line.code === NO_VALUE_CODE) continue;
-    const verdict = line.condSkill ? judge(line, text, skillRanks) : 'met';
-    if (!PARAM[line.code] || verdict === 'unknown') unmapped.push(line);
-    else if (verdict === 'unmet') inactive.push(line);
+  const open = [];
+  const read = (side, lines, id) => list(lines).forEach((line, i) => {
+    if (line.code === NO_VALUE_CODE) return;
+    const stats = PARAM[line.code];
+    if (!stats) { unmapped.push(line); return; }
+    const effects = effectsOf(stats, line.value);
+    const condition = line.condSkill ? conditionOf(line, stats[0], optionsets[id]) : null;
+    if (condition?.kind === 'open') {
+      const key = `${pocket}:${side}:${i}`;
+      const met = !unmet.has(key);
+      open.push({ key, text: condition.text, met });
+      if (met) enchant.push(...effects);
+    } else if (condition && !skillRanks) unmapped.push(line);
     else {
-      if (verdict === 'assumed') assumed.push(line);
-      enchant.push(...effectsOf(PARAM[line.code], line.value));
+      const rank = skillRanks?.[line.condSkill];
+      const works = !condition || (condition.kind === 'most' ? !(rank > line.condRank) : rank >= line.condRank);
+      if (works) enchant.push(...effects); else inactive.push(line);
     }
-  }
-  return { base, enchant, assumed, inactive, unmapped };
+  });
+  read('p', item.prefixEffects, item.enchantPrefix);
+  read('s', item.suffixEffects, item.enchantSuffix);
+  return { base, enchant, open, inactive, unmapped };
 }
 
 // iruneko itemrecord-totem.md; EHTOPT1-8 are the fixed slots of enhanceable charms.

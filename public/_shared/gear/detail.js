@@ -26,27 +26,29 @@ const section = (title, rows) => ({ title, rows: rows.filter(Boolean) });
 const row = (label, value) => (value === null || value === undefined || value === '' ? null : { label, value });
 const unmappedRow = (n) => (n ? { text: `另有 ${n} 項效果不在素質欄位裡，沒有計入。` } : null);
 
-function enchantRows(title, id, lines, entry, gear, data) {
+function enchantRows(title, side, entry, gear, data, unmet) {
+  const [idKey, linesKey] = side;
+  const id = entry.item[idKey];
   if (!id) return [];
-  const only = { pocket: entry.pocket, item: { enchantPrefix: id, prefixEffects: lines } };
-  const { enchant, assumed, inactive, unmapped } = itemEffects(only, gear.skillRanks, data.optionsets);
+  const only = { pocket: entry.pocket, item: { [idKey]: id, [linesKey]: entry.item[linesKey] } };
+  const { enchant, open, inactive, unmapped } = itemEffects(only, gear.skillRanks, { optionsets: data.optionsets, unmet });
   const unread = gear.skillRanks ? 0 : unmapped.filter((l) => l.condSkill).length;
   return [{ label: title, value: data.optionsets[id]?.local_name ?? `#${id}` }, ...statRows(sumEffects(enchant)),
-    ...assumed.map((l) => ({ text: `有一項加成（${l.value > 0 ? '+' : ''}${l.value}）要看特性、探險等級或支援的種族。代碼沒有這個條件的資料，當作符合。` })),
+    ...open.map((o) => ({ check: o.key, on: o.met, text: o.text })),
     ...inactive.map((l) => ({ text: `${data.skills[l.condSkill]?.local_name ?? `#${l.condSkill}`}段位不足，有一項加成沒有生效。` })),
     unread ? { text: `代碼沒有技能段位資料，有 ${unread} 項加成沒有計入。` } : null, unmappedRow(unmapped.length - unread)];
 }
 
-const enchantSection = (entry, gear, data) => section('魔力賦予', [
-  ...enchantRows('接頭', entry.item.enchantPrefix, entry.item.prefixEffects, entry, gear, data),
-  ...enchantRows('接尾', entry.item.enchantSuffix, entry.item.suffixEffects, entry, gear, data)]);
+const enchantSection = (entry, gear, data, unmet) => section('魔力賦予', [
+  ...enchantRows('接頭', ['enchantPrefix', 'prefixEffects'], entry, gear, data, unmet),
+  ...enchantRows('接尾', ['enchantSuffix', 'suffixEffects'], entry, gear, data, unmet)]);
 
 function blessSection(item) {
   const bless = blessEffects(item);
   return section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]);
 }
 
-function itemDetail(entry, gear, data, weaponSet) {
+function itemDetail(entry, gear, data, weaponSet, unmet) {
   const { item, pocket } = entry;
   const meta = parseMeta(item.metadata);
   const percent = (v) => (v ? `${shown(v)}%` : null);
@@ -65,7 +67,7 @@ function itemDetail(entry, gear, data, weaponSet) {
         row('攻擊', range(item.attackMin, item.attackMax)), row('平衡性', percent(item.balance)), row('暴擊率', percent(item.critical)),
         row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null),
         Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
-      enchantSection(entry, gear, data),
+      enchantSection(entry, gear, data, unmet),
       section('細工', metalwareList(item, data).map(lineRow)),
       blessSection(item),
       section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
@@ -100,7 +102,7 @@ function groupDetail(group) {
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });
 
 /** selected: p:<pocket>, ogham:<slot>, farm:<key>, totem:<index> or group:<id>. */
-export function detailOf(selected, gear, data, { weaponSet, groups }) {
+export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
   const [kind, ...rest] = selected.split(':');
   const id = rest.join(':');
   const pocket = Number(id);
@@ -126,7 +128,7 @@ export function detailOf(selected, gear, data, { weaponSet, groups }) {
   if (pocket >= 32 && pocket <= 35) {
     const r = relicList(gear, data).find((e) => e.pocket === pocket);
     return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
-      enchantSection(entry, gear, data), blessSection(entry.item)] } : NOTHING('遺物');
+      enchantSection(entry, gear, data, unmet), blessSection(entry.item)] } : NOTHING('遺物');
   }
-  return entry?.item ? itemDetail(entry, gear, data, weaponSet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');
+  return entry?.item ? itemDetail(entry, gear, data, weaponSet, unmet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');
 }
