@@ -249,7 +249,7 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
   const out = Object.fromEntries(Object.entries(shared).filter(([field]) => field in FIELDS));
   const set = (field, value, detail) => { out[field] = { value, detail }; };
   const nameOf = (item) => data.names[item.id] ?? `#${item.id}`;
-  if (shared.farmBarrier) set('farmRate', shared.farmBarrier.value, '農場有擺結界模型就填 1（推定這欄指的是它）');
+  if (shared.farmBarrier) set('farmRate', shared.farmBarrier.value, '農場有擺結界模型就填 1');
 
   if (Array.isArray(gear.ogham) && loaded(data.oghamAbility)) {
     const combo = oghamCombo(gear, data);
