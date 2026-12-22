@@ -26,30 +26,87 @@ export const STATS = [
 ];
 
 // The game window totals are not used: a stat is the character base plus every source we can read.
-// Each of these arrays starts with the base; the rest are server sums, kept only for checking.
-const BASE_FIRST = ['attackMax', 'attackMin', 'balance', 'str', 'int', 'dex', 'will', 'luck'];
-const BASE_FIELD = ['life', 'mana', 'stamina', 'defense', 'protection'];
+// Each of these arrays in panel.parts starts with the base; the rest are server sums, kept for checking.
+const ATTRIBUTES = ['str', 'int', 'dex', 'will', 'luck'];
 const ATTACK = ['attackMax', 'attackMin'];
+const BASE_FIRST = [...ATTACK, 'balance', ...ATTRIBUTES];
+const BASE_FIELD = ['life', 'mana', 'stamina', 'defense', 'protection'];
+
+const ATTRIBUTE_CAP = 1500;
+const EWECA_CAP = 300;
+const BALANCE_CAP = 80;
+
+const num = (v) => (Number.isFinite(v) ? v : null);
+const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 /**
- * sources: { [stat]: sum over all sources }.
+ * The game's formula (iruneko character-parameter.md): eweca may pass the limit by 300,
+ * condition (echo stone innate values) is added after every cap.
+ * parts: [base, mod, food, toxic, eweca, condition].
+ */
+export function attributeTotal([base, mod, food, toxic, eweca, condition], limit) {
+  const main = Math.min(Math.min(base, limit) + mod + food, limit);
+  return Math.max(0, Math.min(main + toxic + eweca, limit + EWECA_CAP) + condition);
+}
+
+function baseOf(parts, key) {
+  if (BASE_FIRST.includes(key)) return num(parts?.[key]?.[0]);
+  return BASE_FIELD.includes(key) ? num(parts?.base?.[key]) : null;
+}
+
+/**
+ * sources: { [stat]: sum over all sources } except `condition`, which holds echo stone innate values.
  * Per stat `{ value, base }`, or `{ value, sourcesOnly }` where the game sends no base; value null = unknown.
  * withoutStatBonus marks damage, which in game also grows with str and dex.
+ * capUnknown marks an uncapped value that may be over a cap the code does not tell.
  */
-export function statTotals(gear, sources = {}) {
-  const parts = gear.panel?.parts ?? {};
+export function statTotals(gear, sources = {}, { condition = {} } = {}) {
+  const { parts, limits } = gear.panel ?? {};
   const out = {};
   for (const { key } of STATS) {
     if (!BASE_FIRST.includes(key) && !BASE_FIELD.includes(key)) {
       out[key] = { value: sources[key] ?? null, sourcesOnly: true };
       continue;
     }
-    const raw = BASE_FIRST.includes(key) ? parts[key]?.[0] : parts.base?.[key];
-    const base = Number.isFinite(raw) ? raw : null;
-    out[key] = { value: base === null ? null : base + (sources[key] ?? 0), base };
+    const base = baseOf(parts, key);
+    const added = sources[key] ?? 0;
+    const late = condition[key] ?? 0;
+    out[key] = { value: base === null ? null : base + added + late, base };
     if (ATTACK.includes(key)) out[key].withoutStatBonus = true;
+    const isAttribute = ATTRIBUTES.includes(key);
+    if (base === null || !(isAttribute || key === 'balance')) continue;
+    const extra = num(limits?.[key]);
+    const capped = (raise) => (isAttribute
+      ? attributeTotal([base, added, 0, 0, 0, late], ATTRIBUTE_CAP + raise)
+      : Math.min(base + added, BALANCE_CAP + raise));
+    if (extra !== null) out[key].value = capped(extra);
+    else if (capped(0) < out[key].value) out[key].capUnknown = true;
   }
   return out;
+}
+
+function serverSum(panel, key) {
+  const { parts } = panel;
+  if (ATTRIBUTES.includes(key) || key === 'balance') {
+    return Array.isArray(parts?.[key]) && parts[key].every(Number.isFinite) ? sum(parts[key]) : null;
+  }
+  if (['life', 'mana', 'stamina'].includes(key)) return panel.level > 0 ? num(panel[`${key}Max`]) : null;
+  if (key === 'defense' || key === 'protection') {
+    const [base, mod] = [num(parts?.base?.[key]), num(panel[`${key}Mod`])];
+    return base === null || mod === null ? null : base + mod;
+  }
+  return null;
+}
+
+/** Server sum minus base and sources, all before caps: what no source explains. For comparison only. */
+export function unclassified(gear, sources = {}, { condition = {} } = {}) {
+  const panel = gear.panel ?? {};
+  return Object.fromEntries(STATS.map(({ key }) => {
+    const server = serverSum(panel, key);
+    const base = baseOf(panel.parts, key);
+    if (server === null || base === null) return [key, null];
+    return [key, Math.round((server - base - (sources[key] ?? 0) - (condition[key] ?? 0)) * 100) / 100];
+  }));
 }
 
 /** The attack stats shown large for an arcana class id. */

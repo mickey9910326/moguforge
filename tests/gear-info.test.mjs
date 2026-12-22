@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATS, statTotals, headline } from '../public/_shared/gear/info.js';
+import { STATS, attributeTotal, statTotals, unclassified, headline } from '../public/_shared/gear/info.js';
 
 const panel = {
   level: 200, lifeMax: 7935.9, str: 1740.5, strMod: 383, balance: 30, attackMax: 200, magicAttackMod: 85, defenseMod: 10,
+  limits: { str: 950, int: 950, dex: 950, will: 950, luck: 950, balance: 4 },
   parts: {
     base: { life: 3622, mana: 3526, stamina: 3454.5, defense: 12, protection: 0 },
     attackMin: [5, 700, 400, 21], attackMax: [8, 1500, 800, 40], balance: [30, 40, 14],
@@ -46,6 +47,46 @@ test('stats the game sends no base for are the sources alone, unknown without an
   for (const k of ['extraDamage', 'magicAttack', 'alchemyFire', 'armorPierce', 'magicDefense', 'magicProtection']) {
     assert.deepEqual(s[k], { value: null, sourcesOnly: true }, k);
   }
+});
+
+// Character of 2026-10-31 in iruneko character-parameter.md; the totals are the in-game window.
+test('attribute formula matches the game window: uncapped, over the cap, over cap + 300', () => {
+  assert.equal(attributeTotal([1886, 403, 0, 0, 447, 130], 2450), 2866);
+  assert.equal(attributeTotal([2425, 370, 0, 0, 269, 0], 2450), 2719);
+  assert.equal(attributeTotal([2009, 370, 0, 0, 447, 94], 2450), 2844);
+  assert.equal(attributeTotal([10, -50, 0, 0, 0, 0], 2450), 0);
+});
+
+test('attributes are capped at 1500 + limit; echo stone values go on top of the cap', () => {
+  const s = statTotals({ v: 1, panel }, { dex: 700 }, { condition: { dex: 94, str: 130 } });
+  assert.deepEqual(s.dex, { value: 2544, base: 1922 });
+  assert.equal(s.str.value, 1870.5);
+});
+
+test('balance is capped at 80 + limit', () => {
+  assert.equal(statTotals({ v: 1, panel }, { balance: 90 }).balance.value, 84);
+});
+
+test('without limits only values that may be over the cap are marked', () => {
+  const s = statTotals({ v: 1, panel: { ...panel, limits: null } }, { balance: 60, luck: 10 });
+  assert.deepEqual(s.balance, { value: 90, base: 30, capUnknown: true });
+  assert.deepEqual(s.dex, { value: 1922, base: 1922, capUnknown: true });
+  assert.deepEqual(s.luck, { value: 910, base: 900 });
+});
+
+test('unclassified is the server sum minus ours, before any cap', () => {
+  const gear = { v: 1, panel: { ...panel, dexMod: 1, parts: { ...panel.parts, dex: [2009, 370, 0, 0, 447, 94] } } };
+  const u = unclassified(gear, { dex: 300, balance: 40, life: 4000, defense: 4 }, { condition: { dex: 94 } });
+  assert.equal(u.dex, 517);
+  assert.equal(u.balance, 14);
+  assert.equal(u.life, 313.9);
+  assert.equal(u.defense, 6);
+});
+
+test('unclassified is unknown where the server sum is not readable', () => {
+  const u = unclassified({ v: 1, panel }, { attackMax: 5, critDamage: 5 });
+  for (const k of ['attackMax', 'attackMin', 'critDamage', 'magicAttack', 'mana', 'protection']) assert.equal(u[k], null, k);
+  assert.ok(Object.values(unclassified({ v: 1 }, { str: 5 })).every((v) => v === null));
 });
 
 test('headline follows the arcana', () => {
