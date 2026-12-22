@@ -26,10 +26,18 @@ test('two Rossini models: best value per stat, different stats both count', () =
   assert.deepEqual(farmTotal(list), { stamina: 15, dex: 6, attackMax: 4, str: 5, critDamage: 5 });
 });
 
-test('different models add up, and models without stats are not listed', () => {
+// Two characters agree on this: with sums, one of them has 30 life, mana and stamina too much.
+test('of ordinary models only the highest value of a stat counts; special models add to it', () => {
+  const d = { farm: { facilities: { 1: 11, 2: 12, 3: 13, 1217: 5030525 }, items: { ...data.farm.items, 11: [{ stat: 'stamina', value: 30 }, { stat: 'will', value: 10 }], 12: [{ stat: 'stamina', value: 100 }], 13: [{ stat: 'stamina', value: 20 }] } }, names: data.names };
+  const list = farmList(gear({ facility: 1, text: '' }, { facility: 2, text: '' }, { facility: 3, text: '' }, rossini('')), d, []);
+  assert.deepEqual(farmTotal(list), { will: 10, stamina: 115 });
+  assert.deepEqual(list.map((r) => r.covered), [false, false, true, false]);
+});
+
+test('models without stats are not listed', () => {
   const list = farmList(gear({ facility: 20, text: '' }, { facility: 21, text: '' }, { facility: 30, text: '' }), data, []);
   assert.deepEqual(list.map((r) => r.itemId), [5030001, 5030002]);
-  assert.deepEqual(farmTotal(list), { attackMax: 25 });
+  assert.deepEqual(farmTotal(list), { attackMax: 20 });
 });
 
 test('unknown enhancement keys are kept aside, not counted', () => {

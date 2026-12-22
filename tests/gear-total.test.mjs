@@ -66,7 +66,7 @@ test('totals: base + sources that are not in the base, echo stone after the caps
   const t = table();
   assert.equal(t.totals.str.value, 1000 + 130 + 40 + 130);
   assert.equal(t.unclassified.str, 200 - 130);
-  assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase, group(t, '艾維卡').note], [{ str: 40 }, false, '由代碼帶入']);
+  assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase, group(t, '艾維卡').note], [{ str: 40, life: 31, mana: 31, stamina: 25 }, false, '由代碼帶入']);
   assert.equal(t.totals.attackMax.value, 60 + 15 + 33 + 11 + (1300 - 10) / 2.5);
   assert.equal(t.totals.defense.value, null);
 });

@@ -155,5 +155,11 @@ test('eweca is read from the code and is not part of the unclassified rest', () 
   const g = { panel: { ...panel, parts: { ...panel.parts, str: [1800, 400, 0, 0, 447, 130] } } };
   assert.deepEqual(ewecaPart(g).str, 447);
   assert.equal(unclassified(g, { str: 380 }, { condition: { str: 130 } }).str, 20);
-  assert.deepEqual(ewecaPart({}), { str: null, int: null, dex: null, will: null, luck: null });
+  assert.deepEqual(ewecaPart({}), { str: null, int: null, dex: null, will: null, luck: null, life: null, mana: null, stamina: null });
+});
+
+// Rank 1 and 7 of Shine of Eweca, highest race of each stat: the attributes are those of the codes.
+test('eweca also gives life, mana and stamina, in proportion to what it gives to strength', () => {
+  const pools = (str) => { const { life, mana, stamina } = ewecaPart({ panel: { parts: { str: [0, 0, 0, 0, str, 0] } } }); return [life, mana, stamina]; };
+  assert.deepEqual([pools(447), pools(214), pools(0)], [[352, 352, 283], [169, 169, 135], [0, 0, 0]]);
 });

@@ -101,7 +101,7 @@ test('alchemy says when the shared part is missing, and stats show no fraction',
   assert.ok(renderSections(buildModel(g, data, ui()), ui()).stats.includes('鍊金術傷害（未含素質換算）'));
   Object.assign(g.panel.parts, { will: [1200.5, 0, 0, 0, 0, 0], base: { life: 1500, mana: 1500, stamina: 1500 } });
   const s = renderSections(buildModel(g, data, ui()), ui()).stats;
-  assert.ok(s.includes('鍊金術傷害 ') && s.includes('<b>300</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
+  assert.ok(s.includes('鍊金術傷害 ') && s.includes('<b>301</b>') && s.includes('<b>1200</b>') && !s.includes('1200.5'));
 });
 
 test('the armour pierce of the command comes from the stat panel until the player types one', () => {
