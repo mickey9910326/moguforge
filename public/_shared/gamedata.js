@@ -1,7 +1,7 @@
 // Game data published by tools/gamedata-publish.mjs on mabires.moguforge.com.
 export const BASE = 'https://mabires.moguforge.com/';
 export const REGION = 'tw';
-export const KINDS = ['inv', 'skill', 'charactercondition', 'title', 'ogham'];
+export const KINDS = ['inv', 'skill', 'charactercondition', 'title', 'ogham', 'arcana'];
 
 async function getJson(fetchFn, url) {
   const res = await fetchFn(url);

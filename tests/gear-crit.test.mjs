@@ -59,17 +59,21 @@ test('the final critical chance of the ego weapon in use goes on top of the cap'
   assert.deepEqual(of(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } })), [10, 5], 'below the cap');
 });
 
-test('the stat panel lists the panel number, the cap with its parts, the final chance and the sum', () => {
+test('the stat panel lists the panel number, the cap, the final chance and the sum; the parts of the cap are behind a fold, one on each line', () => {
   const html = renderSections(model(gear({ egoWeapons: ego(10, 1) })), { ...freshUi() }).stats;
-  for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '基礎 33＋才能等級獎勵 2.5＋秘法等級獎勵 14', '精靈武器最終暴擊機率', '+5%', '實際暴擊率', '54.5%', '推定']) assert.ok(html.includes(t), t);
+  for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '精靈武器最終暴擊機率', '+5%', '實際暴擊率', '54.5%']) assert.ok(html.includes(t), t);
+  assert.ok(!html.includes('等級獎勵') && html.includes('data-fold="critCap" aria-expanded="false"'));
+  const open = renderSections(model(gear()), { ...freshUi(), isOpen: (id) => id === 'critCap' }).stats;
+  assert.match(open, /<ul class="g-parts"><li><span>基礎<\/span><b>33%<\/b><\/li><li><span>才能等級獎勵<\/span><b>2\.5%<\/b><\/li><li><span>秘法等級獎勵<\/span><b>14%<\/b><\/li><li><span>上限<\/span><b>49\.5%<\/b><\/li><\/ul>/);
+  assert.ok(!/基礎 ?33＋/.test(open));
   assert.ok(renderSections(model(gear({}, { limits: { critical: null } })), { ...freshUi() }).stats.includes('上限未知'));
 });
 
 test('the overview shows the limited rate with both numbers beside it', () => {
-  const fact = (g) => overviewOf(buildModel(g, data, { ...freshUi(), img: () => '' })).facts.find((f) => f.label === '暴擊率');
-  assert.deepEqual(fact(gear()), { label: '暴擊率', value: '49.5%', note: '上限 49.5%，目前算出 113%' });
+  const fact = (g) => overviewOf(buildModel(g, data, { ...freshUi(), img: () => '' })).cells.find((f) => f.label === '暴擊率');
+  assert.deepEqual(fact(gear()), { label: '暴擊率', value: '49.5%', note: '' });
   assert.deepEqual(fact(gear({}, { limits: { critical: null } })), { label: '暴擊率', value: '113%', note: '上限未知' });
-  assert.deepEqual(fact(gear({ egoWeapons: ego(10, 1) })), { label: '暴擊率', value: '54.5%', note: '上限 49.5%，目前算出 113%，精靈武器最終暴擊 +5%（推定）' });
+  assert.deepEqual(fact(gear({ egoWeapons: ego(10, 1) })), { label: '暴擊率', value: '54.5%', note: '' });
 });
 
 test('weapon masteries count with their own weapon only', () => {

@@ -44,7 +44,7 @@ test('basic info rows, in the order of the design', () => {
 
 test('sixteen groups in order; empty slots are listed with no value', () => {
   const t = table();
-  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '技能被動', '才能等級加成', '秘法等級加成', '武器傷害加成', '艾維卡', '素質換算']);
+  assert.deepEqual(t.groups.map((g) => g.name), ['基礎值', '武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能被動', '才能等級加成', '秘法同步・覺醒', '武器傷害加成', '艾維卡', '素質換算']);
   assert.deepEqual([group(t, '遺物').rows.length, group(t, '回音石').rows.length, group(t, '歐甘符文').rows.length, group(t, '威光・星塵').rows.length], [4, 3, 5, 2]);
   assert.deepEqual(group(t, '遺物').rows[3].stats, {});
 });
@@ -55,18 +55,20 @@ test('the ego weapon is its own row, the main hand carries its skill rates', () 
   assert.deepEqual(rows[0].rates, [{ name: '十字槍擊', value: 10 }]);
 });
 
-test('skill ranks add up to the current one; arcana takes the row of its level; both are already in the base', () => {
+test('skill ranks add up to the current one; arcana takes the row of its level; both are in the base', () => {
   const t = table();
-  assert.deepEqual([group(t, '技能加成').inBase, group(t, '技能加成').sum], [true, { str: 3, life: 3 }]);
-  assert.deepEqual([group(t, '秘法等級加成').inBase, group(t, '秘法等級加成').rows[0].stats], [true, { life: 25, mana: 25, stamina: 50, str: 100 }]);
-  assert.deepEqual([group(t, '才能等級加成').inBase, group(t, '才能等級加成').sum], [false, { str: 130 }]);
+  const [skill, arcana] = t.lists;
+  assert.deepEqual([skill.sum, arcana.rows[0].stats], [{ str: 3, life: 3 }, { life: 25, mana: 25, stamina: 50, str: 100 }]);
+  // The code has a base of the server for strength only.
+  assert.deepEqual(['技能加成', '秘法等級加成'].map((n) => group(t, '基礎值').rows.find((r) => r.name === n).stats), [{ str: 3 }, { str: 100 }]);
+  assert.deepEqual([group(t, '基礎值').sum, group(t, '才能等級加成').sum], [{ str: 1000 }, { str: 130 }]);
 });
 
-test('totals: base + sources that are not in the base, echo stone after the caps', () => {
+test('totals: the base and the other sources, echo stone after the caps', () => {
   const t = table();
   assert.equal(t.totals.str.value, 1000 + 130 + 40 + 130);
   assert.equal(t.unclassified.str, 200 - 130);
-  assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase, group(t, '艾維卡').note], [{ str: 40, life: 31, mana: 31, stamina: 25 }, false, '由代碼帶入']);
+  assert.deepEqual(group(t, '艾維卡').sum, { str: 40, life: 31, mana: 31, stamina: 25 });
   assert.equal(t.totals.attackMax.value, 60 + 15 + 33 + 11 + (1300 - 10) / 2.5);
   assert.equal(t.totals.defense.value, null);
 });
@@ -88,7 +90,7 @@ test('relic enchants and holy water count when the relic has an arcana option', 
 test('the alchemist awakening gives alchemy damage', () => {
   const d = buildGearData({ arcana_class_level: [{ level: 1, exp: 0 }], arcana_awakening_level: [{ awakening_level: 1, exp: 0 }], arcana_awakening_bonus: [{ class_id: 8, awakening_level: 1, alchemy_damage: 16 }] });
   const g = { v: 1, profile: { multiClass: { currentClassId: 8, classes: [{ classId: 8, exp: 1, awakeningExp: 1 }] } } };
-  assert.deepEqual(group(sourceTable(g, d), '秘法等級加成').sum, { alchemyFire: 16, alchemyWater: 16, alchemyWind: 16, alchemyEarth: 16 });
+  assert.deepEqual(group(sourceTable(g, d), '秘法同步・覺醒').sum, { alchemyFire: 16, alchemyWater: 16, alchemyWind: 16, alchemyEarth: 16 });
 });
 
 // iruneko character-parameter.md: the window adds the grandmaster damage to the server sum.
@@ -112,8 +114,8 @@ test('without the level or title tables the counts are unknown, not zero', () =>
 
 test('the other weapon set changes only 武器', () => {
   const a = table().groups, b = table(gear, { weaponSet: 'II' }).groups;
-  assert.equal(b[0].sum.attackMax, 90);
-  assert.deepEqual(a.slice(1), b.slice(1));
+  assert.equal(b[1].sum.attackMax, 90);
+  assert.deepEqual(a.toSpliced(1, 1), b.toSpliced(1, 1));
 });
 
 test('set I lists both off hand pockets when both are filled', () => {
@@ -134,7 +136,7 @@ test('dual guns: attributes, the damage of the weapon kind and the arcana sync a
   const g = { v: 1, panel: { charType: 10001, limits: {}, parts: { attackMax: [0, 20, 60, 26], attackMin: [0, 0, 0, 13], str: [410, 0, 0, 0, 0, 0], int: [210, 0, 0, 0, 0, 0], dex: [10, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0], weaponAttack: { melee: [13, 26], dualGun: [30, 178] } } },
     profile: { multiClass: { currentClassId: 7, classes: [{ classId: 7, exp: 1, arcanaLevel: 10 }] } }, items: [{ pocket: 10, item: { id: 1270029, attackMax: 60 } }] };
   const t = sourceTable(g, d);
-  assert.deepEqual([group(t, '武器傷害加成').sum, group(t, '秘法等級加成').sum], [{ attackMin: 30, attackMax: 178 }, { attackMax: 100 }]);
+  assert.deepEqual([group(t, '武器傷害加成').sum, group(t, '秘法同步・覺醒').sum], [{ attackMin: 30, attackMax: 178 }, { attackMax: 100 }]);
   assert.deepEqual([t.totals.attackMax.value, t.totals.attackMin.value], [60 + 178 + 100 + 150, 30 + 120]);
   assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [20, 0]);
 });
@@ -160,7 +162,7 @@ test('armour pierce adds the server part, and says when the code has none', () =
   const pierce = (t) => group(t, '素質換算').rows.at(-1).label;
   const old = table(g({})), now = table(g({ armorPierce: [4] }));
   assert.deepEqual([old.totals.armorPierce.value, now.totals.armorPierce.value], [20, 24]);
-  assert.deepEqual([pierce(old), pierce(now)], ['代碼沒有這一項，當作 0', '由代碼帶入']);
+  assert.deepEqual([pierce(old), pierce(now)], ['代碼沒有這一項，當作 0', '']);
 });
 
 test('skills that raise a stat by themselves are read from the text of the current rank', () => {
@@ -219,7 +221,6 @@ test('the event medal gives what its numbers say; conditions of sets and titles 
   const g = group(sourceTable({ v: 1, conditions }, d), '活動增益');
   assert.deepEqual(g.rows.map((r) => [r.name, r.stats]), [
     ['遠征勳章', { str: 36, int: 36, dex: 36, will: 36, luck: 36, attackMax: 42, protection: 4, extraDamage: 1 }], ['優質戰鬥服務', {}]]);
-  assert.match(g.note, /輸出代碼當下/);
 });
 
 test('the battle service multiplies the finished damage on its own and is not extra damage', () => {
@@ -243,14 +244,13 @@ test('every number of the event medal that is a stat of ours counts, the others 
 
 test('the blessing in the code wins over the typed one', () => {
   const d = buildGearData({});
-  assert.deepEqual(group(sourceTable({ v: 1, blessing: 3 }, d, { blessing: 4 }), '布蘿妮的祝福').rows[0], { label: '由代碼帶入', name: '第 3 階', stats: { str: 3, int: 3, dex: 3, will: 3, luck: 3 } });
+  assert.deepEqual(group(sourceTable({ v: 1, blessing: 3 }, d, { blessing: 4 }), '布蘿妮的祝福').rows[0], { label: '', name: '第 3 階', stats: { str: 3, int: 3, dex: 3, will: 3, luck: 3 } });
   assert.equal(group(sourceTable({ v: 1, blessing: 0 }, d, { blessing: 4 }), '布蘿妮的祝福'), undefined);
 });
 
-test('farm rows say when a higher model covers them, eweca says its pools are inferred', () => {
+test('farm rows say when a higher model covers them', () => {
   const t = table();
   assert.ok(group(t, '農場物品').rows.every((r) => typeof r.covered === 'boolean'));
-  assert.match(group(t, '艾維卡').rows[0].label, /推定/);
 });
 
 test('the rarity of worn gear raises the base life by a percentage; costumes do not count', () => {
@@ -274,7 +274,7 @@ test('the client adds the ego weapon and loaded bullets to the damage, so the se
     panel: { ...gear.panel, parts: { ...gear.panel.parts, attackMax: [0, 100, 50, 0], attackMin: [0, 0, 20, 0] } } };
   const t = table(g);
   assert.deepEqual(group(t, '武器').rows.map((r) => [r.label, r.stats]), [
-    ['主手', { attackMax: 60 }], ['副手', {}], ['精靈武器', { attackMax: 15, attackMin: 15 }], ['子彈（假設已裝填）', { attackMax: 5, attackMin: 4 }]]);
+    ['主手', { attackMax: 60 }], ['副手', {}], ['精靈武器', { attackMax: 15, attackMin: 15 }], ['子彈', { attackMax: 5, attackMin: 4 }]]);
   assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [90, 20]);
 });
 

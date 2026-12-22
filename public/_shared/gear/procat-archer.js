@@ -1,4 +1,5 @@
 // The !alchshooter_dmg_calc command of 普洛貓. The wording and the full-width spaces must stay as they are.
+import { ARTISAN, artisanDamage } from './final-damage.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
@@ -176,7 +177,7 @@ export const FIELDS = {
   robeBonus: { from: 'manual', default: 0 },
   tarotBonus: { from: 'manual', default: 0 },
   accessoryArcana: { from: 'manual', default: 0, ask: true },
-  totemArcana: { from: 'manual', default: 0, ask: true },
+  totemArcana: { from: 'auto', default: 0, ask: true },
   dustShape: { from: 'manual', default: 0, ask: true },
   starRaise: { from: 'manual', default: 13.2 },
   starCover: { from: 'manual', default: '00.00' },
@@ -272,6 +273,9 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
   const [mainPocket, ...offPockets] = weaponPockets(weaponSet);
   const main = worn.find((e) => e.pocket === mainPocket)?.item;
   if (main) {
+    // The propeller is the artisan bonus of ranged weapons; the user confirms that the materials of all weapon kinds give the same bonus.
+    const artisan = artisanDamage(main, gear.capturedAt);
+    if (artisan && artisan.active !== null) set('propeller', Number(artisan.active), `${ARTISAN}，${artisan.active ? `到 ${artisan.until}` : `已過期（${artisan.until.slice(0, 10)}）`}`);
     const own = weaponOwn(main.id);
     for (const [field, key] of [['magnumAdd', 'magnumAdd'], ['crashAdd', 'crashAdd'], ['magnumMultiply', 'magnum'], ['crashMultiply', 'crash']]) {
       set(field, own[key] ?? 0, own[key] ? `${nameOf(main)} 本身的效果` : `${nameOf(main)} 沒有這項`);
@@ -294,9 +298,11 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
     }
   }
   if (loaded(data.optionsets)) {
-    // The code has the percentage of a relic, not its level.
     const relics = relicList(gear, data);
-    for (const [field, skill] of Object.entries(RELIC)) if (!relics.some((r) => r.skillId === skill || (r.enabled && r.text === null))) set(field, 0, NONE);
+    for (const [field, skill] of Object.entries(RELIC)) {
+      const mine = relics.find((r) => r.skillId === skill);
+      if (mine) { if (mine.level !== null) set(field, mine.level, `${mine.name} ${mine.level} 級`); } else if (!relics.some((r) => r.enabled && r.text === null)) set(field, 0, NONE);
+    }
   }
   if (loaded(data.setElements) && data.itemSets.size) {
     const sets = setList(worn.map((e) => e.item), data);

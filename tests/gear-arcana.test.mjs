@@ -14,7 +14,7 @@ test('headline follows the arcana', () => {
 
 test('an arcana without a definition, or a hostile id, has the panel and nothing else', () => {
   for (const id of [undefined, null, 1, 99, 'constructor', '__proto__']) {
-    assert.deepEqual(arcanaOf(id), { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance', 'finalDamage', 'weapon'] });
+    assert.deepEqual(arcanaOf(id), { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
   }
 });
 

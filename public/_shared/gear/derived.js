@@ -136,7 +136,7 @@ function puppetCrit({ gear, data, totals, weaponSet }) {
   return [{ ...row, value: add(parts), parts }];
 }
 
-const NEW_GROUPS = { owner: { name: '主人的素質', note: '人偶採用角色自己的數字' }, puppet: { name: '人偶技能' } };
+const NEW_GROUPS = { owner: { name: '主人的素質' }, puppet: { name: '人偶技能' } };
 const round = (v) => Math.round(v * 100) / 100;
 
 /**
@@ -168,8 +168,11 @@ export function placeDerived(groups, derived) {
 }
 
 const DERIVED = {
-  puppetAttack: { note: '沒有音樂增益時人偶視窗的數字，由裝備與遊戲資料算出，未與伺服器合計比對。精靈武器的人偶攻擊力不在這個視窗裡，所以沒有加。小丑與巨像人偶數字不同時會分開列。標「推定」的項目還沒有核對過。', rows: puppetAttack },
-  puppetCrit: { note: '人偶暴擊傷害＝角色的暴擊傷害全部（含特殊改造 R）＋人偶暴擊傷害套裝，相加方式與一位人偶師的實測合計相符。遊戲計算傷害時另有武器的 150%，與上面的暴擊傷害一樣沒有列入。', rows: puppetCrit },
+  // The numbers of the puppet window without music, not compared with a server sum. The puppet attack of an ego weapon is not in that window, so it is
+  // not added. Parts with `assumed` are not checked.
+  puppetAttack,
+  // Adding up fits the total one puppeteer measured. The 150% of the weapon the game also counts is left out, as in the critical damage.
+  puppetCrit,
 };
 
 /**
@@ -177,5 +180,4 @@ const DERIVED = {
  * → [{ key, label, value (null = cannot be told), unit, missing: [what it lacks], parts: [{ label, value, assumed, from }] }]
  * from: where a part belongs in the source table: [{ value, and pocket, slot, itemId or label of the row, group }].
  */
-export const derivedRows = (arcana, context) => arcana.derived.flatMap((name) => DERIVED[name].rows(context));
-export const derivedNotes = (arcana) => arcana.derived.map((name) => DERIVED[name].note);
+export const derivedRows = (arcana, context) => arcana.derived.flatMap((name) => DERIVED[name](context));

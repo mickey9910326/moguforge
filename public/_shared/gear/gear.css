@@ -80,19 +80,58 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-pair:has(select) { align-items: center; }
 .g-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
 /* overview */
-.g-overview { display: grid; gap: 8px 24px; }
-.g-who { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 16px; }
-.g-main { display: flex; flex-wrap: wrap; gap: 6px; }
-.g-main > div { flex: 1 1 88px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--surface-2); }
-.g-main span { display: block; font-size: 12px; color: var(--muted); }
-.g-main b { font: 500 18px/1.3 var(--font-num); color: var(--gear-value); white-space: nowrap; }
-.g-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; align-content: start; }
-.g-wide-fact { grid-column: 1 / -1; }
-.g-brief { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; align-content: start; margin: 0; padding-inline: 0; padding-bottom: 0; list-style: none; }
-.g-brief li { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 28px; }
-.g-brief b { font-family: var(--font-num); color: var(--gear-value); text-align: right; line-height: 1.25; }
-#gear-result .g-brief small { color: var(--gear-title); font-size: 11px; line-height: 1.2; }
-.g-brief .g-skill { word-break: keep-all; }
+.g-overview { --arcana: var(--accent); display: grid; gap: 14px; }
+.g-overview ul { margin: 0; padding: 0; list-style: none; }
+.g-overview :is(div, section, li) { min-width: 0; }
+/* The colour is darkened until white text on its lightest end has 4.5:1, in both themes. */
+.g-title { container-type: inline-size; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; color: #fff;
+  background: color-mix(in srgb, var(--arcana) 74%, #000) linear-gradient(100deg, transparent 30%, rgba(0, 0, 0, .38)); }
+.g-title .g-icon { flex: none; border-radius: 6px; }
+/* The badge (it has data-fallback until it fails) at its own size; the clear edge of its file goes into the padding. */
+.g-title .g-icon[data-fallback] { width: 49px; height: 49px; margin: -4px -4px -4px -6px; border-radius: 0; }
+.g-title .g-name { line-height: 1.2; }
+.g-sub { font-size: 13px; line-height: 1.5; }
+.g-sub span { white-space: nowrap; }
+.g-sub i { font-style: normal; }
+/* One line at every width: the separators first, then the size of the text. */
+.g-levels { white-space: nowrap; }
+@container (max-width: 300px) { .g-levels { font-size: 12px; } .g-levels i { margin: 0 -.3em; } }
+@container (max-width: 230px) { .g-levels { font-size: 11px; } .g-title .g-icon, .g-title .g-icon[data-fallback] { width: 28px; height: 28px; margin: 0; } }
+.g-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+.g-main > div { padding: 8px 16px; border-left: 4px solid var(--arcana); border-radius: 0 8px 8px 0; background: var(--surface-2); }
+.g-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 6px; }
+.g-cells > div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+:is(.g-main, .g-cells) span { display: block; font-size: 12px; color: var(--muted); }
+#gear-result .g-main b { font: 500 36px/1.15 var(--font-num); }
+#gear-result .g-cells b { font: 500 20px/1.3 var(--font-num); color: var(--gear-value); }
+.g-mults { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.g-mults li { display: flex; align-items: baseline; gap: 8px; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line)); border-radius: 6px; }
+#gear-result .g-mults b { font: 500 14px var(--font-num); color: var(--gear-title); }
+.g-halves { display: grid; gap: 16px 24px; }
+.g-halves > div { display: grid; gap: 14px; align-content: start; }
+.g-sec { display: grid; gap: 6px; align-content: start; font-size: 14px; }
+.g-lines li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 13px; }
+.g-lines span { min-width: 0; color: var(--muted); }
+.g-lines b { font-family: var(--font-num); text-align: right; overflow-wrap: anywhere; }
+.g-lines span + b { min-width: 32px; }
+.g-marks { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-mark { display: flex; align-items: center; gap: 8px; height: 100%; min-height: 42px; padding: 4px 12px 4px 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.g-mark .g-icon { object-fit: contain; }
+#gear-result .g-mark b { font: 500 20px/1 var(--font-num); color: var(--gear-value); }
+/* The picture of a rune is in the upper left of its file. */
+.g-rune .g-icon { transform: translate(4px, 4px) scale(1.25); }
+.g-combo { width: fit-content; height: auto; margin-bottom: 6px; border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+#gear-result .g-combo b { color: var(--gear-title); }
+.g-off { border-style: dashed; background: none; }
+.g-off .g-icon { filter: grayscale(1); opacity: .5; }
+#gear-result .g-off b { color: var(--muted); }
+.g-named::before { content: attr(title); }
+.g-named .g-icon { display: none; }
+.g-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.g-tiles li { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); text-align: center; }
+.g-tiles span { font-size: 12px; line-height: 1.3; color: var(--muted); word-break: keep-all; }
+#gear-result .g-tiles b { font: 500 16px/1.3 var(--font-num); color: var(--gear-value); }
+#gear-result .g-tiles small { color: var(--gear-title); }
 .g-skill { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .g-icon { flex: none; }
 
@@ -130,6 +169,12 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-total .g-child th { padding-left: 27px; }
 .g-total .g-check > * { color: var(--muted); }
 .g-ratecell { text-align: left !important; font-size: 12px; }
+.g-parts { margin: 0; padding: 0; list-style: none; }
+h4 + .g-parts { margin-bottom: 8px; }
+.g-derived h4 { margin: 0; padding-left: 20px; font-size: 14px; font-weight: 500; line-height: 1.75; }
+.g-parts li { display: flex; justify-content: space-between; padding-left: 20px; line-height: 1.75; }
+.g-parts span { color: var(--muted); }
+.g-parts b { font-family: var(--font-num); }
 .g-fold { display: block; width: 100%; min-height: 32px; padding: 0 0 0 20px; border: 0; background: none; color: var(--ink); font: 500 14px var(--font-body); text-align: left; cursor: pointer; position: relative; }
 .g-fold::before { content: "▸"; position: absolute; left: 3px; color: var(--gear-value); }
 .g-fold[aria-expanded="true"]::before { content: "▾"; }
@@ -163,6 +208,10 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-item > b { font-family: var(--font-num); font-size: 13px; color: var(--gear-value); text-align: right; }
 .g-list .g-item { border-width: 0 0 1px; }
 .g-list > :last-child { border-bottom: 0; }
+.g-listsum { background: none; cursor: default; }
+.g-listsum > span { flex: none; }
+.g-list .g-fold { min-height: 44px; border-bottom: 1px solid var(--line); padding-left: 28px; }
+.g-list .g-fold::before { left: 12px; }
 .g-empty { padding: 10px 12px; }
 .g-link { color: var(--gear-value) !important; justify-content: flex-start; }
 button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; font: 14px var(--font-body); cursor: pointer; }
@@ -191,9 +240,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 
   .g-others { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
 @media (min-width: 900px) {
-  .g-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .g-who, .g-main { grid-column: 1 / -1; }
-  .g-titles { grid-column: 1 / -1; }
+  .g-halves:has(> :nth-child(2)) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
   .g-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
   .g-rates { grid-column: auto; }
   .g-top > #gear-rates { grid-column: 1 / -1; }
@@ -204,10 +251,6 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 
   .g-actions { width: 100%; }
   .g-actions .btn.primary { flex: 1; }
   .g-rates .g-wide { display: none; }
-  .g-titles { grid-template-columns: minmax(0, 1fr); }
-  .g-facts, .g-brief { column-gap: 12px; }
-  .g-brief .g-skill, .g-brief b { font-size: 13px; }
-  .g-brief li, .g-brief .g-skill { gap: 4px; }
   #gear-result .g-phone { display: block; }
   .g-table th, .g-table td { padding-inline: 7px; }
   .g-total tbody th { min-width: 118px; max-width: 128px; }

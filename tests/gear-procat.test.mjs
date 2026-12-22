@@ -97,6 +97,6 @@ test('each auto field says where it came from', () => {
 
 test('the piercing level of the gun and its enchants goes in by itself, when the code has LP', () => {
   const gun = (metadata) => ({ items: [main(metadata, { suffixEffects: [{ code: 109, value: 3 }] })] });
-  assert.deepEqual(autoFields(gun('LP:1:5;'), data, { weaponSet: 'I' }).sharpness, { value: 8, detail: '雙槍 5＋附魔 3。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍；各件相加為推定' });
+  assert.deepEqual(autoFields(gun('LP:1:5;'), data, { weaponSet: 'I' }).sharpness, { value: 8, detail: '雙槍 5＋附魔 3。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍' });
   assert.ok(!('sharpness' in autoFields(gun(''), data, { weaponSet: 'I' })));
 });

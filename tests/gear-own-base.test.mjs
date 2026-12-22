@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGearData } from '../public/_shared/gear/data.js';
+import { sourceTable } from '../public/_shared/gear/total.js';
+import { characterBase } from '../public/_shared/gear/base.js';
+import { panelFields } from '../public/_shared/gear/procat.js';
+
+const data = buildGearData({
+  arcana: [{ class_id: 7, local_name: '幻變槍手' }], arcana_class_level: [{ level: 1, exp: 0 }], arcana_class_level_bonus: [{ class_id: 7, level: 1, stat_bonus: '25|25|50|100|0|0|0|0' }],
+  talent: [{ talent_id: 17, local_name: '雙槍手' }],
+  skill: [{ skill_id: 1, local_name: '精通' }], skill_rank: [{ skill_id: 1, race: 'base', skill_level: 1, bonus_str: 10, bonus_life: 5 }],
+});
+const zeros = Object.fromEntries(['int', 'dex', 'will', 'luck'].map((k) => [k, [0, 0, 0, 0, 0, 0]]));
+const gear = {
+  v: 1, panel: { charType: 10002, level: 101, exploLevel: 11, lifeMax: 400, limits: {}, parts: { ...zeros, str: [900, 20, 0, 0, 40, 0], base: { life: 390, mana: 1, stamina: 1 } } },
+  profile: { trainingTalent: 17, multiClass: { currentClassId: 7, classes: [{ classId: 7, exp: 0 }] } }, skillRanks: { 1: 1 }, items: [],
+};
+const table = (g = gear) => sourceTable(g, data, { baseMode: 'computed' });
+const group = (t, id) => t.groups.find((g) => g.id === id);
+const without = (key) => ({ ...gear, profile: { ...gear.profile, ...(key === 'trainingTalent' && { trainingTalent: undefined }) }, ...(key === 'skillRanks' && { skillRanks: undefined }) });
+
+test('attributes and pools are what we can explain; the base of the server does not go in', () => {
+  const t = table();
+  // start 55, 110 levels of 0.75 + 0.25, skill 10, arcana 100, eweca 40
+  assert.equal(t.totals.str.value, 55 + 110 + 10 + 100 + 40);
+  assert.equal(t.totals.life.value, 107 + 110 + 5 + 25 + 31); // eweca life follows its strength
+  const other = structuredClone(gear);
+  other.panel.parts.str[0] = 1; other.panel.parts.base.life = 1;
+  assert.deepEqual([table(other).totals.str.value, table(other).totals.life.value], [t.totals.str.value, t.totals.life.value]);
+});
+
+test('what the server has more of is the unknown rest', () => {
+  assert.equal(table().unclassified.str, 900 + 20 + 40 - 315);
+  assert.equal(table().unclassified.life, 400 - 278);
+});
+
+const PARTS = [['', '初始值', 55], ['雙槍手', '等級 101', 100], ['雙槍手', '探險等級 11', 10], ['', '技能加成', 10], ['', '秘法等級加成', 100]];
+const base = (t) => group(t, 'base').rows.map((r) => [r.label, r.name, r.stats.str]);
+test('what the base is made of are its rows', () => assert.deepEqual(base(table()), PARTS));
+
+test('for now the base of the server counts; the last row is what we cannot explain of it', () => {
+  const t = sourceTable(gear, data, {});
+  assert.deepEqual(base(t), [...PARTS, ['', '未知差值', 625]]);
+  assert.deepEqual([group(t, 'base').sum.str, t.totals.str.value, t.unclassified.str], [900, 940, 20]);
+  assert.equal(t.totals.life.value, 390 + 31);
+});
+
+test('with the base of the server a code without the training talent has the same totals', () => {
+  const old = sourceTable(without('trainingTalent'), data, {});
+  assert.deepEqual(old.totals, sourceTable(gear, data, {}).totals);
+  assert.ok(group(old, 'base').rows.some((r) => r.name === '沒讀到修練才能，無法計算等級成長'));
+  assert.equal(group(old, 'base').rows.at(-1).stats.str, 735);
+});
+
+test('the single skills and arcanas are still there to look at', () => {
+  assert.deepEqual(sourceTable(gear, data, {}).lists.map((l) => [l.name, l.rows.length, l.sum.str]), [['技能加成', 1, 10], ['秘法等級加成', 1, 100]]);
+});
+
+test('a code without the training talent says so on every number it touches, and the calculator does not take them', () => {
+  const t = table(without('trainingTalent'));
+  assert.ok(base(t).some(([, name]) => name === '沒讀到修練才能，無法計算等級成長'));
+  for (const k of ['str', 'luck', 'life', 'attackMax', 'attackMin', 'critRate', 'balance', 'alchemyFire', 'defense', 'magicAttack', 'magicDefense', 'magicProtection', 'armorPierce']) assert.match(t.totals[k].partial ?? '', /缺修練才能/, k);
+  assert.equal(t.totals.extraDamage.partial, undefined);
+  assert.deepEqual(panelFields(t), {});
+  assert.equal(table().totals.str.partial, undefined);
+});
+
+test('a code without skill ranks is as incomplete', () => {
+  assert.match(table(without('skillRanks')).totals.dex.partial, /缺技能段位/);
+});
+
+test('a percentage of the base is one of ours', () => {
+  assert.deepEqual(['str', 'life'].map((k) => characterBase(gear, data, 'computed')[k]), [275, 247]);
+  assert.deepEqual(characterBase({ v: 1 }, data, 'computed'), {});
+});

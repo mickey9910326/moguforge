@@ -1,3 +1,4 @@
+import { DAGDA } from './final-damage.js';
 import { paramToStat, parseParams, parseFarmText } from './effects.js';
 import { modelKind } from './farm.js';
 
@@ -43,9 +44,14 @@ function petSlots(text) {
 
 /** tables: { [name]: rows }. A missing table makes its lookups return null (or nothing), never throw. */
 export function buildGearData(tables) {
-  const rows = (name) => tables[name] ?? [];
+  // The published tables leave out empty columns; rows straight from the database have '' or null there.
+  const empty = (v) => v === '' || v === null;
+  const filled = Object.fromEntries(Object.entries(tables).map(([name, list]) => [name, (list ?? []).map((r) => (
+    Object.values(r).some(empty) ? Object.fromEntries(Object.entries(r).filter(([, v]) => !empty(v))) : r))]));
+  const rows = (name) => filled[name] ?? [];
 
-  const names = lookup(rows('gear_item_name').map((r) => [r.item_id, r.local_name]));
+  const nameRows = rows('gear_item_name').map((r) => [r.item_id, r.local_name]);
+  const names = lookup(nameRows.length ? [[DAGDA.id, DAGDA.name], ...nameRows] : []);
   const farm = { facilities: {}, items: {}, kinds: {}, pets: {}, sets: rows('farm_set_bonus').map(farmSet) };
   const giving = new Set();
   for (const f of rows('farm_facility')) {

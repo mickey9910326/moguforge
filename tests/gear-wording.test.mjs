@@ -1,0 +1,46 @@
+// The page shows numbers and what the player has to do. Where a number comes from and how sure it is belong in comments and the notes of the project.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { decodeGear } from '../public/_shared/gear/codec.js';
+import { buildGearData } from '../public/_shared/gear/data.js';
+import { sourceTable } from '../public/_shared/gear/total.js';
+import { buildModel, freshUi, renderPage } from '../public/_shared/gear/view.js';
+
+const REMOVED = ['推定', '待驗', '由代碼帶入', '輸出代碼當下的狀態', '依目前算出的五維', '未計入</small>', '未對面板', 'Wiki', '獨立乘區', '假設已裝填', '點來源可展開', '自動：', '最大～最小', '最大、最小傷害', '依玩家實測', '沒有實測資料'];
+const data = buildGearData({});
+const sample = async (name) => (await decodeGear(readFileSync(new URL(`../public/_shared/gear/examples/${name}.txt`, import.meta.url), 'utf8').trim())).gear;
+
+for (const name of ['gunslinger', 'puppeteer', 'archer']) {
+  test(`no notes about sources and certainty on the page of ${name}`, async () => {
+    const gear = await sample(name);
+    const ui = { ...freshUi(), img: () => null, isOpen: () => true, moreFields: true };
+    ui.open = new Set(buildModel(gear, data, ui).table.groups.map((g) => g.id));
+    // A title is only seen on hovering.
+    const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
+    assert.deepEqual(REMOVED.filter((word) => html.includes(word)), []);
+    assert.ok(html.includes('遊戲改版後可能失真') && html.includes('<th scope="row">未知差值</th>') && !html.includes('未歸類'));
+  });
+}
+
+test('what the rates leave out is said once, below the table', async () => {
+  const gear = await sample('archer');
+  const ui = { ...freshUi(), img: () => null, isOpen: () => true };
+  const html = renderPage(buildModel(gear, data, ui), ui);
+  assert.equal(html.split('倍率未經實際傷害驗證').length, 2);
+  assert.match(html, /未計入：額外傷害、[^<]*精通鍊金術/);
+});
+
+test('the largest and the smallest damage from attributes are a row each', async () => {
+  const gear = await sample('gunslinger');
+  const { rows } = sourceTable(gear, data, {}).groups.find((g) => g.id === 'converted');
+  const of = (name) => rows.filter((r) => r.name === name);
+  assert.deepEqual([of('最大傷害').length, of('最小傷害').length, of('最大、最小傷害').length], [1, 1, 0]);
+  assert.deepEqual([Object.keys(of('最大傷害')[0].stats), Object.keys(of('最小傷害')[0].stats)], [['attackMax'], ['attackMin']]);
+});
+
+test('a special upgrade without a number still says so in the table', () => {
+  const gear = { v: 1, items: [{ pocket: 10, item: { id: 1, metadata: 'EHLV:4:7;EHTY:2:1024;' } }] };
+  const ui = { ...freshUi(), img: () => null, isOpen: () => true, open: new Set(['weapon']) };
+  assert.match(renderPage(buildModel(gear, data, ui), ui), /特殊改造<\/small>R7<small class="g-warn">缺數值，沒有計入/);
+});

@@ -1,8 +1,9 @@
 // The !varigunslinger_dmg_calc command of 普洛貓, a Discord bot. The wording and the full-width spaces must stay as they are.
+import { DAGDA } from './final-damage.js';
 import { enchantCondition } from './conditions.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
-import { sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
+import { itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
 import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
@@ -150,7 +151,7 @@ export const FIELDS = {
   farmBonus: { from: 'auto', default: 0 },
   totemBonus: { from: 'auto', default: 0 },
   titleBonus: { from: 'auto', default: 0 },
-  arcanaBonus: { from: 'manual', default: 0, ask: true },
+  arcanaBonus: { from: 'auto', default: 0, ask: true },
   egoAttack: { from: 'auto', default: 0 },
   egoCrit: { from: 'auto', default: 0 },
   egoFinalCrit: { from: 'auto', default: 0 },
@@ -233,7 +234,7 @@ function sharpnessOf(gear, data, weaponSet) {
       .flatMap(([list, id]) => (list ?? []).filter((l) => l.code === PIERCING && enchantCondition(l, null, data.optionsets[id], gear).met === true));
     return [{ name, value: Number(lp(e)) || 0 }, ...lines.map((l) => ({ name: '附魔', value: l.value }))].filter((p) => p.value);
   });
-  return { value: parts.reduce((n, p) => n + p.value, 0), detail: `${parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍；各件相加為推定` };
+  return { value: parts.reduce((n, p) => n + p.value, 0), detail: `${parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍` };
 }
 
 /**
@@ -292,6 +293,12 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const total = sumEffects(totemList(gear, data.names).flatMap((t) => t.effects));
     set('totemCrit', total.critDamage ?? 0, '圖騰合計');
     set('totemBonus', total.extraDamage ?? 0, '圖騰合計');
+    if (!lacksArcanaDamage(gear)) {
+      const totem = total.arcanaDamage ?? 0;
+      const enchant = wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data).enchant).arcanaDamage ?? 0), 0);
+      set('totemArcana', totem, '圖騰合計');
+      set('arcanaBonus', totem + enchant, `圖騰 ${round(totem)}＋附魔 ${round(enchant)}`);
+    }
   }
   if (Array.isArray(gear.conditions)) {
     const on = gear.conditions.some((c) => c?.id === BATTLE_SERVICE);
@@ -345,7 +352,8 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
   function outfits(worn) {
     const at = (pocket) => { const e = worn.find((x) => x.pocket === pocket); return e ? nameOf(e.item) : ''; };
     const flag = (field, pocket, start) => set(field, Number(at(pocket).startsWith(start)), at(pocket) || '沒有裝備');
-    flag('auraDakoda', 51, '達可達的強力威光');
+    const aura = worn.some((e) => e.pocket === 51 && e.item.id === DAGDA.id);
+    set('auraDakoda', Number(aura), aura ? DAGDA.name : at(51) || '沒有裝備');
     flag('outfitSun', 5, '特別的日月之神');
     flag('outfitAcademy', 5, '特別的皇家學會戶外服裝');
   }

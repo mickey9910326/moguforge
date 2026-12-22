@@ -12,18 +12,19 @@ const panel = {
   },
 };
 
-test('24 stats in the order the page shows them', () => {
+test('25 stats in the order the page shows them', () => {
   assert.deepEqual(STATS.map((s) => s.key), [
     'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth',
-    'critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+    'critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
     'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection']);
-  assert.deepEqual(STATS.filter((s) => s.unit === '%').map((s) => s.key), ['critRate', 'critDamage', 'extraDamage', 'balance']);
+  assert.deepEqual(STATS.filter((s) => s.unit === '%').map((s) => s.key), ['critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance']);
 });
 
-test('a stat is the character base plus the sources, not the server totals', () => {
-  const s = statTotals({ v: 1, panel }, { str: 100, life: 50, balance: 4, defense: 3 });
-  assert.deepEqual(s.str, { value: 1840.5, base: 1740.5 });
-  assert.deepEqual(s.dex, { value: 1922, base: 1922 });
+// The base of attributes and pools comes in the sources (base.js).
+test('a stat is the sources, for the others with the base of the server, and not the server totals', () => {
+  const s = statTotals({ v: 1, panel }, { str: 1840.5, dex: 1922, life: 3672, mana: 3526, stamina: 3454.5, balance: 4, defense: 3 });
+  assert.deepEqual(s.str, { value: 1840.5, base: 0 });
+  assert.deepEqual(s.dex, { value: 1922, base: 0 });
   assert.deepEqual(['life', 'mana', 'stamina', 'balance', 'defense', 'protection'].map((k) => s[k].value), [3672, 3526, 3454.5, 34, 15, 0]);
 });
 
@@ -60,12 +61,12 @@ test('attribute formula matches the game window: uncapped, over the cap, over ca
 test('eweca counts in the attribute totals and may pass the cap by at most 300', () => {
   const withEweca = (str, limits = panel.limits) => ({ v: 1, panel: { ...panel, limits, parts: { ...panel.parts, str } } });
   const total = (str, sources, condition = {}, limits) => statTotals(withEweca(str, limits), { str: sources }, { condition }).str;
-  assert.deepEqual(total([1886, 0, 0, 0, 447, 0], 403, { str: 130 }), { value: 2866, base: 1886 });
-  assert.equal(total([2425, 0, 0, 0, 269, 0], 370).value, 2719);
-  assert.equal(total([2009, 0, 0, 0, 447, 0], 441, { str: 94 }).value, 2844);
-  assert.equal(total([1000, 5, 0, 0, null, 0], 100).value, 1100);
-  assert.deepEqual(total([1000, 0, 0, 0, 447, 0], 100, {}, null), { value: 1547, base: 1000 });
-  assert.deepEqual(total([1400, 0, 0, 0, 447, 0], 0, {}, null), { value: 1847, base: 1400, capUnknown: true });
+  assert.deepEqual(total([1886, 0, 0, 0, 447, 0], 1886 + 403, { str: 130 }), { value: 2866, base: 0 });
+  assert.equal(total([2425, 0, 0, 0, 269, 0], 2425 + 370).value, 2719);
+  assert.equal(total([2009, 0, 0, 0, 447, 0], 2009 + 441, { str: 94 }).value, 2844);
+  assert.equal(total([1000, 5, 0, 0, null, 0], 1100).value, 1100);
+  assert.deepEqual(total([1000, 0, 0, 0, 447, 0], 1100, {}, null), { value: 1547, base: 0 });
+  assert.deepEqual(total([1400, 0, 0, 0, 447, 0], 1400, {}, null), { value: 1847, base: 0, capUnknown: true });
 });
 
 // iruneko analysis 20261222_character-window-formulas.md: window (y) minus the server's base parts.
@@ -82,8 +83,8 @@ test('shown stats lose their fraction, damage percentages keep it', () => {
 });
 
 test('attributes are capped at 1500 + limit; echo stone values go on top of the cap', () => {
-  const s = statTotals({ v: 1, panel }, { dex: 700 }, { condition: { dex: 94, str: 130 } });
-  assert.deepEqual(s.dex, { value: 2544, base: 1922 });
+  const s = statTotals({ v: 1, panel }, { dex: 1922 + 700, str: 1740.5 }, { condition: { dex: 94, str: 130 } });
+  assert.deepEqual(s.dex, { value: 2544, base: 0 });
   assert.equal(s.str.value, 1870.5);
 });
 
@@ -92,15 +93,15 @@ test('balance is capped at 80 + limit', () => {
 });
 
 test('without limits only values that may be over the cap are marked', () => {
-  const s = statTotals({ v: 1, panel: { ...panel, limits: null } }, { balance: 60, luck: 10 });
+  const s = statTotals({ v: 1, panel: { ...panel, limits: null } }, { balance: 60, luck: 910, dex: 1922 });
   assert.deepEqual(s.balance, { value: 90, base: 30, capUnknown: true });
-  assert.deepEqual(s.dex, { value: 1922, base: 1922, capUnknown: true });
-  assert.deepEqual(s.luck, { value: 910, base: 900 });
+  assert.deepEqual(s.dex, { value: 1922, base: 0, capUnknown: true });
+  assert.deepEqual(s.luck, { value: 910, base: 0 });
 });
 
 test('unclassified is the server sum minus ours, before any cap', () => {
   const gear = { v: 1, panel: { ...panel, dexMod: 1, parts: { ...panel.parts, defense: [12, 10, 3], dex: [2009, 370, 0, 0, 447, 94] } } };
-  const u = unclassified(gear, { dex: 300, balance: 40, life: 4000, defense: 4 }, { condition: { dex: 94 } });
+  const u = unclassified(gear, { dex: 2009 + 300, balance: 40, life: 3622 + 4000, defense: 4 }, { condition: { dex: 94 } });
   assert.equal(u.dex, 70); // eweca 447 is a source of its own
   assert.equal(u.balance, 14);
   assert.equal(u.life, 313.9);
@@ -127,7 +128,7 @@ test('codes without the four defence parts give no unclassified defence', () => 
 });
 
 test('life max already holds the equipment part, so it is not added again', () => {
-  const u = unclassified({ v: 1, panel: { ...panel, lifeMax: 3722, lifeMaxMod: 100 } }, { life: 100 });
+  const u = unclassified({ v: 1, panel: { ...panel, lifeMax: 3722, lifeMaxMod: 100 } }, { life: 3622 + 100 });
   assert.equal(u.life, 0);
 });
 
@@ -147,7 +148,7 @@ test('race comes from panel.charType', () => {
 test('eweca is read from the code and is not part of the unclassified rest', () => {
   const g = { panel: { ...panel, parts: { ...panel.parts, str: [1800, 400, 0, 0, 447, 130] } } };
   assert.deepEqual(ewecaPart(g).str, 447);
-  assert.equal(unclassified(g, { str: 380 }, { condition: { str: 130 } }).str, 20);
+  assert.equal(unclassified(g, { str: 1800 + 380 }, { condition: { str: 130 } }).str, 20);
   assert.deepEqual(ewecaPart({}), { str: null, int: null, dex: null, will: null, luck: null, life: null, mana: null, stamina: null });
 });
 
