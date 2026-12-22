@@ -65,13 +65,13 @@ function derivedBlock(rows, arcana) {
     ${derivedNotes(arcana).map((n) => `<p class="g-note">${n}</p>`).join('')}`;
 }
 
-/** From the number of the stat panel to the rate that counts. */
+/** From the rate we work out to the one that counts. */
 function critBlock(crit) {
   const { panel, value, cap, final } = critOf(crit);
   if (panel === null) return '';
   const small = (text) => `<small>${esc(text)}</small>`;
   const lacks = cap.missing.length ? `，未含${cap.missing.join('、')}` : '';
-  return `<div class="g-block g-derived">${pair('面板暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
+  return `<div class="g-block g-derived">${pair('目前算出的暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
     : pair('暴擊率上限', `${shown(cap.value)}%`, small(cap.parts.filter((p) => p.value).map((p) => `${p.label} ${shown(p.value)}`).join('＋') + lacks))}
     ${final ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`, small('先套上限再加，順序依說明文字推定')) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
 }

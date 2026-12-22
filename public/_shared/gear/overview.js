@@ -27,7 +27,7 @@ function critFact({ crit }) {
   if (panel === null) return { label: '暴擊率', value: '—' };
   if (value === null) return { label: '暴擊率', value: `${shown(panel)}%`, note: '上限未知' };
   const lacks = cap.missing.length ? `（未含${cap.missing.join('、')}）` : '';
-  return { label: '暴擊率', value: `${shown(value)}%`, note: `上限 ${shown(cap.value)}%${lacks}，面板 ${shown(panel)}%${final ? `，精靈武器最終暴擊 +${shown(final)}%（推定）` : ''}` };
+  return { label: '暴擊率', value: `${shown(value)}%`, note: `上限 ${shown(cap.value)}%${lacks}，目前算出 ${shown(panel)}%${final ? `，精靈武器最終暴擊 +${shown(final)}%（推定）` : ''}` };
 }
 
 function mainNumbers({ arcana, table: { totals } }) {

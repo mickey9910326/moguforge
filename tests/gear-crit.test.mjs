@@ -61,15 +61,15 @@ test('the final critical chance of the ego weapon in use goes on top of the cap'
 
 test('the stat panel lists the panel number, the cap with its parts, the final chance and the sum', () => {
   const html = renderSections(model(gear({ egoWeapons: ego(10, 1) })), { ...freshUi() }).stats;
-  for (const t of ['面板暴擊率', '113%', '暴擊率上限', '基礎 33＋才能等級獎勵 2.5＋秘法等級獎勵 14', '精靈武器最終暴擊機率', '+5%', '實際暴擊率', '54.5%', '推定']) assert.ok(html.includes(t), t);
+  for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '基礎 33＋才能等級獎勵 2.5＋秘法等級獎勵 14', '精靈武器最終暴擊機率', '+5%', '實際暴擊率', '54.5%', '推定']) assert.ok(html.includes(t), t);
   assert.ok(renderSections(model(gear({}, { limits: { critical: null } })), { ...freshUi() }).stats.includes('上限未知'));
 });
 
 test('the overview shows the limited rate with both numbers beside it', () => {
   const fact = (g) => overviewOf(buildModel(g, data, { ...freshUi(), img: () => '' })).facts.find((f) => f.label === '暴擊率');
-  assert.deepEqual(fact(gear()), { label: '暴擊率', value: '49.5%', note: '上限 49.5%，面板 113%' });
+  assert.deepEqual(fact(gear()), { label: '暴擊率', value: '49.5%', note: '上限 49.5%，目前算出 113%' });
   assert.deepEqual(fact(gear({}, { limits: { critical: null } })), { label: '暴擊率', value: '113%', note: '上限未知' });
-  assert.deepEqual(fact(gear({ egoWeapons: ego(10, 1) })), { label: '暴擊率', value: '54.5%', note: '上限 49.5%，面板 113%，精靈武器最終暴擊 +5%（推定）' });
+  assert.deepEqual(fact(gear({ egoWeapons: ego(10, 1) })), { label: '暴擊率', value: '54.5%', note: '上限 49.5%，目前算出 113%，精靈武器最終暴擊 +5%（推定）' });
 });
 
 test('weapon masteries count with their own weapon only', () => {
