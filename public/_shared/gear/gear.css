@@ -170,6 +170,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-total .g-check > * { color: var(--muted); }
 .g-ratecell { text-align: left !important; font-size: 12px; }
 .g-parts { margin: 0; padding: 0; list-style: none; }
+h4 + .g-parts { margin-bottom: 8px; }
+.g-derived h4 { margin: 0; padding-left: 20px; font-size: 14px; font-weight: 500; line-height: 1.75; }
 .g-parts li { display: flex; justify-content: space-between; padding-left: 20px; line-height: 1.75; }
 .g-parts span { color: var(--muted); }
 .g-parts b { font-family: var(--font-num); }
