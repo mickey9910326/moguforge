@@ -74,7 +74,8 @@ test('groups are folded until opened; the table ends with totals and the check r
   const u = ui({ open: new Set(['weapon']) });
   const open = renderSections(buildModel(gear(), data, u), u).total;
   assert.ok(open.includes('>主手<') && open.includes('>副手<'));
-  assert.ok(open.indexOf('艾維卡') > 0 && open.indexOf('未歸類') > open.indexOf('艾維卡'));
+  assert.match(open, /data-open="eweca"[^>]*>艾維卡<small>由代碼帶入<\/small>/);
+  assert.ok(!open.includes('只供對照') && open.indexOf('未歸類') > open.indexOf('艾維卡'));
 });
 
 test('manual fields go to the command and the rates', () => {

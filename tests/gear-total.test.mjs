@@ -39,9 +39,9 @@ test('basic info rows, in the order of the design', () => {
   assert.ok(basicInfo({ v: 1 }, data).every((r) => r.value === '—'));
 });
 
-test('twelve groups in order; empty slots are listed with no value', () => {
+test('thirteen groups in order; empty slots are listed with no value', () => {
   const t = table();
-  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成']);
+  assert.deepEqual(t.groups.map((g) => g.name), ['武器', '防具・飾品', '稱號', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成', '艾維卡']);
   assert.deepEqual([group(t, '遺物').rows.length, group(t, '回音石').rows.length, group(t, '歐甘符文').rows.length, group(t, '威光・星塵').rows.length], [4, 3, 5, 2]);
   assert.deepEqual(group(t, '遺物').rows[3].stats, {});
 });
@@ -61,9 +61,9 @@ test('skill ranks add up to the current one; arcana takes the row of its level; 
 
 test('totals: base + sources that are not in the base, echo stone after the caps', () => {
   const t = table();
-  assert.equal(t.totals.str.value, 1000 + 130 + 130);
+  assert.equal(t.totals.str.value, 1000 + 130 + 40 + 130);
   assert.equal(t.unclassified.str, 200 - 130);
-  assert.equal(t.eweca.str, 40);
+  assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase, group(t, '艾維卡').note], [{ str: 40 }, false, '由代碼帶入']);
   assert.equal(t.totals.attackMax.value, 60 + 15 + 33 + 11);
   assert.equal(t.totals.defense.value, null);
 });
@@ -81,6 +81,7 @@ test('set I lists both off hand pockets when both are filled', () => {
 
 test('a code with almost nothing still gives a table', () => {
   const t = table({ v: 1, items: [] });
-  assert.equal(t.groups.length, 12);
+  assert.equal(t.groups.length, 13);
+  assert.deepEqual(group(t, '艾維卡').sum, {});
   assert.equal(t.totals.str.value, null);
 });

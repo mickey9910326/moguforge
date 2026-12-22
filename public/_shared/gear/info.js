@@ -59,6 +59,7 @@ function baseOf(parts, key) {
 }
 
 /**
+ * Eweca is read from the code here, not passed in sources: the cap treats it differently.
  * sources: { [stat]: sum over all sources } except `condition`, which holds echo stone innate values.
  * Per stat `{ value, base }`, or `{ value, sourcesOnly }` where the game sends no base; value null = unknown.
  * withoutStatBonus marks damage, which in game also grows with str and dex.
@@ -66,6 +67,7 @@ function baseOf(parts, key) {
  */
 export function statTotals(gear, sources = {}, { condition = {} } = {}) {
   const { parts, limits } = gear.panel ?? {};
+  const fromEweca = ewecaPart(gear);
   const out = {};
   for (const { key } of STATS) {
     if (!BASE_FIRST.includes(key) && !BASE_FIELD.includes(key)) {
@@ -75,13 +77,14 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
     const base = baseOf(parts, key);
     const added = sources[key] ?? 0;
     const late = condition[key] ?? 0;
-    out[key] = { value: base === null ? null : base + added + late, base };
+    const eweca = fromEweca[key] ?? 0;
+    out[key] = { value: base === null ? null : base + added + eweca + late, base };
     if (ATTACK.includes(key)) out[key].withoutStatBonus = true;
     const isAttribute = ATTRIBUTES.includes(key);
     if (base === null || !(isAttribute || key === 'balance')) continue;
     const extra = num(limits?.[key]);
     const capped = (raise) => (isAttribute
-      ? attributeTotal([base, added, 0, 0, 0, late], ATTRIBUTE_CAP + raise)
+      ? attributeTotal([base, added, 0, 0, eweca, late], ATTRIBUTE_CAP + raise)
       : Math.min(base + added, BALANCE_CAP + raise));
     if (extra !== null) out[key].value = capped(extra);
     else if (capped(0) < out[key].value) out[key].capUnknown = true;
@@ -109,7 +112,7 @@ export function raceOf(gear) {
   return type % 1000 <= 2 ? RACES[Math.floor(type / 1000)] ?? null : null;
 }
 
-/** The server's eweca bonus. No client table explains it, so the page shows it on its own line. */
+/** The server's eweca bonus. No client table explains it, so it is a source of its own. null = not read. */
 export function ewecaPart(gear) {
   return Object.fromEntries(ATTRIBUTES.map((key) => [key, num(gear.panel?.parts?.[key]?.[4])]));
 }

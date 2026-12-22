@@ -140,7 +140,7 @@ function totalSection({ table }, ui) {
   };
   const body = table.groups.map((g) => {
     const open = ui.open.has(g.id);
-    const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.inBase ? '<small>已含在基礎素質</small>' : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
+    const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.inBase ? '<small>已含在基礎素質</small>' : g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
     return head + rows.map((r) => `<tr class="g-child"><th scope="row"><small>${esc(r.label)}</small>${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');
@@ -149,7 +149,7 @@ function totalSection({ table }, ui) {
   const check = (title, note, get) => `<tr class="g-check"><th scope="row">${title}<small>${note}</small></th>${cells(get)}<td class="g-none">—</td></tr>`;
   return `${heading('素質來源總表')}<div class="g-bar"><span class="g-dim">點來源可展開每一項，左右捲動看全部欄位</span><button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${STATS.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
-    <tbody>${body}${check('艾維卡', '由代碼帶入，只供對照', (k) => table.eweca[k])}${check('未歸類', '伺服器合計扣掉以上來源', (k) => table.unclassified[k])}</tbody>
+    <tbody>${body}${check('未歸類', '伺服器合計扣掉以上來源', (k) => table.unclassified[k])}</tbody>
     <tfoot><tr><th scope="row">素質資訊</th>${STATS.map(({ key }) => `<td>${statValue(table.totals, key)}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
 }
 

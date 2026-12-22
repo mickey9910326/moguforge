@@ -57,6 +57,17 @@ test('attribute formula matches the game window: uncapped, over the cap, over ca
   assert.equal(attributeTotal([10, -50, 0, 0, 0, 0], 2450), 0);
 });
 
+test('eweca counts in the attribute totals and may pass the cap by at most 300', () => {
+  const withEweca = (str, limits = panel.limits) => ({ v: 1, panel: { ...panel, limits, parts: { ...panel.parts, str } } });
+  const total = (str, sources, condition = {}, limits) => statTotals(withEweca(str, limits), { str: sources }, { condition }).str;
+  assert.deepEqual(total([1886, 0, 0, 0, 447, 0], 403, { str: 130 }), { value: 2866, base: 1886 });
+  assert.equal(total([2425, 0, 0, 0, 269, 0], 370).value, 2719);
+  assert.equal(total([2009, 0, 0, 0, 447, 0], 441, { str: 94 }).value, 2844);
+  assert.equal(total([1000, 5, 0, 0, null, 0], 100).value, 1100);
+  assert.deepEqual(total([1000, 0, 0, 0, 447, 0], 100, {}, null), { value: 1547, base: 1000 });
+  assert.deepEqual(total([1400, 0, 0, 0, 447, 0], 0, {}, null), { value: 1847, base: 1400, capUnknown: true });
+});
+
 test('attributes are capped at 1500 + limit; echo stone values go on top of the cap', () => {
   const s = statTotals({ v: 1, panel }, { dex: 700 }, { condition: { dex: 94, str: 130 } });
   assert.deepEqual(s.dex, { value: 2544, base: 1922 });
@@ -77,7 +88,7 @@ test('without limits only values that may be over the cap are marked', () => {
 test('unclassified is the server sum minus ours, before any cap', () => {
   const gear = { v: 1, panel: { ...panel, dexMod: 1, parts: { ...panel.parts, defense: [12, 10, 3], dex: [2009, 370, 0, 0, 447, 94] } } };
   const u = unclassified(gear, { dex: 300, balance: 40, life: 4000, defense: 4 }, { condition: { dex: 94 } });
-  assert.equal(u.dex, 70); // eweca 447 is reported apart
+  assert.equal(u.dex, 70); // eweca 447 is a source of its own
   assert.equal(u.balance, 14);
   assert.equal(u.life, 313.9);
   assert.equal(u.defense, 9);
@@ -127,7 +138,7 @@ test('race comes from panel.charType', () => {
   assert.equal(raceOf({}), null);
 });
 
-test('eweca has no source, so it is reported apart from the unclassified rest', () => {
+test('eweca is read from the code and is not part of the unclassified rest', () => {
   const g = { panel: { ...panel, parts: { ...panel.parts, str: [1800, 400, 0, 0, 447, 130] } } };
   assert.deepEqual(ewecaPart(g).str, 447);
   assert.equal(unclassified(g, { str: 380 }, { condition: { str: 130 } }).str, 20);

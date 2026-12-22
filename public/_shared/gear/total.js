@@ -67,7 +67,7 @@ const slots = (label, pockets, found, toRow) => pockets.map((p, i) => {
 });
 
 /**
- * { groups: [{ name, rows, sum, inBase }], totals, unclassified, eweca }.
+ * { groups: [{ name, note, rows, sum, inBase }], totals, unclassified }.
  * inBase rows are listed but not added: the server already counts them in the character base.
  */
 export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {}) {
@@ -110,6 +110,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'talent', name: '才能等級加成', rows: talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })) },
     { id: 'arcana', name: '秘法等級加成', rows: arcanaRows(gear, data) },
+    { id: 'eweca', name: '艾維卡', note: '由代碼帶入', rows: [{ label: '由代碼帶入', name: '艾維卡', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
   ];
   const total = (rows) => round(rows.reduce((sum, r) => {
     for (const [k, v] of Object.entries(r.stats)) sum[k] = (sum[k] ?? 0) + v;
@@ -119,15 +120,14 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     g.sum = total(g.rows);
     g.inBase = g.rows.some((r) => r.inBase);
   }
-  // The innate value of echo stones is added after the caps, so it goes in apart from the other sources.
+  // Echo stone innate values and eweca meet the caps differently, so they go in apart from the other sources.
   const sources = total([
-    ...groups.filter((g) => g.id !== 'echo').flatMap((g) => g.rows.filter((r) => !r.inBase)),
+    ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows.filter((r) => !r.inBase)),
     { stats: statsOf(echoes.flatMap((e) => e.awakening.flatMap((a) => a.effects))) }]);
   const condition = statsOf(echoes.flatMap((e) => e.effects));
   return {
     groups,
     totals: statTotals(gear, sources, { condition }),
     unclassified: unclassified(gear, sources, { condition }),
-    eweca: ewecaPart(gear),
   };
 }
