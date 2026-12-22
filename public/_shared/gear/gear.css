@@ -167,6 +167,10 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-total .g-child th { padding-left: 27px; }
 .g-total .g-check > * { color: var(--muted); }
 .g-ratecell { text-align: left !important; font-size: 12px; }
+.g-parts { margin: 0; padding: 0; list-style: none; }
+.g-parts li { display: flex; justify-content: space-between; padding-left: 20px; line-height: 1.75; }
+.g-parts span { color: var(--muted); }
+.g-parts b { font-family: var(--font-num); }
 .g-fold { display: block; width: 100%; min-height: 32px; padding: 0 0 0 20px; border: 0; background: none; color: var(--ink); font: 500 14px var(--font-body); text-align: left; cursor: pointer; position: relative; }
 .g-fold::before { content: "▸"; position: absolute; left: 3px; color: var(--gear-value); }
 .g-fold[aria-expanded="true"]::before { content: "▾"; }

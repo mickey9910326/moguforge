@@ -70,14 +70,16 @@ function derivedBlock(rows) {
 }
 
 /** From the rate we work out to the one that counts. That the final chance goes on top of the cap is assumed from its text. */
-function critBlock(crit) {
+function critBlock(crit, ui) {
   const { panel, value, cap, final } = critOf(crit);
   if (panel === null) return '';
   const small = (text) => `<small>${esc(text)}</small>`;
-  const lacks = cap.missing.length ? `，未含${cap.missing.join('、')}` : '';
+  const open = ui.isOpen('critCap');
+  const parts = `<button type="button" class="g-fold" data-fold="critCap" aria-expanded="${open}">暴擊率上限的組成</button>${
+    open ? `<ul class="g-parts">${[...cap.parts.filter((p) => p.value), { label: '上限', value: cap.value }].map((p) => `<li><span>${esc(p.label)}</span><b>${shown(p.value)}%</b></li>`).join('')}</ul>` : ''}`;
   return `<div class="g-block g-derived">${pair('目前算出的暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
-    : pair('暴擊率上限', `${shown(cap.value)}%`, small(cap.parts.filter((p) => p.value).map((p) => `${p.label} ${shown(p.value)}`).join('＋') + lacks))}
-    ${final ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
+    : pair('暴擊率上限', `${shown(cap.value)}%`, cap.missing.length ? small(`上限未含${cap.missing.join('、')}`) : '')}
+    ${final ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}${cap.value === null ? '' : parts}</div>`;
 }
 
 function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit }, ui) {
@@ -88,7 +90,7 @@ function statsSection({ table: { totals, groups, finalDamage }, arcana, derived,
   const assumed = assuming.length ? `<p class="g-note g-warn">有 ${assuming.reduce((n, r) => n + r.assumed, 0)} 項附魔加成是假設條件成立：${esc(assuming.map((r) => r.name ?? r.label).join('、'))}。不符合的話，在素質來源點該裝備取消勾選。</p>` : '';
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
   return `${block([...headline, ...damage])}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}${finalDamage.length > 1 ? pair('最終傷害合計', finalTotalText(finalDamage)) : ''}</div>` : ''}
-    ${critBlock(crit)}${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
+    ${critBlock(crit, ui)}${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
     ${others.length ? `<div class="g-block"><button type="button" class="g-fold" data-fold="otherStats" aria-expanded="${open}">其他素質（${others.length} 項）</button></div>${open ? block(others) : ''}` : ''}
     <p class="g-note">由基礎值與讀得到的來源加總，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
