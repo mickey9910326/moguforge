@@ -5,7 +5,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
-import { BATTLE_SERVICE, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
+import { BATTLE_SERVICE, awakening, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
 import { specialUpgrade } from './special.js';
 import { displayed } from './info.js';
@@ -297,7 +297,8 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
       const totem = total.arcanaDamage ?? 0;
       const enchant = wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data).enchant).arcanaDamage ?? 0), 0);
       set('totemArcana', totem, '圖騰合計');
-      set('arcanaBonus', totem + enchant, `圖騰 ${round(totem)}＋附魔 ${round(enchant)}`);
+      const awake = awakening(gear, data)?.arcanaDamage ?? 0;
+      set('arcanaBonus', round(totem + enchant + awake), `圖騰 ${round(totem)}＋附魔 ${round(enchant)}＋覺醒 ${round(awake)}`);
     }
   }
   if (Array.isArray(gear.conditions)) {

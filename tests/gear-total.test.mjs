@@ -93,6 +93,16 @@ test('the alchemist awakening gives alchemy damage', () => {
   assert.deepEqual(group(sourceTable(g, d), '秘法同步・覺醒').sum, { alchemyFire: 16, alchemyWater: 16, alchemyWind: 16, alchemyEarth: 16 });
 });
 
+test('every column of the awakening table has its stat; the one without a column is said to be left out', () => {
+  const row = { attack_min: 12, attack_max: 13, magic_damage: 14, alchemy_damage: 15, arcana_skill_bonus_damage: 23, healing: 92 };
+  const d = buildGearData({ arcana_class_level: [{ level: 1, exp: 0 }], arcana_awakening_level: [{ awakening_level: 1, exp: 0 }], arcana_awakening_bonus: [{ class_id: 9, awakening_level: 1, ...row }] });
+  const g = { v: 1, profile: { multiClass: { currentClassId: 9, classes: [{ classId: 9, exp: 1, awakeningExp: 1 }] } } };
+  const t = sourceTable(g, d);
+  assert.deepEqual(group(t, '秘法同步・覺醒').sum, { attackMin: 12, attackMax: 13, magicAttack: 14, alchemyFire: 15, alchemyWater: 15, alchemyWind: 15, alchemyEarth: 15, arcanaDamage: 2.3 });
+  assert.equal(group(t, '秘法同步・覺醒').rows[0].unmapped, 1);
+  assert.equal(t.totals.arcanaDamage.value, 2.3);
+});
+
 // iruneko character-parameter.md: the window adds the grandmaster damage to the server sum.
 test('the current grandmaster counts; its damage is not in the server sum, its magic attack is', () => {
   const d = buildGearData({ talent: [{ talent_id: 8, local_name: '人偶' }], talent_grandmaster_bonus: [
