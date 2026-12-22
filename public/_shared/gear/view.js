@@ -12,7 +12,8 @@ import { weaponPockets } from './sources.js';
 import { detailOf, finalDamageText, shown, signed } from './detail.js';
 
 const PROCAT_ONLY = '普洛貓目前只支援幻變槍手';
-const TOP_RANK = 18;
+/** Names of skill rank 1 and up, as the game writes them. */
+const RANK_NAMES = ['F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7', '6', '5', '4', '3', '2', '1', '1 段', '2 段', '3 段'];
 
 export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, addingFarm: false, failed: [], isOpen: () => false, img: () => '' });
 
@@ -109,8 +110,8 @@ function ratesSection(model, ui) {
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const hasErg = rates.some((r) => r.erg || r.weapon || r.sets);
   const rows = rates.map((r) => {
-    const options = Array.from({ length: TOP_RANK }, (_, i) => i + 1).map((n) => `<option value="${n}"${n === r.rank ? ' selected' : ''}>${n} 段</option>`).join('');
-    const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段</small>' : ''}` : `<small>${esc(r.rank)} 段</small>`;
+    const options = RANK_NAMES.map((name, i) => `<option value="${i + 1}"${i + 1 === r.rank ? ' selected' : ''}>${name}</option>`).join('');
+    const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段位</small>' : ''}` : '';
     // A circle bonus that is also a field of the command is typed there.
     const circle = r.circleField && !(procat && r.circleField in FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.missing.length ? `<small class="g-warn">不完整，缺：${esc(r.missing.join('、'))}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>

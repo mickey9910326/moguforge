@@ -173,6 +173,7 @@ test('skills that raise a stat by themselves are read from the text of the curre
   assert.deepEqual(group(t, '技能被動').sum, { defense: 49, life: 180, mana: 175 });
   assert.equal(group(t, '技能被動').rows[0].name, '防禦');
   assert.deepEqual(group(sourceTable({ v: 1 }, d), '技能被動').sum, {});
+  assert.ok(group(sourceTable({ ...gear, skillRanks: { 20001: 16 } }, d, { weaponSet: 'I' }), '技能被動').rows.every((r) => r.label === '技能'));
 });
 
 test('armour mastery counts for the armour worn, damage absorption always', () => {

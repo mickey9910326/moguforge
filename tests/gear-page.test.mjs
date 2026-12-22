@@ -147,6 +147,20 @@ test('the numbers of the puppet are columns of its arcana only', () => {
   assert.ok(!total(7).includes('人偶'));
 });
 
+test('the rank of a skill is not shown; the list to pick one from names it like the game', () => {
+  const g = gear();
+  g.skillRanks = Object.fromEntries(arcanaOf(7).rates.map((r) => [r.skill, 15]));
+  const known = renderSections(buildModel(g, data, ui()), ui()).rates;
+  assert.ok(!/\d+ 段/.test(known) && !known.includes('data-rank='));
+  delete g.skillRanks;
+  const guessed = renderSections(buildModel(g, data, ui()), ui()).rates;
+  const list = /<select data-rank="54303"[^>]*>(.*?)<\/select>/.exec(guessed)[1];
+  assert.deepEqual([...list.matchAll(/value="(\d+)"[^>]*>([^<]*)</g)].map((m) => `${m[1]}=${m[2]}`), ['1=F', '2=E', '3=D', '4=C', '5=B', '6=A',
+    '7=9', '8=8', '9=7', '10=6', '11=5', '12=4', '13=3', '14=2', '15=1', '16=1 段', '17=2 段', '18=3 段']);
+  assert.match(list, /value="15" selected/);
+  assert.ok(guessed.includes('假設最高段位'));
+});
+
 test('alchemy says when the shared part is missing, and stats show no fraction', () => {
   const g = gear();
   const u = ui({ isOpen: () => true });
