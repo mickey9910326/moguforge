@@ -48,6 +48,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-note { font-size: 12px; }
 .g-formulas { margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.7; }
 .g-formulas b { color: var(--gear-value); }
+.g-formulas ul { margin: 0; padding-left: 1.2em; list-style: none; }
 .g-circles { margin-top: 10px; }
 .g-circles ul { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
 .g-circles li { display: flex; justify-content: space-between; gap: 10px; }

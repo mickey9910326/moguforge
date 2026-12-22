@@ -147,6 +147,19 @@ test('the numbers of the puppet are columns of its arcana only', () => {
   assert.ok(!total(7).includes('人偶'));
 });
 
+test('the talent skill of an arcana skill is in the table, what they are made of folds', () => {
+  const g = gear();
+  g.skillRanks = { 54303: 15, 59121: 15 };
+  const d = buildGearData({ ...tables, skill_rank: [...tables.skill_rank, { skill_id: 59121, skill_level: 15, race: 'base', var3: 6, effect_description: '基本傷害的600% + 十字槍擊傷害' }] });
+  const shut = renderSections(buildModel(g, d, ui()), ui()).rates;
+  assert.match(shut, /<td>1360%<small>十字槍擊<\/small><\/td><td class="g-sum" data-combined="artillery">1960%<\/td>/);
+  assert.match(shut, /data-fold="rateParts" aria-expanded="false"/);
+  assert.ok(!shut.includes('g-merged'));
+  const u = ui({ isOpen: () => true });
+  const open = renderSections(buildModel(g, d, u), u).rates;
+  assert.match(open, /重裝武力＝本身 600%＋十字槍擊 1360%＝<b>1960%<\/b><ul><li>本身＝技能 600<\/li><li>十字槍擊＝技能 1300＋細工 60<\/li><\/ul>/);
+});
+
 test('the rank of a skill is not shown; the list to pick one from names it like the game', () => {
   const g = gear();
   g.skillRanks = Object.fromEntries(arcanaOf(7).rates.map((r) => [r.skill, 15]));

@@ -89,6 +89,14 @@ const input = (field, value, label) => `<input type="number" inputmode="decimal"
 export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r.total !== r.base)
   .map((r) => `<li>${esc(r.name)}${r.fromClient ? '＊' : ''}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
 
+/** What each arcana skill is made of, with the parts of the talent skill it also deals the damage of. */
+export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null).map((r) => {
+  const { name, how, total, rows } = r.borrowed;
+  const own = how === 'share' ? '比例' : '本身';
+  return `<li>${esc(r.name)}＝${how === 'share' ? `${esc(name)} ${shown(total)}% × 比例 ${shown(r.total)}%` : `本身 ${shown(r.total)}%＋${esc(name)} ${shown(total)}%`}＝<b>${shown(r.combined)}%</b><ul>${
+    [[own, r], ...rows.map((x) => [x.name, x])].map(([label, x]) => `<li>${esc(label)}＝${esc(rateFormula(x))}</li>`).join('')}</ul></li>`;
+}).join('');
+
 /** Which magic circle set is in use, and what is in it. */
 function circlesBlock({ circles, arcana, procat, gear }, ui) {
   if (!arcana.circles) return '';
@@ -108,19 +116,24 @@ function ratesSection(model, ui) {
   const { rates, procat } = model;
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
+  const merged = rates.filter((r) => r.borrowed);
+  const open = ui.isOpen('rateParts');
   const hasErg = rates.some((r) => r.erg || r.weapon || r.sets);
   const rows = rates.map((r) => {
+    const missing = [...new Set([...r.missing, ...(r.borrowed?.missing ?? [])])];
     const options = RANK_NAMES.map((name, i) => `<option value="${i + 1}"${i + 1 === r.rank ? ' selected' : ''}>${name}</option>`).join('');
     const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段位</small>' : ''}` : '';
     // A circle bonus that is also a field of the command is typed there.
     const circle = r.circleField && !(procat && r.circleField in FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
-    return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${r.missing.length ? `<small class="g-warn">不完整，缺：${esc(r.missing.join('、'))}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
+    return `<tr><th scope="row">${esc(r.name)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${rank}${r.note ? `<small>${esc(r.note)}</small>` : ''}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}${r.borrowed?.assumed ? `<small class="g-warn">推定：${esc(r.borrowed.assumed)}</small>` : ''}${r.pending ? `<small class="g-warn">待驗：${esc(r.pending)}</small>` : ''}</th>
       <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
-      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td></tr>`;
+      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${esc(r.borrowed.name)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
   }).join('');
-  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
     ${circlesBlock(model, ui)}
     <ul class="g-note g-formulas" aria-label="倍率的組成">${rateFormulas(rates)}</ul>
+    ${merged.length ? `<button type="button" class="g-fold" data-fold="rateParts" aria-expanded="${open}">秘法技能合併的組成</button>${open ? `<ul class="g-note g-formulas g-merged" aria-label="秘法技能合併的組成">${mergeFormulas(rates)}</ul>` : ''}
+    <p class="g-note">秘法技能會連同對應的才能技能一起造成傷害，「合併」是兩者合起來的倍率。額外傷害對兩者的算法不同，沒有算在內。</p>` : ''}
     <p class="g-note">各來源的合併方式為推定，遊戲內無法直接核對。細工與回音石取較高的一個，標「＊」的技能依遊戲程式的算式計算，其他技能以直接相加推定。</p>`;
 }
 

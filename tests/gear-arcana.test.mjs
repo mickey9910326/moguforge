@@ -18,6 +18,15 @@ test('an arcana without a definition, or a hostile id, has the panel and nothing
   }
 });
 
+test('every arcana skill with a talent skill names rows of its own arcana', () => {
+  for (const id of [7, 9]) {
+    const { rates } = arcanaOf(id);
+    const arcanaSkills = rates.filter((r) => r.skill >= 59000);
+    assert.ok(arcanaSkills.length && arcanaSkills.every((r) => r.borrows));
+    for (const { borrows } of arcanaSkills) for (const key of borrows.from) assert.ok(rates.some((r) => r.key === key && r.skill < 59000), key);
+  }
+});
+
 test('every definition is in the index, and nothing outside this folder names a single arcana', () => {
   const dir = new URL('../public/_shared/gear/', import.meta.url);
   const files = readdirSync(new URL('arcana/', dir)).filter((f) => f !== 'index.js');

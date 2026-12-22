@@ -11,6 +11,7 @@ const row = (ability_id, skill_id, ability_code, description, type = 2) => ({ ab
 const ABILITIES = [
   row(102, undefined, 'modify(def, *-1); modify(protect, *-1);', '讓半徑3m範圍內的敵人防禦和保護減少 [*1] (*1等級)', 1),
   row(216, 23028, 'addskillvar(23028, var8, *1);', '暴風防護魔法保護 [*1] 增加 (*1等級)'),
+  row(264, 53001, 'addskillvar(53001, var4, *5);', '旋律衝擊傷害增加 [*5]% (*1等級)'),
   row(273, 54101, 'addskillvar(54101, var1, *4);', '第二幕 : 激增的憤怒1擊傷害值倍率增加 [*4]%  (*1等級)'),
   row(276, 54104, 'addskillvar(54104, var2, *20);', '第六幕 : 誘惑的圈套技能範圍半徑增加[*0.2]m  (*1等級)'),
   row(277, 54105, 'addskillvar(54105,var1,*8)', '第七幕 : 狂亂的奔走傷害值倍率增加[*8]%  (*1等級)'),
@@ -38,8 +39,13 @@ test('the same sets give the puppeteer another choice; a range bonus counts as a
   const g = gear([at(295), null, null], [at(276), null, null], [at(273), at(277), null], NONE);
   const c = pickCircles(g, data, puppet);
   assert.equal(c.chosen, 1);
-  assert.deepEqual(c.values, { circleAct1: 0, circleAct2: 0, circleAct4: 0, circleAct7: 0 });
-  assert.deepEqual(pickCircles(g, data, puppet, 2).values, { circleAct1: 0, circleAct2: 40, circleAct4: 0, circleAct7: 80 });
+  assert.deepEqual(c.values, { circleAct1: 0, circleAct2: 0, circleAct4: 0, circleAct7: 0, circleShock: 0 });
+  assert.deepEqual(pickCircles(g, data, puppet, 2).values, { circleAct1: 0, circleAct2: 40, circleAct4: 0, circleAct7: 80, circleShock: 0 });
+});
+
+test('a circle of the talent skill that an arcana skill deals counts as about the arcana', () => {
+  const c = pickCircles(gear([at(295), null, null], [at(264), null, null], NONE, NONE), data, puppet);
+  assert.deepEqual([c.auto, c.values.circleShock], [1, 50]);
 });
 
 test('ground circles are never about an arcana', () => {
