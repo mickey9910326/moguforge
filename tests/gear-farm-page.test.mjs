@@ -15,9 +15,9 @@ const gear = (...farm) => ({ v: 1, items: [], farm });
 const rossini = (text) => ({ facility: 1217, text });
 
 test('metadata text: KEY:type:value, values may hold colons, junk is skipped', () => {
-  assert.deepEqual(parseMeta('EST:1:5;MEMO:s:a:b;;bad;X:1'), { EST: '5', MEMO: 'a:b' });
-  assert.deepEqual(parseMeta(undefined), {});
-  assert.equal(parseMeta('__proto__:1:5').EST, undefined);
+  assert.deepEqual(parseMeta('EST:1:5;MEMO:s:a:b;;bad;X:1', /./), { EST: '5', MEMO: 'a:b' });
+  assert.deepEqual(parseMeta(undefined, /./), {});
+  assert.equal(parseMeta('__proto__:1:5', /./).EST, undefined);
 });
 
 test('two Rossini models: best value per stat, different stats both count', () => {

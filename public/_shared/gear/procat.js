@@ -1,4 +1,5 @@
 // The !varigunslinger_dmg_calc command of 普洛貓, a Discord bot. The wording and the full-width spaces must stay as they are.
+import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
@@ -274,7 +275,7 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
   return out;
 
   function mainHand({ pocket, item }) {
-    const meta = parseMeta(item.metadata);
+    const meta = parseMeta(item.metadata, ITEM_KEYS);
     if (Number(meta.IMRBT) === 6 && Number.isFinite(Number(meta.IMRBV))) set('weaponBonus', Number(meta.IMRBV), nameOf(item));
     const erg = data.erg({ dark: false, type: Number(meta.IMEET), level: Number(meta.IMEEL), weaponSet: 1 });
     if (Number(meta.IMEWSI) === 1 && erg) {

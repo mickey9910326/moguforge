@@ -1,6 +1,7 @@
 // What the detail panel shows for one selected source: { label, name, sub, sections: [{ title, rows }] }.
 // A row is { label, value, note } or { text }.
 import { STATS } from './info.js';
+import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { itemEffects, sumEffects, totemList, wornItems } from './sources.js';
 import { blessEffects, echoList, egoList, metalwareList, oghamList, relicList, setList } from './bonuses.js';
@@ -50,7 +51,7 @@ function blessSection(item) {
 
 function itemDetail(entry, gear, data, weaponSet, unmet) {
   const { item, pocket } = entry;
-  const meta = parseMeta(item.metadata);
+  const meta = parseMeta(item.metadata, ITEM_KEYS);
   const percent = (v) => (v ? `${shown(v)}%` : null);
   const sub = [
     Number(meta.EHLV) ? `特殊改造 ${ENHANCE_TYPE[meta.EHTY] ?? ''}${meta.EHLV}` : null,
