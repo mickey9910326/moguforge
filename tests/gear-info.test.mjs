@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATS, attributeTotal, statTotals, unclassified, headline } from '../public/_shared/gear/info.js';
+import { STATS, attributeTotal, statTotals, unclassified, headline, raceOf, ewecaPart } from '../public/_shared/gear/info.js';
 
 const panel = {
   level: 200, lifeMax: 7935.9, str: 1740.5, strMod: 383, balance: 30, attackMax: 200, magicAttackMod: 85, defenseMod: 10,
@@ -119,4 +119,17 @@ test('headline follows the arcana', () => {
   assert.deepEqual(headline(8), ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
   assert.deepEqual(headline(7), ['attackMax', 'attackMin']);
   assert.deepEqual(headline(undefined), ['attackMax', 'attackMin']);
+});
+
+test('race comes from panel.charType', () => {
+  assert.deepEqual([8000, 8002, 9000, 9002, 10000, 10002, 7999, 8003, undefined].map((charType) => raceOf({ panel: { charType } })),
+    ['giant', 'giant', 'elf', 'elf', 'human', 'human', null, null, null]);
+  assert.equal(raceOf({}), null);
+});
+
+test('eweca has no source, so it is reported apart from the unclassified rest', () => {
+  const g = { panel: { ...panel, parts: { ...panel.parts, str: [1800, 400, 0, 0, 447, 130] } } };
+  assert.deepEqual(ewecaPart(g).str, 447);
+  assert.equal(unclassified(g, { str: 380 }, { condition: { str: 130 } }).str, 20);
+  assert.deepEqual(ewecaPart({}), { str: null, int: null, dex: null, will: null, luck: null });
 });

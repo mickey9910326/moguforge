@@ -28,13 +28,15 @@ export function farmList(gear, data, manual = []) {
     if (!placed) continue;
     const itemId = data.farm.facilities[placed.facility] ?? null;
     const extra = enhancement(placed.text);
-    const stats = sumEffects([...(data.farm.items[itemId] ?? []), ...extra.effects]);
-    if (!Object.keys(stats).length && !extra.unmapped.length) continue;
+    const own = data.farm.items[itemId] ?? [];
+    const stats = sumEffects([...own.filter((e) => e.stat), ...extra.effects]);
+    const unmapped = [...own.filter((e) => e.raw).map((e) => e.raw), ...extra.unmapped];
+    if (!Object.keys(stats).length && !unmapped.length) continue;
     const key = itemId ? `item:${itemId}` : `facility:${placed.facility}`;
     if (!rows.has(key)) rows.set(key, { key, itemId, name: data.names[itemId] ?? null, best: {}, unmapped: [] });
     const row = rows.get(key);
     for (const [stat, value] of Object.entries(stats)) row.best[stat] = Math.max(row.best[stat] ?? -Infinity, value);
-    row.unmapped.push(...extra.unmapped);
+    row.unmapped = [...new Set([...row.unmapped, ...unmapped])];
   }
   return [
     ...[...rows.values()].map(({ best, ...row }) => ({

@@ -18,6 +18,7 @@ const tables = {
   ego_ability: [{ ego_ability_id: 10102, ego_weapon_type: 1, local_name: '精靈打磨', description: '武器暴擊傷害值[*3%]增加', max_level: 5 },
     { ego_ability_id: 10105, ego_weapon_type: 1, local_name: '精靈封印解除', description: '武器最終暴擊機率[5%]增加', max_level: 1 }],
   skill_rank: [{ skill_id: 1, race: 'base', skill_level: 15, var1: 1 }, { skill_id: 1, race: 'giant', skill_level: 15, var1: 2 }],
+  metalware_ability: [{ ability_id: 5430302, name: '十字槍擊 傷害', initial_value: 5 }],
   echostone_ability: [{ ability_id: 13001, ability_code: 'SkillVar3:20012', level_max: 20, level_effect: 16 }],
 };
 
@@ -27,6 +28,12 @@ test('farm models, names and talent titles', () => {
   assert.deepEqual(d.farm.items, { 5030525: [{ stat: 'stamina', value: 15 }] });
   assert.equal(d.names[40001], '劍');
   assert.deepEqual([d.talentTitle[10016], d.talentTitle[12231], d.talentTitle[20000]], [{ talent: 0, level: 16 }, { talent: 23, level: 15 }, undefined]);
+});
+
+test('a model with a bonus but no numbers in its text says so', () => {
+  const d = buildGearData({ gear_item_name: [{ item_id: 7, local_name: '畫架' }, { item_id: 8, local_name: '普通' }],
+    farm_facility: [{ facility_id: 1, kit_item_id: 7, additional_bonus_id: 3 }, { facility_id: 2, kit_item_id: 8 }] });
+  assert.deepEqual(d.farm.items, { 7: [{ raw: '說明沒有寫數值' }] });
 });
 
 test('talent bonus takes the row of that level and race only', () => {
@@ -59,6 +66,7 @@ test('erg needs the dark flag and the type together; ego reads its starred numbe
   assert.deepEqual(d.ego(1, 102), { name: '精靈打磨', description: '武器暴擊傷害值[*3%]增加', max: 5, perLevel: 3 });
   assert.equal(d.ego(1, 105).perLevel, null);
   assert.equal(d.echo[13001].level_effect, 16);
+  assert.equal(d.metalware[5430302].initial_value, 5);
 });
 
 test('missing tables give null lookups, not errors', () => {

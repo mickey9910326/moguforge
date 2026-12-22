@@ -101,14 +101,28 @@ function serverSum(panel, key) {
   return null;
 }
 
-/** Server sum minus base and sources, all before caps: what no source explains. For comparison only. */
+const RACES = { 8: 'giant', 9: 'elf', 10: 'human' };
+
+/** panel.charType: 8000-8002 giant, 9000-9002 elf, 10000-10002 human; anything else is unknown. */
+export function raceOf(gear) {
+  const type = gear.panel?.charType;
+  return type % 1000 <= 2 ? RACES[Math.floor(type / 1000)] ?? null : null;
+}
+
+/** The server's eweca bonus. No client table explains it, so the page shows it on its own line. */
+export function ewecaPart(gear) {
+  return Object.fromEntries(ATTRIBUTES.map((key) => [key, num(gear.panel?.parts?.[key]?.[4])]));
+}
+
+/** Server sum minus base, eweca and sources, all before caps: what no source explains. For comparison only. */
 export function unclassified(gear, sources = {}, { condition = {} } = {}) {
   const panel = gear.panel ?? {};
+  const eweca = ewecaPart(gear);
   return Object.fromEntries(STATS.map(({ key }) => {
     const server = serverSum(panel, key);
     const base = NO_BASE.includes(key) ? 0 : baseOf(panel.parts, key);
     if (server === null || base === null) return [key, null];
-    return [key, Math.round((server - base - (sources[key] ?? 0) - (condition[key] ?? 0)) * 100) / 100];
+    return [key, Math.round((server - base - (eweca[key] ?? 0) - (sources[key] ?? 0) - (condition[key] ?? 0)) * 100) / 100];
   }));
 }
 

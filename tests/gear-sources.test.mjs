@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { weaponPockets, itemEffects, totemList, sumEffects } from '../public/_shared/gear/sources.js';
 
 test('weapon sets pair 10+14 and 11+13', () => {
-  assert.deepEqual([weaponPockets('I'), weaponPockets('II')], [[10, 14], [11, 13]]);
+  assert.deepEqual([weaponPockets('I'), weaponPockets('II')], [[10, 12, 14], [11, 13]]);
 });
 
 test('item values: attack and balance only count on weapons, magic defence is in the metadata', () => {

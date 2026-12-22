@@ -21,10 +21,15 @@ export function buildGearData(tables) {
 
   const names = Object.fromEntries(rows('gear_item_name').map((r) => [r.item_id, r.local_name]));
   const farm = { facilities: {}, items: {} };
-  for (const f of rows('farm_facility')) if (f.kit_item_id) farm.facilities[f.facility_id] = f.kit_item_id;
+  const giving = new Set();
+  for (const f of rows('farm_facility')) {
+    if (f.kit_item_id) farm.facilities[f.facility_id] = f.kit_item_id;
+    if (f.additional_bonus_id) giving.add(f.kit_item_id);
+  }
   for (const r of rows('gear_item_name')) {
     const effects = parseFarmText(r.description);
     if (effects.length) farm.items[r.item_id] = effects;
+    else if (giving.has(r.item_id)) farm.items[r.item_id] = [{ raw: '說明沒有寫數值' }];
   }
 
   const talentTitle = {};
@@ -48,7 +53,7 @@ export function buildGearData(tables) {
     talentTitle,
     titles: objectBy(rows('title'), 'title_id'),
     optionsets: objectBy(rows('optionset'), 'optionset_id'),
-    metalware: objectBy(rows('metalware_ability'), 'metalware_ability_id'),
+    metalware: objectBy(rows('metalware_ability'), 'ability_id'),
     conditions: objectBy(rows('character_condition'), 'condition_id'),
     skills: objectBy(rows('skill'), 'skill_id'),
     talents: objectBy(rows('talent'), 'talent_id'),

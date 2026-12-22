@@ -50,3 +50,11 @@ test('manual rows count; missing or malformed farm data does not throw', () => {
   assert.deepEqual(farmList({ v: 1, farm: [null, {}, { facility: 30, text: 5 }] }, data, []), []);
   assert.deepEqual(farmList({ v: 1, farm: 'x' }, data), []);
 });
+
+test('raw effects of a model are listed as unmapped, not summed', () => {
+  const d = { farm: { facilities: { 1: 7 }, items: { 7: [{ raw: '移動速度 +1%' }, { stat: 'str', value: 3 }] } }, names: { 7: '模型' } };
+  const list = farmList({ farm: [{ facility: 1, text: '' }, { facility: 1, text: '' }] }, d);
+  assert.deepEqual(list[0].effects, [{ stat: 'str', value: 3 }]);
+  assert.deepEqual(list[0].unmapped, ['移動速度 +1%']);
+  assert.deepEqual(farmTotal(list), { str: 3 });
+});

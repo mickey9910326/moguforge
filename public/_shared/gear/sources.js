@@ -2,9 +2,12 @@ import { parseMeta } from './meta.js';
 
 const ALCHEMY = ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
 
-/** Main and off hand pockets of a weapon set. */
+/**
+ * Main hand, then off hand pockets of a weapon set. Set I keeps shields in 12 and scores or puppets in 14:
+ * inferred from the server sums of three characters, not tested by swapping gear.
+ */
 export function weaponPockets(set) {
-  return set === 'II' ? [11, 13] : [10, 14];
+  return set === 'II' ? [11, 13] : [10, 12, 14];
 }
 const WEAPON_POCKETS = [...weaponPockets('I'), ...weaponPockets('II')];
 
