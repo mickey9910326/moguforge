@@ -1,39 +1,27 @@
 // The character at a glance. It only picks from the model, so its numbers are the ones of the sections below,
 // and renderOverview() can stand alone (no fold, no input).
 import { finalTotalText } from './final-damage.js';
-import { esc, pair, skillName, stat, statValue } from './html.js';
+import { esc, stat, statValue } from './html.js';
 import { shown } from './detail.js';
 import { critOf } from './crit.js';
 import { oghamCombo, oghamList } from './bonuses.js';
 
-const statFact = (key) => ({ table }) => [{ label: stat(key).label, value: statValue(table.totals, key) }];
-
-/** The ogham combination in use: { value, note, lines }. Its effect is long and stays in the detail of a rune. */
+/** The first three runes and their combination: { runes: [{ kind, name, level }], combo: { skill, name, points } }, or a text instead of combo. */
 export function oghamFact(gear, data) {
-  if (!Array.isArray(gear.ogham)) return { value: '代碼沒有歐甘資料' };
-  if (!data.oghamCombos.length) return { value: '讀不到遊戲資料' };
+  if (!Array.isArray(gear.ogham)) return { runes: [], text: '代碼沒有歐甘資料' };
+  const runes = oghamList(gear, data).filter((o) => o.slot <= 3 && o.kind).sort((x, y) => x.slot - y.slot).map(({ kind, name, level }) => ({ kind, name: name ?? `#${kind}`, level }));
+  if (!data.oghamCombos.length) return { runes, text: '讀不到遊戲資料' };
   const combo = oghamCombo(gear, data);
-  if (!combo) return { value: '沒有組合' };
-  const runes = oghamList(gear, data).filter((o) => o.slot <= 3).sort((x, y) => x.slot - y.slot);
-  return { value: combo.local_name.replace(':', '：'), note: `合計 ${combo.rarity_point} 分`, lines: runes.map((o) => [o.name ?? `#${o.kind}`, `${o.level} 級`]) };
+  return combo ? { runes, combo: { skill: combo.skill_id, name: combo.local_name.replace(/:\s*/, '：'), points: combo.rarity_point } } : { runes, text: '沒有組合' };
 }
 
-/** What `highlights` of an arcana can name. Each gives [{ label, value, note, lines: [[text, value]] }]; what the code does not have is left out. */
+const statCell = (key) => ({ table: { totals } }) => [{ label: stat(key).label, value: statValue(totals, key), note: totals[key].partial }];
+
+/** What `highlights` of an arcana can name: cells after the ones every arcana has. */
 export const HIGHLIGHTS = {
-  balance: statFact('balance'),
-  armorPierce: statFact('armorPierce'),
+  balance: statCell('balance'),
+  armorPierce: statCell('armorPierce'),
   derived: ({ derived }) => derived.map((r) => ({ label: r.label, value: r.value === null ? '尚無法計算' : `${shown(r.value)}${r.unit}` })),
-  finalDamage: ({ table: { finalDamage: list } }) => [...list.map((f) => ({ label: f.name, value: `傷害 ×${shown(1 + f.percent / 100)}` })),
-    ...(list.length > 1 ? [{ label: '最終傷害合計', value: finalTotalText(list) }] : [])],
-  weapon: ({ weapon }) => (weapon ? [{ label: '主手武器', value: weapon.name, note: weapon.upgrades }] : []),
-  relics: ({ relics }) => (relics.length ? [{ label: '遺物', value: '', lines: relics.map((r) => [r.name, r.level === null ? '等級不明' : `${r.level} 級`]) }] : []),
-  ogham: ({ ogham }) => [{ label: '歐甘組合', ...ogham }],
-  circles({ circles }) {
-    if (!circles) return [];
-    if (circles.chosen === null) return [{ label: '魔法陣', value: '沒有使用' }];
-    const cells = circles.sets[circles.chosen].cells.filter(Boolean);
-    return [{ label: '魔法陣', value: '', lines: cells.map((c) => [c.text ?? '讀不到的魔法陣', `${c.level} 級`]) }];
-  },
 };
 
 /** The rate that counts. What it comes from is in the stat panel; only what the code lacks is said here. */
@@ -44,12 +32,13 @@ function critFact({ crit }) {
   return { label: '暴擊率', value: `${shown(value)}%`, note: cap.missing.length ? `上限未含${cap.missing.join('、')}` : '' };
 }
 
-function mainNumbers({ arcana, table: { totals } }) {
-  const one = (key) => ({ label: stat(key).label, value: statValue(totals, key), partial: totals[key].partial });
-  return [...arcana.headline, 'critDamage', 'extraDamage', 'arcanaDamage'].map(one);
+function circlesFact({ circles }) {
+  if (!circles) return null;
+  if (circles.chosen === null) return { text: '沒有使用' };
+  return { lines: circles.sets[circles.chosen].cells.filter(Boolean).map((c) => [c.text ?? '讀不到的魔法陣', `${c.level} 級`]) };
 }
 
-/** Rows with the same short name share an entry. An arcana skill has the number with its talent skill in it. */
+/** Rows with the same short name are the hits of one use and are added up. An arcana skill has the number with its talent skill in it. */
 function briefRates(rates) {
   const entries = new Map();
   for (const r of [...rates.filter((x) => x.borrowed), ...rates.filter((x) => !x.borrowed)]) {
@@ -61,30 +50,50 @@ function briefRates(rates) {
     if (r.assumedRank || r.borrowed?.rows.some((x) => x.assumedRank)) marks.add('假設段位');
   }
   return [...entries.values()].map(({ skill, name, values, marks }) => ({
-    skill, name, value: values.every((v) => v === null) ? '—' : `${values.map(shown).join('／')}%`, marks: [...marks],
+    skill, name, value: values.includes(null) ? '—' : `${shown(values.reduce((a, b) => a + b, 0))}%`, marks: [...marks],
   }));
 }
 
-/** Everything the overview says, as plain data. rates is null for an arcana without rates. */
+/** Everything the overview says, as plain data. rates is null for an arcana without rates, circles when the code has none. */
 export function overviewOf(model) {
-  const { info, arcana, rates } = model;
+  const { info, arcana, rates, weapon, relics, ogham, table: { finalDamage } } = model;
   const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
+  const cells = (key) => statCell(key)(model);
   return {
-    name: by['角色名稱'], race: by['種族'], title: by['稱號'], secondTitle: by['第二稱號'], arcana: by['當前秘法'],
+    name: by['角色名稱'], race: by['種族'], arcana: by['當前秘法'], color: arcana.color, emblem: arcana.emblem,
+    titles: [['主稱號', by['稱號']], ['第二稱號', by['第二稱號']]],
     levels: [['等級', '當前秘法等級'], ['同步', '秘法同步等級'], ['覺醒', '秘法覺醒等級']].filter(([, k]) => by[k] !== '—').map(([label, k]) => `${label} ${by[k]}`),
-    main: mainNumbers(model),
-    facts: [critFact(model), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model))],
+    main: arcana.headline.flatMap(cells),
+    cells: [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model))],
+    final: [...finalDamage.map((f) => [f.name, `×${shown(1 + f.percent / 100)}`]), ...(finalDamage.length > 1 ? [['合計', finalTotalText(finalDamage)]] : [])],
+    weapon, relics, ogham, circles: circlesFact(model),
     rates: rates && briefRates(rates),
   };
 }
 
+const part = (title, html) => `<section class="g-sec"><h3>${title}</h3>${html}</section>`;
+const lines = (rows) => `<ul class="g-lines">${rows.map(([text, value]) => `<li><span>${esc(text)}</span><b>${esc(value)}</b></li>`).join('')}</ul>`;
+const cell = (m) => `<div><span>${esc(m.label)}</span><b>${esc(m.value)}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</div>`;
+
 export function renderOverview(model, ui) {
   const o = overviewOf(model);
-  const note = (text) => (text ? `<small>${esc(text)}</small>` : '');
-  return `<div class="g-overview"><div class="g-who"><div><span class="g-name">${esc(o.name)}</span> <span class="g-dim">${esc(o.race)}</span></div>
-    <div>${esc(o.arcana)} <span class="g-dim">${esc(o.levels.join('・'))}</span></div></div>
-    <div class="g-block g-two g-titles">${pair('稱號', o.title)}${pair('第二稱號', o.secondTitle)}</div>
-    <div class="g-main">${o.main.map((m) => `<div><span>${esc(m.label)}</span><b>${esc(m.value)}</b>${note(m.partial)}</div>`).join('')}</div>
-    ${o.facts.length ? `<div class="g-block g-facts">${o.facts.map((f) => `<div>${pair(f.label, f.value, note(f.note))}${(f.lines ?? []).map(([text, value]) => `<div class="g-pair g-line"><span>${esc(text)}</span><b>${esc(value)}</b></div>`).join('')}</div>`).join('')}</div>` : ''}
-    ${o.rates ? `<ul class="g-block g-brief" aria-label="相關技能倍率">${o.rates.map((r) => `<li>${skillName(ui, r.skill, r.name, 24)}<b>${esc(r.value)}${note(r.marks.join('・'))}</b></li>`).join('')}</ul>` : ''}</div>`;
+  const icon = (kind, id, size) => { const src = id && ui.img(kind, id); return src ? `<img class="g-icon" src="${esc(src)}" width="${size}" height="${size}" alt="" loading="lazy">` : ''; };
+  /** A picture and a number; page.js shows the name (title) when the picture does not load. */
+  const mark = ({ kind, id, name, label, value, state = '' }) => `<li><span class="g-mark${state}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icon(kind, id, 32) || esc(name)}<b>${esc(value)}</b></span></li>`;
+  const relics = o.relics.map((r) => mark({ kind: 'skill', id: r.skillId, name: r.name, label: `${r.name} ${r.level === null ? '等級不明' : `${r.level} 級`}`, value: r.level ?? '?', state: r.level === 0 ? ' g-off' : '' }));
+  const { runes, combo, text } = o.ogham;
+  const ogham = [...runes.map((r) => mark({ kind: 'ogham', id: r.kind, name: r.name, label: `${r.name} ${r.level} 級`, value: r.level })),
+    ...(combo ? [mark({ kind: 'skill', id: combo.skill, name: combo.name, label: `${combo.name}，合計 ${combo.points} 分`, value: combo.points, state: ' g-combo' })] : [])];
+  return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title">${icon('skill', o.emblem, 36)}<div><div class="g-name">${esc(o.name)}</div>
+      <div class="g-sub">${[o.arcana, o.race, ...o.levels].map((t) => `<span>${esc(t)}</span>`).join('・')}</div></div></div>
+    <div class="g-main">${o.main.map(cell).join('')}</div>
+    <div class="g-cells">${o.cells.map(cell).join('')}</div>
+    ${o.final.length ? `<ul class="g-mults" aria-label="最終傷害">${o.final.map(([name, value]) => `<li><span>${esc(name)}</span><b>${esc(value)}</b></li>`).join('')}</ul>` : ''}
+    <div class="g-halves"><div>
+      ${part('稱號', lines(o.titles))}
+      ${o.weapon ? part('主手武器', `<p>${esc(o.weapon.name)}</p>${o.weapon.upgrades ? `<small>${esc(o.weapon.upgrades)}</small>` : ''}`) : ''}
+      ${relics.length ? part('遺物', `<ul class="g-marks">${relics.join('')}</ul>`) : ''}
+      ${part('歐甘組合', `${ogham.length ? `<ul class="g-marks">${ogham.join('')}</ul>` : ''}${text ? `<p class="g-dim">${esc(text)}</p>` : ''}`)}
+      ${o.circles ? part('魔法陣', o.circles.lines ? lines(o.circles.lines) : `<p class="g-dim">${esc(o.circles.text)}</p>`) : ''}</div>
+      ${o.rates ? part('技能倍率', `<ul class="g-tiles">${o.rates.map((r) => `<li>${icon('skill', r.skill, 36)}<span>${esc(r.name)}</span><b>${esc(r.value)}</b>${r.marks.length ? `<small>${esc(r.marks.join('・'))}</small>` : ''}</li>`).join('')}</ul>`) : ''}</div></div>`;
 }

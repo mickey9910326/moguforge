@@ -30,7 +30,7 @@ let example = null; // the button of the sample on show
 const say = (text) => { status.textContent = text; status.hidden = !text; };
 
 // A skill icon that is not there leaves its place empty. Errors do not bubble, so this listens on the way down.
-result.addEventListener('error', (e) => { if (e.target.matches?.('.g-icon')) e.target.style.visibility = 'hidden'; }, true);
+result.addEventListener('error', (e) => { if (e.target.matches?.('.g-icon')) { e.target.style.visibility = 'hidden'; e.target.closest('.g-mark')?.classList.add('g-named'); } }, true);
 
 function readImages(root) {
   // An image that is not published yet gives way to the name of the item.
