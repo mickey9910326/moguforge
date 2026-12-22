@@ -60,7 +60,12 @@ async function decodeToken(token) {
     return fail(e.message === 'tooBig' ? 'tooBig' : 'broken');
   }
   if (typeof gear !== 'object' || gear === null || typeof gear.v !== 'number') return fail('broken');
-  return gear.v > VERSION ? fail('newer') : { ok: true, gear: normalizeGear(gear) };
+  if (gear.v > VERSION) return fail('newer');
+  try {
+    return { ok: true, gear: normalizeGear(gear) };
+  } catch {
+    return fail('broken');
+  }
 }
 
 // Whitespace may be a wrapped line or the end of the code, so on 'broken' retry cut at each gap.

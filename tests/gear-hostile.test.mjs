@@ -51,6 +51,11 @@ test('any value replaced by the wrong type still renders, and nothing in it beco
   const wrong = [EVIL, null, {}, [], [null], 5, true, 'constructor', '__proto__', { toString: 1 }, [[]], [EVIL], -1, 1.5];
   for (const path of paths(full()).filter((p) => p[0] !== 'v')) {
     for (const value of wrong) {
+      // A list as a rank means the packed form, and a wrong one of those is refused as a whole.
+      if (path[0] === 'skillRanks' && path.length === 2 && Array.isArray(value)) {
+        assert.throws(() => normalizeGear(replaced(path, value)), /broken/);
+        continue;
+      }
       let html;
       try { html = render(replaced(path, value)); } catch (e) { assert.fail(`${path.join('.')} = ${JSON.stringify(value)}: ${e.message}`); }
       assert.ok(!html.includes('<img src=x'), `${path.join('.')} = ${JSON.stringify(value)}`);
