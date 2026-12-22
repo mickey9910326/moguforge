@@ -78,8 +78,38 @@ test('what is missing is named instead of guessed', () => {
   assert.deepEqual(missing(rows({ ...gear(), skillRanks: undefined })), [[null, '技能段位'], [null, '技能段位']]);
   assert.deepEqual(missing(rows(gear(), { attackMax: { value: null }, attackMin: { value: 1, partial: '未含素質換算' } })), [[null, '角色最大傷害'], [null, '角色最小傷害']]);
   assert.deepEqual(missing(rows(gear(), totals, 'II')), [[null, '主手沒有拿手把'], [null, '主手沒有拿手把']]);
-  const none = derivedRows(arcanaOf(9), { gear: gear(), data: buildGearData({}), totals, weaponSet: 'I' });
-  assert.deepEqual(missing(none), [[null, '遊戲資料'], [null, '遊戲資料']]);
+});
+
+test('a table without a row or a column is missing, never 0', () => {
+  const of = (change, g = gear()) => {
+    const t = structuredClone(tables);
+    change(t);
+    return derivedRows(arcanaOf(9), { gear: g, data: buildGearData(t), totals, weaponSet: 'I' }).map((r) => [r.label, r.value, r.missing.join('、')]);
+  };
+  const both = (...m) => m.map((text, i) => [['人偶最大傷害', '人偶最小傷害'][i], null, text]);
+  // The short skill_rank of mogugi: rows without var1 to var3.
+  const short = of((t) => { t.skill_rank = t.skill_rank.map(({ skill_id, skill_level, race }) => ({ skill_id, skill_level, race })); });
+  assert.deepEqual(short, both(...Array(2).fill('遊戲資料：技能 54081、54001、59160 的數值')));
+  assert.deepEqual(of((t) => { for (const r of t.skill_rank) if (r.skill_id === 54001) delete r.var2; }), [['人偶最大傷害', null, '遊戲資料：技能 54001 的數值'], ['人偶最小傷害', 1979, '']]);
+  assert.deepEqual(of((t) => { t.skill_rank = t.skill_rank.filter((r) => r.skill_id !== 59160); }), both(...Array(2).fill('遊戲資料：技能 59160 的數值')));
+  assert.deepEqual(of((t) => { t.erg_weapon_ability = []; }), both(...Array(2).fill('遊戲資料：聚能 50 級的數值')));
+  assert.deepEqual(of((t) => { delete t.erg_weapon_ability[0].base_var1; }), both(...Array(2).fill('遊戲資料：聚能 50 級的數值')));
+  assert.deepEqual(of((t) => { t.metalware_ability = []; }), both(...Array(2).fill('遊戲資料：細工 #5400102')));
+  const titled = { ...gear() };
+  titled.profile.titles = { titleId: 0, optionTitleId: 8104 };
+  assert.deepEqual(of((t) => { t.title = []; }, titled), both(...Array(2).fill('遊戲資料：稱號 #8104')));
+  assert.deepEqual(of(() => {}, { ...gear(), ogham: [{ kind: 1, slot: 1, options: [130] }] }), both(...Array(2).fill('遊戲資料：歐甘 #130')));
+});
+
+test('a character without a source has 0 of it, which is not missing', () => {
+  const g = gear();
+  g.items[1].item.metadata = ''; // no erg
+  g.items[0].item.metalware = [];
+  assert.deepEqual(rows(g).map((r) => [r.value, r.missing]), [[3479 - 150 - 20, []], [1979 - 300, []]]);
+  g.items[1].item.id = 1070001; // a handle known to have no puppet damage
+  assert.deepEqual(rows(g).map((r) => r.value), [3479 - 170 - 200, 1979 - 500]);
+  g.items[1].item.id = 1070034; // newer than the table the numbers come from
+  assert.deepEqual(rows(g)[0].missing, ['手把 #1070034 本身的加成']);
 });
 
 test('the page shows the puppet, its parts, and that the sum was checked; other arcana have no such block', () => {

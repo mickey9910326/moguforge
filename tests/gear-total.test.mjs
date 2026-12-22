@@ -139,6 +139,22 @@ test('dual guns: attributes, the damage of the weapon kind and the arcana sync a
   assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [20, 0]);
 });
 
+test('a total says when the tables lack the erg or the arcana sync', () => {
+  const erg = { weapon_set_id: 1, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20 };
+  const sync = { class_id: 7, arcana_level: 10, var1: 100 };
+  const g = { v: 1, panel: { charType: 10001, limits: {}, parts: { attackMax: [0, 0, 0, 0], attackMin: [0, 0, 0, 0], str: [410, 0, 0, 0, 0, 0], int: [210, 0, 0, 0, 0, 0], dex: [10, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0] } },
+    profile: { multiClass: { currentClassId: 7, classes: [{ classId: 7, exp: 1, arcanaLevel: 10 }] } }, items: [{ pocket: 10, item: { id: 1270029, metadata: 'IMEET:1:1;IMEEL:2:50;IMEWSI:2:1;' } }] };
+  const of = (ergs, syncs, gear = g) => { const { totals } = sourceTable(gear, buildGearData({ erg_weapon_ability: ergs, arcana_level: syncs })); return [totals.attackMax.partial, totals.attackMin.partial, totals.magicAttack.partial]; };
+  const { base_var1, ...noValue } = erg;
+  const { var1, ...noSync } = sync;
+  assert.deepEqual(of([erg], [sync]), [undefined, undefined, undefined]);
+  assert.deepEqual(of([noValue], [sync]), ['缺遊戲資料', '缺遊戲資料', undefined]);
+  assert.deepEqual(of([], [sync]), ['缺遊戲資料', '缺遊戲資料', undefined]);
+  assert.deepEqual([of([erg], [noSync]), of([erg], [])], Array(2).fill(['缺遊戲資料', undefined, undefined]));
+  // Without an erg or an arcana level there is nothing to lack.
+  assert.deepEqual(of([], [], { ...g, items: [{ pocket: 10, item: { id: 1270029 } }], profile: { multiClass: { currentClassId: 7, classes: [] } } }), [undefined, undefined, undefined]);
+});
+
 test('armour pierce adds the server part, and says when the code has none', () => {
   const g = (more) => ({ v: 1, panel: { parts: { dex: [310, 0, 0, 0, 0, 0], ...more } } });
   const pierce = (t) => group(t, '素質換算').rows.at(-1).label;

@@ -120,6 +120,36 @@ test('an active set raises the final damage of its skill, after everything else'
   assert.equal(by(of(9, 54105, [2])).act7First.total, 2580);
 });
 
+test('a rate says which game data it lacks, instead of taking it as 0', () => {
+  const erg = (rows) => ({ erg_weapon_ability: rows });
+  const base = { skill_rank: [rank(54307, 15, { var2: 100, var8: 600, var9: 120 }, '100% 120% 600%'), rank(54306, 15, { var2: 192, var3: 4 }, '768%'), rank(54305, 15, { var1: 4, var2: 300 }, '1200%')], item_set_element: [{ item_id: 5, set_element_id: 1, points_min: 1, points_max: 1, element_name: 'x' }] };
+  const full = [{ weapon_set_id: 1, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20, add_var2: 80 }, { weapon_set_id: 1, is_dark: 1, erg_type_id: 1, erg_level: 23, base_var1: 13.8 }];
+  const gunner = { ...gun, items: gun.items.filter((e) => e.pocket === 10), ogham: [] };
+  const of = (more, g = gunner) => by(rateRows(g, buildGearData({ ...base, ...more }), {}));
+  const lacks = (r) => [r.bulletHit.missing, r.bulletCap.missing, r.charge.missing, r.retreat.missing];
+  assert.deepEqual(lacks(of(erg(full))), [[], [], [], []]);
+  assert.deepEqual(lacks(of({})), [['黑暗聚能 23 級的數值'], [], ['聚能 50 級的數值'], []]);
+  assert.deepEqual(lacks(of(erg(full.map(({ add_var2, base_var1, ...r }) => r)))), [['黑暗聚能 23 級的數值'], [], ['聚能 50 級的數值'], []]);
+  // The column is there, only this level has no such effect.
+  const low = { ...gunner, items: [{ pocket: 10, item: { id: 1270029, metadata: 'IMEET:1:1;IMEEL:2:10;IMEWSI:2:1;' } }] };
+  assert.deepEqual(lacks(of(erg([...full, { weapon_set_id: 1, is_dark: 0, erg_type_id: 1, erg_level: 10, base_var1: 4 }]), low)), [[], [], [], []]);
+  const all = (text) => [[text], [text], [text], [text]];
+  assert.deepEqual(lacks(of(erg(full), { ...gunner, items: [...gunner.items, worn(6, [{ id: 5430702, level: 3 }])] })), all('細工 #5430702'));
+  assert.deepEqual(lacks(of(erg(full), { ...gunner, ogham: [{ kind: 1, slot: 1, options: [7] }] })), all('歐甘 #7'));
+  const later = { ...gunner, items: [{ pocket: 10, item: { ...gunner.items[0].item, id: 1270051 } }] };
+  assert.deepEqual(lacks(of(erg(full), later)), [['武器 #1270051 本身的加成'], ['武器 #1270051 本身的加成'], ['武器 #1270051 本身的加成'], []]);
+});
+
+test('a rate without the numbers of its skill says so; an unlearned skill lacks nothing', () => {
+  const of = (rows, skillRanks) => { const r = by(rateRows({ profile: { multiClass: { currentClassId: 7 } }, skillRanks, items: [] }, buildGearData({ skill_rank: rows }), {})).retreat; return [r.total, r.missing]; };
+  const row = rank(54305, 15, { var1: 4, var2: 300 }, '1200%');
+  const { var2, ...noColumn } = row;
+  const lacks = [null, ['技能 #54305 的數值']];
+  assert.deepEqual(of([row], { 54305: 15 }), [300, []]);
+  assert.deepEqual([of([noColumn], { 54305: 15 }), of([], { 54305: 15 }), of([], {})], [lacks, lacks, lacks]);
+  assert.deepEqual(of([row], { 54305: 0 }), [null, []]);
+});
+
 test('unsupported arcana returns null', () => {
   assert.equal(rateRows({ profile: { multiClass: { currentClassId: 2 } } }, data, {}), null);
   assert.equal(rateRows({}, data, {}), null);

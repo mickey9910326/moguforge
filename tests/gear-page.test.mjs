@@ -68,6 +68,16 @@ test('the rates show what each total is made of, and that adding them up is an a
   assert.ok(s.includes('各來源的合併方式為推定，遊戲內無法直接核對'));
 });
 
+test('a rate that lacks game data is marked beside its total', () => {
+  const data = buildGearData({ ...tables, item_set_element: [{ item_id: 5, set_element_id: 1, points_min: 1, points_max: 1, element_name: 'x' }] });
+  const g = gear();
+  g.items[0].item.metalware.push({ id: 999, level: 1 });
+  const s = renderSections(buildModel(g, data, ui()), ui()).rates;
+  assert.match(s, /十字槍擊[^]*?不完整，缺：細工 #999/);
+  const cross = (html) => html.slice(html.indexOf('十字槍擊'), html.indexOf('彈雨')); // this data has only this skill
+  assert.ok(!cross(renderSections(buildModel(gear(), data, ui()), ui()).rates).includes('不完整'));
+});
+
 test('damage says beside the number when the attribute part is unknown; magic attack has no such mark', () => {
   const blank = (g) => ({ ...g, panel: { ...g.panel, parts: {} } });
   const s = renderSections(buildModel(blank(gear()), data, ui()), ui()).stats;

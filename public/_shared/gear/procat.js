@@ -237,7 +237,7 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
       const relics = relicList(gear, data);
       for (const [field, skill] of Object.entries(RELIC)) {
         const mine = relics.filter((r) => r.skillId === skill);
-        set(field, mine.reduce((n, r) => n + (r.value ?? 0), 0), mine.map((r) => r.text).join('＋') || '沒有這項');
+        if (mine.every((r) => Number.isFinite(r.value))) set(field, mine.reduce((n, r) => n + (r.value ?? 0), 0), mine.map((r) => r.text).join('＋') || '沒有這項');
       }
     }
     if (loaded(data.names)) outfits(worn);
@@ -291,8 +291,8 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const erg = data.erg({ dark: false, type: Number(meta.IMEET), level: Number(meta.IMEEL), weaponSet: 1 });
     if (Number(meta.IMEWSI) === 1 && erg) {
       const detail = `${nameOf(item)} 聚能 ${meta.IMEEL} 級`;
-      set('ergCharge', Number(erg.add_var2) || 0, detail);
-      set('ergCooldown', Number(erg.add_var3) || 0, detail);
+      if (data.ergColumn('add_var2')) set('ergCharge', Number(erg.add_var2) || 0, detail);
+      if (data.ergColumn('add_var3')) set('ergCooldown', Number(erg.add_var3) || 0, detail);
     }
     const ego = egoList(gear, data).find((e) => e.pocket === pocket);
     if (!ego || ego.rows.some((r) => !r.description)) return;

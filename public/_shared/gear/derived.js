@@ -1,10 +1,8 @@
 // Numbers of one arcana that the stat window does not show, made from the finished stats and the sources.
-import { ITEM_KEYS } from './keys.js';
-import { parseMeta } from './meta.js';
 import { enchantCondition } from './conditions.js';
 import { displayed, raceOf } from './info.js';
-import { oghamList, talentList, titleEffects } from './bonuses.js';
-import { reforgeTotals } from './rates.js';
+import { oghamList, titleEffects } from './bonuses.js';
+import { ergValue, reforgeTotals, unreadLines, weaponUnread } from './rates.js';
 import { weaponPockets, wornItems } from './sources.js';
 import { weaponKind } from './weapon-kind.js';
 
@@ -28,19 +26,30 @@ function puppetAttack({ gear, data, totals, weaponSet }) {
   const worn = wornItems(gear, weaponSet);
   const handle = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
   const reforges = reforgeTotals(gear, data, weaponSet);
+  const unread = unreadLines(gear, data, weaponSet);
   const { titleId, optionTitleId } = gear.profile?.titles ?? {};
+  const titles = [titleId, optionTitleId].filter(Boolean);
+  const erg = ergValue(handle, data, { set: HANDLE_ERG });
   // "marionette_damage_max +8": effects without a stat column stay text.
-  const texts = [...[titleId, optionTitleId].map((id) => titleEffects(id, data, gear.profile?.multiClass?.currentClassId)), ...talentList(gear, data)].flatMap((t) => t?.unmapped ?? []);
+  const texts = titles.flatMap((id) => titleEffects(id, data, gear.profile?.multiClass?.currentClassId)?.unmapped ?? []);
   const rank = (skill) => gear.skillRanks?.[skill] ?? 0;
-  const rowOf = (skill) => data.rank(skill, rank(skill), raceOf(gear)) ?? data.rank(skill, rank(skill), 'base');
+  const variable = (skill, n) => (data.rank(skill, rank(skill), raceOf(gear)) ?? data.rank(skill, rank(skill), 'base'))?.[`var${n}`];
 
   const side = ({ stat, word, param, code, own, control, triple, puppet, ergAgain }) => ({ skill, name, assumed }) => {
     const owner = totals[stat];
-    const skillRows = [skill, CONTROL, TRIPLE].map(rowOf);
+    const used = [[skill, puppet], [CONTROL, control], [TRIPLE, triple]];
+    const [puppetValue, controlValue, tripleValue] = used.map(([id, n]) => variable(id, n));
+    const noNumber = used.filter(([id, n]) => !Number.isFinite(variable(id, n))).map(([id]) => id);
+    const tables = [
+      ...(gear.skillRanks && noNumber.length ? [`技能 ${noNumber.join('、')} 的數值`] : []), ...erg.missing,
+      ...new Set([...unread(`SkillVar${control}:${CONTROL}`), ...unread(param)]), ...titles.filter((id) => !data.titles[id]).map((id) => `稱號 #${id}`),
+    ];
+    const isHandle = handle && weaponKind(handle.id) === 'handle';
     const missing = [
-      ...(!handle || weaponKind(handle.id) !== 'handle' ? ['主手沒有拿手把'] : []),
+      ...(isHandle ? [] : ['主手沒有拿手把']),
+      ...(isHandle && weaponUnread(handle.id) ? [`手把 #${handle.id} 本身的加成`] : []),
       ...(gear.skillRanks ? [] : ['技能段位']),
-      ...(gear.skillRanks && skillRows.includes(null) ? ['遊戲資料'] : []),
+      ...(isHandle && tables.length ? [`遊戲資料：${tables.join('、')}`] : []),
       ...(owner.value === null || owner.partial ? [`角色${word}傷害`] : []),
     ];
     const row = { key: `puppet-${stat}-${skill}`, name, label: `人偶${word}傷害`, unit: '', missing };
@@ -58,29 +67,26 @@ function puppetAttack({ gear, data, totals, weaponSet }) {
         }
       }
     }
-    const meta = parseMeta(handle.metadata, ITEM_KEYS);
-    const erg = Number(meta.IMEWSI) === HANDLE_ERG ? data.erg({ dark: false, type: Number(meta.IMEET), level: Number(meta.IMEEL), weaponSet: HANDLE_ERG })?.base_var1 ?? 0 : 0;
     const said = texts.reduce((n, t) => n + (Number(new RegExp(`^${param}\\s+\\+?(-?[\\d.]+)`, 'i').exec(t)?.[1]) || 0), 0);
     const rune = oghamList(gear, data).flatMap((o) => o.abilities).filter((a) => a.ability_code === param).reduce((n, a) => n + a.value, 0);
     const reforge = (key) => reforges[key]?.value ?? 0;
-    const [puppetRow, controlRow, tripleRow] = skillRows;
     const parts = [
       { label: `角色${word}傷害`, value: displayed(stat, owner.value) },
       { label: '附魔', value: enchants.value, assumed: enchants.assumed },
-      { label: `${name}技能`, value: puppetRow[`var${puppet}`] ?? 0, assumed },
+      { label: `${name}技能`, value: puppetValue, assumed },
       { label: '人偶基本', value: own },
       { label: '手把本身', value: HANDLE_DAMAGE[handle.id] ?? 0 },
-      { label: '手把聚能', value: erg },
-      { label: '手把聚能的第二份', value: ergAgain ? erg : 0, assumed: true },
+      { label: '手把聚能', value: erg.value },
+      { label: '手把聚能的第二份', value: ergAgain ? erg.value : 0, assumed: true },
       { label: '操縱術細工', value: reforge(`SkillVar${control}:${CONTROL}`) },
-      { label: '人偶操縱術', value: controlRow[`var${control}`] ?? 0 },
-      { label: '三重劇舞', value: tripleRow[`var${triple}`] ?? 0 },
+      { label: '人偶操縱術', value: controlValue },
+      { label: '三重劇舞', value: tripleValue },
       { label: '人偶傷害細工', value: reforge(param), assumed: true },
       { label: '歐甘', value: rune, assumed: true },
-      { label: '稱號與才能', value: said, assumed: true },
+      { label: '稱號', value: said, assumed: true },
     ].filter((p) => p.value);
     const sum = parts.reduce((n, p) => n + p.value, 0);
-    return { ...row, value: Math.floor(sum), fixed: enchants.value + (puppetRow[`var${puppet}`] ?? 0) + (ergAgain ? erg : 0), parts };
+    return { ...row, value: Math.floor(sum), fixed: enchants.value + puppetValue + (ergAgain ? erg.value : 0), parts };
   };
 
   const [clown, giant] = PUPPETS.map((p) => SIDES.map((s) => side(s)(p)));
