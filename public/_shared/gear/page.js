@@ -92,7 +92,7 @@ function update(keep) {
     for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
     for (const cell of result.querySelectorAll(`[data-combined="${r.key}"]`)) cell.textContent = r.combined ? `${Math.round(r.combined * 100) / 100}%` : '—';
   }
-  const formulas = $('.g-formulas', result);
+  const formulas = $('.g-raised', result);
   if (formulas) formulas.innerHTML = rateFormulas(model.rates);
   const merged = $('.g-merged', result);
   if (merged) merged.innerHTML = mergeFormulas(model.rates);

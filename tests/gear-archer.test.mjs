@@ -81,7 +81,7 @@ test('rates: the bow adds to the talent skill, and the arcana skill adds the tal
   assert.equal(by.burst.combined, 1080 + 620);
   assert.equal(by.stream.total, 3280 + 150);
   assert.deepEqual([by.triple.total, by.tripleFinal.total], [1554, 4454]);
-  assert.ok(by.stream.pending.includes('流水射擊:激流') && !by.burst.pending?.includes('激流'));
+  assert.ok(by.stream.leftOut.join().includes('流水射擊:激流') && !by.burst.leftOut.join().includes('激流'));
 });
 
 test('a relic raises only the part it names', () => {

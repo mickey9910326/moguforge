@@ -66,7 +66,7 @@ test('totals: base + sources that are not in the base, echo stone after the caps
   const t = table();
   assert.equal(t.totals.str.value, 1000 + 130 + 40 + 130);
   assert.equal(t.unclassified.str, 200 - 130);
-  assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase, group(t, '艾維卡').note], [{ str: 40, life: 31, mana: 31, stamina: 25 }, false, '由代碼帶入']);
+  assert.deepEqual([group(t, '艾維卡').sum, group(t, '艾維卡').inBase], [{ str: 40, life: 31, mana: 31, stamina: 25 }, false]);
   assert.equal(t.totals.attackMax.value, 60 + 15 + 33 + 11 + (1300 - 10) / 2.5);
   assert.equal(t.totals.defense.value, null);
 });
@@ -160,7 +160,7 @@ test('armour pierce adds the server part, and says when the code has none', () =
   const pierce = (t) => group(t, '素質換算').rows.at(-1).label;
   const old = table(g({})), now = table(g({ armorPierce: [4] }));
   assert.deepEqual([old.totals.armorPierce.value, now.totals.armorPierce.value], [20, 24]);
-  assert.deepEqual([pierce(old), pierce(now)], ['代碼沒有這一項，當作 0', '由代碼帶入']);
+  assert.deepEqual([pierce(old), pierce(now)], ['代碼沒有這一項，當作 0', '']);
 });
 
 test('skills that raise a stat by themselves are read from the text of the current rank', () => {
@@ -219,7 +219,6 @@ test('the event medal gives what its numbers say; conditions of sets and titles 
   const g = group(sourceTable({ v: 1, conditions }, d), '活動增益');
   assert.deepEqual(g.rows.map((r) => [r.name, r.stats]), [
     ['遠征勳章', { str: 36, int: 36, dex: 36, will: 36, luck: 36, attackMax: 42, protection: 4, extraDamage: 1 }], ['優質戰鬥服務', {}]]);
-  assert.match(g.note, /輸出代碼當下/);
 });
 
 test('the battle service multiplies the finished damage on its own and is not extra damage', () => {
@@ -243,14 +242,13 @@ test('every number of the event medal that is a stat of ours counts, the others 
 
 test('the blessing in the code wins over the typed one', () => {
   const d = buildGearData({});
-  assert.deepEqual(group(sourceTable({ v: 1, blessing: 3 }, d, { blessing: 4 }), '布蘿妮的祝福').rows[0], { label: '由代碼帶入', name: '第 3 階', stats: { str: 3, int: 3, dex: 3, will: 3, luck: 3 } });
+  assert.deepEqual(group(sourceTable({ v: 1, blessing: 3 }, d, { blessing: 4 }), '布蘿妮的祝福').rows[0], { label: '', name: '第 3 階', stats: { str: 3, int: 3, dex: 3, will: 3, luck: 3 } });
   assert.equal(group(sourceTable({ v: 1, blessing: 0 }, d, { blessing: 4 }), '布蘿妮的祝福'), undefined);
 });
 
-test('farm rows say when a higher model covers them, eweca says its pools are inferred', () => {
+test('farm rows say when a higher model covers them', () => {
   const t = table();
   assert.ok(group(t, '農場物品').rows.every((r) => typeof r.covered === 'boolean'));
-  assert.match(group(t, '艾維卡').rows[0].label, /推定/);
 });
 
 test('the rarity of worn gear raises the base life by a percentage; costumes do not count', () => {
@@ -274,7 +272,7 @@ test('the client adds the ego weapon and loaded bullets to the damage, so the se
     panel: { ...gear.panel, parts: { ...gear.panel.parts, attackMax: [0, 100, 50, 0], attackMin: [0, 0, 20, 0] } } };
   const t = table(g);
   assert.deepEqual(group(t, '武器').rows.map((r) => [r.label, r.stats]), [
-    ['主手', { attackMax: 60 }], ['副手', {}], ['精靈武器', { attackMax: 15, attackMin: 15 }], ['子彈（假設已裝填）', { attackMax: 5, attackMin: 4 }]]);
+    ['主手', { attackMax: 60 }], ['副手', {}], ['精靈武器', { attackMax: 15, attackMin: 15 }], ['子彈', { attackMax: 5, attackMin: 4 }]]);
   assert.deepEqual([t.unclassified.attackMax, t.unclassified.attackMin], [90, 20]);
 });
 

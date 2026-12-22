@@ -163,7 +163,6 @@ test('an arcana skill of the gunslinger adds the finished rate of a talent skill
   assert.deepEqual([r.cannon.borrowed.name, r.cannon.borrowed.total, r.cannon.combined], ['衝射', 1305.6, null]); // its own rate is not known here
   assert.deepEqual([r.scope.borrowed.name, r.scope.borrowed.total], ['退遠', 1200]);
   assert.deepEqual([r.cannon.borrowed.each, r.cannon.borrowed.hits, r.artillery.borrowed.hits], [326.4, 4, 1]);
-  assert.ok(r.scope.borrowed.assumed && r.cannon.borrowed.assumed && !r.artillery.borrowed.assumed);
 });
 
 const puppeteer = (more = {}) => ({ profile: { multiClass: { currentClassId: 9 } }, skillRanks: { 53001: 15, 54101: 15, 54102: 15, 54103: 15, 54105: 15, 59161: 15, 59162: 15, 59163: 15, 59164: 15, 59165: 15 }, ...more });

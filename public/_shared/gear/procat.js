@@ -233,7 +233,7 @@ function sharpnessOf(gear, data, weaponSet) {
       .flatMap(([list, id]) => (list ?? []).filter((l) => l.code === PIERCING && enchantCondition(l, null, data.optionsets[id], gear).met === true));
     return [{ name, value: Number(lp(e)) || 0 }, ...lines.map((l) => ({ name: '附魔', value: l.value }))].filter((p) => p.value);
   });
-  return { value: parts.reduce((n, p) => n + p.value, 0), detail: `${parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍；各件相加為推定` };
+  return { value: parts.reduce((n, p) => n + p.value, 0), detail: `${parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍` };
 }
 
 /**

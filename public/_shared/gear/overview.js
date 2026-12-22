@@ -27,17 +27,12 @@ function critFact({ crit }) {
   if (panel === null) return { label: '暴擊率', value: '—' };
   if (value === null) return { label: '暴擊率', value: `${shown(panel)}%`, note: '上限未知' };
   const lacks = cap.missing.length ? `（未含${cap.missing.join('、')}）` : '';
-  return { label: '暴擊率', value: `${shown(value)}%`, note: `上限 ${shown(cap.value)}%${lacks}，目前算出 ${shown(panel)}%${final ? `，精靈武器最終暴擊 +${shown(final)}%（推定）` : ''}` };
+  return { label: '暴擊率', value: `${shown(value)}%`, note: `上限 ${shown(cap.value)}%${lacks}，目前算出 ${shown(panel)}%${final ? `，精靈武器最終暴擊 +${shown(final)}%` : ''}` };
 }
 
 function mainNumbers({ arcana, table: { totals } }) {
   const one = (key) => ({ label: stat(key).label, value: statValue(totals, key), partial: totals[key].partial });
-  const keys = arcana.headline;
-  const attack = keys.includes('attackMax') && keys.includes('attackMin')
-    ? [{ label: '最大～最小傷害', value: `${statValue(totals, 'attackMax')}～${statValue(totals, 'attackMin')}`, partial: totals.attackMax.partial ?? totals.attackMin.partial },
-      ...keys.filter((k) => !['attackMax', 'attackMin'].includes(k)).map(one)]
-    : keys.map(one);
-  return [...attack, one('critDamage'), one('extraDamage')];
+  return [...arcana.headline, 'critDamage', 'extraDamage'].map(one);
 }
 
 /** Rows with the same short name share an entry. An arcana skill has the number with its talent skill in it. */
@@ -49,8 +44,6 @@ function briefRates(rates) {
     const { values, marks } = entries.get(name);
     values.push(r.borrowed ? r.combined : r.total);
     if (r.missing.length || r.borrowed?.missing.length) marks.add('不完整');
-    if (r.pending) marks.add('待驗');
-    if (r.borrowed?.assumed) marks.add('推定');
     if (r.assumedRank || r.borrowed?.rows.some((x) => x.assumedRank)) marks.add('假設段位');
   }
   return [...entries.values()].map(({ skill, name, values, marks }) => ({

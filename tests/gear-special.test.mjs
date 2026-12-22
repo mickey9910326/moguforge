@@ -77,6 +77,6 @@ test('the Procat fields fill themselves, and stay open when the figure is not kn
 test('the detail names the upgrade and what it gives', () => {
   const page = (item) => { const ui = { ...freshUi(), img: () => '', selected: 'p:10' }; return renderPage(buildModel({ v: 1, items: [{ pocket: 10, item }] }, data, ui), ui); };
   assert.match(page({ id: 1270029, special: { type: R, level: 7 } }), /<h3>特殊改造 R7<\/h3>[^]*?暴擊傷害[^]*?\+74%/);
-  assert.match(page({ id: 1270029, special: { type: S, level: 7 } }), /<h3>特殊改造 S7<\/h3>[^]*?未對面板/);
+  assert.match(page({ id: 1270029, special: { type: S, level: 7 } }), /<h3>特殊改造 S7<\/h3>/);
   assert.match(page({ id: 143022, metadata: 'EHLV:4:5;' }), /類型不明/);
 });

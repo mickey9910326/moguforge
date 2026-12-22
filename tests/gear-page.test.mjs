@@ -65,10 +65,10 @@ test('the command asks for skill uses, and a phone sees the total beside the ski
   assert.equal(s.rates.match(/data-total="cross"/g).length, 2);
 });
 
-test('the rates show what each total is made of, and that adding them up is an assumption', () => {
-  const s = renderSections(buildModel(gear(), data, { ...ui(), manual: { circleCross: 30 } }), ui()).rates;
+test('the rates show what each total is made of when unfolded, and that nothing is checked with damage', () => {
+  const s = renderSections(buildModel(gear(), data, { ...ui(), manual: { circleCross: 30 } }), { ...ui(), isOpen: () => true }).rates;
   assert.match(s, /<li>十字槍擊＝技能 1300＋細工 60＋魔法陣 30＝<b>1390%<\/b><\/li>/);
-  assert.ok(s.includes('各來源的合併方式為推定，遊戲內無法直接核對'));
+  assert.ok(s.includes('倍率未經實際傷害驗證'));
 });
 
 test('a rate that lacks game data is marked beside its total', () => {
@@ -91,12 +91,12 @@ test('damage says beside the number when the attribute part is unknown; magic at
   assert.ok(/最大傷害<\/span><b>—?[^<]*<\/b><small>未含素質換算/.test(other) && !/魔法攻擊力<small>/.test(other));
 });
 
-test('enchant lines that are not counted are mentioned, in the detail and in the table', () => {
+test('enchant lines that are not counted are mentioned in the detail', () => {
   const g = gear();
   g.items[0].item.prefixEffects = [{ code: 9999, value: 3 }, { code: 16, value: 5, condSkill: 54303, condRank: 1 }];
   const u = ui({ open: new Set(['weapon']) });
   const known = renderSections(buildModel(g, data, u), u);
-  assert.ok(known.detail.includes('另有 1 項') && known.total.includes('另有 1 項未計入'));
+  assert.ok(known.detail.includes('另有 1 項') && !known.total.includes('另有'));
   delete g.skillRanks;
   assert.ok(renderSections(buildModel(g, data, u), u).detail.includes('沒有技能段位資料，有 1 項加成沒有計入'));
 });
@@ -169,7 +169,6 @@ test('a talent skill of several bullets shows the rate of one and how many', () 
   const { rates } = renderSections(buildModel(g, d, u), u);
   assert.match(rates, /<td>1200%<small><span class="g-skill"><img [^>]*>退遠 300% × 4 發<\/span><\/small><\/td><td class="g-sum" data-combined="scope">1900%/);
   assert.match(rates, /死亡準星＝本身 700%＋退遠 300% × 4 發＝<b>1900%<\/b>/);
-  assert.match(rates, /推定：4 發依玩家實測回報/);
 });
 
 test('the rank of a skill is not shown; the list to pick one from names it like the game', () => {
@@ -231,8 +230,8 @@ test('the battle service has a line of its own in the stats, the source table an
   const u = ui({ open: new Set(['condition']), selected: 'group:condition' });
   const s = renderSections(buildModel(g, data, u), u);
   for (const id of ['stats', 'total', 'detail']) assert.match(s[id], /優質戰鬥服務[\s\S]*最終傷害 ×1\.01/, id);
-  assert.match(s.stats, /獨立乘區/);
-  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('獨立乘區'));
+  assert.match(s.stats, /最終傷害 ×1\.01/);
+  assert.ok(!renderSections(buildModel(gear(), data, ui()), ui()).stats.includes('最終傷害'));
 });
 
 const CIRCLES = buildGearData({ ...tables, magic_circle_ability: [[295, 54303, 'addskillvar(54303, var2, *5);', '十字槍擊<b>傷害值倍率增加 [*5]% (*1等級)'], [277, 54105, 'addskillvar(54105, var1, *8);', '第七幕傷害值倍率增加[*8]%  (*1等級)']]
@@ -258,9 +257,9 @@ test('the circle set in use is chosen in the rates and goes to the rates and the
 test('the choice of the circle set tells when the sets were read, when the code does', () => {
   const g = withCircles([null, null, null], [{ ability: 295, level: 10 }, null, null]);
   const rates = () => renderSections(buildModel(g, CIRCLES, ui()), ui()).rates;
-  assert.ok(rates().includes('組合取自登入時，'));
+  assert.ok(rates().includes('取自登入時，'));
   g.magicCircles.setsAt = '2026-12-22T16:38:12+08:00';
-  assert.ok(rates().includes('組合取自登入時（2026-12-22 16:38），'));
+  assert.ok(rates().includes('取自登入時（2026-12-22 16:38），'));
 });
 
 test('without circles in the code the player fills them in; an arcana without rates has no choice', () => {
@@ -354,7 +353,7 @@ test('groups are folded until opened; the table ends with totals and the check r
   const u = ui({ open: new Set(['weapon']) });
   const open = renderSections(buildModel(gear(), data, u), u).total;
   assert.ok(open.includes('>主手<') && open.includes('>副手<'));
-  assert.match(open, /data-open="eweca"[^>]*>艾維卡<small>由代碼帶入<\/small>/);
+  assert.match(open, /data-open="eweca"[^>]*>艾維卡<\/button>/);
   assert.ok(!open.includes('只供對照') && open.indexOf('未歸類') > open.indexOf('艾維卡'));
 });
 
@@ -401,7 +400,6 @@ test('an enchant condition the code cannot tell is assumed, said in plain sight,
   assert.match(on.detail, /<input type="checkbox" data-met="16:s:0" checked>/);
   assert.match(on.detail, /在幫助巨人時力量增加20/);
   assert.match(on.detail, /力量<\/span><b>\+20/);
-  assert.match(on.total, /1 項條件是假設成立/);
   assert.match(on.stats, /1 項附魔加成是假設條件成立/);
   const off = show({ unmet: new Set(['16:s:0']) });
   assert.match(off.detail, /data-met="16:s:0">/);

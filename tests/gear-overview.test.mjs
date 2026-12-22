@@ -32,7 +32,7 @@ test('who it is: name, race, both titles and the arcana', () => {
 
 test('the attack follows the headline of the arcana; critical and extra damage are always there', () => {
   const labels = (id) => over(gear(id)).main.map((m) => m.label);
-  assert.deepEqual(labels(7), ['最大～最小傷害', '暴擊傷害', '額外傷害']);
+  assert.deepEqual(labels(7), ['最大傷害', '最小傷害', '暴擊傷害', '額外傷害']);
   assert.deepEqual(labels(2), ['魔法攻擊力', '暴擊傷害', '額外傷害']);
   assert.deepEqual(labels(8), ['鍊金術傷害（火）', '鍊金術傷害（水）', '鍊金術傷害（風）', '鍊金術傷害（土）', '暴擊傷害', '額外傷害']);
 });
@@ -41,7 +41,7 @@ test('the numbers are the ones of the stat panel', () => {
   const model = buildModel(gear(), data, ui());
   const { stats } = renderSections(model, ui());
   const [max, min] = ['最大傷害', '最小傷害'].map((l) => new RegExp(`${l}</span><b>([^<]*)`).exec(stats)[1]);
-  assert.equal(overviewOf(model).main[0].value, `${max}～${min}`);
+  assert.deepEqual(overviewOf(model).main.slice(0, 2).map((m) => m.value), [max, min]);
 });
 
 test('every arcana names highlights that exist, and has some', () => {
@@ -65,12 +65,12 @@ test('other facts: the weapon with its upgrades, the circles in use, the puppet 
 test('rates: arcana skills first with the finished number, the hits of act 2 together, short marks', () => {
   const gun = over(gear()).rates;
   assert.deepEqual(gun[0], { skill: 59121, name: '重裝武力', value: '1900%', marks: [] });
-  assert.deepEqual(gun.find((r) => r.name === '死亡準星'), { skill: 59123, name: '死亡準星', value: '1900%', marks: ['推定'] });
-  assert.deepEqual(gun.find((r) => r.name === '毀滅砲擊').marks, ['不完整', '推定']);
+  assert.deepEqual(gun.find((r) => r.name === '死亡準星'), { skill: 59123, name: '死亡準星', value: '1900%', marks: [] });
+  assert.deepEqual(gun.find((r) => r.name === '毀滅砲擊').marks, ['不完整']);
   assert.deepEqual(gun.find((r) => r.name === '十字槍擊').value, '1300%');
   const puppet = over(gear(9)).rates;
   assert.deepEqual(puppet.filter((r) => r.name === '第二幕').map((r) => r.value), ['392／392／560%']);
-  assert.deepEqual(puppet.find((r) => r.name === '壯麗終曲'), { skill: 59163, name: '壯麗終曲', value: '—', marks: ['待驗'] });
+  assert.deepEqual(puppet.find((r) => r.name === '壯麗終曲'), { skill: 59163, name: '壯麗終曲', value: '—', marks: [] });
   assert.equal(over(gear(2)).rates, null);
 });
 
