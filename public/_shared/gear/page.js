@@ -1,4 +1,4 @@
-import { decodeGear, ERROR_TEXT } from './codec.js';
+import { codeInHash, decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
@@ -171,13 +171,18 @@ async function openExample(button) {
   }
   gear = r.gear;
   markExample(button);
+  dropHash();
   await open(run);
 }
 
 for (const b of examples) b.addEventListener('click', () => openExample(b));
 
-form.addEventListener('submit', async (e) => {
-  e.preventDefault();
+/** Takes the code out of the address bar, which must not name another character than the page. Other anchors stay. */
+function dropHash() {
+  if (codeInHash(location.hash) !== null) history.replaceState(history.state, '', location.pathname + location.search);
+}
+
+async function readCode() {
   const run = ++reading;
   const r = await decodeGear(code.value);
   if (run !== reading) return;
@@ -190,8 +195,24 @@ form.addEventListener('submit', async (e) => {
   }
   gear = r.gear;
   markExample(null);
+  if (code.value !== codeInHash(location.hash)) dropHash(); // the code of the link itself stays, for a reload or a bookmark
   await open(run);
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  readCode();
 });
+
+/** As if the code in the link were pasted and read. */
+function readHash() {
+  const text = codeInHash(location.hash);
+  if (text === null) return;
+  code.value = text;
+  readCode();
+}
+
+addEventListener('hashchange', readHash);
 
 const ACTIONS = {
   retry: () => load(),
@@ -252,3 +273,5 @@ result.addEventListener('input', (e) => {
     update();
   }
 });
+
+readHash();
