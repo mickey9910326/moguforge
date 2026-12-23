@@ -171,6 +171,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-fold::before { content: "▸"; position: absolute; left: 3px; color: var(--gear-value); }
 .g-fold[aria-expanded="true"]::before { content: "▾"; }
 .g-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.gear .g-bar .btn { min-height: 28px; padding: 2px 10px; font-size: 13px; border-radius: 8px; }
 
 /* sources */
 .g-sources { display: grid; gap: 12px 18px; }
@@ -198,7 +199,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-item > span { min-width: 0; overflow-wrap: anywhere; }
 .g-item > b { font-family: var(--font-num); font-size: 13px; color: var(--gear-value); text-align: right; }
 .g-link { color: var(--gear-value) !important; justify-content: flex-start; }
-button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; font: 14px var(--font-body); cursor: pointer; }
+button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 0; border: 0; background: none; font: 14px var(--font-body); cursor: pointer; }
 .g-others { display: grid; gap: 6px; }
 .g-item { border-radius: 10px; }
 
@@ -217,7 +218,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 
 }
 /* The whole line is the label of its input, so a tap anywhere on it will do. The font stays at 16px: phones zoom in on less. */
 #gear-result .g-field input { min-height: 28px; padding: 2px 8px; }
-@media (pointer: coarse) { #gear-result .g-field input { min-height: 34px; } }
+@media (pointer: coarse) { #gear-result .g-field input, .gear .g-bar .btn, button.g-link:not(.g-item) { min-height: 34px; } }
 #gear-result select { text-align: left !important; min-width: 0; }
 #gear-result :is(input, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 #gear-command { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14px; font: 13px/1.6 var(--font-body); background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; white-space: pre; }
