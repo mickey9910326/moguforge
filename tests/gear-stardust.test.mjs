@@ -23,6 +23,9 @@ test('the parts of the field are kept each on its own, and a wrong one is droppe
   assert.deepEqual(read({ grade: 0, levels: [] }), { grade: 0, levels: [] });
   for (const grade of [-1, 16, 1.5, '3']) assert.deepEqual(read({ grade, supportDamage: 0 }), { supportDamage: 0 });
   for (const levels of ['x', [11], [-1], [1, '2'], [1.5], Array(16).fill(1)]) assert.deepEqual(read({ grade: 3, levels }), { grade: 3 });
+  assert.deepEqual(read({ grade: 15, enabled: [5, 2, 5] }), { grade: 15, enabled: [2, 5] });
+  assert.deepEqual(read({ grade: 15, enabled: [] }), { grade: 15, enabled: [] }, 'all off is not the same as not read');
+  for (const enabled of [[3], [0], ['1'], 5, null]) assert.deepEqual(read({ grade: 15, enabled }), { grade: 15 });
   for (const bad of [undefined, 5, [], {}, { grade: 'x' }]) assert.equal(read(bad), undefined);
 });
 
@@ -57,4 +60,12 @@ test('what the code lacks is said, and is not 0', () => {
   assert.equal(at(detail({ supportDamage: 0 }), '形象的支援傷害加成').value, '沒有');
   assert.match(JSON.stringify(detail({ grade: 0, levels: [], supportDamage: 0 })), /沒有星塵/);
   assert.match(JSON.stringify(detail({ grade: 3 })), /代碼沒有支援效果的等級/);
+});
+
+test('the three effects with a switch tell whether it is on, the others have none', () => {
+  const d = detail({ ...full, enabled: [2, 5] });
+  assert.deepEqual(['爆破', '閃焰', '疾風', '追逐者', '籠罩', '智慧爆破'].map((n) => at(d, n).value), ['Lv.10・未啟用', 'Lv.10・啟用', 'Lv.10', 'Lv.10', 'Lv.10・啟用', 'Lv.10']);
+  assert.equal(at(d, '啟用（爆破、閃焰、籠罩）'), undefined);
+  assert.equal(at(detail({ ...full, enabled: [] }), '籠罩').value, 'Lv.10・未啟用');
+  assert.equal(at(detail(full), '爆破').value, 'Lv.10', 'not read: neither on nor off');
 });
