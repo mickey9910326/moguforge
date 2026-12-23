@@ -8,12 +8,14 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
 import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
+import { gradeDamage, supportList } from './stardust.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
   5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
 };
+const STARDUST = 54;
 const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
 
 export const shown = (v) => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '—');
@@ -158,6 +160,17 @@ function groupDetail(group, gear) {
     { list: group.id, ...section('各項', group.rows.map((r) => ({ ...(placed ? placedRow(r) : { label: `${r.name ?? ''} ${r.rank ? rankText(r.rank) : r.label === '技能' ? '' : r.label}`.trim() }), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
 }
 
+function stardustDetail(stardust = {}, name, data) {
+  const { grade, levels, supportDamage: bonus } = stardust;
+  const none = grade === undefined ? '代碼沒有星塵的等級，請用新版 mogugi 重新複製。' : grade === 0 ? '沒有星塵。' : null;
+  return { label: '星塵', name, sub: grade ? `${grade} 級` : '', sections: [
+    section('星塵', [none && { text: none }, grade ? row('支援效果傷害', `×${gradeDamage(grade)}`) : null,
+      row('形象的支援傷害加成', bonus === undefined ? '未讀到' : bonus ? `+${shown(bonus)}%` : '沒有'),
+      // The game has a switch for these three only.
+      grade ? row('啟用（爆破、閃焰、籠罩）', '未讀到') : null]),
+    section('支援效果', !grade ? [] : levels ? supportList(stardust, data).map((e) => ({ label: e.name, value: `Lv.${e.level}`, help: e.text })) : [{ text: '代碼沒有支援效果的等級。' }])] };
+}
+
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });
 
 /** selected: p:<pocket>, ogham:<slot>, farm:<key>, totem:<index> or group:<id>. */
@@ -181,5 +194,6 @@ export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
     return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: r.level ? `${r.level} 級` : '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
       enchantSection(entry, gear, data, unmet), blessSection(entry.item)] } : NOTHING('遺物');
   }
+  if (pocket === STARDUST && (entry?.item || gear.stardust?.grade)) return stardustDetail(gear.stardust, data.names[entry?.item.id] ?? '星塵', data);
   return entry?.item ? itemDetail(entry, gear, data, weaponSet, unmet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');
 }
