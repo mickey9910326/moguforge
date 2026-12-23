@@ -16,7 +16,7 @@ export const ALLOWED_ORIGIN_PATHS = [];
 const FOOTER = '魔古工坊 ‧ 非官方玩家工具，與遊戲營運商無關';
 
 // Pages reachable only by typing the URL until launch: no nav item, so em-nav may name none.
-export const UNLISTED_PAGES = ['/gear/'];
+export const UNLISTED_PAGES = [];
 
 function htmlFiles(dir = PUBLIC) {
   return readdirSync(dir).flatMap((name) => {
@@ -47,7 +47,7 @@ function readRoutes() {
 }
 
 test('there are pages to check', () => {
-  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/doll/', '/drops/', '/gear/', '/mabilat/', '/mogugi/']);
+  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/drops/', '/gear/', '/mabilat/', '/mogugi/']);
 });
 
 test('every page loads theme.js synchronously before site.css, and nav.js as module', () => {
@@ -102,23 +102,18 @@ test('NAV_ITEMS internal hrefs resolve the same way', () => {
 
 test('main content is in the HTML, not injected by JS', () => {
   const home = pages.find((p) => p.path === '/').html;
-  for (const text of ['魔古工坊', 'mogugi', 'mabilat', '人偶傷害計算機', '加入群組', 'https://discord.gg/KRDQBUgaAN']) {
+  for (const text of ['魔古工坊', 'mogugi', 'mabilat', '裝備模擬', '加入群組', 'https://discord.gg/KRDQBUgaAN']) {
     assert.ok(home.includes(text), `home: ${text}`);
   }
   assert.ok(home.includes('傷害統計工具，另有物品索引、CC 提醒、戰鬥紀錄等功能。'), 'home: mogugi blurb');
-  assert.ok(home.includes('試算旋律人偶師的傷害、技能倍率、裝備效益。'), 'home: doll blurb');
+  assert.ok(home.includes('貼上裝備代碼，查看角色素質、技能倍率與裝備加成。'), 'home: gear blurb');
   assert.ok(home.includes('src="/_shared/img/mogugi.png"'), 'home: mogugi icon');
   assert.ok(!home.includes('娜歐／貝婷／愛麗沙'), 'home: server eyebrow removed');
   assert.ok(home.includes('<p class="lead">放一些奇怪東西的地方。</p>'), 'home: lead');
   assert.ok(home.includes('<meta name="description" content="放一些奇怪東西的地方。">'), 'home: description');
   assert.ok(home.includes('<meta property="og:description" content="放一些奇怪東西的地方。">'), 'home: og:description');
-  const doll = pages.find((p) => p.path === '/doll/').html;
-  for (const text of ['人偶傷害計算機', '到 Discord 追蹤進度']) {
-    assert.ok(doll.includes(text), `doll: ${text}`);
-  }
-  assert.ok(doll.includes('<p>試算旋律人偶師的傷害、技能倍率、裝備效益。完成後會在 Discord 公告。</p>'), 'doll: blurb matches home');
-  assert.ok(doll.includes('<meta name="description" content="試算旋律人偶師的傷害、技能倍率、裝備效益。開發中。">'), 'doll: description');
-  assert.ok(doll.includes('<meta property="og:description" content="試算旋律人偶師的傷害、技能倍率、裝備效益。開發中。">'), 'doll: og:description');
+  assert.ok(home.includes('href="/gear/"'));
+  assert.ok(!home.includes('/doll/'));
 });
 
 test('mogugi release page content is in the HTML', () => {
@@ -269,38 +264,38 @@ test('drops is listed: in the nav, linked from home, indexable', () => {
 });
 
 test('routeProblems rejects a wildcard under /mabilat/', () => {
-  const pg = ['/', '/doll/', '/mabilat/', '/mogugi/'];
-  const base = [`${HOST}/`, `${HOST}/doll`, `${HOST}/doll/`, `${HOST}/mabilat`, `${HOST}/mabilat/`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
+  const pg = ['/', '/gear/', '/mabilat/', '/mogugi/'];
+  const base = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/mabilat`, `${HOST}/mabilat/`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
   assert.deepEqual(routeProblems(base, pg), []);
   assert.ok(routeProblems([...base, `${HOST}/mabilat/*`], pg).length > 0);
 });
 
 test('routeProblems rejects a wildcard under /mogugi/', () => {
-  const pagesWithMogugi = ['/', '/doll/', '/mogugi/'];
-  const base = [`${HOST}/`, `${HOST}/doll`, `${HOST}/doll/`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
+  const pagesWithMogugi = ['/', '/gear/', '/mogugi/'];
+  const base = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
   assert.deepEqual(routeProblems(base, pagesWithMogugi), []);
   assert.ok(routeProblems([...base, `${HOST}/mogugi/*`], pagesWithMogugi).length > 0);
 });
 
 test('routeProblems accepts exactly the expected route set', () => {
-  const ok = [`${HOST}/`, `${HOST}/doll`, `${HOST}/doll/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`].map((pattern) => ({ pattern, zone_name: 'elden-mogu.com' }));
-  assert.deepEqual(routeProblems(ok, ['/', '/doll/']), []);
+  const ok = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`].map((pattern) => ({ pattern, zone_name: 'elden-mogu.com' }));
+  assert.deepEqual(routeProblems(ok, ['/', '/gear/']), []);
 });
 
 test('routeProblems rejects custom domains, extra paths and missing ones', () => {
-  const base = [`${HOST}/`, `${HOST}/doll`, `${HOST}/doll/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
-  assert.ok(routeProblems([...base, { pattern: HOST, custom_domain: true }], ['/', '/doll/']).length > 0);
-  assert.ok(routeProblems([...base, `${HOST}/health`], ['/', '/doll/']).length > 0);
-  assert.ok(routeProblems([...base, `${HOST}/*`], ['/', '/doll/']).length > 0);
-  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/doll`), ['/', '/doll/']).length > 0);
-  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/_shared/*`), ['/', '/doll/']).length > 0);
+  const base = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
+  assert.ok(routeProblems([...base, { pattern: HOST, custom_domain: true }], ['/', '/gear/']).length > 0);
+  assert.ok(routeProblems([...base, `${HOST}/health`], ['/', '/gear/']).length > 0);
+  assert.ok(routeProblems([...base, `${HOST}/*`], ['/', '/gear/']).length > 0);
+  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/gear`), ['/', '/gear/']).length > 0);
+  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/_shared/*`), ['/', '/gear/']).length > 0);
 });
 
 test('/drops/ is owned as a prefix so links with a query (?fbclid=…) reach the Worker', () => {
   const base = [`${HOST}/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
   assert.deepEqual(routeProblems([...base, `${HOST}/drops*`], ['/', '/drops/']), []);
   assert.ok(routeProblems([...base, `${HOST}/drops`, `${HOST}/drops/`], ['/', '/drops/']).length > 0, 'exact routes miss ?query');
-  assert.ok(routeProblems([...base, `${HOST}/doll*`], ['/', '/doll/']).length > 0, 'other pages stay exact');
+  assert.ok(routeProblems([...base, `${HOST}/gear*`], ['/', '/gear/']).length > 0, 'other pages stay exact');
 });
 
 test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/*, on both hosts', () => {
@@ -378,7 +373,7 @@ test('every Discord link in the HTML has its own Umami event name', () => {
     }
   }
   assert.deepEqual(names.slice().sort(), [
-    'discord-doll', 'discord-home', 'discord-mogugi',
+    'discord-home', 'discord-mogugi',
     'discord-mogugi-oauth', 'discord-mogugi-report', 'discord-mogugi-steps',
   ]);
 });

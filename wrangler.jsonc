@@ -21,8 +21,6 @@
   },
   "routes": [
     { "pattern": "mabinogi.elden-mogu.com/", "zone_name": "elden-mogu.com" },
-    { "pattern": "mabinogi.elden-mogu.com/doll", "zone_name": "elden-mogu.com" },
-    { "pattern": "mabinogi.elden-mogu.com/doll/", "zone_name": "elden-mogu.com" },
     { "pattern": "mabinogi.elden-mogu.com/drops*", "zone_name": "elden-mogu.com" },
     { "pattern": "mabinogi.elden-mogu.com/gear", "zone_name": "elden-mogu.com" },
     { "pattern": "mabinogi.elden-mogu.com/gear/", "zone_name": "elden-mogu.com" },
@@ -33,8 +31,6 @@
     { "pattern": "mabinogi.elden-mogu.com/_shared/*", "zone_name": "elden-mogu.com" },
     { "pattern": "mabinogi.elden-mogu.com/api/drops/*", "zone_name": "elden-mogu.com" },
     { "pattern": "mabinogi.moguforge.com/", "zone_name": "moguforge.com" },
-    { "pattern": "mabinogi.moguforge.com/doll", "zone_name": "moguforge.com" },
-    { "pattern": "mabinogi.moguforge.com/doll/", "zone_name": "moguforge.com" },
     { "pattern": "mabinogi.moguforge.com/drops*", "zone_name": "moguforge.com" },
     { "pattern": "mabinogi.moguforge.com/gear", "zone_name": "moguforge.com" },
     { "pattern": "mabinogi.moguforge.com/gear/", "zone_name": "moguforge.com" },
