@@ -9,7 +9,7 @@ import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
 import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
 import { gradeDamage, supportList } from './stardust.js';
-import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
+import { artisanEffects, blessEffects, echoList, egoList, ergEffects, holyPoints, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
@@ -52,10 +52,10 @@ const enchantSection = (entry, gear, data, unmet) => section('魔力賦予', [
   ...enchantRows('接頭', ['enchantPrefix', 'prefixEffects'], entry, gear, data, unmet),
   ...enchantRows('接尾', ['enchantSuffix', 'suffixEffects'], entry, gear, data, unmet)]);
 
-function blessSection(item) {
+function blessSection(item, data) {
   const bless = blessEffects(item);
   const unread = unreadBless(item);
-  return section('聖水', [...statRows(sumEffects(bless.effects)), unread ? { text: `有 ${unread} 項效果讀不到，請用新版 mogugi 重新複製。` } : null, unmappedRow(bless.unmapped.length - unread)]);
+  return section('聖水', [...statRows(sumEffects(bless.effects)), ...holyPoints(item).map(({ id, points }) => ({ label: `套裝「${data.setElements[id]?.local_name ?? `#${id}`}」`, value: signed(points) })), unread ? { text: `有 ${unread} 項效果讀不到，請用新版 mogugi 重新複製。` } : null, unmappedRow(bless.unmapped.length - unread)]);
 }
 
 /** Lines with conditions, as in the enchant section; what has no column is named by its code. */
@@ -109,7 +109,7 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
   const percent = (v) => (v ? `${shown(v)}%` : null);
   const sub = upgradeText(item);
   const ego = egoList(gear, data).find((e) => e.pocket === pocket);
-  const setIds = new Set((data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id));
+  const setIds = new Set([...(data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id), ...holyPoints(item).map((p) => p.id)]);
   const sets = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => setIds.has(s.id));
   return {
     label: POCKET_LABEL[pocket] ?? '裝備', name: data.names[item.id] ?? `#${item.id}`, sub,
@@ -121,13 +121,13 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
         Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
       enchantSection(entry, gear, data, unmet),
       section('細工', metalwareList(item, data).map(lineRow)),
-      blessSection(item),
+      blessSection(item, data),
       specialSection(special),
       ergSection(item, data),
       artisanSection(entry, gear, unmet),
       linesSection('改造・聖火', upgradeEffects(item, gear, { pocket, unmet })),
       section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
-      section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),
+      section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: `${s.active ? '已生效' : '未生效'}${s.holy ? `・含聖水 ${s.holy}` : ''}` }))),
     ],
   };
 }
@@ -192,7 +192,7 @@ export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
   if (pocket >= 32 && pocket <= 35) {
     const r = relicList(gear, data).find((e) => e.pocket === pocket);
     return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: r.level ? `${r.level} 級` : '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
-      enchantSection(entry, gear, data, unmet), blessSection(entry.item)] } : NOTHING('遺物');
+      enchantSection(entry, gear, data, unmet), blessSection(entry.item, data)] } : NOTHING('遺物');
   }
   if (pocket === STARDUST && (entry?.item || gear.stardust?.grade)) return stardustDetail(gear.stardust, data.names[entry?.item.id] ?? '星塵', data);
   return entry?.item ? itemDetail(entry, gear, data, weaponSet, unmet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');

@@ -65,11 +65,11 @@ test('the stat panel lists the panel number, the cap with the ego weapon and wha
   const html = renderSections(model(gear({ egoWeapons: ego(10, 1) })), { ...freshUi() }).stats;
   for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '實際暴擊率']) assert.ok(html.includes(t), t);
   assert.equal(html.match(/51\.5%/g).length, 2, 'the cap and what counts');
-  assert.ok(!/精靈武器最終暴擊機率|46\.5%/.test(html), 'it is in the cap');
+  assert.ok(!/精靈封印解除|46\.5%/.test(html), 'it is in the cap');
   // Below the cap, or without one, the number that counts can not be read from the other two.
   const low = renderSections(model(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } })), { ...freshUi() }).stats;
-  for (const t of ['5%', '51.5%', '精靈武器最終暴擊機率', '+5%', '10%']) assert.ok(low.includes(t), t);
-  assert.ok(renderSections(model(gear({ egoWeapons: ego(10, 1) }, { limits: { critical: null } })), { ...freshUi() }).stats.includes('精靈武器最終暴擊機率'));
+  for (const t of ['5%', '51.5%', '精靈封印解除', '+5%', '10%']) assert.ok(low.includes(t), t);
+  assert.ok(renderSections(model(gear({ egoWeapons: ego(10, 1) }, { limits: { critical: null } })), { ...freshUi() }).stats.includes('精靈封印解除'));
   const open = renderSections(model(gear()), { ...freshUi(), isOpen: () => true }).stats;
   for (const text of [html, open]) assert.ok(!/上限的組成|critCap|等級獎勵|結界模型/.test(text));
   assert.ok(renderSections(model(gear({}, { limits: { critical: null } })), { ...freshUi() }).stats.includes('上限未知'));

@@ -82,7 +82,7 @@ function critBlock(crit) {
   const small = (text) => `<small>${esc(text)}</small>`;
   return `<div class="g-block g-derived">${pair('目前算出的暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
     : pair('暴擊率上限', `${shown(total)}%`, cap.missing.length ? small(`上限未含${cap.missing.join('、')}`) : '')}
-    ${final && !(total !== null && value === total) ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
+    ${final && !(total !== null && value === total) ? pair(crit.finalName, `+${shown(final)}%`) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
 }
 
 function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit }, ui) {

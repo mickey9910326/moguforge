@@ -211,7 +211,7 @@ test('the attack and balance of the command come from the stat panel, without th
   assert.ok(attackMax.value > 0 && attackMin.value > 0);
   assert.deepEqual([m.values.attackMax, m.values.attackMin, m.values.balance], [Math.trunc(attackMax.value) - 5, Math.trunc(attackMin.value) - 4, Math.trunc(balance.value)]);
   assert.match(m.auto.attackMax.detail, /扣掉子彈 5/);
-  assert.equal(m.values.bulletAttack, 10);
+  assert.equal(m.values.bulletAttack, 5);
   assert.equal(buildModel(g, data, ui({ manual: { attackMax: 2617 } })).values.attackMax, 2617);
 });
 

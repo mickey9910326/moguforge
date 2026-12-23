@@ -138,7 +138,7 @@ export const FIELDS = {
   stardust: { from: 'manual', default: 1 },
   attackMax: { from: 'auto', default: 0, common: true },
   attackMin: { from: 'auto', default: 0, common: true },
-  bulletAttack: { from: 'manual', default: 10 },
+  bulletAttack: { from: 'auto', default: 10 },
   balance: { from: 'auto', default: 0, common: true },
   armorPierce: { from: 'auto', default: 0, common: true },
   sharpness: { from: 'auto', default: 0, ask: true, common: true },
@@ -278,7 +278,9 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     if (loaded(data.names)) outfits(worn);
     if (loaded(data.setElements) && data.itemSets.size) {
       const sets = setList(worn.map((e) => e.item), data);
-      fromRows('setCrit', 'critDamage', sets.filter((s) => s.active).map((s) => ({ name: s.name, stats: sumEffects(s.effects) })));
+      const active = sets.filter((s) => s.active).map((s) => ({ name: s.name, stats: sumEffects(s.effects) }));
+      fromRows('setCrit', 'critDamage', active);
+      fromRows('setBonus', 'extraDamage', active);
       if (loaded(data.names)) gaius(worn, sets);
     }
   }
@@ -400,6 +402,8 @@ export function panelFields({ totals, bullets }) {
     const loadedWith = bullets[field] ?? 0;
     out[field] = { value: displayed(field, value - loadedWith), detail: `素質資訊的${label}${loadedWith ? `，扣掉子彈 ${loadedWith}` : ''}` };
   }
+  // Taken for the damage the window adds while the gun is loaded, 5 for the sample; the default of the template is 10.
+  if (bullets.attackMax) out.bulletAttack = { value: bullets.attackMax, detail: '主手裝填的子彈所加的最大傷害' };
   return out;
 }
 

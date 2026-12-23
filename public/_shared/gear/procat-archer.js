@@ -173,8 +173,8 @@ export const FIELDS = {
   farmBonus: { from: 'auto', default: 0 },
   totemBonus: { from: 'auto', default: 0 },
   titleBonus: { from: 'auto', default: 0 },
-  setBonus: { from: 'manual', default: 0 },
-  robeBonus: { from: 'manual', default: 0 },
+  setBonus: { from: 'auto', default: 0 },
+  robeBonus: { from: 'auto', default: 0 },
   tarotBonus: { from: 'manual', default: 0 },
   accessoryArcana: { from: 'auto', default: 0, ask: true },
   totemArcana: { from: 'auto', default: 0, ask: true },
@@ -236,6 +236,7 @@ const OGHAM = {
   magnumOgham: 'SkillVar1:21002', crashOgham: 'SkillVar2:22011', burstOgham: 'SkillVar2:59060', streamOgham: 'SkillVar5:59061', tripleOgham: 'SkillVar6:59064',
 };
 const RELIC = { burstRelic: 59060, streamRelic: 59061, tripleRelic: 59064 };
+const ROBE = 9;
 const MAGNUM_SET = 20;
 const COMBO_SETS = [87, 93]; // 連續攻擊發動機率增加
 const CIRCLE_STEP = 10; // % per level of the magnum shot circle
@@ -270,6 +271,8 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
 
   if (!Array.isArray(gear.items)) return out;
   const worn = wornItems(gear, weaponSet);
+  const robe = table.groups.find((g) => g.id === 'armour').rows.find((r) => r.pocket === ROBE);
+  set('robeBonus', robe?.stats.extraDamage ?? 0, robe?.stats.extraDamage ? robe.name ?? `#${robe.itemId}` : NONE);
   const [mainPocket, ...offPockets] = weaponPockets(weaponSet);
   const main = worn.find((e) => e.pocket === mainPocket)?.item;
   if (main) {
