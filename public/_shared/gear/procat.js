@@ -1,12 +1,12 @@
 // The !varigunslinger_dmg_calc command of 普洛貓, a Discord bot. The wording and the full-width spaces must stay as they are.
 import { DAGDA } from './final-damage.js';
-import { enchantCondition } from './conditions.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
 import { BATTLE_SERVICE, unreadBless, awakening, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
+import { sharpnessOf } from './sharpness.js';
 import { specialUpgrade } from './special.js';
 import { displayed } from './info.js';
 
@@ -218,26 +218,6 @@ const RELIC = { relicArtillery: 59121, relicCannon: 59122, relicScope: 59123 };
 
 const round = (v) => Math.round(v * 100) / 100;
 const loaded = (index) => Object.keys(index).length > 0;
-const PIERCING = 109;
-
-/**
- * Piercing level: LP plus enchant lines 109, which is what the client shows on an item (iruneko itemrecord-metadata.md). That the worn items add up is assumed.
- * null when the weapon has no LP in the code: older codes left it out.
- */
-function sharpnessOf(gear, data, weaponSet) {
-  const worn = wornItems(gear, weaponSet);
-  const lp = ({ item }) => parseMeta(item.metadata, ITEM_KEYS).LP;
-  const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
-  if (!main || lp(main) === undefined) return null;
-  const parts = worn.flatMap((e) => {
-    const { item } = e;
-    const name = data.names[item.id] ?? `#${item.id}`;
-    const lines = [[item.prefixEffects, item.enchantPrefix], [item.suffixEffects, item.enchantSuffix]]
-      .flatMap(([list, id]) => (list ?? []).filter((l) => l.code === PIERCING && enchantCondition(l, null, data.optionsets[id], gear).met === true));
-    return [{ name, value: Number(lp(e)) || 0 }, ...lines.map((l) => ({ name: '附魔', value: l.value }))].filter((p) => p.value);
-  });
-  return { value: parts.reduce((n, p) => n + p.value, 0), detail: `${parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍` };
-}
 
 /**
  * { [field]: { value, detail } } for what the code tells. A field that is missing here
@@ -266,7 +246,7 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const accessories = worn.filter((e) => ACCESSORIES.includes(e.pocket)).map((e) => ({ name: nameOf(e.item), value: arcanaOf(e) })).filter((r) => r.value);
     set('accessoryArcana', accessories.reduce((n, r) => n + r.value, 0), accessories.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
     const sharpness = sharpnessOf(gear, data, weaponSet);
-    if (sharpness) set('sharpness', sharpness.value, sharpness.detail);
+    if (sharpness) set('sharpness', sharpness.value, `${sharpness.parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍`);
     if (loaded(data.metalware)) reforges(worn);
     if (loaded(data.optionsets)) {
       const relics = relicList(gear, data);
