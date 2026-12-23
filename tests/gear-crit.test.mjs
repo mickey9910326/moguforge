@@ -16,7 +16,7 @@ const data = buildGearData({
   talent: [{ talent_id: 1, local_name: '近戰' }],
   talent_title: [{ talent_title_id: 11, talent_id1: 1, talent_level1: 16 }],
   talent_level_bonus: [{ talent_id: 1, talent_level: 16, race_mask: 7, bonus: BONUS }],
-  ego_ability: [17, 1].map((type) => ({ ego_ability_id: type * 10000 + 105, ego_weapon_type: type, local_name: '', description: type === 1 ? '武器最終暴擊機率增加[5%](超過上限套用)' : '武器最終暴擊機率[6%]增加 (超過上限套用)', max_level: 1 })),
+  ego_ability: [17, 1].map((type) => ({ ego_ability_id: type * 10000 + 105, ego_weapon_type: type, local_name: type === 1 ? '精靈封印解除' : '', description: type === 1 ? '武器最終暴擊機率增加[5%](超過上限套用)' : '武器最終暴擊機率[6%]增加 (超過上限套用)', max_level: 1 })),
   skill_rank: [
     { skill_id: 23060, skill_level: 15, race: 'base', effect_description: '裝備弓時\\n遠距離攻擊最小傷害值增加15\\n遠距離攻擊最大傷害增加30' },
     { skill_id: 23061, skill_level: 15, race: 'base', effect_description: '裝備弩時\\n遠距離攻擊最小傷害值增加10\\n遠距離攻擊最大傷害增加20\\n暴擊+15\\n防禦貫通+18' },
@@ -111,7 +111,7 @@ const MODEL = [{ facility: 1218, text: '' }];
 test('the source table has the parts of the cap in the rows they come from, and they add up to the cap', () => {
   const g = gear({ farm: MODEL, egoWeapons: ego(10, 1) });
   assert.deepEqual(capColumn(totalOf(g)), {
-    武器: '5%', 精靈武器最終暴擊機率: '5%', 基礎值: '33%', 暴擊率基礎上限: '33%', 農場物品: '1%', 農場結界: '1%', 才能等級加成: '2.5%', 'Lv.16近戰': '2.5%',
+    武器: '5%', 精靈武器精靈封印解除: '5%', 基礎值: '33%', 暴擊率基礎上限: '33%', 農場物品: '1%', 農場結界: '1%', 才能等級加成: '2.5%', 'Lv.16近戰': '2.5%',
     '秘法同步・覺醒': '14%', 秘法等級獎勵: '14%', 素質資訊: '55.5%',
   }, 'with the final chance of the ego weapon');
   assert.deepEqual(capColumn(totalOf(g, new Set())), { 武器: '5%', 基礎值: '33%', 農場物品: '1%', 才能等級加成: '2.5%', '秘法同步・覺醒': '14%', 素質資訊: '55.5%' });
@@ -125,10 +125,10 @@ test('the final chance of an ego weapon is a row of its own and counts in the ca
     assert.equal(critCap(g, data).value, 49.5, 'without the ego weapon');
     return [column.value, sum.critCap, rows.filter((r) => 'critCap' in r.stats).map(({ pocket, name, sub: effect, stats }) => [pocket, name, effect, stats])];
   };
-  const row = (pocket, value) => [pocket, '精靈武器', '最終暴擊機率', { critCap: value }];
+  const row = (pocket, value, name = '精靈封印解除') => [pocket, '精靈武器', name, { critCap: value }];
   assert.deepEqual(of(ego(10, 1)), [54.5, 5, [row(10, 5)]]);
   assert.deepEqual(of([...ego(10, 1), ...ego(11, 17)]), [54.5, 5, [row(10, 5)]]);
-  assert.deepEqual(of([...ego(10, 1), ...ego(11, 17)], 'II'), [55.5, 6, [row(11, 6)]]);
+  assert.deepEqual(of([...ego(10, 1), ...ego(11, 17)], 'II'), [55.5, 6, [row(11, 6, '最終暴擊機率')]], 'by its effect when the tables have no name');
   assert.deepEqual(of([]), [49.5, undefined, []]);
   assert.deepEqual(of([{ pocket: 10, type: 1, options: '105:0' }]), [49.5, undefined, []], 'not learned');
 });
