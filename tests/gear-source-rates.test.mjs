@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
+import { detailOf } from '../public/_shared/gear/detail.js';
 import { rateRows } from '../public/_shared/gear/rates.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
@@ -80,7 +81,9 @@ test('every awakening of an echo stone is named in its row, whatever it raises',
   const rows = group(PUPPET, 'echo').rows;
   assert.deepEqual(rows[0].awakening, [{ name: '精通格鬥最大傷害值', level: 17, value: 17, unit: '' }]);
   assert.deepEqual(rows[2].awakening, [{ name: '憤怒衝擊冷卻時間減少', level: 19, value: -19, unit: '秒' }]);
+  const inDetail = (pocket) => detailOf(`p:${pocket}`, PUPPET, data, { weaponSet: 'I', groups: [], unmet: new Set() }).sections.find((s) => s.title === '覺醒能力').rows.map((r) => r.value);
+  assert.deepEqual([62, 64].map(inDetail), [['+17'], ['-19秒']]);
   const ui = { ...freshUi(), open: new Set(['echo', 'mastery', 'mastery:weapon']) };
   const { total } = renderSections(buildModel(PUPPET, data, ui), ui);
-  for (const t of ['<small>精通格鬥最大傷害值 17</small>', '<small>憤怒衝擊冷卻時間減少 -19秒</small>', '<small>回音石</small>精通格鬥最大傷害值']) assert.ok(total.includes(t), t);
+  for (const t of ['<small>精通格鬥最大傷害值 +17</small>', '<small>憤怒衝擊冷卻時間減少 -19秒</small>', '<small>回音石</small>精通格鬥最大傷害值']) assert.ok(total.includes(t), t);
 });

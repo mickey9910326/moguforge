@@ -237,7 +237,7 @@ function totalSection({ gear, data, table, arcana, derived }, ui) {
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
     const line = (r, id, deep = '') => `<tr class="g-child${deep}"><th scope="row">${r.label ? `<small>${esc(r.label)}</small>` : ''}${
-      id ? `<button type="button" class="g-fold" data-open="${id}" aria-expanded="${ui.open.has(id)}">${esc(r.name)}</button>` : esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${(r.awakening ?? []).map((a) => `<small>${esc(a.name)}${a.value === null ? '' : ` ${shown(a.value)}${a.unit}`}</small>`).join('')}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rateCell(r)}</tr>`;
+      id ? `<button type="button" class="g-fold" data-open="${id}" aria-expanded="${ui.open.has(id)}">${esc(r.name)}</button>` : esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${(r.awakening ?? []).map((a) => `<small>${esc(a.name)}${a.value === null ? '' : ` ${signed(a.value)}${a.unit}`}</small>`).join('')}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rateCell(r)}</tr>`;
     return head + rows.map((r) => { const id = foldOf(g, r); return line(r, id) + (id && ui.open.has(id) ? r.children.map((c) => line(c, null, ' g-deep')).join('') : ''); }).join('');
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));
