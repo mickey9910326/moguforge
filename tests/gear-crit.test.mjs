@@ -61,15 +61,15 @@ test('the final critical chance of the ego weapon in use goes on top of the cap'
   assert.deepEqual(of(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } })), [10, 5], 'below the cap');
 });
 
-test('the stat panel lists the panel number, the cap with the ego weapon and what counts, and never what the cap is made of', () => {
-  const html = renderSections(model(gear({ egoWeapons: ego(10, 1) })), { ...freshUi() }).stats;
-  for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '實際暴擊率']) assert.ok(html.includes(t), t);
-  assert.equal(html.match(/51\.5%/g).length, 2, 'the cap and what counts');
-  assert.ok(!/精靈封印解除|46\.5%/.test(html), 'it is in the cap');
-  // Below the cap, or without one, the number that counts can not be read from the other two.
-  const low = renderSections(model(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } })), { ...freshUi() }).stats;
-  for (const t of ['5%', '51.5%', '精靈封印解除', '+5%', '10%']) assert.ok(low.includes(t), t);
-  assert.ok(renderSections(model(gear({ egoWeapons: ego(10, 1) }, { limits: { critical: null } })), { ...freshUi() }).stats.includes('精靈封印解除'));
+const rowsOf = (html) => [...html.matchAll(/<span>([^<]*)<\/span><b[^>]*>([^<]*)<\/b>/g)].map((m) => [m[1], m[2]]).filter(([label]) => /暴擊率|精靈/.test(label));
+
+test('the stat panel has the critical rate once and the cap with the ego weapon, not what counts, and never what the cap is made of', () => {
+  const statsOf = (g) => renderSections(model(g), { ...freshUi() }).stats;
+  const html = statsOf(gear({ egoWeapons: ego(10, 1) }));
+  assert.deepEqual(rowsOf(html), [['暴擊率', '113%'], ['暴擊率上限', '51.5%']]);
+  assert.deepEqual(rowsOf(statsOf(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } }))), [['暴擊率', '5%'], ['暴擊率上限', '51.5%']], 'below the cap');
+  assert.deepEqual(rowsOf(statsOf(gear({ egoWeapons: ego(10, 1) }, { limits: { critical: null } }))), [['暴擊率', '113%'], ['暴擊率上限', '—']]);
+  assert.deepEqual(rowsOf(statsOf(gear({}, { parts: { luck: null } }))).map(([label]) => label), ['暴擊率', '暴擊率上限'], 'both stay when the rate is not known');
   const open = renderSections(model(gear()), { ...freshUi(), isOpen: () => true }).stats;
   for (const text of [html, open]) assert.ok(!/上限的組成|critCap|等級獎勵|結界模型/.test(text));
   assert.ok(renderSections(model(gear({}, { limits: { critical: null } })), { ...freshUi() }).stats.includes('上限未知'));

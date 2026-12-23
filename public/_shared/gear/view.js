@@ -67,15 +67,12 @@ function derivedBlock(rows) {
     : pair(r.label, `${shown(r.value)}${r.unit}`))).join('')}</div>`;
 }
 
-/** From the rate we work out to the one that counts. The cap has the final chance of the ego weapon in it, so that is only listed where the cap is not
- * what counts. That the final chance goes on top of the cap is assumed from its text. */
-function critBlock(crit) {
-  const { panel, value, cap, final, total } = critOf(crit);
-  if (panel === null) return '';
-  const small = (text) => `<small>${esc(text)}</small>`;
-  return `<div class="g-block g-derived">${pair('目前算出的暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
-    : pair('暴擊率上限', `${shown(total)}%`, cap.missing.length ? small(`上限未含${cap.missing.join('、')}`) : '')}
-    ${final && !(total !== null && value === total) ? pair(crit.finalName, `+${shown(final)}%`) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
+/** The rate of the panel and the cap, with the final chance of the ego weapon in it like the column of the source table. The one that counts is in the overview. */
+function critBlock({ critRate }, crit) {
+  const { panel, cap, total } = critOf(crit);
+  const small = (text) => (text ? `<small>${esc(text)}</small>` : '');
+  return `<div class="g-block g-derived">${pair(stat('critRate').label, panel === null ? '—' : `${shown(panel)}%`, small(critRate.partial))}${cap.value === null
+    ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵')) : pair('暴擊率上限', `${shown(total)}%`, small(cap.missing.length ? `上限未含${cap.missing.join('、')}` : ''))}</div>`;
 }
 
 function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit }, ui) {
@@ -85,8 +82,8 @@ function statsSection({ table: { totals, groups, finalDamage }, arcana, derived,
   const assuming = groups.flatMap((g) => g.rows).filter((r) => r.assumed);
   const assumed = assuming.length ? `<p class="g-note g-warn">有 ${assuming.reduce((n, r) => n + r.assumed, 0)} 項附魔加成是假設條件成立：${esc(assuming.map((r) => r.name ?? r.label).join('、'))}。不符合的話，在素質來源點該裝備取消勾選。</p>` : '';
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
-  return `${block([...headline, ...damage])}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}${finalDamage.length > 1 ? pair('最終傷害合計', finalTotalText(finalDamage)) : ''}</div>` : ''}
-    ${critBlock(crit)}${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
+  return `${block([...headline, ...damage].filter((key) => key !== 'critRate'))}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}${finalDamage.length > 1 ? pair('最終傷害合計', finalTotalText(finalDamage)) : ''}</div>` : ''}
+    ${critBlock(totals, crit)}${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
     ${others.length ? `<div class="g-block"><button type="button" class="g-fold" data-fold="otherStats" aria-expanded="${open}">其他素質（${others.length} 項）</button></div>${open ? block(others) : ''}` : ''}
     <p class="g-note">由基礎值與讀得到的來源加總，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
