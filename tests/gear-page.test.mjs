@@ -429,7 +429,7 @@ test('the card of the command names who made 普洛貓, and the command itself d
   for (const id of [2, undefined]) {
     const html = renderPage(buildModel(gear(id), data, ui()), ui());
     const card = html.slice(html.indexOf('id="gear-procat"'));
-    assert.ok(card.includes('<p class="g-dim g-author">普洛貓由 ropkcat 製作</p>'));
+    assert.ok(card.includes('<p class="g-author">普洛貓由 ropkcat 製作</p>'));
     assert.ok(!/<pre[^>]*>[^<]*ropkcat/.test(card));
   }
 });
