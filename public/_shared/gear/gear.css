@@ -1,5 +1,5 @@
 main.gear { max-width: 1272px; gap: 14px; }
-.gear h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; }
+.gear h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; display: flex; align-items: center; gap: 10px; }
 
 /* Green text on the light theme needs a deeper shade than --accent to stay readable. */
 :root { --gear-value: var(--accent-hi); }

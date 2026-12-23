@@ -390,7 +390,7 @@ test('gear page shell: input, how-to, error slot, hidden from search until launc
   const html = pages.find((p) => p.path === '/gear/').html;
   assert.match(html, /<title>裝備模擬‧魔古工坊<\/title>/);
   for (const text of [
-    '<main class="gear">', '<h1>裝備模擬</h1>', '<meta name="robots" content="noindex">',
+    '<main class="gear">', '<h1>裝備模擬 <span class="pill dev">開發中</span></h1>', '<meta name="robots" content="noindex">',
     '在 mogugi 按「輸出裝備代碼」，把代碼貼到這裡。', 'aria-label="裝備代碼"', 'role="alert"',
     '<link rel="stylesheet" href="/_shared/gear/gear.css">',
     '<script type="module" src="/_shared/gear/page.js"></script>',
