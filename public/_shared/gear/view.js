@@ -74,14 +74,15 @@ function derivedBlock(rows, ui) {
     : pair(r.label, `${shown(r.value)}${r.unit}`))).join('')}${parts}</div>`;
 }
 
-/** From the rate we work out to the one that counts. That the final chance goes on top of the cap is assumed from its text. */
+/** From the rate we work out to the one that counts. The cap has the final chance of the ego weapon in it, so that is only listed where the cap is not
+ * what counts. That the final chance goes on top of the cap is assumed from its text. */
 function critBlock(crit) {
-  const { panel, value, cap, final } = critOf(crit);
+  const { panel, value, cap, final, total } = critOf(crit);
   if (panel === null) return '';
   const small = (text) => `<small>${esc(text)}</small>`;
   return `<div class="g-block g-derived">${pair('目前算出的暴擊率', `${shown(panel)}%`)}${cap.value === null ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵'))
-    : pair('暴擊率上限', `${shown(cap.value)}%`, cap.missing.length ? small(`上限未含${cap.missing.join('、')}`) : '')}
-    ${final ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
+    : pair('暴擊率上限', `${shown(total)}%`, cap.missing.length ? small(`上限未含${cap.missing.join('、')}`) : '')}
+    ${final && !(total !== null && value === total) ? pair('精靈武器最終暴擊機率', `+${shown(final)}%`) : ''}${value === null ? '' : pair('實際暴擊率', `${shown(value)}%`)}</div>`;
 }
 
 function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit }, ui) {
@@ -221,10 +222,10 @@ const HEAD = {
 const foldOf = (g, r) => (r.children ? `${g.id}:${r.id}` : null);
 
 function totalSection({ gear, data, table, arcana, derived }, ui) {
-  const { groups, column } = withCritCap(table.groups, gear, data);
+  const { groups, column } = withCritCap(table.groups, gear, data, ui.weaponSet);
   const others = arcana.others.length;
   const columns = tableColumns(arcana, [...derived, column], ui.isOpen('otherColumns'));
-  const cells = (get) => columns.map(({ key, unit }) => { const v = get(key); return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
+  const cells = (stats) => columns.map(({ key, unit }) => { const v = stats[key]; return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rateCell = (r) => `<td class="g-ratecell">${(r.rates ?? []).map((x) => `${esc(x.name)} ${shown(x.value)}%${x.unused ? '<small>未生效</small>' : ''}`).join('<br>') || '—'}</td>`;
   const rates = (rows) => {
     const by = new Map();
@@ -233,11 +234,11 @@ function totalSection({ gear, data, table, arcana, derived }, ui) {
   };
   const body = groups.map((g) => {
     const open = ui.open.has(g.id);
-    const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
+    const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells(g.sum)}${rates(g.rows)}</tr>`;
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
     const line = (r, id, deep = '') => `<tr class="g-child${deep}"><th scope="row">${r.label ? `<small>${esc(r.label)}</small>` : ''}${
-      id ? `<button type="button" class="g-fold" data-open="${id}" aria-expanded="${ui.open.has(id)}">${esc(r.name)}</button>` : esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${(r.awakening ?? []).map((a) => `<small>${esc(a.name)}${a.value === null ? '' : ` ${signed(a.value)}${a.unit}`}</small>`).join('')}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rateCell(r)}</tr>`;
+      id ? `<button type="button" class="g-fold" data-open="${id}" aria-expanded="${ui.open.has(id)}">${esc(r.name)}</button>` : esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}${(r.awakening ?? []).map((a) => `<small>${esc(a.name)}${a.value === null ? '' : ` ${signed(a.value)}${a.unit}`}</small>`).join('')}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells(r.stats)}${rateCell(r)}</tr>`;
     return head + rows.map((r) => { const id = foldOf(g, r); return line(r, id) + (id && ui.open.has(id) ? r.children.map((c) => line(c, null, ' g-deep')).join('') : ''); }).join('');
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));

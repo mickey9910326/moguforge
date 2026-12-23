@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
-import { critCap, critOf } from '../public/_shared/gear/crit.js';
+import { critCap, critOf, withCritCap } from '../public/_shared/gear/crit.js';
 import { tableColumns } from '../public/_shared/gear/columns.js';
 import { displayed } from '../public/_shared/gear/info.js';
 import { echoList, passiveList } from '../public/_shared/gear/bonuses.js';
@@ -61,9 +61,15 @@ test('the final critical chance of the ego weapon in use goes on top of the cap'
   assert.deepEqual(of(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } })), [10, 5], 'below the cap');
 });
 
-test('the stat panel lists the panel number, the cap, the final chance and the sum, and never what the cap is made of', () => {
+test('the stat panel lists the panel number, the cap with the ego weapon and what counts, and never what the cap is made of', () => {
   const html = renderSections(model(gear({ egoWeapons: ego(10, 1) })), { ...freshUi() }).stats;
-  for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '精靈武器最終暴擊機率', '+5%', '實際暴擊率', '54.5%']) assert.ok(html.includes(t), t);
+  for (const t of ['目前算出的暴擊率', '113%', '暴擊率上限', '實際暴擊率']) assert.ok(html.includes(t), t);
+  assert.equal(html.match(/54\.5%/g).length, 2, 'the cap and what counts');
+  assert.ok(!/精靈武器最終暴擊機率|49\.5%/.test(html), 'it is in the cap');
+  // Below the cap, or without one, the number that counts can not be read from the other two.
+  const low = renderSections(model(gear({ egoWeapons: ego(10, 1), items: [] }, { parts: { luck: [35, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0] } })), { ...freshUi() }).stats;
+  for (const t of ['5%', '54.5%', '精靈武器最終暴擊機率', '+5%', '10%']) assert.ok(low.includes(t), t);
+  assert.ok(renderSections(model(gear({ egoWeapons: ego(10, 1) }, { limits: { critical: null } })), { ...freshUi() }).stats.includes('精靈武器最終暴擊機率'));
   const open = renderSections(model(gear()), { ...freshUi(), isOpen: () => true }).stats;
   for (const text of [html, open]) assert.ok(!/上限的組成|critCap|等級獎勵|結界模型/.test(text));
   assert.ok(renderSections(model(gear({}, { limits: { critical: null } })), { ...freshUi() }).stats.includes('上限未知'));
@@ -105,10 +111,33 @@ const MODEL = [{ facility: 1218, text: '' }];
 test('the source table has the parts of the cap in the rows they come from, and they add up to the cap', () => {
   const g = gear({ farm: MODEL, egoWeapons: ego(10, 1) });
   assert.deepEqual(capColumn(totalOf(g)), {
-    基礎值: '33%', 暴擊率基礎上限: '33%', 農場物品: '1%', 農場結界: '1%', 才能等級加成: '2.5%', 'Lv.16近戰': '2.5%',
-    '秘法同步・覺醒': '14%', 秘法等級獎勵: '14%', 素質資訊: '50.5%',
-  }, 'without the final chance of the ego weapon, which is not limited by the cap');
-  assert.deepEqual(capColumn(totalOf(g, new Set())), { 基礎值: '33%', 農場物品: '1%', 才能等級加成: '2.5%', '秘法同步・覺醒': '14%', 素質資訊: '50.5%' });
+    武器: '5%', 精靈武器最終暴擊機率: '5%', 基礎值: '33%', 暴擊率基礎上限: '33%', 農場物品: '1%', 農場結界: '1%', 才能等級加成: '2.5%', 'Lv.16近戰': '2.5%',
+    '秘法同步・覺醒': '14%', 秘法等級獎勵: '14%', 素質資訊: '55.5%',
+  }, 'with the final chance of the ego weapon');
+  assert.deepEqual(capColumn(totalOf(g, new Set())), { 武器: '5%', 基礎值: '33%', 農場物品: '1%', 才能等級加成: '2.5%', '秘法同步・覺醒': '14%', 素質資訊: '55.5%' });
+});
+
+test('the final chance of an ego weapon is a row of its own and counts in the cap, for the weapon in use only', () => {
+  const of = (egoWeapons, weaponSet = 'I') => {
+    const g = gear({ egoWeapons });
+    const { groups, column } = withCritCap(sourceTable(g, data, {}).groups, g, data, weaponSet);
+    const { rows, sum } = groups.find((x) => x.id === 'weapon');
+    assert.equal(critCap(g, data).value, 49.5, 'without the ego weapon');
+    return [column.value, sum.critCap, rows.filter((r) => 'critCap' in r.stats).map(({ pocket, name, sub: effect, stats }) => [pocket, name, effect, stats])];
+  };
+  const row = (pocket, value) => [pocket, '精靈武器', '最終暴擊機率', { critCap: value }];
+  assert.deepEqual(of(ego(10, 1)), [54.5, 5, [row(10, 5)]]);
+  assert.deepEqual(of([...ego(10, 1), ...ego(11, 17)]), [54.5, 5, [row(10, 5)]]);
+  assert.deepEqual(of([...ego(10, 1), ...ego(11, 17)], 'II'), [55.5, 6, [row(11, 6)]]);
+  assert.deepEqual(of([]), [49.5, undefined, []]);
+  assert.deepEqual(of([{ pocket: 10, type: 1, options: '105:0' }]), [49.5, undefined, []], 'not learned');
+});
+
+test('the stat panel and the last row of the source table have the same cap', () => {
+  const shownCap = (g, ui) => { const m = model(g, ui); return [critOf(m.crit).total, withCritCap(m.table.groups, g, data, ui?.weaponSet).column.value]; };
+  assert.deepEqual(shownCap(gear({ farm: MODEL, egoWeapons: ego(10, 1) })), [55.5, 55.5]);
+  assert.deepEqual(shownCap(gear({ egoWeapons: ego(11, 17) }), { weaponSet: 'II' }), [55.5, 55.5]);
+  assert.deepEqual(shownCap(gear({ egoWeapons: ego(10, 1) }, { limits: { critical: null } })), [null, null]);
 });
 
 test('a part of the cap the code lacks is said to be missing in the source table, not 0', () => {
