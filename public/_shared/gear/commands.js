@@ -12,7 +12,8 @@ export const COMMANDS = {
     { ...gunslinger.autoFields(gear, data, { weaponSet, manualFarm }), ...gunslinger.panelFields(table), ...gunslinger.circleFields(circles) })),
   archer: command('秘術遊俠', archer, archer.autoFields),
 };
-export const PROCAT_ONLY = `普洛貓目前只支援${Object.values(COMMANDS).map((c) => c.name).join('與')}`;
+/** Said for an arcana without a command. name: null when the code does not tell the arcana. */
+export const noProcat = (name) => `普洛貓目前不支援${name ?? '這個秘法'}`;
 
 /** values: { [field]: number }. Missing fields take their default. */
 export function renderProcat({ TEMPLATE, FIELDS }, values) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
-import { buildModel, freshUi, renderPage, renderSections, summaries } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { STATS } from '../public/_shared/gear/info.js';
 import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { statGroups } from '../public/_shared/gear/columns.js';
@@ -34,13 +34,13 @@ test('names from the code are escaped', () => {
 
 test('eight sections in order', () => {
   const html = page(gear());
-  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
+  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}</button>`));
   assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
 });
 
 test('other arcana: the command says why it is missing, rates say unsupported', () => {
   const html = page(gear(2));
-  assert.ok(html.includes('普洛貓目前只支援幻變槍手與秘術遊俠') && html.includes('這個秘法還沒支援'));
+  assert.ok(html.includes('普洛貓目前不支援聖詠者') && html.includes('這個秘法還沒支援'));
   assert.ok(!html.includes('!varigunslinger_dmg_calc'));
 });
 
@@ -211,7 +211,7 @@ test('the attack and balance of the command come from the stat panel, without th
   assert.ok(attackMax.value > 0 && attackMin.value > 0);
   assert.deepEqual([m.values.attackMax, m.values.attackMin, m.values.balance], [Math.trunc(attackMax.value) - 5, Math.trunc(attackMin.value) - 4, Math.trunc(balance.value)]);
   assert.match(m.auto.attackMax.detail, /扣掉子彈 5/);
-  assert.equal(m.values.bulletAttack, 10);
+  assert.equal(m.values.bulletAttack, 5);
   assert.equal(buildModel(g, data, ui({ manual: { attackMax: 2617 } })).values.attackMax, 2617);
 });
 
@@ -283,10 +283,10 @@ test('reached goals are coloured, and the stats warn about game updates', () => 
 const memory = (start = {}) => ({ ...start, getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; } });
 const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow));
 
-test('a wide page starts open, a one-column page without sources, detail and total', () => {
+test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
-  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'stats', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, false), ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo']);
+  assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
 });
 
 test('the unimportant stats start folded at every width and are remembered like a card', () => {
@@ -300,10 +300,12 @@ test('the unimportant stats start folded at every width and are remembered like 
 test('what the player folds is remembered; what the page opens by itself is not', () => {
   const store = memory();
   const folds = createFolds(store);
-  folds.set('stats', false);
+  folds.set('overview', false);
+  folds.set('stats', true);
   folds.show('detail');
-  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'rates', 'detail', 'procat']);
-  assert.deepEqual(openOf(createFolds(store), true), ['overview', 'basic', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
+  assert.deepEqual(openOf(createFolds(store), true), ['stats']);
+  assert.deepEqual(openOf(createFolds(store), false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -313,13 +315,13 @@ test('folding works without storage and with junk in it', () => {
   const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
   for (const store of [null, broken, memory({ 'mw-gear-folds': '{' }), memory({ 'mw-gear-folds': 'null' }), memory({ 'mw-gear-folds': '{"stats":"x"}' })]) {
     const folds = createFolds(store);
-    assert.ok(folds.isOpen('stats', true));
-    folds.set('stats', false);
-    assert.ok(!folds.isOpen('stats', true));
+    assert.ok(folds.isOpen('overview', true));
+    folds.set('overview', false);
+    assert.ok(!folds.isOpen('overview', true));
   }
 });
 
-test('each card has a real button that controls its body, and a summary', () => {
+test('each card has a real button that controls its body, with nothing but the title in it', () => {
   const u = ui();
   const g = gear();
   Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
@@ -330,20 +332,21 @@ test('each card has a real button that controls its body, and a summary', () => 
     assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
   }
-  const s = summaries(m);
-  assert.equal(s.basic, '測試・幻變槍手');
-  assert.equal(s.stats, '最大傷害 196・最小傷害 58');
-  assert.equal(s.detail, '雙槍');
-  assert.equal(s.total, '5 類來源'); // weapon, farm, eweca, attributes
-  assert.equal(s.procat, '幻變槍手指令');
-  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手與秘術遊俠');
+  const titles = (page) => [...page.matchAll(/<button type="button" class="g-head"[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner);
+  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令', 'Todo'];
+  assert.deepEqual(titles(html), all);
+  assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
+  const other = buildModel(gear(2), data, u);
+  assert.ok(renderSections(other, u).command.includes('普洛貓目前不支援聖詠者'), 'said in the card itself');
+  assert.ok(renderSections(buildModel({ ...g, profile: {} }, data, u), u).command.includes('普洛貓目前不支援這個秘法'), 'no arcana in the code');
+  assert.ok(renderSections(other, u).rates.includes('這個秘法還沒支援'));
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
 });
 
-test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
+test('weapon set II shows the other weapon, and selecting the farm shows its items', () => {
   const two = ui({ weaponSet: 'II', selected: 'p:11' });
   assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));
-  const farm = ui({ selected: 'farm:item:9' });
+  const farm = ui({ selected: 'group:farm', isOpen: () => true });
   assert.match(renderSections(buildModel(gear(), data, farm), farm).detail, /模型[\s\S]*暴擊傷害[\s\S]*5%/);
 });
 
@@ -366,7 +369,7 @@ test('manual fields go to the command and the rates', () => {
 });
 
 test('an empty code renders every section', () => {
-  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表<small'));
+  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表</button>'));
 });
 
 test('the blessing is chosen in the basic card, empty at first, and then listed as a source', () => {
@@ -419,5 +422,21 @@ test('the unclassified row tells a match with the server from a number it does n
   model.table.unclassified = { ...Object.fromEntries(STATS.map((s) => [s.key, null])), attackMax: 0, attackMin: -0, critDamage: 2.5 };
   const row = /<tr class="g-check">.*?<\/tr>/s.exec(renderSections(model, ui()).total)[0];
   const cells = [...row.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
-  assert.deepEqual(cells.slice(0, 4), ['0', '0', '—', '2.5%']); // attack, critical rate, critical damage
+  assert.deepEqual(cells.slice(0, 5), ['0', '0', '—', '—', '2.5%']); // attack, critical rate, its cap, critical damage
+});
+
+test('the card of the command names who made 普洛貓, and the command itself does not change', () => {
+  for (const id of [2, undefined]) {
+    const html = renderPage(buildModel(gear(id), data, ui()), ui());
+    const card = html.slice(html.indexOf('id="gear-procat"'));
+    assert.ok(card.includes('<p class="g-dim g-author">普洛貓由 ropkcat 製作</p>'));
+    assert.ok(!/<pre[^>]*>[^<]*ropkcat/.test(card));
+  }
+});
+
+test('the page ends with what is still to come', () => {
+  const html = page(gear());
+  const last = html.slice(html.lastIndexOf('<section'));
+  assert.match(last, /^<section class="card g-todo" id="gear-todo">.*>Todo<\/button>/);
+  assert.deepEqual([...last.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), ['娃娃包支援', '編輯素質', '理論傷害計算']);
 });

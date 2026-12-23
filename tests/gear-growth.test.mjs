@@ -7,7 +7,8 @@ const of = (level, trainingTalent, exploLevel) => ownBase({ panel: { level, expl
 test('a level gives 0.75 of each attribute and 1 of each pool, and more by the training talent', () => {
   const { start, rows, missing } = of(3, 103, 1); // masterchef
   assert.deepEqual(start, { str: 55, int: 48, dex: 58, will: 57, luck: 47, life: 107, mana: 98, stamina: 102 });
-  assert.deepEqual(rows, [{ label: '等級', level: 3, stats: { str: 2, int: 1.5, dex: 2.5, will: 1.5, luck: 1.5, life: 2, mana: 2, stamina: 2.5 } }, { label: '探險等級', level: 1, stats: {} }]);
+  assert.deepEqual(rows.map(({ common, own, ...r }) => r), [{ label: '等級', level: 3, stats: { str: 2, int: 1.5, dex: 2.5, will: 1.5, luck: 1.5, life: 2, mana: 2, stamina: 2.5 } }, { label: '探險等級', level: 1, stats: {} }]);
+  assert.deepEqual([rows[0].common.str, rows[0].own, rows[1].own], [1.5, { str: 0.5, dex: 1, stamina: 0.5 }, {}]);
   assert.deepEqual(missing, []);
 });
 

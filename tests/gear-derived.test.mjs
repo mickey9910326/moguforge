@@ -120,12 +120,11 @@ test('the extra option of a charm raises the puppet: 20 the maximum, 41 the mini
   assert.deepEqual(of('MIETBI:2:59;MIETBV:2:3;').map((r) => r.value), [3479, 1979]);
 });
 
-test('the page shows the puppet, its parts, and that the sum was checked; other arcana have no such block', () => {
+test('the page shows the puppet and what is missing for it; other arcana have no such block', () => {
   const stats = (g) => { const u = freshUi(); return renderSections(buildModel(g, data, u), u).stats; };
   const html = stats(gear());
   assert.match(html, /人偶最大傷害/);
   assert.ok(html.includes('尚無法計算') && html.includes('缺：角色最大傷害')); // no panel in this code
-  assert.ok(!html.includes('derivedParts'), 'nothing worked out, nothing to open');
   const g = gear();
   g.profile.multiClass.currentClassId = 7;
   assert.doesNotMatch(stats(g), /人偶最大傷害/);
@@ -164,13 +163,11 @@ test('the source table gets a column for each number, and its rows add up to it'
   const d = buildGearData({ ...tables, set_element: CRIT, item_set_element: [half(1070014, 103), half(1, 103)] });
   const m = buildModel(g, d, freshUi());
   assert.equal(m.derived.length, 3);
-  // The numbers alone; their parts are behind one fold, one on each line.
-  const block = (open) => renderSections(m, { ...freshUi(), isOpen: (id) => open && id === 'derivedParts' }).stats.match(/<div class="g-block g-derived">(?:(?!<div class="g-block).)*人偶最大傷害.*?(?=<div class="g-block)/s)[0];
-  assert.match(block(false), /data-fold="derivedParts" aria-expanded="false">以上數值的組成<\/button>/);
-  assert.doesNotMatch(block(false), /＋|<small|g-parts|手把聚能/);
-  assert.match(block(true), /<h4>人偶最大傷害<\/h4><ul class="g-parts">.*<li><span>手把聚能<\/span><b>150<\/b><\/li>.*<li><span>合計<\/span><b>/s);
-  assert.match(block(true), /<h4>人偶暴擊傷害<\/h4><ul class="g-parts"><li><span>角色暴擊傷害<\/span><b>[\d.]+%<\/b>/);
-  assert.equal((block(true).match(/<ul class="g-parts">/g)).length, 3);
+  // The numbers alone, whatever is unfolded: what they are made of is in the source table.
+  const { stats } = renderSections(m, { ...freshUi(), isOpen: () => true });
+  assert.match(stats, /人偶最大傷害.*人偶最小傷害.*人偶暴擊傷害/s);
+  assert.doesNotMatch(stats, /數值的組成|g-parts|手把聚能/);
+  assert.deepEqual([...stats.matchAll(/data-fold="(\w+)"/g)].map((x) => x[1]).filter((id) => id !== 'otherStats'), []);
   for (const r of m.derived) {
     assert.ok(r.value > 0, r.label);
     const sum = m.table.groups.reduce((n, x) => n + (x.sum[r.key] ?? 0), 0);

@@ -5,7 +5,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
-import { BATTLE_SERVICE, awakening, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
+import { BATTLE_SERVICE, unreadBless, awakening, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
 import { specialUpgrade } from './special.js';
 import { displayed } from './info.js';
@@ -138,7 +138,7 @@ export const FIELDS = {
   stardust: { from: 'manual', default: 1 },
   attackMax: { from: 'auto', default: 0, common: true },
   attackMin: { from: 'auto', default: 0, common: true },
-  bulletAttack: { from: 'manual', default: 10 },
+  bulletAttack: { from: 'auto', default: 10 },
   balance: { from: 'auto', default: 0, common: true },
   armorPierce: { from: 'auto', default: 0, common: true },
   sharpness: { from: 'auto', default: 0, ask: true, common: true },
@@ -147,7 +147,7 @@ export const FIELDS = {
   farmCrit: { from: 'auto', default: 0 },
   totemCrit: { from: 'auto', default: 0 },
   titleCrit: { from: 'auto', default: 0 },
-  holyCrit: { from: 'manual', default: 0, ask: true },
+  holyCrit: { from: 'auto', default: 0, ask: true },
   farmBonus: { from: 'auto', default: 0 },
   totemBonus: { from: 'auto', default: 0 },
   titleBonus: { from: 'auto', default: 0 },
@@ -172,7 +172,7 @@ export const FIELDS = {
   reforgeFrenzy: { from: 'auto', default: 0 },
   shopService: { from: 'auto', default: 0 },
   auraDakoda: { from: 'auto', default: 0 },
-  stardustShape: { from: 'manual', default: 0, ask: true },
+  stardustShape: { from: 'auto', default: 0, ask: true },
   farmBarrier: { from: 'auto', default: 0 },
   outfitSun: { from: 'auto', default: 0 },
   outfitAcademy: { from: 'auto', default: 0 },
@@ -205,6 +205,8 @@ export const FIELDS = {
   outSpecial: { from: 'fixed', default: 0 },
 };
 
+const HOLY_WATER_CRIT = 265;
+const ACCESSORIES = [16, 17];
 const FARM_BARRIER = 5030526; // the other barrier model gives nothing
 const COMBO_SETS = [87, 93]; // 連續攻擊發動機率增加
 const SUMMON_BONUS = 10; // bonus damage of the summoned dual guns at every rank, tw v175
@@ -255,6 +257,14 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const worn = wornItems(gear, weaponSet);
     const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
     if (main) mainHand(main);
+    // Holy water on a relic that is off does nothing, as in the source table.
+    const off = relicList(gear, data).filter((r) => !r.enabled).map((r) => r.pocket);
+    const wet = worn.filter((e) => !off.includes(e.pocket)).map(({ item }) => ({ name: nameOf(item),
+      value: (item.blessEffects ?? []).reduce((n, l) => n + (l.code === HOLY_WATER_CRIT ? l.value : 0), 0) })).filter((r) => r.value);
+    if (!worn.some((e) => unreadBless(e.item))) set('holyCrit', wet.reduce((n, r) => n + r.value, 0), wet.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
+    const arcanaOf = (e) => { const { base, enchant } = itemEffects(e, gear, data); return sumEffects([...base, ...enchant]).arcanaDamage ?? 0; };
+    const accessories = worn.filter((e) => ACCESSORIES.includes(e.pocket)).map((e) => ({ name: nameOf(e.item), value: arcanaOf(e) })).filter((r) => r.value);
+    set('accessoryArcana', accessories.reduce((n, r) => n + r.value, 0), accessories.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
     const sharpness = sharpnessOf(gear, data, weaponSet);
     if (sharpness) set('sharpness', sharpness.value, sharpness.detail);
     if (loaded(data.metalware)) reforges(worn);
@@ -268,7 +278,9 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     if (loaded(data.names)) outfits(worn);
     if (loaded(data.setElements) && data.itemSets.size) {
       const sets = setList(worn.map((e) => e.item), data);
-      fromRows('setCrit', 'critDamage', sets.filter((s) => s.active).map((s) => ({ name: s.name, stats: sumEffects(s.effects) })));
+      const active = sets.filter((s) => s.active).map((s) => ({ name: s.name, stats: sumEffects(s.effects) }));
+      fromRows('setCrit', 'critDamage', active);
+      fromRows('setBonus', 'extraDamage', active);
       if (loaded(data.names)) gaius(worn, sets);
     }
   }
@@ -295,11 +307,18 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     set('totemBonus', total.extraDamage ?? 0, '圖騰合計');
     if (!lacksArcanaDamage(gear)) {
       const totem = total.arcanaDamage ?? 0;
-      const enchant = wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data).enchant).arcanaDamage ?? 0), 0);
+      const given = (part) => wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data)[part]).arcanaDamage ?? 0), 0);
+      const [enchant, own] = [given('enchant'), given('base')];
       set('totemArcana', totem, '圖騰合計');
       const awake = awakening(gear, data)?.arcanaDamage ?? 0;
-      set('arcanaBonus', round(totem + enchant + awake), `圖騰 ${round(totem)}＋附魔 ${round(enchant)}＋覺醒 ${round(awake)}`);
+      set('arcanaBonus', round(totem + enchant + awake + own), `圖騰 ${round(totem)}＋附魔 ${round(enchant)}＋覺醒 ${round(awake)}${own ? `＋裝備 ${round(own)}` : ''}`);
     }
+  }
+  if (Number.isFinite(gear.stardust?.supportDamage)) {
+    const most = gear.stardust.supportDamage;
+    const detail = most ? '星塵形象' : '沒有這項';
+    set('stardustShape', Number(most > 0), detail);
+    set('dustShape', most, detail);
   }
   if (Array.isArray(gear.conditions)) {
     const on = gear.conditions.some((c) => c?.id === BATTLE_SERVICE);
@@ -383,6 +402,8 @@ export function panelFields({ totals, bullets }) {
     const loadedWith = bullets[field] ?? 0;
     out[field] = { value: displayed(field, value - loadedWith), detail: `素質資訊的${label}${loadedWith ? `，扣掉子彈 ${loadedWith}` : ''}` };
   }
+  // Taken for the damage the window adds while the gun is loaded, 5 for the sample; the default of the template is 10.
+  if (bullets.attackMax) out.bulletAttack = { value: bullets.attackMax, detail: '主手裝填的子彈所加的最大傷害' };
   return out;
 }
 

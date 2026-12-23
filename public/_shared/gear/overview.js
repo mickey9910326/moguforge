@@ -1,6 +1,5 @@
 // The character at a glance. It only picks from the model, so its numbers are the ones of the sections below,
 // and renderOverview() can stand alone (no fold, no input).
-import { finalTotalText } from './final-damage.js';
 import { esc, stat, statValue } from './html.js';
 import { shown } from './detail.js';
 import { critOf } from './crit.js';
@@ -56,7 +55,7 @@ function briefRates(rates) {
 
 /** Everything the overview says, as plain data. rates is null for an arcana without rates, circles when the code has none. */
 export function overviewOf(model) {
-  const { info, arcana, rates, weapon, relics, ogham, table: { finalDamage } } = model;
+  const { info, arcana, rates, weapon, relics, ogham } = model;
   const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
   const cells = (key) => statCell(key)(model);
   return {
@@ -65,7 +64,6 @@ export function overviewOf(model) {
     levels: [['等級', '當前秘法等級'], ['同步', '秘法同步等級'], ['覺醒', '秘法覺醒等級']].filter(([, k]) => by[k] !== '—').map(([label, k]) => `${label} ${by[k]}`),
     main: arcana.headline.flatMap(cells),
     cells: [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model))],
-    final: [...finalDamage.map((f) => [f.name, `×${shown(1 + f.percent / 100)}`]), ...(finalDamage.length > 1 ? [['合計', finalTotalText(finalDamage)]] : [])],
     weapon, relics, ogham, circles: circlesFact(model),
     rates: rates && briefRates(rates),
   };
@@ -91,7 +89,6 @@ export function renderOverview(model, ui) {
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>
     <div class="g-main">${o.main.map(cell).join('')}</div>
     <div class="g-cells">${o.cells.map(cell).join('')}</div>
-    ${o.final.length ? `<ul class="g-mults" aria-label="最終傷害">${o.final.map(([name, value]) => `<li><span>${esc(name)}</span><b>${esc(value)}</b></li>`).join('')}</ul>` : ''}
     <div class="g-halves"><div>
       ${part('稱號', lines(o.titles))}
       ${o.weapon ? part('主手武器', `<p>${esc(o.weapon.name)}</p>${o.weapon.upgrades ? `<small>${esc(o.weapon.upgrades)}</small>` : ''}`) : ''}

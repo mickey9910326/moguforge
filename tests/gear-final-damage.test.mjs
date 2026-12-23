@@ -39,7 +39,10 @@ test('the power of Dagda is known by its id, also without a name in the tables',
 
 test('each multiplier has a line and more than one their product', () => {
   const all = page(gear(LATER, [AURA], SERVICE));
-  for (const id of ['stats', 'overview']) for (const text of ['工匠額外傷害', '達可達的強力威光', '優質戰鬥服務', '×1.0923']) assert.ok(all[id].includes(text), `${id} ${text}`);
+  for (const text of ['工匠額外傷害', '達可達的強力威光', '優質戰鬥服務', '×1.0923']) {
+    assert.ok(all.stats.includes(text), text);
+    assert.ok(!all.overview.includes(text), `${text} is not in the overview for now`);
+  }
   assert.ok(all.total.includes('最終傷害 ×1.03') && all.total.includes('最終傷害 ×1.05'));
   assert.ok(!page(gear(LATER)).stats.includes('最終傷害合計'));
 });
@@ -50,7 +53,7 @@ test('the item says how long the bonus lasts, or that it is over', () => {
   assert.match(page(gear('', [AURA]), 'p:51').detail, /達可達的強力威光[\s\S]*最終傷害 ×1\.05/);
 });
 
-test('the archer command takes the propeller from a code that has the key, and asks otherwise', () => {
+test('the archer command takes the propeller from the weapon: 0 when it is over or was never used', () => {
   const field = (g) => bowFields({ gear: g, data, weaponSet: 'I', manualFarm: [], table: table(g), circles: null }).propeller?.value;
-  assert.deepEqual([field(gear(LATER)), field(gear(OVER)), field(gear(''))], [1, 0, undefined]);
+  assert.deepEqual([field(gear(LATER)), field(gear(OVER)), field(gear(''))], [1, 0, 0]);
 });

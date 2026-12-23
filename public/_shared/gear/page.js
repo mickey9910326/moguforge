@@ -1,7 +1,7 @@
 import { decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
-import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
+import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -47,7 +47,6 @@ function readImages(root) {
 
 /** The scroll areas inside a section, by name. */
 const scrollAreas = (el) => [...el.querySelectorAll('[data-keep-scroll]')];
-const fieldsOf = (el) => $('[data-form="farm"]', el)?.elements;
 
 function renderAll() {
   model = buildModel(gear, data, ui);
@@ -55,8 +54,7 @@ function renderAll() {
   result.innerHTML = renderPage(model, ui, isOpen);
   result.hidden = false;
   readImages(result);
-  for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.procat ? '' : PROCAT_ONLY; }
-  $('#gear-procat-note').hidden = model.procat;
+  for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.noProcat; }
 }
 
 /** Folding only hides: typed values and scroll positions stay in the page. */
@@ -83,17 +81,12 @@ function update(keep) {
     const el = $(`[data-section="${id}"]`, result);
     const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
     const at = scrollAreas(el).map((a) => [a.dataset.keepScroll, a.scrollLeft, a.scrollTop]);
-    const typed = [...(fieldsOf(el) ?? [])].filter((f) => f.name).map((f) => [f.name, f.value]);
     el.innerHTML = html;
     readImages(el);
     for (const [name, left, top] of at) $(`[data-keep-scroll="${name}"]`, el)?.scrollTo(left, top);
-    // A half-typed farm item survives a click elsewhere.
-    const again = fieldsOf(el);
-    if (again) for (const [name, value] of typed) again.namedItem(name).value = value;
     if (focused) $(focused, el)?.focus({ preventScroll: true });
     shown[id] = html;
   }
-  for (const [id, line] of Object.entries(summaries(model))) $(`[data-summary="${id}"]`, result).textContent = line;
   for (const r of model.rates ?? []) {
     for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
     for (const cell of result.querySelectorAll(`[data-combined="${r.key}"]`)) cell.textContent = r.combined ? `${Math.round(r.combined * 100) / 100}%` : '—';
@@ -106,7 +99,6 @@ function update(keep) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  if (el.form?.dataset.form && el.name) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
   for (const name of ['select', 'fold', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
@@ -136,7 +128,6 @@ async function load(run = ++reading) {
     console.error(e);
     result.hidden = true;
     for (const b of actions) b.hidden = true;
-    $('#gear-procat-note').hidden = true;
     error.textContent = '這份代碼的內容有問題，無法顯示';
     error.hidden = false;
     say('');
@@ -207,7 +198,6 @@ const ACTIONS = {
   copy: copyCommand,
   edit: () => { reveal('procat'); $('#gear-procat')?.scrollIntoView({ block: 'start' }); },
   more: () => { ui.moreFields = !ui.moreFields; update(); },
-  'add-farm': () => { ui.addingFarm = true; update(); $('[data-form="farm"] input', result)?.focus(); },
   'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
   'close-all': () => { ui.open = new Set(); update(); },
 };
@@ -261,15 +251,4 @@ result.addEventListener('input', (e) => {
     ui.ranks[rank] = Number(e.target.value);
     update();
   }
-});
-
-result.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const f = new FormData(e.target);
-  const value = Number(f.get('value'));
-  if (!f.get('value') || !Number.isFinite(value)) return;
-  ui.manualFarm = [...ui.manualFarm, { name: String(f.get('name')).trim() || '自己新增的農場物品', effects: [{ stat: f.get('stat'), value }] }];
-  ui.addingFarm = false;
-  update();
-  $('[data-act="add-farm"]', result)?.focus();
 });
