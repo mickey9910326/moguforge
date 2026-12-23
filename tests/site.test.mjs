@@ -162,14 +162,14 @@ test('mogugi release page content is in the HTML', () => {
   }
   for (const id of ['dl', 'notes']) {
     const m = new RegExp(`id="${id}"[^>]*>([\\s\\S]*?)</div>`).exec(html);
-    assert.ok(m && m[1].includes('暫時讀不到版本資料') && m[1].includes('https://github.com/irusan-fanclub/mogugi/releases'), `#${id} fallback`);
+    assert.ok(m && m[1].includes('暫時讀不到版本資料') && m[1].includes('https://github.com/mickey9910326/mogugi/releases'), `#${id} fallback`);
   }
 });
 
 test('home links the mogugi card to the release page and shows its version from JS', () => {
   const home = pages.find((p) => p.path === '/').html;
   assert.ok(home.includes('<a class="card tool" href="/mogugi/">'));
-  assert.ok(!home.includes('href="https://github.com/irusan-fanclub/mogugi/releases"'));
+  assert.ok(!home.includes('href="https://github.com/mickey9910326/mogugi/releases"'));
   assert.ok(home.includes('data-mogugi-ver hidden'));
   assert.ok(home.includes('<script type="module" src="/_shared/mogugi/home.js"></script>'));
 });

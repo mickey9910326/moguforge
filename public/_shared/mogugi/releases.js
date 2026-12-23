@@ -1,5 +1,5 @@
 export const RELEASES_URL = 'https://cdn.elden-mogu.com/mogugi/releases.json';
-export const GITHUB_RELEASES = 'https://github.com/irusan-fanclub/mogugi/releases';
+export const GITHUB_RELEASES = 'https://github.com/mickey9910326/mogugi/releases';
 
 const CDN_PREFIX = 'https://cdn.elden-mogu.com/';
 const GITHUB_PREFIX = 'https://github.com/';

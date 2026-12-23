@@ -11,7 +11,7 @@ function rel(tag, { r2 = true, publishedAt = '2026-11-05T16:57:54Z', body = '- x
   const v = tag.slice(1);
   return {
     tag, publishedAt, body,
-    url: `https://github.com/irusan-fanclub/mogugi/releases/tag/${tag}`,
+    url: `https://github.com/mickey9910326/mogugi/releases/tag/${tag}`,
     exe: r2 ? { name: `mogugi_${v}.exe`, url: `${CDN}/${tag}/mogugi_${v}.exe` } : null,
     zip: r2 ? { name: `mogugi_${v}.zip`, url: `${CDN}/${tag}/mogugi_${v}.zip` } : null,
   };
@@ -19,7 +19,7 @@ function rel(tag, { r2 = true, publishedAt = '2026-11-05T16:57:54Z', body = '- x
 
 test('constants', () => {
   assert.equal(RELEASES_URL, 'https://cdn.elden-mogu.com/mogugi/releases.json');
-  assert.equal(GITHUB_RELEASES, 'https://github.com/irusan-fanclub/mogugi/releases');
+  assert.equal(GITHUB_RELEASES, 'https://github.com/mickey9910326/mogugi/releases');
 });
 
 test('parseReleases rejects missing or empty data', () => {
@@ -87,7 +87,7 @@ test('downloadHtml without mirror links only offers GitHub', () => {
   const html = downloadHtml(rel('v0.5.4', { r2: false }));
   assert.ok(!html.includes('cdn.elden-mogu.com'), html);
   assert.ok(html.includes('到 GitHub 下載'), html);
-  assert.ok(html.includes('https://github.com/irusan-fanclub/mogugi/releases/tag/v0.5.4'), html);
+  assert.ok(html.includes('https://github.com/mickey9910326/mogugi/releases/tag/v0.5.4'), html);
 });
 
 test('changelogHtml opens only the newest and limits the count', () => {
