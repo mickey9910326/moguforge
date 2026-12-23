@@ -113,6 +113,7 @@ test('main content is in the HTML, not injected by JS', () => {
   assert.ok(home.includes('<meta name="description" content="放一些奇怪東西的地方。">'), 'home: description');
   assert.ok(home.includes('<meta property="og:description" content="放一些奇怪東西的地方。">'), 'home: og:description');
   assert.ok(home.includes('href="/gear/"'));
+  assert.ok(home.includes('<h2>裝備模擬 <span class="pill dev">開發中</span></h2>'));
   assert.ok(!home.includes('/doll/'));
 });
 

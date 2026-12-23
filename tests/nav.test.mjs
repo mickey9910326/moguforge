@@ -30,7 +30,7 @@ test('links: mogugi to its release page, mabilat to existing page', () => {
   assert.equal(by.drops.name, '出貨紀錄');
   assert.ok(!by.drops.dev);
   assert.equal(by.gear.href, '/gear/');
-  assert.ok(!by.gear.dev);
+  assert.equal(by.gear.dev, true);
   assert.equal(by.gear.name, '裝備模擬');
 });
 

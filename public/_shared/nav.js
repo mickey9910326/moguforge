@@ -7,7 +7,7 @@ export const NAV_ITEMS = [
   { id: 'mogugi', name: 'mogugi', href: '/mogugi/' },
   { id: 'mabilat', name: 'mabilat', href: '/mabilat/' },
   { id: 'drops', name: '出貨紀錄', href: '/drops/' },
-  { id: 'gear', name: '裝備模擬', href: '/gear/' },
+  { id: 'gear', name: '裝備模擬', href: '/gear/', dev: true },
 ];
 
 export function navModel(current) {
