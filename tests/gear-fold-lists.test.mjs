@@ -43,16 +43,14 @@ test('farm and totem are one button each among the other sources, like the skill
   assert.ok(!/data-fold|data-select="(farm|totem):|data-act="add-farm"|合計|g-lists/.test(sources), 'the list is in the details');
 });
 
-test('the details of farm and totem show the sum, and each item when unfolded; adding to the farm stays in sight', () => {
+test('the details of farm and totem show the sum, and each item when unfolded; nothing can be added', () => {
   for (const id of ['farm', 'totem']) {
     const [shut, open] = [render([], `group:${id}`).detail, render([listFold(id)], `group:${id}`).detail];
     assert.match(shut, new RegExp(`<h3>合計</h3>[^]*data-fold="list-${id}" aria-expanded="false">各項（\\d+）`));
     const count = Number(/各項（(\d+)）/.exec(open)[1]);
     assert.equal(open.split('aria-expanded="true">各項')[1].split('data-act')[0].match(/class="g-pair"/g).length, count);
-    assert.equal(shut.includes('data-act="add-farm"'), id === 'farm');
+    for (const html of [shut, open]) assert.doesNotMatch(html, /add-farm|data-form|新增/);
   }
-  const ui = { ...freshUi(), selected: 'group:farm', img: () => null, isOpen: () => false, addingFarm: true };
-  assert.ok(renderSections(buildModel(gear, data, ui), ui).detail.includes('data-form="farm"'));
 });
 
 test('a farm row that does not count, a pet house slot and what has no stat say so', () => {
@@ -71,5 +69,5 @@ test('a list without rows has nothing to unfold and says why', () => {
     const s = of(id, g);
     assert.ok(!s.includes('data-fold') && s.includes(why), why);
   }
-  assert.ok(of('farm', { farm: undefined }).includes('data-act="add-farm"'));
+  assert.doesNotMatch(of('farm', { farm: undefined }), /新增/);
 });

@@ -200,7 +200,6 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-item > b { font-family: var(--font-num); font-size: 13px; color: var(--gear-value); text-align: right; }
 .g-link { color: var(--gear-value) !important; justify-content: flex-start; }
 button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; font: 14px var(--font-body); cursor: pointer; }
-.g-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .g-others { display: grid; gap: 6px; }
 .g-item { border-radius: 10px; }
 
@@ -220,7 +219,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 
 /* The whole line is the label of its input, so a tap anywhere on it will do. The font stays at 16px: phones zoom in on less. */
 #gear-result .g-field input { min-height: 28px; padding: 2px 8px; }
 @media (pointer: coarse) { #gear-result .g-field input { min-height: 34px; } }
-#gear-result select, .g-add input { text-align: left !important; min-width: 0; }
+#gear-result select { text-align: left !important; min-width: 0; }
 #gear-result :is(input, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 #gear-command { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14px; font: 13px/1.6 var(--font-body); background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; white-space: pre; }
 

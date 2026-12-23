@@ -144,7 +144,7 @@ function echoDetail(stone) {
 
 /** Why a list has no rows. */
 function emptyText(id, gear) {
-  if (id === 'farm' && !Array.isArray(gear.farm)) return '代碼沒有農場資料。進一次自己的農場再輸出代碼，或在下面自己新增。';
+  if (id === 'farm' && !Array.isArray(gear.farm)) return '代碼沒有農場資料。進一次自己的農場再輸出代碼。';
   if (id === 'totem' && !Array.isArray(gear.totems)) return '代碼沒有圖騰資料。';
   return ['farm', 'totem'].includes(id) ? '沒有會加素質的項目' : null;
 }

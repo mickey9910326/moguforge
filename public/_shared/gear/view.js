@@ -18,7 +18,7 @@ import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, addingFarm: false, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
 
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
@@ -173,13 +173,6 @@ function sourcesSection({ gear, table }, ui, data) {
 }
 
 /** Below the farm in the details. */
-function addFarm(ui) {
-  const statOptions = STATS.map(({ key, label }) => `<option value="${key}"${key === 'critDamage' ? ' selected' : ''}>${label}</option>`).join('');
-  return ui.addingFarm
-    ? `<form class="g-add" data-form="farm"><input name="name" placeholder="名稱（選填）" aria-label="名稱（選填）" maxlength="40"><select name="stat" aria-label="素質">${statOptions}</select><input name="value" type="number" step="any" required placeholder="數值" aria-label="數值"><button class="btn line" type="submit">新增</button></form>`
-    : '<button type="button" class="g-item g-link" data-act="add-farm">＋ 新增農場物品</button>';
-}
-
 function detailSection({ detail: d }, ui) {
   const line = (r) => (r.check ? `<label class="g-ask"><input type="checkbox" data-met="${esc(r.check)}"${r.on ? ' checked' : ''}><span>${esc(r.text)}<small>${r.on ? '代碼看不出是否符合，先當作符合；不符合請取消勾選' : '你取消了，沒有計入'}</small></span></label>`
     : r.text !== undefined ? `<p class="g-text">${esc(r.text)}</p>`
@@ -189,7 +182,7 @@ function detailSection({ detail: d }, ui) {
       const folds = FOLDED_LISTS.includes(s.list);
       const open = !folds || ui.isOpen(listFold(s.list));
       return `<div class="g-block g-detail"><h3>${folds ? foldButton(s.list, s.rows.length, open) : esc(s.title)}</h3>${open ? s.rows.map(line).join('') : ''}</div>`;
-    }).join('')}${ui.selected === 'group:farm' ? addFarm(ui) : ''}`;
+    }).join('')}`;
 }
 
 const HEAD = {
