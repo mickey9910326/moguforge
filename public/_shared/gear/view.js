@@ -60,18 +60,11 @@ function basicSection({ info, gear }, ui) {
     <div class="g-block">${blessing}</div>`;
 }
 
-/** What a number is made of, one part on each line. */
-const partList = (parts, unit) => `<ul class="g-parts">${parts.map(({ label, value }) => `<li><span>${esc(label)}</span><b>${shown(value)}${unit}</b></li>`).join('')}</ul>`;
-
-/** Numbers of the current arcana below the stats: the value or what is missing, and behind a fold what they are made of. */
-function derivedBlock(rows, ui) {
+/** Numbers of the current arcana below the stats: the value or what is missing. What they are made of is in the source table, never here. */
+function derivedBlock(rows) {
   if (!rows.length) return '';
-  const known = rows.filter((r) => r.value !== null);
-  const open = ui.isOpen('derivedParts');
-  const parts = known.length ? `<button type="button" class="g-fold" data-fold="derivedParts" aria-expanded="${open}">以上數值的組成</button>${
-    open ? known.map((r) => `<h4>${esc(r.label)}</h4>${partList([...r.parts, { label: '合計', value: r.value }], r.unit)}`).join('') : ''}` : '';
   return `<div class="g-block g-derived">${rows.map((r) => (r.value === null ? pair(r.label, '尚無法計算', `<small>缺：${esc(r.missing.join('、'))}</small>`)
-    : pair(r.label, `${shown(r.value)}${r.unit}`))).join('')}${parts}</div>`;
+    : pair(r.label, `${shown(r.value)}${r.unit}`))).join('')}</div>`;
 }
 
 /** From the rate we work out to the one that counts. The cap has the final chance of the ego weapon in it, so that is only listed where the cap is not
@@ -93,7 +86,7 @@ function statsSection({ table: { totals, groups, finalDamage }, arcana, derived,
   const assumed = assuming.length ? `<p class="g-note g-warn">有 ${assuming.reduce((n, r) => n + r.assumed, 0)} 項附魔加成是假設條件成立：${esc(assuming.map((r) => r.name ?? r.label).join('、'))}。不符合的話，在素質來源點該裝備取消勾選。</p>` : '';
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
   return `${block([...headline, ...damage])}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}${finalDamage.length > 1 ? pair('最終傷害合計', finalTotalText(finalDamage)) : ''}</div>` : ''}
-    ${critBlock(crit)}${derivedBlock(derived, ui)}${block(attributes)}${block(pools)}${block(defence)}
+    ${critBlock(crit)}${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
     ${others.length ? `<div class="g-block"><button type="button" class="g-fold" data-fold="otherStats" aria-expanded="${open}">其他素質（${others.length} 項）</button></div>${open ? block(others) : ''}` : ''}
     <p class="g-note">由基礎值與讀得到的來源加總，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
