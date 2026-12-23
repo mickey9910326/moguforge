@@ -133,6 +133,7 @@ function ratesSection(model, ui) {
   const { rates, procat } = model;
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
+  const kindOf = (echo) => (echo ? '回音石' : '細工');
   const merged = rates.filter((r) => r.borrowed);
   const open = ui.isOpen('rateParts');
   const leftOut = [...new Set(['額外傷害', '秘法額外傷害', ...rates.flatMap((r) => r.leftOut)])];
@@ -144,7 +145,7 @@ function ratesSection(model, ui) {
     // A circle bonus that is also a field of the command is typed there.
     const circle = r.circleField && !(procat && r.circleField in procat.FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${skillName(ui, r.skill, r.name, 28)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${rank}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}</th>
-      <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${r.fromEcho ? '回音 ' : ''}Lv.${esc(r.reforgeLevel)}</small>` : ''}</td>
+      <td class="g-wide">${r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${kindOf(r.fromEcho)} Lv.${esc(r.reforgeLevel)}</small>` : ''}${r.unused ? `<small>${kindOf(r.unused.echo)} ${percent(r.unused.value)}（Lv.${esc(r.unused.level)}）未生效</small>` : ''}</td>
       <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.own ? `<small>武器 +${shown(r.own)}%</small>` : ''}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
   }).join('');
   return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
@@ -224,9 +225,10 @@ function totalSection({ gear, data, table, arcana, derived }, ui) {
   const others = arcana.others.length;
   const columns = tableColumns(arcana, [...derived, column], ui.isOpen('otherColumns'));
   const cells = (get) => columns.map(({ key, unit }) => { const v = get(key); return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
+  const rateCell = (r) => `<td class="g-ratecell">${(r.rates ?? []).map((x) => `${esc(x.name)} ${shown(x.value)}%${x.unused ? '<small>未生效</small>' : ''}`).join('<br>') || '—'}</td>`;
   const rates = (rows) => {
     const by = new Map();
-    for (const r of rows.flatMap((x) => x.rates ?? [])) by.set(r.name, (by.get(r.name) ?? 0) + r.value);
+    for (const r of rows.flatMap((x) => x.rates ?? []).filter((x) => !x.unused)) by.set(r.name, (by.get(r.name) ?? 0) + r.value);
     return `<td class="g-ratecell">${[...by].map(([n, v]) => `${esc(n)} ${shown(v)}%`).join('<br>') || '—'}</td>`;
   };
   const body = groups.map((g) => {
@@ -235,7 +237,7 @@ function totalSection({ gear, data, table, arcana, derived }, ui) {
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
     const line = (r, id, deep = '') => `<tr class="g-child${deep}"><th scope="row">${r.label ? `<small>${esc(r.label)}</small>` : ''}${
-      id ? `<button type="button" class="g-fold" data-open="${id}" aria-expanded="${ui.open.has(id)}">${esc(r.name)}</button>` : esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`;
+      id ? `<button type="button" class="g-fold" data-open="${id}" aria-expanded="${ui.open.has(id)}">${esc(r.name)}</button>` : esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rateCell(r)}</tr>`;
     return head + rows.map((r) => { const id = foldOf(g, r); return line(r, id) + (id && ui.open.has(id) ? r.children.map((c) => line(c, null, ' g-deep')).join('') : ''); }).join('');
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));

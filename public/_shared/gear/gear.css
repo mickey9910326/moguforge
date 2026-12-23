@@ -167,9 +167,11 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-total tbody th { font-weight: 500; white-space: normal; min-width: 148px; max-width: 190px; }
 .g-total .g-child > * { background: var(--surface-2); }
 .g-total .g-child th { padding-left: 27px; }
+.g-total .g-child .g-fold { margin-left: -20px; width: calc(100% + 20px); }
 .g-total .g-deep th { padding-left: 44px; }
 .g-total .g-check > * { color: var(--muted); }
 .g-ratecell { text-align: left !important; font-size: 12px; }
+#gear-result .g-ratecell small { display: inline; margin-left: 4px; }
 .g-parts { margin: 0; padding: 0; list-style: none; }
 h4 + .g-parts { margin-bottom: 8px; }
 .g-derived h4 { margin: 0; padding-left: 20px; font-size: 14px; font-weight: 500; line-height: 1.75; }
