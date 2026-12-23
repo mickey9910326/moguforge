@@ -84,6 +84,17 @@ async function decodeAt(rest) {
   return last;
 }
 
+/**
+ * The code in the # of a link, https://…/gear/#mogugi-gear:1:…, as text for decodeGear(); null when the # is something else.
+ * Some programs percent-encode what follows the #.
+ */
+export function codeInHash(hash) {
+  const raw = hash.replace(/^#/, '');
+  let text;
+  try { text = decodeURIComponent(raw); } catch { text = raw.replace(/%3A/gi, ':'); }
+  return text.trimStart().startsWith(PREFIX) ? text : null;
+}
+
 export async function decodeGear(text) {
   if (text.length > MAX_TEXT) return fail('tooBig');
   let best = fail('notGear');
