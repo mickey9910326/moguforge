@@ -285,7 +285,7 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
+  assert.deepEqual(openOf(folds, false), ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo']);
   assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
 });
 
@@ -305,7 +305,7 @@ test('what the player folds is remembered; what the page opens by itself is not'
   folds.show('detail');
   assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
   assert.deepEqual(openOf(createFolds(store), true), ['stats']);
-  assert.deepEqual(openOf(createFolds(store), false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'], 'the same choices in a wide window');
+  assert.deepEqual(openOf(createFolds(store), false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -333,7 +333,7 @@ test('each card has a real button that controls its body, with nothing but the t
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
   }
   const titles = (page) => [...page.matchAll(/<button type="button" class="g-head"[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner);
-  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'];
+  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令', 'Todo'];
   assert.deepEqual(titles(html), all);
   assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
   const other = buildModel(gear(2), data, u);
@@ -431,4 +431,11 @@ test('the card of the command names who made 普洛貓, and the command itself d
     assert.ok(card.includes('<p class="g-dim g-author">普洛貓由 ropkcat 製作</p>'));
     assert.ok(!/<pre[^>]*>[^<]*ropkcat/.test(card));
   }
+});
+
+test('the page ends with what is still to come', () => {
+  const html = page(gear());
+  const last = html.slice(html.lastIndexOf('<section'));
+  assert.match(last, /^<section class="card g-todo" id="gear-todo">.*>Todo<\/button>/);
+  assert.deepEqual([...last.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), ['娃娃包支援', '編輯素質', '理論傷害計算']);
 });

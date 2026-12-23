@@ -275,7 +275,8 @@ export function renderSections(model, ui) {
   };
 }
 
-const TITLES = { overview: '綜合資訊', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令' };
+const TITLES = { overview: '綜合資訊', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
+const TODO = ['娃娃包支援', '編輯素質', '理論傷害計算'];
 
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
@@ -285,7 +286,8 @@ export function renderPage(model, ui, isOpen = () => true) {
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
-    ${card('procat', `<p class="g-dim g-author">普洛貓由 ropkcat 製作</p><div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}`;
+    ${card('procat', `<p class="g-dim g-author">普洛貓由 ropkcat 製作</p><div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
+    ${card('todo', `<ul>${TODO.map((t) => `<li>${t}</li>`).join('')}</ul>`, '')}`;
 }
 
 export { esc, PROCAT_ONLY, signed };
