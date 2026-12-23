@@ -60,6 +60,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-name2 { font-size: 18px; }
 
 .g-head { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; margin: -8px 0; padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.g-tag { align-self: center; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--cap) 14%, transparent); color: var(--cap); font: 700 13px/1.5 var(--font-body); white-space: nowrap; }
+:root[data-theme="mist"] .g-tag { color: color-mix(in srgb, var(--cap) 66%, #000); }
 .g-head::after { content: ""; flex: none; align-self: center; width: 9px; height: 9px; margin: 0 4px 0 auto; border: solid var(--gear-value); border-width: 0 2px 2px 0; transform: rotate(-135deg); }
 .g-head[aria-expanded="false"]::after { transform: rotate(45deg); }
 .g-head:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
@@ -171,8 +173,6 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-fold::before { content: "▸"; position: absolute; left: 3px; color: var(--gear-value); }
 .g-fold[aria-expanded="true"]::before { content: "▾"; }
 .g-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
-#gear-result .g-author { font-size: 16px; font-weight: 700; color: var(--cap); }
-:root[data-theme="mist"] #gear-result .g-author { color: color-mix(in srgb, var(--cap) 72%, #000); }
 .gear .g-bar .btn { min-height: 28px; padding: 2px 10px; font-size: 13px; border-radius: 8px; }
 
 /* sources */
@@ -209,7 +209,6 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
 .g-commands { display: grid; gap: 16px 24px; align-items: start; }
 .g-commands > div { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .g-commands > div:empty { display: none; }
-.g-author { grid-column: 1 / -1; margin: 0; }
 .g-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 2px 24px; }
 .g-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; line-height: 1.35; }
 .g-field > span { min-width: 0; overflow-wrap: anywhere; }
