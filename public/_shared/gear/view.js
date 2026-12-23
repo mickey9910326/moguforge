@@ -8,6 +8,7 @@ import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
 import { statGroups, tableColumns } from './columns.js';
+import { RANK_NAMES } from './base.js';
 import { FOLDED_LISTS, listFold } from './folds.js';
 import { derivedRows, placeDerived } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
@@ -16,9 +17,6 @@ import { pickCircles } from './circles.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
-
-/** Names of skill rank 1 and up, as the game writes them. */
-const RANK_NAMES = ['F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7', '6', '5', '4', '3', '2', '1', '1 段', '2 段', '3 段'];
 
 export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, addingFarm: false, failed: [], isOpen: () => false, img: () => '' });
 
@@ -218,6 +216,9 @@ const HEAD = {
   alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critCap: '暴擊率<br>上限', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
 };
 
+/** The key of a row with parts among what is open. The button that opens all leaves these shut: there are over 200 skills. */
+const foldOf = (g, r) => (r.children ? `${g.id}:${r.id}` : null);
+
 function totalSection({ gear, data, table, arcana, derived }, ui) {
   const { groups, column } = withCritCap(table.groups, gear, data);
   const others = arcana.others.length;
@@ -233,7 +234,9 @@ function totalSection({ gear, data, table, arcana, derived }, ui) {
     const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
     if (!open) return head;
     const rows = g.rows.length ? g.rows : [{ label: '沒有項目', name: null, stats: {} }];
-    return head + rows.map((r) => `<tr class="g-child"><th scope="row">${r.label ? `<small>${esc(r.label)}</small>` : ''}${esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`).join('');
+    const line = (r, id, deep = '') => `<tr class="g-child${deep}"><th scope="row">${r.label ? `<small>${esc(r.label)}</small>` : ''}${
+      id ? `<button type="button" class="g-fold" data-open="${id}" aria-expanded="${ui.open.has(id)}">${esc(r.name)}</button>` : esc(r.name ?? (r.itemId ? `#${r.itemId}` : '—'))}${r.finalDamage ? `<small>${finalDamageText(r.finalDamage)}</small>` : ''}${r.noFigure ? '<small class="g-warn">缺數值，沒有計入</small>' : ''}</th>${cells((k) => r.stats[k])}${rates([r])}</tr>`;
+    return head + rows.map((r) => { const id = foldOf(g, r); return line(r, id) + (id && ui.open.has(id) ? r.children.map((c) => line(c, null, ' g-deep')).join('') : ''); }).join('');
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));
   // Here 0 is news: our sources add up to what the server has. A dash means there is nothing to compare with.

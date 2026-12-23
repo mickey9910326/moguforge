@@ -4,6 +4,7 @@ import { buildGearData } from '../public/_shared/gear/data.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 import { characterBase } from '../public/_shared/gear/base.js';
 import { panelFields } from '../public/_shared/gear/procat.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 
 const data = buildGearData({
   arcana: [{ class_id: 7, local_name: '幻變槍手' }], arcana_class_level: [{ level: 1, exp: 0 }], arcana_class_level_bonus: [{ class_id: 7, level: 1, stat_bonus: '25|25|50|100|0|0|0|0' }],
@@ -85,4 +86,53 @@ test('a code without skill ranks is as incomplete', () => {
 test('a percentage of the base is one of ours', () => {
   assert.deepEqual(['str', 'life'].map((k) => characterBase(gear, data, 'computed')[k]), [275, 247]);
   assert.deepEqual(characterBase({ v: 1 }, data, 'computed'), {});
+});
+
+const NOW = structuredClone(gear);
+NOW.profile.multiClass.classes = [{ classId: 7, exp: 0, arcanaLevel: 10 }];
+
+test('the rows of the base that are a sum have what they are made of', () => {
+  const rows = group(sourceTable(NOW, data, {}), 'base').rows;
+  const parts = Object.fromEntries(rows.filter((r) => r.children).map((r) => [r.id, r.children.map((c) => [c.label, c.name, c.stats])]));
+  const common = (n) => ({ life: n, mana: n, stamina: n, str: 0.75 * n, int: 0.75 * n, dex: 0.75 * n, will: 0.75 * n, luck: 0.75 * n });
+  assert.deepEqual(parts, {
+    level: [['', '每級成長', common(100)], ['修練才能', '雙槍手', { str: 25, int: 25 }]],
+    explo: [['', '每級成長', common(10)], ['修練才能', '雙槍手', { str: 2.5, int: 2.5 }]],
+    skill: [['段位 F', '精通', { life: 5, str: 10 }]],
+    arcana: [['Lv.1', '幻變槍手', { life: 25, mana: 25, stamina: 50, str: 100 }]],
+    sync: [['同步 Lv.10', '幻變槍手', { mana: 100, stamina: 80 }]],
+  });
+  for (const r of rows.filter((x) => x.children)) {
+    const sum = {};
+    for (const c of r.children) for (const [k, v] of Object.entries(c.stats)) sum[k] = (sum[k] ?? 0) + v;
+    assert.deepEqual(sum, { ...r.stats }, r.name);
+  }
+  assert.ok(rows.filter((r) => ['初始值', '未知差值'].includes(r.name)).every((r) => !r.children && !r.id));
+});
+
+test('a stat the server did not send is in no part either', () => {
+  const g = structuredClone(NOW);
+  delete g.panel.parts.base.mana;
+  const rows = group(sourceTable(g, data, {}), 'base').rows;
+  assert.ok(rows.every((r) => !('mana' in r.stats) && (r.children ?? []).every((c) => !('mana' in c.stats))));
+});
+
+test('the parts of a row of the base start folded in the source table, and the button that opens all leaves them so', () => {
+  const show = (open) => { const ui = { ...freshUi(), open: new Set(open) }; return renderSections(buildModel(NOW, data, ui), ui).total; };
+  assert.ok(!show([]).includes('data-open="base:skill"'));
+  const shut = show(['base']);
+  assert.match(shut, /data-open="base:skill" aria-expanded="false">技能加成/);
+  assert.ok(!shut.includes('段位 F'));
+  const open = show(['base', 'base:skill']);
+  assert.match(open, /<tr class="g-child g-deep"><th scope="row"><small>段位 F<\/small>精通<\/th>/);
+  assert.ok(!open.includes('同步 Lv.10</small>'));
+  const all = show(sourceTable(NOW, data, {}).groups.map((g) => g.id));
+  assert.ok(all.includes('data-act="close-all"') && !all.includes('g-deep'));
+});
+
+test('the arcana list has the stats of the sync level in one row with its attack, as the base has', () => {
+  const list = sourceTable(NOW, data, {}).lists.find((l) => l.id === 'arcana');
+  const rows = list.rows.filter((r) => r.label === '同步 Lv.10');
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].stats.mana, rows[0].stats.stamina, list.sum.mana], [100, 80, 125]);
 });

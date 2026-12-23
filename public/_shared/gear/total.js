@@ -2,7 +2,7 @@
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
-import { BASE_MODE, arcanaLevelRows, baseRows, characterBase, missingBase, skillRows } from './base.js';
+import { BASE_MODE, arcanaLevelRows, baseRows, characterBase, missingBase, skillRows, syncRow } from './base.js';
 import { farmList } from './farm.js';
 import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { artisanEffects, awakening, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
@@ -85,6 +85,13 @@ function farmLabel({ covered, pet }) {
   if (pet && !pet.resting) return '寵物小屋（沒有寵物）';
   if (covered) return pet ? '寵物小屋（有更高的，未生效）' : '農場（有更高的，未生效）';
   return pet ? '寵物小屋' : '農場';
+}
+
+/** The rows with the stats of the sync level added to its row, or in a row of their own when there is none. */
+function withSync(rows, sync) {
+  if (!sync) return rows;
+  if (!rows.some((r) => r.label === sync.label)) return [sync, ...rows];
+  return rows.map((r) => (r.label === sync.label ? { ...r, stats: round(sumEffects([r, sync].flatMap((x) => Object.entries(x.stats).map(([stat, value]) => ({ stat, value }))))) } : r));
 }
 
 /**
@@ -185,7 +192,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   };
   groups.forEach(summed);
   const lists = [{ id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
-    { id: 'arcana', name: '秘法等級加成', rows: [...arcanaLevelRows(gear, data), ...groups.find((g) => g.id === 'arcana').rows] }].map(summed);
+    { id: 'arcana', name: '秘法等級加成', rows: [...arcanaLevelRows(gear, data), ...withSync(groups.find((g) => g.id === 'arcana').rows, syncRow(gear, data))] }].map(summed);
   // Echo stone innate values and eweca meet the caps differently, so they go in apart from the other sources.
   const sources = total([
     ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows),
