@@ -49,8 +49,8 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  */
 
 /**
- * stardust: { shapes: [id] }, the shapes of the stardust the character can use (ids of OptionWeapon.xml), not the one in use and
- * nothing else of the stardust. Left out when it was not read; an empty list means there is none. One wrong id drops the field.
+ * stardust: { supportDamage }, the % the shapes of the stardust add to its support damage, 0 to 100: the largest of the shapes the
+ * character can use, whichever is in use. 0 means none has a bonus; left out when it was not read.
  */
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;

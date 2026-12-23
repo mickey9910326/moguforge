@@ -103,10 +103,7 @@ const circles = object(({ sets, setsAt }) => {
   return { ...at, sets: sets.map((s) => s.map((c) => c && { ability: c.ability, level: c.level })) };
 });
 
-/** One wrong number drops the field, so that it counts as not read. */
-const MAX_SHAPES = 256;
-const stardust = object(({ shapes }) => (
-  Array.isArray(shapes) && shapes.length <= MAX_SHAPES && shapes.every((n) => whole(65535)(n) !== undefined) ? { shapes: [...shapes] } : undefined));
+const stardust = object(({ supportDamage: n }) => (isNumber(n) && n >= 0 && n <= 100 ? { supportDamage: n } : undefined));
 
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {

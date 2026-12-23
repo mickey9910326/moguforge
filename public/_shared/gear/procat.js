@@ -5,7 +5,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList, farmTotal } from './farm.js';
-import { BATTLE_SERVICE, awakening, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
+import { BATTLE_SERVICE, unreadBless, awakening, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
 import { weaponOwn } from './rates.js';
 import { specialUpgrade } from './special.js';
 import { displayed } from './info.js';
@@ -205,8 +205,6 @@ export const FIELDS = {
   outSpecial: { from: 'fixed', default: 0 },
 };
 
-/** support_damage of the shapes in the client's OptionWeapon.xml, in %, tw v171: only 安樂的碎片星塵形象 has one. Not in gamedata. */
-const SHAPE_SUPPORT = { 28: 10 };
 const HOLY_WATER_CRIT = 265;
 const ACCESSORIES = [16, 17];
 const FARM_BARRIER = 5030526; // the other barrier model gives nothing
@@ -263,7 +261,7 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const off = relicList(gear, data).filter((r) => !r.enabled).map((r) => r.pocket);
     const wet = worn.filter((e) => !off.includes(e.pocket)).map(({ item }) => ({ name: nameOf(item),
       value: (item.blessEffects ?? []).reduce((n, l) => n + (l.code === HOLY_WATER_CRIT ? l.value : 0), 0) })).filter((r) => r.value);
-    set('holyCrit', wet.reduce((n, r) => n + r.value, 0), wet.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
+    if (!worn.some((e) => unreadBless(e.item))) set('holyCrit', wet.reduce((n, r) => n + r.value, 0), wet.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
     const arcanaOf = (e) => { const { base, enchant } = itemEffects(e, gear, data); return sumEffects([...base, ...enchant]).arcanaDamage ?? 0; };
     const accessories = worn.filter((e) => ACCESSORIES.includes(e.pocket)).map((e) => ({ name: nameOf(e.item), value: arcanaOf(e) })).filter((r) => r.value);
     set('accessoryArcana', accessories.reduce((n, r) => n + r.value, 0), accessories.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
@@ -314,9 +312,9 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
       set('arcanaBonus', round(totem + enchant + awake + own), `圖騰 ${round(totem)}＋附魔 ${round(enchant)}＋覺醒 ${round(awake)}${own ? `＋裝備 ${round(own)}` : ''}`);
     }
   }
-  if (gear.stardust) {
-    const most = Math.max(0, ...gear.stardust.shapes.map((id) => SHAPE_SUPPORT[id] ?? 0));
-    const detail = most ? '可使用「安樂的碎片星塵形象」' : '沒有「安樂的碎片星塵形象」';
+  if (Number.isFinite(gear.stardust?.supportDamage)) {
+    const most = gear.stardust.supportDamage;
+    const detail = most ? '星塵形象' : '沒有這項';
     set('stardustShape', Number(most > 0), detail);
     set('dustShape', most, detail);
   }

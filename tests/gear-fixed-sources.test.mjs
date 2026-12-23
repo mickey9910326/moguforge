@@ -5,6 +5,7 @@ import { COMMANDS } from '../public/_shared/gear/commands.js';
 import { autoFields } from '../public/_shared/gear/procat.js';
 import { decodeGear, encodeGear } from '../public/_shared/gear/codec.js';
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 
 const CRITICAL = 23003;
@@ -65,19 +66,25 @@ test('the holy water of the worn items goes in, but not of a relic that is off o
   assert.equal(table(code({ items: [wet(5, 3)] })).totals.critDamage.value, 153, 'the total has it once');
 });
 
-test('the shapes of the stardust that can be used decide its bonus: 10% for the archer, a switch for the guns', () => {
-  const both = (shapes) => { const g = code(shapes && { stardust: { shapes } }); return [bow(g).dustShape?.value, guns(g).stardustShape?.value]; };
-  assert.deepEqual(both([1, 2, 28]), [10, 1]);
-  assert.deepEqual(both([1, 2, 4]), [0, 0]);
-  assert.deepEqual(both([]), [0, 0]);
-  assert.deepEqual(both(null), [undefined, undefined], 'an older code does not tell');
+test('the bonus of the stardust shape is the number of the code: % for the archer, a switch for the guns', () => {
+  const both = (stardust) => { const g = code({ stardust }); return [bow(g).dustShape?.value, guns(g).stardustShape?.value]; };
+  assert.deepEqual(both({ supportDamage: 10 }), [10, 1]);
+  assert.deepEqual(both({ supportDamage: 0 }), [0, 0]);
+  assert.deepEqual([both(undefined), both({})], [[undefined, undefined], [undefined, undefined]], 'an older code does not tell');
 });
 
-test('the list of shapes comes through a code; a wrong one is as if not read', async () => {
-  const back = await decodeGear(await encodeGear({ v: 1, stardust: { shapes: [1, 28], level: 15 } }));
-  assert.deepEqual(back.gear.stardust, { shapes: [1, 28] });
-  assert.deepEqual(normalizeGear({ v: 1, stardust: { shapes: [] } }).stardust, { shapes: [] });
-  for (const bad of [7, [28], {}, { shapes: '28' }, { shapes: [1, '28'] }, { shapes: [-1] }, { shapes: [1.5] }, { shapes: [70000] }, { shapes: Array(257).fill(1) }]) {
-    assert.equal('stardust' in normalizeGear({ v: 1, stardust: bad }), false, JSON.stringify(bad).slice(0, 40));
+test('the bonus of the shape comes through a code; a wrong one is as if not read', async () => {
+  const back = await decodeGear(await encodeGear({ v: 1, stardust: { supportDamage: 10, name: 'x' } }));
+  assert.deepEqual(back.gear.stardust, { supportDamage: 10 });
+  assert.deepEqual(normalizeGear({ v: 1, stardust: { supportDamage: 0 } }).stardust, { supportDamage: 0 });
+  for (const bad of [7, [10], {}, { supportDamage: '10' }, { supportDamage: -1 }, { supportDamage: 101 }, { supportDamage: null }]) {
+    assert.equal(normalizeGear({ v: 1, stardust: bad }).stardust?.supportDamage, undefined, JSON.stringify(bad));
   }
+});
+
+test('code 254 of an older mogugi stands for an unread effect: the page says so and the player fills the field', () => {
+  const g = code({ items: [{ pocket: 5, item: { id: 1, blessEffects: [{ code: 254, value: 3 }] } }, { pocket: 6, item: { id: 1, blessEffects: [{ code: 265, value: 4 }] } }] });
+  assert.equal(guns(g).holyCrit, undefined);
+  const ui = { ...freshUi(), img: () => '', selected: 'p:5' };
+  assert.match(renderSections(buildModel(g, data, ui), ui).detail, /有 1 項效果讀不到，請用新版 mogugi 重新複製/);
 });

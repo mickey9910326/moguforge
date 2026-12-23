@@ -217,14 +217,17 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 
 .g-commands > div { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .g-commands > div:empty { display: none; }
 .g-author { grid-column: 1 / -1; margin: 0; }
-.g-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 8px 24px; }
-.g-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.g-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 2px 24px; }
+.g-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; line-height: 1.35; }
 .g-field > span { min-width: 0; overflow-wrap: anywhere; }
 .g-field input { width: 84px; flex: none; }
 #gear-result input, #gear-result select {
   min-height: 40px; padding: 6px 8px; font: 16px var(--font-num); color: var(--ink);
   background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; text-align: right;
 }
+/* The whole line is the label of its input, so a tap anywhere on it will do. The font stays at 16px: phones zoom in on less. */
+#gear-result .g-field input { min-height: 28px; padding: 2px 8px; }
+@media (pointer: coarse) { #gear-result .g-field input { min-height: 34px; } }
 #gear-result select, .g-add input { text-align: left !important; min-width: 0; }
 #gear-result :is(input, select):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 #gear-command { margin: 0; max-height: 420px; overflow: auto; padding: 12px 14px; font: 13px/1.6 var(--font-body); background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; white-space: pre; }
