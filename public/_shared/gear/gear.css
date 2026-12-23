@@ -63,8 +63,6 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-head::after { content: ""; flex: none; align-self: center; width: 9px; height: 9px; margin: 0 4px 0 auto; border: solid var(--gear-value); border-width: 0 2px 2px 0; transform: rotate(-135deg); }
 .g-head[aria-expanded="false"]::after { transform: rotate(45deg); }
 .g-head:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
-#gear-result .g-head > small { font: 13px var(--font-body); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#gear-result .g-head[aria-expanded="true"] > small { display: none; }
 .g-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 #gear-result [hidden] { display: none; }
 

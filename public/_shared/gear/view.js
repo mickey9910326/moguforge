@@ -288,26 +288,10 @@ export function renderSections(model, ui) {
 
 const TITLES = { overview: '綜合資訊', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令' };
 
-/** One line per card, shown beside its title while it is folded. */
-export function summaries({ info, table, arcana, rates, detail, procat, gear }) {
-  const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
-  return {
-    overview: `${by['角色名稱']}・${by['當前秘法']}`,
-    basic: `${by['角色名稱']}・${by['當前秘法']}`,
-    stats: arcana.headline.map((k) => `${stat(k).label} ${statValue(table.totals, k)}`).join('・'),
-    rates: rates ? `${rates.length} 項倍率` : '這個秘法還沒支援',
-    sources: `${gear.items?.length ?? 0} 件裝備`,
-    detail: detail.name,
-    total: `${table.groups.filter((g) => Object.keys(g.sum).length).length} 類來源`,
-    procat: procat ? `${procat.name}指令` : PROCAT_ONLY,
-  };
-}
-
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
-  const line = summaries(model);
-  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${TITLES[id]}<small data-summary="${id}">${esc(line[id])}</small></button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
+  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${TITLES[id]}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}

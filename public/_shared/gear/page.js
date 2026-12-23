@@ -1,7 +1,7 @@
 import { decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
-import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections, summaries, PROCAT_ONLY } from './view.js';
+import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections, PROCAT_ONLY } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -93,7 +93,6 @@ function update(keep) {
     if (focused) $(focused, el)?.focus({ preventScroll: true });
     shown[id] = html;
   }
-  for (const [id, line] of Object.entries(summaries(model))) $(`[data-summary="${id}"]`, result).textContent = line;
   for (const r of model.rates ?? []) {
     for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
     for (const cell of result.querySelectorAll(`[data-combined="${r.key}"]`)) cell.textContent = r.combined ? `${Math.round(r.combined * 100) / 100}%` : '—';

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
-import { buildModel, freshUi, renderPage, renderSections, summaries } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { STATS } from '../public/_shared/gear/info.js';
 import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { statGroups } from '../public/_shared/gear/columns.js';
@@ -34,7 +34,7 @@ test('names from the code are escaped', () => {
 
 test('eight sections in order', () => {
   const html = page(gear());
-  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<small`));
+  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}</button>`));
   assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
 });
 
@@ -319,7 +319,7 @@ test('folding works without storage and with junk in it', () => {
   }
 });
 
-test('each card has a real button that controls its body, and a summary', () => {
+test('each card has a real button that controls its body, with nothing but the title in it', () => {
   const u = ui();
   const g = gear();
   Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
@@ -330,13 +330,13 @@ test('each card has a real button that controls its body, and a summary', () => 
     assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
   }
-  const s = summaries(m);
-  assert.equal(s.basic, '測試・幻變槍手');
-  assert.equal(s.stats, '最大傷害 196・最小傷害 58');
-  assert.equal(s.detail, '雙槍');
-  assert.equal(s.total, '5 類來源'); // weapon, farm, eweca, attributes
-  assert.equal(s.procat, '幻變槍手指令');
-  assert.equal(summaries(buildModel(gear(2), data, u)).procat, '普洛貓目前只支援幻變槍手與秘術遊俠');
+  const titles = (page) => [...page.matchAll(/<button type="button" class="g-head"[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner);
+  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'];
+  assert.deepEqual(titles(html), all);
+  assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
+  const other = buildModel(gear(2), data, u);
+  assert.ok(renderSections(other, u).command.includes('普洛貓目前只支援幻變槍手與秘術遊俠'), 'said in the card itself');
+  assert.ok(renderSections(other, u).rates.includes('這個秘法還沒支援'));
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
 });
 
@@ -366,7 +366,7 @@ test('manual fields go to the command and the rates', () => {
 });
 
 test('an empty code renders every section', () => {
-  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表<small'));
+  assert.ok(page({ v: 1, items: [] }).includes('>素質來源總表</button>'));
 });
 
 test('the blessing is chosen in the basic card, empty at first, and then listed as a source', () => {
