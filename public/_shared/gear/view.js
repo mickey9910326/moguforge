@@ -260,17 +260,19 @@ export function renderSections(model, ui) {
 }
 
 const TITLES = { overview: '綜合資訊', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
+/** Beside the title, in sight when the card is folded too. */
+const TAGS = { procat: 'Made by ropkcat' };
 const TODO = ['娃娃包支援', '編輯素質', '理論傷害計算'];
 
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
-  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${TITLES[id]}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
+  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
-    ${card('procat', `<p class="g-author">普洛貓由 ropkcat 製作</p><div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
+    ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
     ${card('todo', `<ul>${TODO.map((t) => `<li>${t}</li>`).join('')}</ul>`, '')}`;
 }
 

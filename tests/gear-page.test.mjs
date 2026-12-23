@@ -34,7 +34,7 @@ test('names from the code are escaped', () => {
 
 test('eight sections in order', () => {
   const html = page(gear());
-  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}</button>`));
+  const at = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令'].map((t) => html.indexOf(`>${t}<`));
   assert.ok(at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])), String(at));
 });
 
@@ -333,7 +333,7 @@ test('each card has a real button that controls its body, with nothing but the t
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
   }
   const titles = (page) => [...page.matchAll(/<button type="button" class="g-head"[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner);
-  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令', 'Todo'];
+  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
   assert.deepEqual(titles(html), all);
   assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
   const other = buildModel(gear(2), data, u);
@@ -429,7 +429,8 @@ test('the card of the command names who made 普洛貓, and the command itself d
   for (const id of [2, undefined]) {
     const html = renderPage(buildModel(gear(id), data, ui()), ui());
     const card = html.slice(html.indexOf('id="gear-procat"'));
-    assert.ok(card.includes('<p class="g-author">普洛貓由 ropkcat 製作</p>'));
+    assert.match(card, /<button [^>]*>普洛貓指令<span class="g-tag">Made by ropkcat<\/span><\/button><\/h2>/, 'in the title, so a folded card has it too');
+    assert.equal(card.match(/ropkcat/g).length, 1);
     assert.ok(!/<pre[^>]*>[^<]*ropkcat/.test(card));
   }
 });
