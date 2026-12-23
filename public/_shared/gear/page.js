@@ -1,7 +1,7 @@
 import { decodeGear, ERROR_TEXT } from './codec.js';
 import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
-import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections, PROCAT_ONLY } from './view.js';
+import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -54,8 +54,7 @@ function renderAll() {
   result.innerHTML = renderPage(model, ui, isOpen);
   result.hidden = false;
   readImages(result);
-  for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.procat ? '' : PROCAT_ONLY; }
-  $('#gear-procat-note').hidden = model.procat;
+  for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.noProcat; }
 }
 
 /** Folding only hides: typed values and scroll positions stay in the page. */
@@ -129,7 +128,6 @@ async function load(run = ++reading) {
     console.error(e);
     result.hidden = true;
     for (const b of actions) b.hidden = true;
-    $('#gear-procat-note').hidden = true;
     error.textContent = '這份代碼的內容有問題，無法顯示';
     error.hidden = false;
     say('');

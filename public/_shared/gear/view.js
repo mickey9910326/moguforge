@@ -12,7 +12,7 @@ import { RANK_NAMES } from './base.js';
 import { FOLDED_LISTS, listFold } from './folds.js';
 import { derivedRows, placeDerived } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
-import { COMMANDS, PROCAT_ONLY, renderProcat } from './commands.js';
+import { COMMANDS, noProcat, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
@@ -43,6 +43,7 @@ export function buildModel(gear, data, ui) {
     weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
     command: procat ? renderProcat(procat, values) : null,
+    noProcat: procat ? '' : noProcat(data.arcana[classId]?.local_name),
   };
 }
 
@@ -242,8 +243,8 @@ function fieldsSection({ gear, procat, auto, values }, ui) {
     ${ui.moreFields ? `<div class="g-fields">${rest.map(field).join('')}</div>` : ''}`;
 }
 
-function commandSection({ procat, command }) {
-  return procat ? `<pre id="gear-command" tabindex="0">${esc(command)}</pre><button type="button" class="btn primary" data-act="copy">複製指令</button>` : `<p class="g-dim">${PROCAT_ONLY}</p>`;
+function commandSection({ procat, command, noProcat: why }) {
+  return procat ? `<pre id="gear-command" tabindex="0">${esc(command)}</pre><button type="button" class="btn primary" data-act="copy">複製指令</button>` : `<p class="g-dim">${esc(why)}</p>`;
 }
 
 function noticeSection(ui) {
@@ -273,4 +274,4 @@ export function renderPage(model, ui, isOpen = () => true) {
     ${card('todo', `<ul>${TODO.map((t) => `<li>${t}</li>`).join('')}</ul>`, '')}`;
 }
 
-export { esc, PROCAT_ONLY, signed };
+export { esc, signed };

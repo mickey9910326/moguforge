@@ -26,20 +26,19 @@
 <body>
 <em-nav current=""></em-nav>
 <main class="gear">
-  <header class="g-header">
-    <h1>裝備模擬</h1>
-    <div class="g-actions"><button type="button" class="btn primary" data-procat="copy" hidden>匯出普洛貓指令</button><button type="button" class="btn line" data-procat="edit" hidden>編輯</button></div>
-    <p id="gear-procat-note" class="g-dim" hidden>普洛貓目前只支援幻變槍手與秘術遊俠</p>
-  </header>
+  <h1>裝備模擬</h1>
   <form id="gear-form">
     <input id="gear-code" type="text" aria-label="裝備代碼" aria-describedby="gear-error" placeholder="mogugi-gear:1:…" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="btn line" type="submit">讀取</button>
   </form>
-  <div class="g-examples" role="group" aria-labelledby="gear-examples-label">
-    <span id="gear-examples-label" class="g-dim">看範例</span>
-    <button type="button" class="btn line" data-example="gunslinger" aria-pressed="false">幻變槍手</button>
-    <button type="button" class="btn line" data-example="puppeteer" aria-pressed="false">旋律人偶師</button>
-    <button type="button" class="btn line" data-example="archer" aria-pressed="false">秘術遊俠</button>
+  <div class="g-tools">
+    <div class="g-examples" role="group" aria-labelledby="gear-examples-label">
+      <span id="gear-examples-label" class="g-dim">看範例</span>
+      <button type="button" class="btn line" data-example="gunslinger" aria-pressed="false">幻變槍手</button>
+      <button type="button" class="btn line" data-example="puppeteer" aria-pressed="false">旋律人偶師</button>
+      <button type="button" class="btn line" data-example="archer" aria-pressed="false">秘術遊俠</button>
+    </div>
+    <div class="g-actions"><button type="button" class="btn primary" data-procat="copy" hidden>匯出普洛貓指令</button><button type="button" class="btn line" data-procat="edit" hidden>編輯</button></div>
   </div>
   <p id="gear-example-note" class="g-example-note" hidden></p>
   <p id="gear-error" role="alert" hidden></p>

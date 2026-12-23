@@ -40,7 +40,7 @@ test('eight sections in order', () => {
 
 test('other arcana: the command says why it is missing, rates say unsupported', () => {
   const html = page(gear(2));
-  assert.ok(html.includes('普洛貓目前只支援幻變槍手與秘術遊俠') && html.includes('這個秘法還沒支援'));
+  assert.ok(html.includes('普洛貓目前不支援聖詠者') && html.includes('這個秘法還沒支援'));
   assert.ok(!html.includes('!varigunslinger_dmg_calc'));
 });
 
@@ -337,7 +337,8 @@ test('each card has a real button that controls its body, with nothing but the t
   assert.deepEqual(titles(html), all);
   assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
   const other = buildModel(gear(2), data, u);
-  assert.ok(renderSections(other, u).command.includes('普洛貓目前只支援幻變槍手與秘術遊俠'), 'said in the card itself');
+  assert.ok(renderSections(other, u).command.includes('普洛貓目前不支援聖詠者'), 'said in the card itself');
+  assert.ok(renderSections(buildModel({ ...g, profile: {} }, data, u), u).command.includes('普洛貓目前不支援這個秘法'), 'no arcana in the code');
   assert.ok(renderSections(other, u).rates.includes('這個秘法還沒支援'));
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
 });
