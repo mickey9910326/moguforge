@@ -419,5 +419,5 @@ test('the unclassified row tells a match with the server from a number it does n
   model.table.unclassified = { ...Object.fromEntries(STATS.map((s) => [s.key, null])), attackMax: 0, attackMin: -0, critDamage: 2.5 };
   const row = /<tr class="g-check">.*?<\/tr>/s.exec(renderSections(model, ui()).total)[0];
   const cells = [...row.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map((m) => m[1]);
-  assert.deepEqual(cells.slice(0, 4), ['0', '0', '—', '2.5%']); // attack, critical rate, critical damage
+  assert.deepEqual(cells.slice(0, 5), ['0', '0', '—', '—', '2.5%']); // attack, critical rate, its cap, critical damage
 });

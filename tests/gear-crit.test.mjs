@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 import { critCap, critOf } from '../public/_shared/gear/crit.js';
+import { tableColumns } from '../public/_shared/gear/columns.js';
 import { displayed } from '../public/_shared/gear/info.js';
 import { echoList, passiveList } from '../public/_shared/gear/bonuses.js';
 import { overviewOf } from '../public/_shared/gear/overview.js';
@@ -87,4 +88,43 @@ test('weapon masteries count with their own weapon only', () => {
 test('a black echo stone gives its number to life, mana and stamina each', () => {
   const [stone] = echoList({ items: [{ pocket: 63, item: { id: 53938, metadata: 'MIESBG:4:30;MIESUI:s:60,34,;' } }] }, data);
   assert.deepEqual(stone.effects, ['life', 'mana', 'stamina'].map((stat) => ({ stat, value: 95 })));
+});
+
+/** The cells of the cap column of the source table: { first cell of the row: cell }. */
+function capColumn(html) {
+  const text = (s) => s.replace(/<[^>]*>/g, '');
+  const rows = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map(([, r]) => [...r.matchAll(/<(?:th|td)[^>]*>(.*?)<\/(?:th|td)>/gs)].map(([, c]) => text(c)));
+  const at = rows[0].indexOf('暴擊率上限');
+  assert.equal(rows[0][at - 1], '暴擊率');
+  return Object.fromEntries(rows.slice(1).map((r) => [r[0], r[at]]).filter(([, v]) => v !== '—'));
+}
+const openAll = (g) => new Set(model(g).table.groups.map((x) => x.id));
+const totalOf = (g, open = openAll(g)) => renderSections(model(g, { open }), { ...freshUi(), open }).total;
+const MODEL = [{ facility: 1218, text: '' }];
+
+test('the source table has the parts of the cap in the rows they come from, and they add up to the cap', () => {
+  const g = gear({ farm: MODEL, egoWeapons: ego(10, 1) });
+  assert.deepEqual(capColumn(totalOf(g)), {
+    基礎值: '33%', 暴擊率基礎上限: '33%', 農場物品: '1%', 農場結界: '1%', 才能等級加成: '2.5%', 'Lv.16近戰': '2.5%',
+    '秘法同步・覺醒': '14%', 秘法等級獎勵: '14%', 素質資訊: '50.5%',
+  }, 'without the final chance of the ego weapon, which is not limited by the cap');
+  assert.deepEqual(capColumn(totalOf(g, new Set())), { 基礎值: '33%', 農場物品: '1%', 才能等級加成: '2.5%', '秘法同步・覺醒': '14%', 素質資訊: '50.5%' });
+});
+
+test('a part of the cap the code lacks is said to be missing in the source table, not 0', () => {
+  const noArcana = capColumn(totalOf(gear({}, { limits: { critical: null } })));
+  assert.deepEqual([noArcana['秘法同步・覺醒'], noArcana['秘法等級獎勵'], noArcana['基礎值'], noArcana['素質資訊']], ['缺', '缺', '33%', undefined], 'no sum when the cap is not known');
+  const noFarm = capColumn(totalOf(gear({ farm: undefined })));
+  assert.deepEqual([noFarm['農場物品'], noFarm['素質資訊']], ['缺', '49.5%']);
+  assert.equal(capColumn(totalOf(gear({ profile: {} })))['才能等級加成'], '缺');
+});
+
+test('the cap is in the source table only: no other section, count or shared default changes', () => {
+  const g = gear({ farm: MODEL });
+  const m = model(g);
+  assert.ok(m.table.groups.every((x) => !('critCap' in x.sum) && x.rows.every((r) => !('critCap' in r.stats))));
+  assert.ok(!tableColumns(m.arcana, [], true).some((c) => c.key === 'critCap'), 'mogugi passes no extra column');
+  const { total, ...rest } = renderSections(m, { ...freshUi(), isOpen: () => true });
+  assert.ok(total.includes('暴擊率<br>上限'));
+  assert.ok(!/等級獎勵|基礎上限/.test(Object.values(rest).join('')));
 });

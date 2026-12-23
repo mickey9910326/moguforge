@@ -14,7 +14,7 @@ import { rateFormula, rateRows } from './rates.js';
 import { COMMANDS, PROCAT_ONLY, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
 import { weaponPockets } from './sources.js';
-import { critOf, critParts } from './crit.js';
+import { critOf, critParts, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
 /** Names of skill rank 1 and up, as the game writes them. */
@@ -35,7 +35,7 @@ export function buildModel(gear, data, ui) {
   const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) : {};
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   return {
-    gear, arcana, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
+    gear, data, arcana, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
     ogham: oghamFact(gear, data),
     relics: arcanaRelics(gear, data),
     info: basicInfo(gear, data),
@@ -215,19 +215,20 @@ function detailSection({ detail: d }, ui) {
 
 const HEAD = {
   attackMax: '最大<br>傷害', attackMin: '最小<br>傷害', magicAttack: '魔法<br>攻擊', alchemyFire: '鍊金<br>火', alchemyWater: '鍊金<br>水',
-  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
+  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critCap: '暴擊率<br>上限', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
 };
 
-function totalSection({ table, arcana, derived }, ui) {
+function totalSection({ gear, data, table, arcana, derived }, ui) {
+  const { groups, column } = withCritCap(table.groups, gear, data);
   const others = arcana.others.length;
-  const columns = tableColumns(arcana, derived, ui.isOpen('otherColumns'));
-  const cells = (get) => columns.map(({ key, unit }) => { const v = get(key); return v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
+  const columns = tableColumns(arcana, [...derived, column], ui.isOpen('otherColumns'));
+  const cells = (get) => columns.map(({ key, unit }) => { const v = get(key); return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rates = (rows) => {
     const by = new Map();
     for (const r of rows.flatMap((x) => x.rates ?? [])) by.set(r.name, (by.get(r.name) ?? 0) + r.value);
     return `<td class="g-ratecell">${[...by].map(([n, v]) => `${esc(n)} ${shown(v)}%`).join('<br>') || '—'}</td>`;
   };
-  const body = table.groups.map((g) => {
+  const body = groups.map((g) => {
     const open = ui.open.has(g.id);
     const head = `<tr><th scope="row"><button type="button" class="g-fold" data-open="${g.id}" aria-expanded="${open}">${g.name}${g.note ? `<small>${g.note}</small>` : ''}</button></th>${cells((k) => g.sum[k])}${rates(g.rows)}</tr>`;
     if (!open) return head;

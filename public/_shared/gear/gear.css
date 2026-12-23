@@ -160,7 +160,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-total thead th { position: sticky; top: 0; z-index: 2; }
 .g-total thead th:first-child { z-index: 3; }
 .g-total tfoot > tr > * { position: sticky; bottom: 0; z-index: 2; background: var(--surface-2); border-top: 1px solid var(--accent); border-bottom: 0; }
-.g-total tfoot th { z-index: 3; }
+.g-total tfoot th:first-child { z-index: 3; }
 .g-total td { color: var(--gear-value); }
 .g-total tfoot td { color: var(--ink); }
 .g-table td.g-none { color: var(--muted); }
