@@ -283,10 +283,10 @@ test('reached goals are coloured, and the stats warn about game updates', () => 
 const memory = (start = {}) => ({ ...start, getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; } });
 const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow));
 
-test('a wide page starts open, a one-column page without sources, detail and total', () => {
+test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
   assert.deepEqual(openOf(folds, false), ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat']);
-  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'stats', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
 });
 
 test('the unimportant stats start folded at every width and are remembered like a card', () => {
@@ -300,10 +300,12 @@ test('the unimportant stats start folded at every width and are remembered like 
 test('what the player folds is remembered; what the page opens by itself is not', () => {
   const store = memory();
   const folds = createFolds(store);
-  folds.set('stats', false);
+  folds.set('overview', false);
+  folds.set('stats', true);
   folds.show('detail');
-  assert.deepEqual(openOf(folds, true), ['overview', 'basic', 'rates', 'detail', 'procat']);
-  assert.deepEqual(openOf(createFolds(store), true), ['overview', 'basic', 'rates', 'procat']);
+  assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
+  assert.deepEqual(openOf(createFolds(store), true), ['stats']);
+  assert.deepEqual(openOf(createFolds(store), false), ['basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -313,9 +315,9 @@ test('folding works without storage and with junk in it', () => {
   const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };
   for (const store of [null, broken, memory({ 'mw-gear-folds': '{' }), memory({ 'mw-gear-folds': 'null' }), memory({ 'mw-gear-folds': '{"stats":"x"}' })]) {
     const folds = createFolds(store);
-    assert.ok(folds.isOpen('stats', true));
-    folds.set('stats', false);
-    assert.ok(!folds.isOpen('stats', true));
+    assert.ok(folds.isOpen('overview', true));
+    folds.set('overview', false);
+    assert.ok(!folds.isOpen('overview', true));
   }
 });
 
