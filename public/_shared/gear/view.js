@@ -172,33 +172,22 @@ function sourcesSection({ gear, table }, ui, data) {
     return off.length > 1 ? `<div class="g-split">${off.map((o) => worn(o, `副手（${o}）`)).join('')}</div>` : worn(off[0] ?? offs[0], label);
   }).join('');
   const oghams = table.groups.find((g) => g.id === 'ogham').rows.map((r) => slot(`ogham:${r.slot}`, `歐甘 ${r.slot}`, r.kind && ui.img('ogham', r.kind), r.name)).join('');
-  const block = (title, cls, body, extra = '', keep = '') => `<div class="g-part"><div class="g-parthead"><h3>${title}</h3>${extra}</div><div class="${cls}"${keep && ` data-keep-scroll="${keep}"`}>${body}</div></div>`;
-  const brief = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => `${label} ${shown(stats[key])}${unit}`);
-  // The sum stays in sight; a source of FOLDED_LISTS shows its single items when unfolded.
-  const listOf = (id, title, keyOf, footer = '') => {
-    const g = table.groups.find((x) => x.id === id);
-    const rows = g.rows.map((r, i) => { const b = brief(r.stats); return `<button type="button" class="g-item" data-select="${esc(keyOf(r, i))}" aria-pressed="${ui.selected === keyOf(r, i)}"><span>${esc(r.name ?? `#${r.itemId}`)}</span><b>${esc(b.length > 2 ? `${b.slice(0, 2).join('・')}…` : b.join('・') || '—')}</b></button>`; }).join('');
-    const read = id === 'farm' ? gear.farm : gear.totems;
-    const none = g.rows.length ? '' : `<p class="g-dim g-empty">${Array.isArray(read) ? '沒有會加素質的項目' : id === 'farm' ? '代碼沒有農場資料。進一次自己的農場再輸出代碼，或在下面自己新增。' : '代碼沒有圖騰資料。'}</p>`;
-    if (g.rows.length && FOLDED_LISTS.includes(id)) {
-      const open = ui.isOpen(listFold(id));
-      const sum = `<div class="g-item g-listsum"><span>合計</span><b>${esc(brief(g.sum).join('・') || '—')}</b></div>`;
-      return block(title, 'g-list', sum + foldButton(id, g.rows.length, open) + (open ? rows : '') + footer, '', id);
-    }
-    return block(title, 'g-list', rows + none + footer, '', id);
-  };
-  const statOptions = STATS.map(({ key, label }) => `<option value="${key}"${key === 'critDamage' ? ' selected' : ''}>${label}</option>`).join('');
-  const farmFooter = ui.addingFarm
-    ? `<form class="g-add" data-form="farm"><input name="name" placeholder="名稱（選填）" aria-label="名稱（選填）" maxlength="40"><select name="stat" aria-label="素質">${statOptions}</select><input name="value" type="number" step="any" required placeholder="數值" aria-label="數值"><button class="btn line" type="submit">新增</button></form>`
-    : '<button type="button" class="g-item g-link" data-act="add-farm">＋ 新增農場物品</button>';
+  const block = (title, cls, body, extra = '') => `<div class="g-part"><div class="g-parthead"><h3>${title}</h3>${extra}</div><div class="${cls}">${body}</div></div>`;
   const sets = ['I', 'II'].map((s) => `<button type="button" data-set="${s}" aria-pressed="${ui.weaponSet === s}" aria-label="武器組 ${s}">${s}</button>`).join('');
-  const others = ['skill', 'talent', 'arcana', 'condition'].map((id) => { const g = [...table.lists, ...table.groups].find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
+  const others = ['farm', 'totem', 'skill', 'talent', 'arcana', 'condition'].map((id) => { const g = [...table.lists, ...table.groups].find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
   return `<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
     <div class="g-side">${block('遺物', 'g-row g-4', [32, 33, 34, 35].map((p, i) => worn(p, `遺物 ${i + 1}`)).join(''))}
     ${block('回音石', 'g-row g-3', [62, 63, 64].map((p, i) => worn(p, `回音石 ${i + 1}`)).join(''))}${block('歐甘符文', 'g-row g-5', oghams)}
     ${block('威光・星塵', 'g-row g-2', worn(51, '威光') + worn(54, '星塵'))}</div></div>
-    <div class="g-lists">${listOf('farm', '農場物品', (r) => `farm:${r.key}`, farmFooter)}${listOf('totem', '圖騰', (r, i) => `totem:${i}`)}</div>
     ${block('其他加成', 'g-others', others)}`;
+}
+
+/** Below the farm in the details. */
+function addFarm(ui) {
+  const statOptions = STATS.map(({ key, label }) => `<option value="${key}"${key === 'critDamage' ? ' selected' : ''}>${label}</option>`).join('');
+  return ui.addingFarm
+    ? `<form class="g-add" data-form="farm"><input name="name" placeholder="名稱（選填）" aria-label="名稱（選填）" maxlength="40"><select name="stat" aria-label="素質">${statOptions}</select><input name="value" type="number" step="any" required placeholder="數值" aria-label="數值"><button class="btn line" type="submit">新增</button></form>`
+    : '<button type="button" class="g-item g-link" data-act="add-farm">＋ 新增農場物品</button>';
 }
 
 function detailSection({ detail: d }, ui) {
@@ -210,7 +199,7 @@ function detailSection({ detail: d }, ui) {
       const folds = FOLDED_LISTS.includes(s.list);
       const open = !folds || ui.isOpen(listFold(s.list));
       return `<div class="g-block g-detail"><h3>${folds ? foldButton(s.list, s.rows.length, open) : esc(s.title)}</h3>${open ? s.rows.map(line).join('') : ''}</div>`;
-    }).join('')}`;
+    }).join('')}${ui.selected === 'group:farm' ? addFarm(ui) : ''}`;
 }
 
 const HEAD = {

@@ -342,10 +342,10 @@ test('each card has a real button that controls its body, with nothing but the t
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));
 });
 
-test('weapon set II shows the other weapon, and selecting a farm item shows its stats', () => {
+test('weapon set II shows the other weapon, and selecting the farm shows its items', () => {
   const two = ui({ weaponSet: 'II', selected: 'p:11' });
   assert.ok(renderSections(buildModel(gear(), data, two), two).detail.includes('鐮刀'));
-  const farm = ui({ selected: 'farm:item:9' });
+  const farm = ui({ selected: 'group:farm', isOpen: () => true });
   assert.match(renderSections(buildModel(gear(), data, farm), farm).detail, /模型[\s\S]*暴擊傷害[\s\S]*5%/);
 });
 
