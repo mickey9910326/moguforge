@@ -50,7 +50,7 @@ test('the item says how long the bonus lasts, or that it is over', () => {
   assert.match(page(gear('', [AURA]), 'p:51').detail, /達可達的強力威光[\s\S]*最終傷害 ×1\.05/);
 });
 
-test('the archer command takes the propeller from a code that has the key, and asks otherwise', () => {
+test('the archer command takes the propeller from the weapon: 0 when it is over or was never used', () => {
   const field = (g) => bowFields({ gear: g, data, weaponSet: 'I', manualFarm: [], table: table(g), circles: null }).propeller?.value;
-  assert.deepEqual([field(gear(LATER)), field(gear(OVER)), field(gear(''))], [1, 0, undefined]);
+  assert.deepEqual([field(gear(LATER)), field(gear(OVER)), field(gear(''))], [1, 0, 0]);
 });

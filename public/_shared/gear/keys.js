@@ -48,6 +48,11 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  * it is dropped alone.
  */
 
+/**
+ * stardust: { shapes: [id] }, the shapes of the stardust the character can use (ids of OptionWeapon.xml), not the one in use and
+ * nothing else of the stardust. Left out when it was not read; an empty list means there is none. One wrong id drops the field.
+ */
+
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 

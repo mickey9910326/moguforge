@@ -103,12 +103,17 @@ const circles = object(({ sets, setsAt }) => {
   return { ...at, sets: sets.map((s) => s.map((c) => c && { ability: c.ability, level: c.level })) };
 });
 
+/** One wrong number drops the field, so that it counts as not read. */
+const MAX_SHAPES = 256;
+const stardust = object(({ shapes }) => (
+  Array.isArray(shapes) && shapes.length <= MAX_SHAPES && shapes.every((n) => whole(65535)(n) !== undefined) ? { shapes: [...shapes] } : undefined));
+
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
     v: (v) => (isNumber(v) ? v : undefined), capturedAt: text, mogugi: text, name: text,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust,
   };
   for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);
   return out;

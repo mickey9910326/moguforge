@@ -147,7 +147,7 @@ export const FIELDS = {
   farmCrit: { from: 'auto', default: 0 },
   totemCrit: { from: 'auto', default: 0 },
   titleCrit: { from: 'auto', default: 0 },
-  holyCrit: { from: 'manual', default: 0, ask: true },
+  holyCrit: { from: 'auto', default: 0, ask: true },
   farmBonus: { from: 'auto', default: 0 },
   totemBonus: { from: 'auto', default: 0 },
   titleBonus: { from: 'auto', default: 0 },
@@ -172,7 +172,7 @@ export const FIELDS = {
   reforgeFrenzy: { from: 'auto', default: 0 },
   shopService: { from: 'auto', default: 0 },
   auraDakoda: { from: 'auto', default: 0 },
-  stardustShape: { from: 'manual', default: 0, ask: true },
+  stardustShape: { from: 'auto', default: 0, ask: true },
   farmBarrier: { from: 'auto', default: 0 },
   outfitSun: { from: 'auto', default: 0 },
   outfitAcademy: { from: 'auto', default: 0 },
@@ -205,6 +205,10 @@ export const FIELDS = {
   outSpecial: { from: 'fixed', default: 0 },
 };
 
+/** support_damage of the shapes in the client's OptionWeapon.xml, in %, tw v171: only 安樂的碎片星塵形象 has one. Not in gamedata. */
+const SHAPE_SUPPORT = { 28: 10 };
+const HOLY_WATER_CRIT = 265;
+const ACCESSORIES = [16, 17];
 const FARM_BARRIER = 5030526; // the other barrier model gives nothing
 const COMBO_SETS = [87, 93]; // 連續攻擊發動機率增加
 const SUMMON_BONUS = 10; // bonus damage of the summoned dual guns at every rank, tw v175
@@ -255,6 +259,14 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     const worn = wornItems(gear, weaponSet);
     const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
     if (main) mainHand(main);
+    // Holy water on a relic that is off does nothing, as in the source table.
+    const off = relicList(gear, data).filter((r) => !r.enabled).map((r) => r.pocket);
+    const wet = worn.filter((e) => !off.includes(e.pocket)).map(({ item }) => ({ name: nameOf(item),
+      value: (item.blessEffects ?? []).reduce((n, l) => n + (l.code === HOLY_WATER_CRIT ? l.value : 0), 0) })).filter((r) => r.value);
+    set('holyCrit', wet.reduce((n, r) => n + r.value, 0), wet.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
+    const arcanaOf = (e) => { const { base, enchant } = itemEffects(e, gear, data); return sumEffects([...base, ...enchant]).arcanaDamage ?? 0; };
+    const accessories = worn.filter((e) => ACCESSORIES.includes(e.pocket)).map((e) => ({ name: nameOf(e.item), value: arcanaOf(e) })).filter((r) => r.value);
+    set('accessoryArcana', accessories.reduce((n, r) => n + r.value, 0), accessories.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
     const sharpness = sharpnessOf(gear, data, weaponSet);
     if (sharpness) set('sharpness', sharpness.value, sharpness.detail);
     if (loaded(data.metalware)) reforges(worn);
@@ -295,11 +307,18 @@ export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}
     set('totemBonus', total.extraDamage ?? 0, '圖騰合計');
     if (!lacksArcanaDamage(gear)) {
       const totem = total.arcanaDamage ?? 0;
-      const enchant = wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data).enchant).arcanaDamage ?? 0), 0);
+      const given = (part) => wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data)[part]).arcanaDamage ?? 0), 0);
+      const [enchant, own] = [given('enchant'), given('base')];
       set('totemArcana', totem, '圖騰合計');
       const awake = awakening(gear, data)?.arcanaDamage ?? 0;
-      set('arcanaBonus', round(totem + enchant + awake), `圖騰 ${round(totem)}＋附魔 ${round(enchant)}＋覺醒 ${round(awake)}`);
+      set('arcanaBonus', round(totem + enchant + awake + own), `圖騰 ${round(totem)}＋附魔 ${round(enchant)}＋覺醒 ${round(awake)}${own ? `＋裝備 ${round(own)}` : ''}`);
     }
+  }
+  if (gear.stardust) {
+    const most = Math.max(0, ...gear.stardust.shapes.map((id) => SHAPE_SUPPORT[id] ?? 0));
+    const detail = most ? '可使用「安樂的碎片星塵形象」' : '沒有「安樂的碎片星塵形象」';
+    set('stardustShape', Number(most > 0), detail);
+    set('dustShape', most, detail);
   }
   if (Array.isArray(gear.conditions)) {
     const on = gear.conditions.some((c) => c?.id === BATTLE_SERVICE);

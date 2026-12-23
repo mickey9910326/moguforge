@@ -151,7 +151,7 @@ export const FIELDS = {
   overSnipe: { from: 'manual', default: '99.00', label: '零秒狙擊 覆蓋率％' },
   shopService: { from: 'auto', default: 0 },
   auraDakoda: { from: 'auto', default: 0 },
-  propeller: { from: 'manual', default: 0, ask: true },
+  propeller: { from: 'auto', default: 0, ask: true },
   water: { from: 'manual', default: 1 },
   songField: { from: 'manual', default: 1 },
   chain: { from: 'manual', default: 1 },
@@ -167,7 +167,7 @@ export const FIELDS = {
   farmCrit: { from: 'auto', default: 0 },
   totemCrit: { from: 'auto', default: 0 },
   titleCrit: { from: 'auto', default: 0 },
-  holyCrit: { from: 'manual', default: 0, ask: true },
+  holyCrit: { from: 'auto', default: 0, ask: true },
   setCrit: { from: 'auto', default: 0 },
   dollBag: { from: 'manual', default: 3 },
   farmBonus: { from: 'auto', default: 0 },
@@ -176,9 +176,9 @@ export const FIELDS = {
   setBonus: { from: 'manual', default: 0 },
   robeBonus: { from: 'manual', default: 0 },
   tarotBonus: { from: 'manual', default: 0 },
-  accessoryArcana: { from: 'manual', default: 0, ask: true },
+  accessoryArcana: { from: 'auto', default: 0, ask: true },
   totemArcana: { from: 'auto', default: 0, ask: true },
-  dustShape: { from: 'manual', default: 0, ask: true },
+  dustShape: { from: 'auto', default: 0, ask: true },
   starRaise: { from: 'manual', default: 13.2 },
   starCover: { from: 'manual', default: '00.00' },
   weaponBonus: { from: 'auto', default: 0 },
@@ -275,7 +275,8 @@ export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, 
   if (main) {
     // The propeller is the artisan bonus of ranged weapons; the user confirms that the materials of all weapon kinds give the same bonus.
     const artisan = artisanDamage(main, gear.capturedAt);
-    if (artisan && artisan.active !== null) set('propeller', Number(artisan.active), `${ARTISAN}，${artisan.active ? `到 ${artisan.until}` : `已過期（${artisan.until.slice(0, 10)}）`}`);
+    if (!artisan) set('propeller', 0, NONE);
+    else if (artisan.active !== null) set('propeller', Number(artisan.active), `${ARTISAN}，${artisan.active ? `到 ${artisan.until}` : `已過期（${artisan.until.slice(0, 10)}）`}`);
     const own = weaponOwn(main.id);
     for (const [field, key] of [['magnumAdd', 'magnumAdd'], ['crashAdd', 'crashAdd'], ['magnumMultiply', 'magnum'], ['crashMultiply', 'crash']]) {
       set(field, own[key] ?? 0, own[key] ? `${nameOf(main)} 本身的效果` : `${nameOf(main)} 沒有這項`);
