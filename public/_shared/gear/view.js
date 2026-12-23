@@ -270,7 +270,7 @@ export function renderPage(model, ui, isOpen = () => true) {
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
-    ${card('procat', `<p class="g-dim g-author">普洛貓由 ropkcat 製作</p><div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
+    ${card('procat', `<p class="g-author">普洛貓由 ropkcat 製作</p><div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
     ${card('todo', `<ul>${TODO.map((t) => `<li>${t}</li>`).join('')}</ul>`, '')}`;
 }
 

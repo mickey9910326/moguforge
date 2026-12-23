@@ -171,6 +171,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-fold::before { content: "▸"; position: absolute; left: 3px; color: var(--gear-value); }
 .g-fold[aria-expanded="true"]::before { content: "▾"; }
 .g-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+#gear-result .g-author { font-size: 16px; font-weight: 700; color: var(--cap); }
+:root[data-theme="mist"] #gear-result .g-author { color: color-mix(in srgb, var(--cap) 72%, #000); }
 .gear .g-bar .btn { min-height: 28px; padding: 2px 10px; font-size: 13px; border-radius: 8px; }
 
 /* sources */
