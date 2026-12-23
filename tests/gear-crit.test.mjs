@@ -157,3 +157,22 @@ test('the cap is in the source table only: no other section, count or shared def
   assert.ok(total.includes('暴擊率<br>上限'));
   assert.ok(!/等級獎勵|基礎上限/.test(Object.values(rest).join('')));
 });
+
+test('the details of the farm, the talents and the arcana levels list what they add to the cap', () => {
+  const detailOfGroup = (id, g) => model(g, { selected: `group:${id}` }).detail;
+  const value = (d, title, label) => d.sections.find((s) => s.title === title).rows.find((r) => r.label?.includes(label));
+  const g = gear({ farm: [{ facility: 1218, text: '' }] });
+  const farm = detailOfGroup('farm', g);
+  const name = data.names[data.farm.facilities[1218]] ?? `#${data.farm.facilities[1218]}`;
+  assert.equal(value(farm, '合計', '暴擊率上限').value, '+1%');
+  assert.deepEqual([value(farm, '各項', name).value, value(farm, '各項', name).note], ['暴擊率上限 +1%', ''], 'it is not among the effects without a stat any more');
+  assert.equal(value(detailOfGroup('talent', g), '合計', '暴擊率上限').value, '+2.5%');
+  assert.equal(value(detailOfGroup('arcana', g), '合計', '暴擊率上限').value, '+14%');
+  assert.equal(value(detailOfGroup('arcana', g), '各項', '秘法等級獎勵').value, '暴擊率上限 +14%');
+});
+
+test('a part of the cap the code lacks leaves the details as they were', () => {
+  const text = JSON.stringify(model(gear({ farm: undefined }), { selected: 'group:farm' }).detail);
+  assert.match(text, /代碼沒有農場資料/);
+  assert.doesNotMatch(text, /暴擊率上限|結界模型/);
+});

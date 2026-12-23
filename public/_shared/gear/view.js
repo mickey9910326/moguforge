@@ -15,7 +15,7 @@ import { rateFormula, rateRows } from './rates.js';
 import { COMMANDS, PROCAT_ONLY, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
 import { weaponPockets } from './sources.js';
-import { critOf, critParts, withCritCap } from './crit.js';
+import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
 export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, addingFarm: false, failed: [], isOpen: () => false, img: () => '' });
@@ -41,7 +41,7 @@ export function buildModel(gear, data, ui) {
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
     derived,
     weapon: mainWeapon(gear, data, weaponSet),
-    detail: detailOf(ui.selected, gear, data, { weaponSet, groups: [...table.lists, ...table.groups], unmet }),
+    detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
     command: procat ? renderProcat(procat, values) : null,
   };
 }
