@@ -183,9 +183,9 @@ function sourcesSection({ gear, table }, ui, data) {
     if (g.rows.length && FOLDED_LISTS.includes(id)) {
       const open = ui.isOpen(listFold(id));
       const sum = `<div class="g-item g-listsum"><span>合計</span><b>${esc(brief(g.sum).join('・') || '—')}</b></div>`;
-      return block(title, 'g-list', sum + foldButton(id, g.rows.length, open) + (open ? rows : '') + footer, `<span class="g-dim">${g.rows.length} 個</span>`, id);
+      return block(title, 'g-list', sum + foldButton(id, g.rows.length, open) + (open ? rows : '') + footer, '', id);
     }
-    return block(title, 'g-list', rows + none + footer, `<span class="g-dim">${g.rows.length} 個</span>`, id);
+    return block(title, 'g-list', rows + none + footer, '', id);
   };
   const statOptions = STATS.map(({ key, label }) => `<option value="${key}"${key === 'critDamage' ? ' selected' : ''}>${label}</option>`).join('');
   const farmFooter = ui.addingFarm

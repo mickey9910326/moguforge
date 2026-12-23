@@ -37,6 +37,7 @@ test('the details of skills show the sum, and each skill when unfolded', () => {
 test('farm and totem lists show the sum and a way to unfold; adding to the farm stays in sight', () => {
   const [shut, open] = [render([]).sources, render([listFold('farm'), listFold('totem')]).sources];
   for (const id of ['farm', 'totem']) assert.match(shut, new RegExp(`data-fold="list-${id}" aria-expanded="false">各項（\\d+）`));
+  assert.ok(!/\d+ 個</.test(shut + open), 'the button has the number, the title does not');
   assert.ok(!/data-select="(farm|totem):/.test(shut) && shut.includes('data-act="add-farm"') && shut.includes('合計'));
   assert.ok(/data-select="totem:0"/.test(open));
 });
