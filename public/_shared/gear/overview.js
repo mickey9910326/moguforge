@@ -31,6 +31,8 @@ function critFact({ crit }) {
   return { label: '暴擊率', value: `${shown(value)}%`, note: cap.missing.length ? `上限未含${cap.missing.join('、')}` : '' };
 }
 
+const sharpnessFact = ({ sharpness }) => ({ label: '銳利', value: sharpness ? shown(sharpness.value) : '—', note: sharpness ? '' : '代碼沒有主手的銳利' });
+
 function circlesFact({ circles }) {
   if (!circles) return null;
   if (circles.chosen === null) return { text: '沒有使用' };
@@ -63,7 +65,7 @@ export function overviewOf(model) {
     titles: [['主稱號', by['稱號']], ['第二稱號', by['第二稱號']]],
     levels: [['等級', '當前秘法等級'], ['同步', '秘法同步等級'], ['覺醒', '秘法覺醒等級']].filter(([, k]) => by[k] !== '—').map(([label, k]) => `${label} ${by[k]}`),
     main: arcana.headline.flatMap(cells),
-    cells: [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model))],
+    cells: [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model)), sharpnessFact(model)],
     weapon, relics, ogham, circles: circlesFact(model),
     rates: rates && briefRates(rates),
   };

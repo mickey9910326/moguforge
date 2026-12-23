@@ -14,6 +14,7 @@ import { derivedRows, placeDerived } from './derived.js';
 import { rateFormula, rateRows } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
+import { sharpnessOf, withSharpness } from './sharpness.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
@@ -38,6 +39,7 @@ export function buildModel(gear, data, ui) {
     relics: arcanaRelics(gear, data),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
+    sharpness: sharpnessOf(gear, data, weaponSet),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
     derived,
     weapon: mainWeapon(gear, data, weaponSet),
@@ -76,7 +78,7 @@ function critBlock({ critRate }, crit) {
     ? pair('暴擊率上限', '—', small('上限未知：代碼沒有秘法等級獎勵')) : pair('暴擊率上限', `${shown(total)}%`, small(cap.missing.length ? `上限未含${cap.missing.join('、')}` : ''))}</div>`;
 }
 
-function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit }, ui) {
+function statsSection({ table: { totals, groups, finalDamage }, arcana, derived, crit, sharpness }, ui) {
   const { headline, damage, attributes, pools, defence, others } = Object.fromEntries(statGroups(arcana).map((g) => [g.id, g.keys]));
   const open = ui.isOpen('otherStats');
   const block = (keys) => `<div class="g-block g-two">${keys.map((k) => pair(stat(k).label, statValue(totals, k), totals[k].partial ? `<small>${totals[k].partial}</small>` : '')).join('')}</div>`;
@@ -84,7 +86,7 @@ function statsSection({ table: { totals, groups, finalDamage }, arcana, derived,
   const assumed = assuming.length ? `<p class="g-note g-warn">有 ${assuming.reduce((n, r) => n + r.assumed, 0)} 項附魔加成是假設條件成立：${esc(assuming.map((r) => r.name ?? r.label).join('、'))}。不符合的話，在素質來源點該裝備取消勾選。</p>` : '';
   const capUnknown = STATS.some(({ key }) => totals[key].capUnknown);
   return `${block([...headline, ...damage].filter((key) => key !== 'critRate'))}${finalDamage.length ? `<div class="g-block">${finalDamage.map((f) => pair(f.name, finalDamageText(f.percent))).join('')}${finalDamage.length > 1 ? pair('最終傷害合計', finalTotalText(finalDamage)) : ''}</div>` : ''}
-    ${critBlock(totals, crit)}${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
+    ${critBlock(totals, crit)}<div class="g-block g-derived">${pair('銳利', sharpness ? shown(sharpness.value) : '—', sharpness ? '' : '<small>代碼沒有主手的銳利</small>')}</div>${derivedBlock(derived)}${block(attributes)}${block(pools)}${block(defence)}
     ${others.length ? `<div class="g-block"><button type="button" class="g-fold" data-fold="otherStats" aria-expanded="${open}">其他素質（${others.length} 項）</button></div>${open ? block(others) : ''}` : ''}
     <p class="g-note">由基礎值與讀得到的來源加總，部分來源未計入，遊戲改版後可能失真。${capUnknown ? '素質上限未知。' : ''}</p>${assumed}`;
 }
@@ -195,9 +197,10 @@ const HEAD = {
 const foldOf = (g, r) => (r.children ? `${g.id}:${r.id}` : null);
 
 function totalSection({ gear, data, table, arcana, derived }, ui) {
-  const { groups, column } = withCritCap(table.groups, gear, data, ui.weaponSet);
+  const capped = withCritCap(table.groups, gear, data, ui.weaponSet);
+  const { groups, column } = withSharpness(capped.groups, gear, data, ui.weaponSet);
   const others = arcana.others.length;
-  const columns = tableColumns(arcana, [...derived, column], ui.isOpen('otherColumns'));
+  const columns = tableColumns(arcana, [...derived, capped.column, column], ui.isOpen('otherColumns'));
   const cells = (stats) => columns.map(({ key, unit }) => { const v = stats[key]; return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rateCell = (r) => `<td class="g-ratecell">${(r.rates ?? []).map((x) => `${esc(x.name)} ${shown(x.value)}%${x.unused ? '<small>未生效</small>' : ''}`).join('<br>') || '—'}</td>`;
   const rates = (rows) => {
