@@ -223,6 +223,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 44px; padding: 
 .g-commands { display: grid; gap: 16px 24px; align-items: start; }
 .g-commands > div { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .g-commands > div:empty { display: none; }
+.g-author { grid-column: 1 / -1; margin: 0; }
 .g-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 8px 24px; }
 .g-field { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
 .g-field > span { min-width: 0; overflow-wrap: anywhere; }
