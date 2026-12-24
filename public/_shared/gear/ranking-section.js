@@ -1,6 +1,6 @@
 // The card that compares the extra equipment sets (ranking.js). Only for a code that has them.
 import { shown } from './detail.js';
-import { doubtsHtml } from './doubts.js';
+import { LOGIN_AGAIN, doubtsHtml } from './doubts.js';
 import { esc, skillName, stat, statValue } from './html.js';
 
 const FIRST = 5; // places in sight; the set in use is always shown
@@ -15,6 +15,14 @@ const inUse = ({ active }) => (active ? '<span class="g-used">使用中</span>' 
 function commonGaps(items) {
   const all = items.flatMap((i) => [...i.entries, ...i.unknown]).map((e) => e.missing);
   return all.length ? all[0].filter((text) => all.every((list) => list.includes(text))) : [];
+}
+
+/** Without the ticks no set changes the stones, which is said once for the card and not for every set: { sets, items, noTicks }. */
+function withoutTicks({ sets, items }) {
+  const unread = (u) => u.why === 'echoUnread';
+  const noTicks = sets.some((s) => s.uncertain.some(unread)) && sets.every((s) => s.active || s.uncertain.some(unread));
+  const quiet = (list) => (noTicks ? list.map((s) => ({ ...s, uncertain: s.uncertain.filter((u) => !unread(u)) })) : list);
+  return { sets: quiet(sets), items: items.map((i) => ({ ...i, entries: quiet(i.entries) })), noTicks };
 }
 
 function rankBlock(item, ui, common) {
@@ -71,12 +79,13 @@ function notes({ ranking }, extras) {
 }
 
 export function rankingSection(comparison, arcana, ui) {
-  const { reason, sets, items } = comparison;
-  if (reason) return `<p class="g-dim">${esc(reason)}</p>`;
+  if (comparison.reason) return `<p class="g-dim">${esc(comparison.reason)}</p>`;
+  const { sets, items, noTicks } = withoutTicks(comparison);
   const common = commonGaps(items);
   const fold = (id, text, body) => { const open = ui.isOpen(id); return `<button type="button" class="g-fold" data-fold="${id}" aria-expanded="${open}">${text}</button>${open ? body() : ''}`; };
   return `<div class="g-ranks">${items.map((i) => rankBlock(i, ui, common)).join('')}</div>
     ${common.length ? `<p class="g-note g-warn">各組都不完整，缺：${esc(common.join('、'))}。</p>` : ''}
+    ${noTicks ? `<p class="g-note g-warn">代碼沒有各組回音石的勾選，所以每一組都用目前的回音石計算。要補上請開著 mogugi，${LOGIN_AGAIN}。</p>` : ''}
     ${fold('setNumbers', '各組的數值', () => numbersTable(comparison, arcana))}
     ${fold('setItems', sets.some((s) => s.stones) ? '各組的裝備、稱號與回音石' : '各組的裝備與套裝', () => `<div class="g-setlist">${sets.map(equipmentList).join('')}</div>`)}
     ${notes(arcana, sets.some((s) => s.stones))}`;

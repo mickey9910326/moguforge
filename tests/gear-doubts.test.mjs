@@ -41,3 +41,20 @@ test('the ranking, the debuffs, the parts of 聖詠者 and the list of the sets 
   }
   assert.ok(!/沿用目前的|讀不到衣服/.test(s.overview));
 });
+
+test('when no set has the ticks of its stones, the comparison says it once and how to get them', () => {
+  const [KNUCKLE, SWORD] = [1260001, 1000059];
+  const data = tables({ skill_rank: [rank(24201, 18, { var3: 103, var4: 23, var6: 80, var7: 300000, var11: 22, var12: 11 })], arcana: [{ class_id: 2, local_name: '聖詠者' }] });
+  const compare = (ticks) => {
+    const sets = [0, 1, 2].map((index) => ({ index, items: [{ slot: 5, item: { id: index ? KNUCKLE : SWORD, metadata: '' } }], echoStones: [], ...ticks[index] }));
+    const gear = normalizeGear({ v: 1, ...character(2, [held(10, SWORD)], { ranks: { 24201: 18 } }), extraSets: { active: 0, sets } });
+    const ui = { ...freshUi(), isOpen: () => true };
+    return renderSections(buildModel(gear, data, ui), ui).compare;
+  };
+  const times = (html, words) => html.split(words).length - 1;
+  const none = compare([{}, {}, {}]);
+  assert.deepEqual([times(none, '回音石沿用目前的'), times(none, '代碼沒有各組回音石的勾選')], [0, 1]);
+  assert.ok(none.includes('關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼'));
+  const some = compare([{ echoSwap: 0 }, { echoSwap: 0 }, {}]);
+  assert.ok(times(some, '回音石沿用目前的') > 0 && !some.includes('代碼沒有各組回音石的勾選'), 'a set of its own says so itself');
+});

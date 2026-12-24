@@ -4,7 +4,7 @@ import { STATS } from './info.js';
 import { esc, pair, skillName, stat, statValue } from './html.js';
 import { arcanaRelics } from './bonuses.js';
 import { oghamFact, renderOverview, tellsFrom } from './overview.js';
-import { doubtsHtml, fromSmall } from './doubts.js';
+import { LOGIN_AGAIN, doubtsHtml, fromSmall } from './doubts.js';
 import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
@@ -138,9 +138,7 @@ export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null)
 /** Which magic circle set is in use, and what is in it. */
 function circlesBlock({ circles, arcana, procat, gear }, ui) {
   if (!arcana.circles) return '';
-  // The game sends them once for a character while it runs, so logging in to the same one again is not enough.
-  const again = '關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼';
-  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料。請開著 mogugi，${again}${arcana.rates ? '；也可以手動填寫' : ''}${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料。請開著 mogugi，${LOGIN_AGAIN}${arcana.rates ? '；也可以手動填寫' : ''}${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
   const { sets, auto, chosen } = circles;
   const at = gear.magicCircles.setsAt?.slice(0, 16).replace('T', ' ');
   const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
@@ -149,7 +147,7 @@ function circlesBlock({ circles, arcana, procat, gear }, ui) {
   const cells = chosen === null ? [] : sets[chosen].cells.filter(Boolean);
   const line = (c) => (c.text === null ? `<li class="g-warn">讀不到這個魔法陣${c.id ? `（#${esc(c.id)}）` : ''}</li>` : `<li>${esc(c.text)}<small>${esc(c.level)} 級</small></li>`);
   return `<div class="g-circles"><label class="g-pair"><span>魔法陣組合</span><select data-circles="set" aria-label="魔法陣組合">${options}</select></label>
-    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">取自登入時${at ? `（${esc(at)}）` : ''}，改過要${again}。</p></div>`;
+    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">取自登入時${at ? `（${esc(at)}）` : ''}，改過要${LOGIN_AGAIN}。</p></div>`;
 }
 
 /** Where the formulas of an arcana on trial are from, and by name what they are not sure of. */
