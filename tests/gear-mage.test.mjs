@@ -46,7 +46,7 @@ test('an arcana skill has the sync from the level that speaks of it, and the dar
 });
 
 test('the relic of 龍焰 multiplies both parts, and the one of 寒冰送葬 raises no damage', () => {
-  const r = byKey(rateRows(mage([held(10, STAFF), relic(32, 73007, 20), relic(33, 73009, 5)], { ogham: [{ slot: 1, kind: 1, level: 5, options: [1] }] }), data, {}));
+  const r = byKey(rateRows(mage([held(10, STAFF), relic(32, 73007, 20), relic(33, 73009, 5000)], { ogham: [{ slot: 1, kind: 1, level: 5, options: [1] }] }), data, {}));
   near(r.flame.total, 5125 * 1.15 * 1.15 * 1.3 * 1.2);
   near(r.flame.combined, r.flame.total + r.fireball.total * 1.3 * 1.2);
   assert.equal(r.storm.relic, 0);

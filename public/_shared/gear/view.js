@@ -14,6 +14,9 @@ import { derivedRows, placeDerived } from './derived.js';
 import { factorText, rateFormula, rateRows } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
+import { styleOf } from './styles.js';
+import { withStyleColumn } from './style-column.js';
+import { styleSection } from './style-section.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
@@ -41,6 +44,7 @@ export function buildModel(gear, data, ui) {
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
+    style: styleOf(gear, data, { weaponSet, circles, totals: table.totals }),
     derived,
     weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
@@ -112,7 +116,7 @@ export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null)
 /** Which magic circle set is in use, and what is in it. */
 function circlesBlock({ circles, arcana, procat, gear }, ui) {
   if (!arcana.circles) return '';
-  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出${arcana.rates ? '，或手動填寫' : ''}${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
   const { sets, auto, chosen } = circles;
   const at = gear.magicCircles.setsAt?.slice(0, 16).replace('T', ' ');
   const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
@@ -132,7 +136,8 @@ function basisNote({ support, unsure, differs }) {
 }
 
 function ratesSection(model, ui) {
-  const { rates, procat } = model;
+  const { rates, procat, style } = model;
+  if (style) return styleSection(style, ui, circlesBlock(model, ui));
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const kindOf = (echo) => (echo ? '回音石' : '細工');
@@ -202,17 +207,18 @@ function detailSection({ detail: d }, ui) {
 
 const HEAD = {
   attackMax: '最大<br>傷害', attackMin: '最小<br>傷害', magicAttack: '魔法<br>攻擊', alchemyFire: '鍊金<br>火', alchemyWater: '鍊金<br>水',
-  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critCap: '暴擊率<br>上限', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
+  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critCap: '暴擊率<br>上限', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', healing: '治癒<br>效果', armorPierce: '防禦<br>貫通',
 };
 
 /** The key of a row with parts among what is open. The button that opens all leaves these shut: there are over 200 skills. */
 const foldOf = (g, r) => (r.children ? `${g.id}:${r.id}` : null);
 
-function totalSection({ gear, data, table, arcana, derived }, ui) {
+function totalSection({ gear, data, table, arcana, derived, style }, ui) {
   const capped = withCritCap(table.groups, gear, data, ui.weaponSet);
-  const { groups, column } = withSharpness(capped.groups, gear, data, ui.weaponSet);
+  const sharp = withSharpness(capped.groups, gear, data, ui.weaponSet);
+  const { groups, columns: styled, note } = withStyleColumn(sharp.groups, style);
   const others = arcana.others.length;
-  const columns = tableColumns(arcana, [...derived, capped.column, column], ui.isOpen('otherColumns'));
+  const columns = tableColumns(arcana, [...derived, capped.column, sharp.column, ...styled], ui.isOpen('otherColumns'));
   const cells = (stats) => columns.map(({ key, unit }) => { const v = stats[key]; return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rateCell = (r) => `<td class="g-ratecell">${(r.rates ?? []).map((x) => `${esc(x.name)} ${shown(x.value)}%${x.unused ? '<small>未生效</small>' : ''}`).join('<br>') || '—'}</td>`;
   const rates = (rows) => {
@@ -236,7 +242,7 @@ function totalSection({ gear, data, table, arcana, derived }, ui) {
   return `<div class="g-bar">${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
     <tbody>${body}${check}</tbody>
-    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
+    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note ? `<p class="g-note">${esc(note)}</p>` : ''}`;
 }
 
 function fieldsSection({ gear, procat, auto, values }, ui) {
@@ -282,7 +288,7 @@ const TODO = ['娃娃包支援', '編輯素質', '理論傷害計算'];
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
-  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
+  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.style ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}

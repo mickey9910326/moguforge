@@ -10,7 +10,7 @@ import { CARDS, createFolds } from '../public/_shared/gear/folds.js';
 
 const tables = {
   gear_item_name: [{ item_id: 1, local_name: '雙槍' }, { item_id: 2, local_name: '鐮刀' }, { item_id: 9, local_name: '模型', description: '[*暴擊傷害:+5%]' }],
-  arcana: [{ class_id: 7, local_name: '幻變槍手' }, { class_id: 2, local_name: '聖詠者' }],
+  arcana: [{ class_id: 7, local_name: '幻變槍手' }, { class_id: 2, local_name: '聖詠者' }, { class_id: 5, local_name: '聖盾守衛' }],
   farm_facility: [{ facility_id: 2, kit_item_id: 9 }],
   skill_rank: [{ skill_id: 54303, skill_level: 15, race: 'base', var2: 1300, effect_description: '1300%' }],
   metalware_ability: [{ ability_id: 5430302, name: '十字槍擊傷害值倍率', ability_code: 'SkillVar2:54303', initial_value: 5, value_per_level: 5, standard: 1, sub_desc: '% 增加' }],
@@ -40,8 +40,8 @@ test('eight sections in order', () => {
 });
 
 test('other arcana: the command says why it is missing, rates say unsupported', () => {
-  const html = page(gear(2));
-  assert.ok(html.includes('普洛貓目前不支援聖詠者') && html.includes('這個秘法還沒支援'));
+  const html = page(gear(5));
+  assert.ok(html.includes('普洛貓目前不支援聖盾守衛') && html.includes('這個秘法還沒支援'));
   assert.ok(!html.includes('!varigunslinger_dmg_calc'));
 });
 
@@ -352,8 +352,8 @@ test('each card has a real button that controls its body, with nothing but the t
   const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
   assert.deepEqual(titles(html), all);
   assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
-  const other = buildModel(gear(2), data, u);
-  assert.ok(renderSections(other, u).command.includes('普洛貓目前不支援聖詠者'), 'said in the card itself');
+  const other = buildModel(gear(5), data, u);
+  assert.ok(renderSections(other, u).command.includes('普洛貓目前不支援聖盾守衛'), 'said in the card itself');
   assert.ok(renderSections(buildModel({ ...g, profile: {} }, data, u), u).command.includes('普洛貓目前不支援這個秘法'), 'no arcana in the code');
   assert.ok(renderSections(other, u).rates.includes('這個秘法還沒支援'));
   assert.ok(!renderPage(buildModel({ ...gear(), name: '<b>x' }, data, u), u).includes('<b>x'));

@@ -30,8 +30,8 @@ export const ITEM_KEYS = new RegExp(`^(?:${[
  */
 export const EFFECT_LISTS = ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects', 'artisanEffects', 'upgradeEffects', 'fireEffects'];
 
-/** metadata of totems. Only activated totems are in a code. IMITHE, IMITMBD and IMITMBF (healing and music) have no column: they are only counted. */
-export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG|DEFENSE)|IMITAAD|IMITBD|IMITCD|IMITAKD|IMITHE|IMITMB[DF]|EHTOPT[1-8]|MIETBI|MIETBV)$/;
+/** metadata of totems. Only activated totems are in a code. IMITHE and IMITMBB, IMITMBD, IMITMBF (healing and music) have no column. */
+export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG|DEFENSE)|IMITAAD|IMITBD|IMITCD|IMITAKD|IMITHE|IMITMB[BDF]|EHTOPT[1-8]|MIETBI|MIETBV)$/;
 
 /** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
 export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;

@@ -180,6 +180,11 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-rates input { width: 72px; }
 .g-rates tbody th .g-skill { word-break: keep-all; }
 .g-rates td small:has(> .g-skill) { min-width: 88px; max-width: 210px; margin-left: auto; white-space: normal; }
+.g-effects tbody th { font-weight: 500; white-space: normal; }
+.g-effects .g-stat { display: block; font-size: 13px; font-weight: 400; word-break: keep-all; }
+.g-effects .g-sum { color: var(--gear-value); }
+.g-effects tr:has(+ .g-same) > * { border-bottom-color: transparent; }
+.g-lasting { padding: 0; list-style: none; }
 .g-total { font-size: 13px; }
 .g-total th, .g-total td { padding: 6px 7px; }
 .g-total thead th { position: sticky; top: 0; z-index: 2; }
@@ -274,4 +279,9 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   #gear-result .g-phone { display: block; }
   .g-table th, .g-table td { padding-inline: 7px; }
   .g-total tbody th { min-width: 118px; max-width: 128px; }
+  /* the last column is the one that counts, so all of them have to fit */
+  .g-effects, .g-effects .g-stat { font-size: 12px; }
+  .g-effects th, .g-effects td { padding-inline: 3px; }
+  /* the card is a .g-rates too, which keeps names whole */
+  .g-effects tbody th .g-skill { word-break: normal; }
 }

@@ -187,7 +187,7 @@ test('the puppeteer: added, all three hits of act 2, a share of act 4, and unkno
 test('壯麗終曲: three puppets hit with act 7, the last one adds the arcana sync and the relic', () => {
   const gear = puppeteer({ profile: { multiClass: { currentClassId: 9, classes: [{ classId: 9, arcanaLevel: 10 }] } }, items: [{ pocket: 34, item: { id: 3600007, metadata: 'IMROM:4:73027;', relicEffects: [{ code: 1, value: 1350 }] } }] });
   const sync = { class_id: 9, arcana_level: 10, var13: 500, description: '壯麗終曲回聲人偶攻擊時\\n追加角色傷害{12}%\\n' };
-  const tables = (row) => buildGearData({ ...puppetTables, arcana_level: [row], optionset: [{ optionset_id: 73027, description: '壯麗終曲回聲人偶攻擊角色傷害{0}% 增加', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 1, 59163, 13, 1);' }] });
+  const tables = (row) => buildGearData({ ...puppetTables, arcana_level: [row], optionset: [{ optionset_id: 73027, description: '壯麗終曲回聲人偶攻擊角色傷害{0}% 增加', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 1.5, 59163, 13, 100);' }] });
   const { finale } = by(rateRows(gear, tables(sync), {}));
   assert.deepEqual([finale.base, finale.relic, finale.total, finale.borrowed.each, finale.borrowed.hits, finale.combined], [500, 1350, 1850, 2580, 3, 9590]);
   assert.match(mergeFormulas([finale]), /最後一下另加 1850%＋第七幕（首次被擊） 2580% × 3 下＝<b>9590%/);

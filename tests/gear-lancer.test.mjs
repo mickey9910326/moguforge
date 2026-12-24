@@ -47,11 +47,12 @@ test('arcana skills deal the damage of their talent skill too, with the sync on 
   assert.deepEqual([r.charge.total, r.charge.sync, r.overStab.total, r.overBurst.total, r.overBurst.combined], [991.2, [], 675, 0, 1338.12]);
 });
 
-test('the explosion of 湮滅一槍 is taken with everything full, and its relic counts for each of its 5 parts', () => {
+test('the explosion of 湮滅一槍 is taken with everything full, and says that its relic is not in it', () => {
   const r = byKey(rateRows(lancer([relic(32, 73018, 3), relic(33, 73017, 700)], { ogham: [{ slot: 1, kind: 1, options: [1] }] }), data, {}));
-  assert.deepEqual([r.annihilateBurst.base, r.annihilateBurst.relic, r.annihilateBurst.ogham, r.annihilateBurst.total], [3150, 1500, 20, 4670]);
+  assert.deepEqual([r.annihilateBurst.base, r.annihilateBurst.relic, r.annihilateBurst.ogham, r.annihilateBurst.total], [3150, 0, 20, 3170]);
+  assert.equal(r.annihilateBurst.missing.length, 1); // how a code holds the number of this relic is not known
   assert.deepEqual([r.annihilateStab.relic, r.overStab.relic, r.overBurst.relic], [0, 0, 700]);
-  assert.match(mergeFormulas(Object.values(r)), /湮滅一槍（大爆發）＝本身 4670%＋騎槍衝擊 991.2%＝<b>5661.2%<\/b>/);
+  assert.match(mergeFormulas(Object.values(r)), /湮滅一槍（大爆發）＝本身 3170%＋騎槍衝擊 991.2%＝<b>4161.2%<\/b>/);
 });
 
 test('a missing number of a factor leaves the rate open and is named', () => {
@@ -65,7 +66,7 @@ test('the page tells what the numbers take for granted, and the command gets wha
   const items = [held(10, 1250005, 'IMRBT:1:6;IMRBV:f:84;LP:1:2;', { special: { type: 1024, level: 7 }, metalware: [{ id: 1, level: 12 }, { id: 4, level: 5 }] }), relic(32, 73018, 3), glove()];
   const m = buildModel(lancer(items, { magicCircles: circlesOf([295, 10], [208, 10]), ogham: [] }), data, ui);
   const v = m.values;
-  assert.deepEqual([v.weaponBonus, v.specialR, v.weaponCharge, v.reforgeCharge, v.reforgeCooldown, v.reforgeTarget, v.relicHeat, v.relicCrush, v.circleCross, v.circleRage, v.setRage, v.sharpness], [84, 74, 35, 12, 5, 0, 3, 0, 50, 3, 0, 2]);
+  assert.deepEqual([v.weaponBonus, v.specialR, v.weaponCharge, v.reforgeCharge, v.reforgeCooldown, v.reforgeTarget, v.relicHeat, v.relicCrush, v.circleCross, v.circleRage, v.setRage, v.sharpness], [84, 74, 35, 12, 5, 0, '0', 0, 50, 3, 0, 2]);
   assert.equal(v.chainCard, '35.5');
   assert.match(renderSections(m, ui).rates, /計算條件：主要目標、/);
 });

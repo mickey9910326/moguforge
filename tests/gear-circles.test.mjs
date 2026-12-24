@@ -63,7 +63,7 @@ test('the player may pick another set or none', () => {
 
 test('a code without circles stays with the hand-filled fields; empty sets are really 0', () => {
   assert.equal(pickCircles({}, data, gun), null);
-  assert.equal(pickCircles(gear([at(295), null, null]), data, arcanaOf(2)), null); // no rates
+  assert.equal(pickCircles(gear([at(295), null, null]), data, arcanaOf(5)), null); // takes no circles
   const c = pickCircles(gear(NONE, NONE, NONE, NONE), data, gun);
   assert.deepEqual([c.chosen, c.values.circleCross, c.missing], [null, 0, []]);
 });
