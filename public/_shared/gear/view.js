@@ -3,26 +3,35 @@ import { finalTotalText } from './final-damage.js';
 import { STATS } from './info.js';
 import { esc, pair, skillName, stat, statValue } from './html.js';
 import { arcanaRelics } from './bonuses.js';
-import { oghamFact, renderOverview } from './overview.js';
+import { oghamFact, renderOverview, tellsFrom } from './overview.js';
+import { LOGIN_AGAIN, doubtsHtml, fromSmall } from './doubts.js';
 import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
 import { statGroups, tableColumns } from './columns.js';
 import { RANK_NAMES } from './base.js';
 import { FOLDED_LISTS, listFold } from './folds.js';
+import { debuffRows } from './debuffs.js';
+import { debuffSets } from './debuff-sets.js';
+import { debuffSection } from './debuff-section.js';
 import { derivedRows, placeDerived } from './derived.js';
-import { factorText, rateFormula, rateRows } from './rates.js';
+import { factorText, rateFormula } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
-import { styleOf } from './styles.js';
-import { withStyleColumn } from './style-column.js';
-import { styleSection } from './style-section.js';
+import { bestNumbers } from './best-sets.js';
+import { numbersOf } from './candidates.js';
+import { lookedAt } from './look.js';
+import { withPartColumn } from './part-column.js';
+import { partySection } from './party-section.js';
+import { compareSets } from './ranking.js';
+import { rankingSection } from './ranking-section.js';
+import { unreadKeys } from './keys.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
 
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
@@ -36,18 +45,31 @@ export function buildModel(gear, data, ui) {
   const circles = pickCircles(gear, data, arcana, ui.circles);
   const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) : {};
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
+  // The set of circles the page is on; without one of the arcana, the one about these skills.
+  const weaken = { weaponSet, ranks, circles: circles?.chosen ?? ui.circles };
+  const best = debuffSets(gear, data, weaken);
+  const comparison = compareSets(gear, data, ui);
+  const { candidates, options, rates, party, figures } = bestNumbers(gear, data, ui);
+  const wornPart = Object.keys(arcana.party ?? {}).map((key) => numbersOf(candidates.find((c) => c.from.worn && c.weaponSet === weaponSet), options).part(key)).find((p) => p?.column);
+  const look = lookedAt({ gear, table, unmet, ui, candidates, options });
   return {
-    gear, data, arcana, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
+    gear, data, arcana, weaponSet, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
     ogham: oghamFact(gear, data),
     relics: arcanaRelics(gear, data),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
-    rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
-    style: styleOf(gear, data, { weaponSet, circles, totals: table.totals }),
+    rates, party, figures,
+    partColumn: wornPart?.column ?? null,
+    debuffs: best?.rows ?? debuffRows(gear, data, weaken),
+    debuffSets: best?.sets ?? 0,
     derived,
+    comparison,
+    candidates: candidates.length,
     weapon: mainWeapon(gear, data, weaponSet),
-    detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
+    look,
+    selected: look.selected,
+    detail: look.settle(detailOf(look.selected, look.gear, data, { weaponSet, groups: detailGroups(look.table, look.gear, data, weaponSet), unmet: look.unmet })),
     command: procat ? renderProcat(procat, values) : null,
     noProcat: procat ? '' : noProcat(data.arcana[classId]?.local_name),
   };
@@ -116,7 +138,7 @@ export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null)
 /** Which magic circle set is in use, and what is in it. */
 function circlesBlock({ circles, arcana, procat, gear }, ui) {
   if (!arcana.circles) return '';
-  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出${arcana.rates ? '，或手動填寫' : ''}${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料。請開著 mogugi，${LOGIN_AGAIN}${arcana.rates ? '；也可以手動填寫' : ''}${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
   const { sets, auto, chosen } = circles;
   const at = gear.magicCircles.setsAt?.slice(0, 16).replace('T', ' ');
   const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
@@ -125,19 +147,19 @@ function circlesBlock({ circles, arcana, procat, gear }, ui) {
   const cells = chosen === null ? [] : sets[chosen].cells.filter(Boolean);
   const line = (c) => (c.text === null ? `<li class="g-warn">讀不到這個魔法陣${c.id ? `（#${esc(c.id)}）` : ''}</li>` : `<li>${esc(c.text)}<small>${esc(c.level)} 級</small></li>`);
   return `<div class="g-circles"><label class="g-pair"><span>魔法陣組合</span><select data-circles="set" aria-label="魔法陣組合">${options}</select></label>
-    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">取自登入時${at ? `（${esc(at)}）` : ''}，改過要重新登入再輸出代碼。</p></div>`;
+    ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">取自登入時${at ? `（${esc(at)}）` : ''}，改過要${LOGIN_AGAIN}。</p></div>`;
 }
 
-/** Where the formulas of an arcana on trial are from, and by name what they are not sure of. */
-function basisNote({ support, unsure, differs }) {
-  if (support !== 'trial') return '';
+/** Where the formulas from the Korean calculator are from, and by name what they are not sure of. */
+function basisNote({ korean, unsure, differs }) {
+  if (!korean) return '';
   const more = [[unsure, '韓服工具沒有，照台服說明計算'], [differs, '和台服的說明或資料不一致']].filter(([list]) => list.length).map(([list, label]) => `<li>${label}：${esc(list.join('；'))}。</li>`).join('');
   return `<p class="g-note g-basis">倍率的算法依據韓服的計算工具，數值用台服的，還沒和台服的實際傷害核對。</p>${more ? `<ul class="g-note g-basis">${more}</ul>` : ''}`;
 }
 
 function ratesSection(model, ui) {
-  const { rates, procat, style } = model;
-  if (style) return styleSection(style, ui, circlesBlock(model, ui));
+  const { rates, procat, party } = model;
+  if (party) return partySection(party, ui, circlesBlock(model, ui));
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const kindOf = (echo) => (echo ? '回音石' : '細工');
@@ -155,24 +177,27 @@ function ratesSection(model, ui) {
     const rank = r.assumedRank || ui.ranks[r.skill] ? `<select data-rank="${r.skill}" aria-label="${esc(r.name)}段位">${options}</select>${r.assumedRank ? '<small>假設最高段位</small>' : ''}` : '';
     // A circle bonus that is also a field of the command is typed there.
     const circle = r.circleField && !(procat && r.circleField in procat.FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
-    return `<tr><th scope="row">${skillName(ui, r.skill, r.name, 28)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${rank}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}</th>
+    return `<tr><th scope="row">${skillName(ui, r.skill, r.name, 28)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${tellsFrom(r, ui.weaponSet) ? fromSmall(r.from) : ''}${rank}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}</th>
       <td class="g-wide">${r.fromSync ? '—' : r.base === null ? '尚無資料' : `${percent(r.base)}${r.fixed.map(([label, v]) => `<small>${esc(label)} +${shown(v)}%</small>`).join('')}`}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${kindOf(r.fromEcho)} Lv.${esc(r.reforgeLevel)}</small>` : ''}${r.unused ? `<small>${kindOf(r.unused.echo)} ${percent(r.unused.value)}（Lv.${esc(r.unused.level)}）未生效</small>` : ''}</td>
       <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.own ? `<small>武器 +${shown(r.own)}%</small>` : ''}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.setAdd ? `<small>套裝 +${shown(r.setAdd)}%</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}${hasSync ? `<td>${syncCell(r)}</td>` : ''}${hasFactors ? `<td class="g-times">${factorCell(r)}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
   }).join('');
+  const unfit = rates.filter((r) => !r.from).map((r) => r.name);
+  const picked = rates.some((r) => tellsFrom(r, ui.weaponSet)) ? `<p class="g-note">每個技能各取倍率最高的一組，${model.candidates > 2 ? '額外裝備欄的各組與' : ''}武器組 I、II 都算；相同時以${model.candidates > 2 ? '原裝備、編號低的' : '武器組 I '}為準。素質資訊是目前穿著的武器組 ${ui.weaponSet} 的數字。</p>` : '';
   return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}${hasSync ? '<th scope="col">秘法<br>同步</th>' : ''}${hasFactors ? '<th scope="col">其他<br>倍數</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
-    ${circlesBlock(model, ui)}
+    ${picked}${unfit.length ? `<p class="g-note">主手的武器都不合，用目前穿著的武器組 ${ui.weaponSet} 計算：${esc(unfit.join('、'))}。</p>` : ''}${circlesBlock(model, ui)}
     <button type="button" class="g-fold" data-fold="rateParts" aria-expanded="${open}">倍率的組成</button>
     ${open ? `<ul class="g-note g-formulas g-raised" aria-label="倍率的組成">${rateFormulas(rates)}</ul>${merged.length ? `<ul class="g-note g-formulas g-merged" aria-label="合併倍率的組成">${mergeFormulas(rates)}</ul>` : ''}` : ''}
-    ${basisNote(model.arcana)}<p class="g-note">${model.arcana.support === 'trial' ? '' : '倍率未經實際傷害驗證。'}未計入：${esc(leftOut.join('、'))}。${model.arcana.conditions ? `計算條件：${esc(model.arcana.conditions)}。` : ''}</p>`;
+    ${basisNote(model.arcana)}<p class="g-note">${model.arcana.korean ? '' : '倍率未經實際傷害驗證。'}未計入：${esc(leftOut.join('、'))}。${model.arcana.conditions ? `計算條件：${esc(model.arcana.conditions)}。` : ''}</p>`;
 }
 
 const SLOTS = [[16, '左飾品'], [8, '頭'], [17, '右飾品'], ['main', '主手'], [5, '衣服'], ['off', '副手'], [6, '手'], [7, '腳'], [9, '長袍']];
 
 const foldButton = (id, count, open) => `<button type="button" class="g-fold" data-fold="${listFold(id)}" aria-expanded="${open}">各項（${count}）</button>`;
 
-function sourcesSection({ gear, table }, ui, data) {
+function sourcesSection({ look, selected }, ui) {
+  const { gear, table } = look;
   const item = (p) => (gear.items ?? []).find((e) => e.pocket === p)?.item;
-  const slot = (key, label, image, name) => `<button type="button" class="g-slot" data-select="${esc(key)}" aria-pressed="${ui.selected === key}" aria-label="${esc(`${label}：${name ?? '空'}`)}">${image ? `<img alt="" src="${esc(image)}" loading="lazy"><span hidden>${esc(name ?? label)}</span>` : `<span>${esc(name ?? label)}</span>`}</button>`;
+  const slot = (key, label, image, name) => `<button type="button" class="g-slot" data-select="${esc(key)}" aria-pressed="${selected === key}" aria-label="${esc(`${label}：${name ?? '空'}`)}">${image ? `<img alt="" src="${esc(image)}" loading="lazy"><span hidden>${esc(name ?? label)}</span>` : `<span>${esc(name ?? label)}</span>`}</button>`;
   const worn = (p, label) => { const it = item(p); return slot(`p:${p}`, label, it && ui.img('inv', it.id), it && (table.groups.flatMap((g) => g.rows).find((r) => r.pocket === p)?.name ?? `#${it.id}`)); };
   const [main, ...offs] = weaponPockets(ui.weaponSet);
   const off = offs.filter(item);
@@ -184,20 +209,34 @@ function sourcesSection({ gear, table }, ui, data) {
   const oghams = table.groups.find((g) => g.id === 'ogham').rows.map((r) => slot(`ogham:${r.slot}`, `歐甘 ${r.slot}`, r.kind && ui.img('ogham', r.kind), r.name)).join('');
   const block = (title, cls, body, extra = '') => `<div class="g-part"><div class="g-parthead"><h3>${title}</h3>${extra}</div><div class="${cls}">${body}</div></div>`;
   const sets = ['I', 'II'].map((s) => `<button type="button" data-set="${s}" aria-pressed="${ui.weaponSet === s}" aria-label="武器組 ${s}">${s}</button>`).join('');
-  const others = ['farm', 'totem', 'skill', 'talent', 'arcana', 'condition'].map((id) => { const g = [...table.lists, ...table.groups].find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${ui.selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
-  return `<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
+  const others = ['farm', 'totem', 'skill', 'talent', 'arcana', 'condition'].map((id) => { const g = [...table.lists, ...table.groups].find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('');
+  return `${gearMenu(look)}<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
     <div class="g-side">${block('遺物', 'g-row g-4', [32, 33, 34, 35].map((p, i) => worn(p, `遺物 ${i + 1}`)).join(''))}
     ${block('回音石', 'g-row g-3', [62, 63, 64].map((p, i) => worn(p, `回音石 ${i + 1}`)).join(''))}${block('歐甘符文', 'g-row g-5', oghams)}
     ${block('威光・星塵', 'g-row g-2', worn(51, '威光') + worn(54, '星塵'))}</div></div>
     ${block('其他加成', 'g-others', others)}`;
 }
 
-/** Below the farm in the details. */
-function detailSection({ detail: d }, ui) {
+/** Which equipment set the grid and the details show; '' when the code has only one gear. */
+function gearMenu({ sets, index }) {
+  if (!sets.length) return '';
+  const option = ({ value, text }) => `<option value="${value}"${value === (index ?? '') ? ' selected' : ''}>${esc(text)}</option>`;
+  return `<label class="g-gearset"><span>看哪一組裝備</span><select data-gearset="set">${sets.map(option).join('')}</select></label>`;
+}
+
+/** Above the details: whose they are, and the way back. */
+function lookLine({ sets, index, name, uncertain, lacks }) {
+  if (!sets.length) return '';
+  if (index === null) return '<p class="g-looking"><span>正在看<b>目前穿著</b>的裝備</span></p>';
+  return `<div class="g-looking g-other"><p><span>正在看<b>${esc(name)}</b>${index === -1 ? '' : '的裝備'}</span><button type="button" class="btn line" data-look="">回到目前穿著</button></p>
+    ${doubtsHtml(uncertain)}${lacks.length ? `<small class="g-warn">${esc(`這組另外缺：${lacks.join('、')}`)}</small>` : ''}<small>只有裝備格與明細換成這一組，其他數值不變。</small></div>`;
+}
+
+function detailSection({ detail: d, look }, ui) {
   const line = (r) => (r.check ? `<label class="g-ask"><input type="checkbox" data-met="${esc(r.check)}"${r.on ? ' checked' : ''}><span>${esc(r.text)}<small>${r.on ? '代碼看不出是否符合，先當作符合；不符合請取消勾選' : '你取消了，沒有計入'}</small></span></label>`
     : r.text !== undefined ? `<p class="g-text">${esc(r.text)}</p>`
     : pair(r.label, r.value, r.note ? inline(r.note) : r.help ? `<small>${esc(r.help)}</small>` : ''));
-  return `<div><div class="g-dim">${esc(d.label)}</div><div class="g-name g-name2">${esc(d.name)}</div>${d.sub ? `<div class="g-dim">${esc(d.sub)}</div>` : ''}</div>
+  return `${lookLine(look)}<div><div class="g-dim">${esc(d.label)}</div><div class="g-name g-name2">${esc(d.name)}</div>${d.sub ? `<div class="g-dim">${esc(d.sub)}</div>` : ''}</div>
     ${d.sections.filter((s) => s.rows.length).map((s) => {
       const folds = FOLDED_LISTS.includes(s.list);
       const open = !folds || ui.isOpen(listFold(s.list));
@@ -213,12 +252,24 @@ const HEAD = {
 /** The key of a row with parts among what is open. The button that opens all leaves these shut: there are over 200 skills. */
 const foldOf = (g, r) => (r.children ? `${g.id}:${r.id}` : null);
 
-function totalSection({ gear, data, table, arcana, derived, style }, ui) {
+/** The column of a part is of the gear of the table, like all of it. This tells where the section of the part has its number from, when that is another gear. */
+function partNote(party, column, ui) {
+  const group = party?.flatMap((p) => p.groups).find((g) => g.column);
+  if (!group) return '';
+  const { from, title, column: { label } } = group;
+  if (from.worn && from.weaponSet === ui.weaponSet) return '';
+  const where = from.worn ? `武器組 ${from.weaponSet}` : from.name;
+  if (column) return `這一欄是目前穿著的武器組 ${ui.weaponSet}，「${title}」用的是${where}。`;
+  return from.worn ? `${label}用${where} 計算，切換過去就會列出這一欄。` : `${label}用${where}計算，沒有列在這張表。`;
+}
+
+function totalSection({ gear, data, table, arcana, derived, party, partColumn: wanted }, ui) {
   const capped = withCritCap(table.groups, gear, data, ui.weaponSet);
   const sharp = withSharpness(capped.groups, gear, data, ui.weaponSet);
-  const { groups, columns: styled, note } = withStyleColumn(sharp.groups, style);
+  const elsewhere = partNote(party, wanted, ui);
+  const { groups, columns: added, note } = withPartColumn(sharp.groups, wanted);
   const others = arcana.others.length;
-  const columns = tableColumns(arcana, [...derived, capped.column, sharp.column, ...styled], ui.isOpen('otherColumns'));
+  const columns = tableColumns(arcana, [...derived, capped.column, sharp.column, ...added], ui.isOpen('otherColumns'));
   const cells = (stats) => columns.map(({ key, unit }) => { const v = stats[key]; return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rateCell = (r) => `<td class="g-ratecell">${(r.rates ?? []).map((x) => `${esc(x.name)} ${shown(x.value)}%${x.unused ? '<small>未生效</small>' : ''}`).join('<br>') || '—'}</td>`;
   const rates = (rows) => {
@@ -242,7 +293,7 @@ function totalSection({ gear, data, table, arcana, derived, style }, ui) {
   return `<div class="g-bar">${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
     <tbody>${body}${check}</tbody>
-    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note ? `<p class="g-note">${esc(note)}</p>` : ''}`;
+    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note || elsewhere ? `<p class="g-note">${esc(note + elsewhere)}</p>` : ''}`;
 }
 
 function fieldsSection({ gear, procat, auto, values }, ui) {
@@ -272,29 +323,40 @@ function noticeSection(ui) {
   return ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '';
 }
 
-/** { [section id]: html }; page.js puts each into its own element. */
+/** { [section id]: html }; page.js puts each into its own element. compare is only there for a code with extra equipment sets. */
 export function renderSections(model, ui) {
+  const unread = unreadSection(model.gear, ui);
   return {
-    notice: noticeSection(ui), overview: renderOverview(model, ui), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
+    ...(unread && { todo: TODO + unread }),
+    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { overview: '綜合資訊', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
+const TITLES = { overview: '綜合資訊', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
 /** Beside the title, in sight when the card is folded too. */
-const TAGS = { procat: 'Made by ropkcat' };
-const TODO = ['娃娃包支援', '編輯素質', '理論傷害計算'];
+const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
+const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
+
+/** Fields of a code no calculation reads yet, folded below the list; '' when it has none, as all codes from before v0.8.1. */
+function unreadSection(gear, ui) {
+  const keys = unreadKeys(gear);
+  if (!keys.length) return '';
+  const open = ui.isOpen('unreadKeys');
+  const rows = () => keys.map(({ key, items, values }) => `<li><code>${esc(key)}</code>（${items} 件）${esc(values.join('、'))}</li>`).join('');
+  return `<button type="button" class="g-fold" data-fold="unreadKeys" aria-expanded="${open}">代碼帶了但還沒支援的欄位（${keys.length}）</button>${open ? `<ul class="g-unread">${rows()}</ul>` : ''}`;
+}
 
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
-  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.style ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
+  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.party ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
-    ${plain('overview')}
-    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
+    ${plain('overview')}${s.compare === undefined ? '' : plain('compare')}
+    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
-    ${card('todo', `<ul>${TODO.map((t) => `<li>${t}</li>`).join('')}</ul>`, '')}`;
+    ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}`;
 }
 
 export { esc, signed };

@@ -8,8 +8,10 @@ export default {
   id: 1,
   name: '元素騎士',
   support: 'trial',
+  korean: true,
   others: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'melee', hands: HANDS, column: 'var1', share: { column: 'var6', text: /魔法攻擊力的\{5\}%[\s\S]*?最多 *(\d+)/ } },
+  holds: HANDS,
   rates: [
     { key: 'bash', name: '猛擊（第 5 擊起）', short: '猛擊', skill: 20019, part: 'fifth', circle: 'circleBash', darkErg: [12, 14], bothHands: true, sets: { 50: 10, 145: 10, 194: 15, 195: 10 }, factors: ['bashDamage', 'stack'], leftOut: ['精靈武器的猛擊傷害增加'] },
     { key: 'smash', name: '重擊', skill: 20002, part: 'hit', code: 'SkillVar1:20002', circle: 'circleSmash', erg: { set: 12, column: 'add_var2' }, darkErg: [11, 15, 16], bothHands: true, sets: SMASH_SETS, weaponSetsOnly: true, factors: ['smashDamage', 'twoHand', 'smashFinal', 'stack'] },
@@ -40,6 +42,10 @@ export default {
     circleRage: 'SkillVar3:20018', // 憤怒衝擊, only for the command
   },
   highlights: ['balance', 'armorPierce'],
+  ranking: [
+    { rows: ['rush'], name: '破陣突圍', skill: 59028, attack: 'physical', holds: HANDS },
+    { rows: ['lightning', 'lightningInfused', 'lightningFrozen'], name: '閃電雷擊', skill: 59026, attack: 'physical', holds: HANDS },
+  ],
   unsure: ['旋風擺蓮腿的聚能效果', '高級防禦'],
   conditions: '猛擊疊加到第 5 次、秘法技能都有注魔、閃電雷擊打中冰凍的敵人、寒冰旋風的持續傷害算 3 次',
   color: '#8a9bb0', emblem: 59026,

@@ -77,6 +77,8 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-formulas ul { margin: 0; padding-left: 1.2em; list-style: none; }
 .g-circles { margin-top: 10px; }
 .g-todo ul { margin: 0; padding-left: 1.4em; line-height: 1.9; }
+.g-todo .g-unread { overflow-wrap: anywhere; line-height: 1.6; }
+.g-unread code { font: inherit; font-weight: 600; }
 .g-circles ul { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
 .g-circles li { display: flex; justify-content: space-between; gap: 10px; }
 .g-circles li small { color: var(--muted); white-space: nowrap; }
@@ -130,6 +132,14 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 :is(.g-main, .g-cells) span { display: block; font-size: 12px; color: var(--muted); }
 #gear-result .g-main b { font: 500 36px/1.15 var(--font-num); }
 #gear-result .g-cells b { font: 500 20px/1.3 var(--font-num); color: var(--gear-value); }
+/* one column for each skill where there is room */
+.g-debuffs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 20px; }
+.g-debuff { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.g-from { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0; }
+.g-from small { overflow-wrap: anywhere; }
+#gear-result .g-debuff h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; color: inherit; }
+.g-debuff .g-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-debuff .g-cells > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .g-halves { display: grid; gap: 16px 24px; }
 .g-halves > div { display: grid; gap: 14px; align-content: start; }
 .g-sec { display: grid; gap: 6px; align-content: start; font-size: 14px; }
@@ -185,6 +195,9 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-effects .g-sum { color: var(--gear-value); }
 .g-effects tr:has(+ .g-same) > * { border-bottom-color: transparent; }
 .g-lasting { padding: 0; list-style: none; }
+/* the parts of an arcana side by side where there is room */
+.g-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px 20px; }
+.g-party { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .g-total { font-size: 13px; }
 .g-total th, .g-total td { padding: 6px 7px; }
 .g-total thead th { position: sticky; top: 0; z-index: 2; }
@@ -238,6 +251,40 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
 .g-others { display: grid; gap: 6px; }
 .g-item { border-radius: 10px; }
 
+/* extra equipment sets */
+.g-gearset { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; font-size: 14px; }
+.g-gearset select { width: 100%; min-width: 0; min-height: 36px; }
+.g-looking { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.g-looking.g-other { border-color: var(--accent); }
+.g-looking p, p.g-looking { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.g-looking b { margin: 0 4px; }
+.g-looking small { display: block; }
+.gear .g-looking .btn { min-height: 34px; padding: 2px 10px; font-size: 13px; border-radius: 8px; }
+.g-rowfrom .g-used { margin-left: 6px; font-size: 11px; }
+.g-group + .g-group { margin-top: 14px; }
+.g-places .g-link, .g-setitems h4 .g-link { margin-left: 8px; font-size: 13px; }
+.g-ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 18px 24px; }
+.g-ranks h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#gear-result .g-ranks h3 small { font-weight: 400; }
+.g-trialmark, .g-used { padding: 0 6px; border: 1px solid currentColor; border-radius: 6px; font-size: 12px; font-weight: 400; line-height: 1.5; white-space: nowrap; }
+.g-used { margin-left: 8px; color: var(--gear-value); }
+.g-places { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.g-places li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 12px 8px 8px; }
+.g-places li + li { border-top: 1px solid var(--line); }
+.g-places li > div { min-width: 0; overflow-wrap: anywhere; }
+.g-place { font: 500 16px/1.4 var(--font-num); text-align: center; color: var(--muted); }
+.g-first { background: var(--surface-2); }
+.g-first .g-place { color: var(--gear-title); }
+.g-score { text-align: right; font-family: var(--font-num); white-space: nowrap; }
+#gear-result .g-score b { font: 500 16px/1.4 var(--font-num); color: var(--gear-value); }
+.g-setnumbers tbody th { font-weight: 500; }
+.g-setlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px 24px; }
+.g-setitems { min-width: 0; }
+.g-setitems h4 { margin: 0; font-size: 14px; font-weight: 500; }
+.g-setitems ul { margin: 4px 0; padding: 0; list-style: none; }
+#gear-result .g-setitems li > b { font-family: var(--font-body); }
+.g-setitems .g-kept > b { color: var(--muted); }
+
 /* command */
 .g-commands { display: grid; gap: 16px 24px; align-items: start; }
 .g-commands > div { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -279,6 +326,9 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   #gear-result .g-phone { display: block; }
   .g-table th, .g-table td { padding-inline: 7px; }
   .g-total tbody th { min-width: 118px; max-width: 128px; }
+  /* a percentage with two decimals has to fit in half a phone */
+  .g-figures > div { padding-inline: 10px; }
+  #gear-result .g-figures b { font-size: 30px; }
   /* the last column is the one that counts, so all of them have to fit */
   .g-effects, .g-effects .g-stat { font-size: 12px; }
   .g-effects th, .g-effects td { padding-inline: 3px; }

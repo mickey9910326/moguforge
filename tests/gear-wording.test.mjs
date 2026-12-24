@@ -10,7 +10,7 @@ import { buildModel, freshUi, renderPage } from '../public/_shared/gear/view.js'
 
 const REMOVED = ['推定', '待驗', '由代碼帶入', '輸出代碼當下的狀態', '依目前算出的五維', '未計入</small>', '未對面板', 'Wiki', '獨立乘區', '假設已裝填', '點來源可展開', '自動：', '最大～最小', '最大、最小傷害', '依玩家實測', '沒有實測資料'];
 const data = buildGearData({});
-const sample = async (name) => (await decodeGear(readFileSync(new URL(`../public/_shared/gear/examples/${name}.txt`, import.meta.url), 'utf8').trim())).gear;
+const sample = async (name) => (await decodeGear(readFileSync(new URL(`./fixtures/gear/examples/${name}.txt`, import.meta.url), 'utf8').trim())).gear;
 
 // Without examples of real players yet: bare characters, so all of the page that does not need data.
 for (const id of [1, 3, 6, 8, 10]) {
@@ -35,7 +35,7 @@ for (const name of ['gunslinger', 'puppeteer', 'archer']) {
     ui.open = new Set(buildModel(gear, data, ui).table.groups.map((g) => g.id));
     // A title is only seen on hovering.
     const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
-    assert.deepEqual([...REMOVED, '韓服'].filter((word) => html.includes(word)), []);
+    assert.deepEqual([...REMOVED, '韓服', '還沒和實際傷害核對'].filter((word) => html.includes(word)), []); // their formulas are not from there
     assert.ok(html.includes('遊戲改版後可能失真') && html.includes('<th scope="row">未知差值</th>') && !html.includes('未歸類'));
   });
 }

@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { decodeGear } from '../public/_shared/gear/codec.js';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { parseMeta } from '../public/_shared/gear/meta.js';
-import { ITEM_KEYS, TOTEM_KEYS, FARM_KEYS, CONDITION_KEYS, SET_ROLLS, trimMeta } from '../public/_shared/gear/keys.js';
+import { ITEM_KEYS, TOTEM_KEYS, FARM_KEYS, CONDITION_KEYS, SET_ROLLS, trimItemMeta, trimMeta } from '../public/_shared/gear/keys.js';
 import { TOTEM_META } from '../public/_shared/gear/sources.js';
 import { buildModel, freshUi, renderPage } from '../public/_shared/gear/view.js';
 
@@ -13,8 +13,8 @@ const shared = (name) => readFileSync(new URL(`fixtures/gear/shared/${name}`, im
 
 function trimmed(gear) {
   const g = structuredClone(gear);
-  for (const { item } of g.items) if (item.metadata) item.metadata = trimMeta(item.metadata, ITEM_KEYS);
-  for (const { item } of g.totems) if (item.metadata) item.metadata = trimMeta(item.metadata, TOTEM_KEYS);
+  for (const { item } of g.items) if (item.metadata) item.metadata = trimItemMeta(item.metadata);
+  for (const { item } of g.totems) if (item.metadata) item.metadata = trimItemMeta(item.metadata);
   for (const f of g.farm) f.text = trimMeta(f.text, FARM_KEYS);
   for (const c of g.conditions) c.params = CONDITION_KEYS[c.id] ? trimMeta(c.params, CONDITION_KEYS[c.id]) : '';
   return g;
@@ -35,7 +35,7 @@ function pages(gear, data) {
   return out;
 }
 
-// mogugi puts nothing but these keys in a code, so a key read here and missing there would never arrive.
+// parseMeta() drops keys that are not in the lists, so a key read in a module and missing there would never be seen.
 test('every metadata key named in the modules is in keys.js', () => {
   const named = new Set();
   for (const file of readdirSync(GEAR, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.js') && f !== 'keys.js')) {

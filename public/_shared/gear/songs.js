@@ -1,8 +1,9 @@
 // What the songs give the party. The way the parts combine is that of the Korean calculator hatsu-mabinogi.com (2026-10) and of two Taiwanese
-// ones (fungarium mogugi/notes, music-calc), which agree; the numbers are those of the tw tables. Nothing was compared with the game.
+// ones (fungarium mogugi/notes, music-calc), which agree; the numbers are those of the tw tables.
+// Recordings of all three songs as 天籟, and of the march as 優秀, had the same numbers to six digits (tests/gear-bishop.test.mjs). None was of an ordinary performance.
 import { conditionList, grandmaster, relicList, setList, talentList } from './bonuses.js';
 import { farmList } from './farm.js';
-import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
+import { carriesAllNumbers, ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
 import { linesOf, merged, round, sum, titleSum } from './support-effects.js';
@@ -34,22 +35,18 @@ const SONGS = [
   { set: 'march', title: '進行曲', skill: 53106, circle: 'marchTime', rows: [
     { key: 'marchMove', stat: '移動速度', var: 'var5', raised: true }, { key: 'marchPet', stat: '寵物移動速度', var: 'var6', raised: true }] },
 ];
-const TILES = [['battleMax', 0], ['battleCrit', 0], ['vivaceMagic', 1], ['vivaceCast', 1], ['vivaceAttack', 1], ['marchMove', 2]];
+const TILES = ['battleMax', 'vivaceMagic', 'vivaceCast', 'marchMove'];
 
-const FARM = /^(?:音樂(?:增益|技能|buff|效果)+|MusicSkill)\s*\+\s*(\d+)/i;
 /** As with the stats: the highest of each kind of model counts, and the kinds add up. */
 function farmMusic(gear, data) {
   const best = {};
-  for (const r of farmList(gear, data)) {
-    const kind = r.key.startsWith('pet:') ? 'pet' : r.itemId ? data.farm.kinds[r.itemId] ?? 'ordinary' : 'ordinary';
-    for (const raw of r.unmapped) best[kind] = Math.max(best[kind] ?? 0, Number(FARM.exec(raw)?.[1] ?? 0));
-  }
+  for (const { music } of farmList(gear, data)) if (music) best[music.kind] = Math.max(best[music.kind] ?? 0, music.value);
   return Object.values(best).reduce((n, v) => n + v, 0);
 }
 
 const named = (list, name) => (list ?? []).reduce((n, raw) => n + Number(new RegExp(`^${name}\\s+\\+?(\\d+)`).exec(raw)?.[1] ?? 0), 0);
 
-export function songStyle({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing }) {
+export function songPart({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing, only }) {
   const reforge = (code) => [[reforges[code]?.echo ? '回音石' : '細工', reforges[code]?.value ?? 0]];
   const at = { gear, data, arcana };
   const active = setList(worn.map((e) => e.item), data).filter((s) => s.active);
@@ -67,21 +64,25 @@ export function songStyle({ gear, data, arcana, syncRow, circles, worn, main, re
   const [talents, master] = [talentList(gear, data).flatMap((t) => t.unmapped), grandmaster(gear, data)?.unmapped];
   const lines = (code) => unreadOf(linesOf(code, worn, at));
 
+  const meta = parseMeta(main?.metadata, ITEM_KEYS);
+  // The sums of musicbuff_bonus and musicbuff_duration of the upgrades (ItemUpgradeDB.xml); upgradeEffects only has those of option sets.
+  const [ownMusic, ownTime] = [Number(meta.MBB) || 0, Number(meta.MBD) || 0];
+  if (meta.MBB === undefined && !carriesAllNumbers(gear)) missing.add('樂器改造的音樂效果');
+
   const music = merged([['樂器演奏', rankRow(10003)?.var9 ?? 0], ['歌唱', rankRow(53200)?.var1 ?? 0], ...reforge('SkillVar7:10003'), ...lines(CODE.music), ['稱號', titleSum('music', at)],
     ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], ['套裝', setOf('music')],
-    ['農場物品', farmMusic(gear, data)], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + states]]);
+    ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + states]]);
   if (totems.some((t) => t.id === MUSIC_CHARM && t.meta.IMITMBB === undefined)) missing.add('圖騰的音樂效果');
 
   const quality = rankRow(10006);
   const better = [['普通', 0, 4], ['優秀', quality?.var5 ?? 0, 5], ['天籟', quality?.var6 ?? 0, 6]].map(([name, base, n]) => ({ name, parts: merged([['音樂知識', base], ...reforge(`SkillVar${n}:10006`)]) }));
 
-  const meta = parseMeta(main?.metadata, ITEM_KEYS);
   const upgrade = main && specialUpgrade(main);
   const on = relicList(gear, data).filter((r) => r.enabled).map((r) => r.pocket);
   const instrument = merged([['特殊改造', UPGRADE[upgrade?.level - 1] ?? 0], ['樂器品質', Number(meta.IMRBT) === RARITY ? Number(meta.IMRBV) || 0 : 0],
     ['遺物', linesOf(CODE.attack, worn.filter((e) => on.includes(e.pocket)), at).parts.reduce((n, [, v]) => n + v / 10, 0)], ['圖騰', totem('IMITMBD')]]);
 
-  const songs = SONGS.map((song) => {
+  const songs = SONGS.filter((s) => !only || only.includes(s.skill)).map((song) => {
     const row = rankRow(song.skill);
     const parts = merged([['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]);
     const name = data.skills[song.skill]?.local_name ?? song.title;
@@ -98,10 +99,10 @@ export function songStyle({ gear, data, arcana, syncRow, circles, worn, main, re
     return { ...song, name, row, parts, rows };
   });
 
-  const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration),
+  const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration), ['樂器', ownTime],
     ['稱號', titleSum('duration', at)], ['套裝', setOf('time') + setOf('timeToo')], ['圖騰', totem('IMITMBF')], ['活動與藥水', medal(13)]];
-  if (!circles) missing.add('魔法陣');
-  else for (const m of circles.missing) missing.add(m);
+  // Without any circles in the code the choice below the numbers says so.
+  for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {
     const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`), ['魔法陣', circles?.values[s.circle] ?? 0], ...shared]);
     return { skill: s.skill, name: s.name, seconds: s.row?.var3 === undefined ? null : sum(parts), parts };
@@ -113,10 +114,10 @@ export function songStyle({ gear, data, arcana, syncRow, circles, worn, main, re
   const shownAs = certain === 'excellent' ? 1 : 2;
   const all = songs.flatMap((s) => s.rows);
   return {
-    title: '音樂增益', certain, durations,
+    certain, durations,
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
-    tiles: TILES.map(([key, song]) => { const r = all.find((x) => x.key === key); return { skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [timeText(durations[song].seconds)] }; }),
-    tilesNote: `${better[shownAs].name}之音演奏的數值與持續時間。`.replace('優秀之音', '優秀'),
+    tiles: TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean).map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
+    checked: '三首歌的數值與持續時間已和遊戲核對，普通的演奏除外。',
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
       ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '樂器與遺物', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },
       ...durations.map((d) => ({ name: `${d.name}持續時間`, unit: ' 秒', parts: d.parts }))].filter((m) => m.parts.length),

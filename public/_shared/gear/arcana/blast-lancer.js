@@ -7,8 +7,10 @@ export default {
   id: 6,
   name: '爆裂槍兵',
   support: 'trial',
+  korean: true,
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'lance', column: 'var1' },
+  holds: ['lance'],
   rates: [
     { key: 'charge', name: '騎槍衝擊', skill: 20017, part: 'hit', code: 'SkillVar3:20017', darkErg: 17, weapon: 'lanceCharge', sets: { 57: 15, 123: 15, 202: 10, 206: 20 }, factors: ['target', 'distance', 'mount'] },
     { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross', brief: false },
@@ -39,6 +41,8 @@ export default {
     circleCross: 'SkillVar2:54303', circlePull: 'SkillVar2:54304',
     circleRage: 'SkillVar3:20018', // 憤怒衝擊, only for the command
   },
+  // The text has a stab and an explosion of one use, and the main target takes both.
+  ranking: [{ rows: ['overStab', 'overBurst'], name: '超載爆發', skill: 59105, attack: 'physical', holds: ['lance'], note: '超載爆發是刺擊與爆炸的合計，主要目標兩段都會受到。' }],
   unsure: ['騎槍衝擊的套裝效果'],
   conditions: '主要目標、騎槍衝擊的搭乘效果與最遠的距離加成、湮滅一槍施放時魔法護盾與過熱精力全滿',
   highlights: ['balance', 'armorPierce'],

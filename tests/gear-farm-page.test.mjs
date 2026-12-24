@@ -102,6 +102,13 @@ test('unknown enhancement keys are kept aside, not counted', () => {
   assert.deepEqual(farmTotal([row]), { stamina: 15, magicAttack: 2 });
 });
 
+test('every enhancement potion has its key; music has no stat column and is told by its text', () => {
+  // The potions of ItemDB are in the order of the keys in the client: luck, life, mana, stamina, maximum damage, critical damage, music.
+  const [row] = farmList(gear({ facility: 999, text: 'ELK:1:1;ELF:1:2;EMN:1:3;ESM:1:4;EMU:1:5;ETL:1:15;' }), data, []);
+  assert.deepEqual(farmTotal([row]), { luck: 1, life: 2, mana: 3, stamina: 4 });
+  assert.deepEqual([row.unmapped, row.music], [['音樂技能效果 +5'], { kind: 'special', value: 5 }]);
+});
+
 test('an enhanced model the data does not know is still listed', () => {
   const list = farmList(gear({ facility: 999, text: 'EST:1:5' }), data, []);
   assert.equal(list[0].name, null);

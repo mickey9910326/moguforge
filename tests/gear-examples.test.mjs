@@ -7,7 +7,7 @@ import { makeExamples, pack, problemsOf, unpack } from '../tools/gear-examples.m
 
 const dir = new URL('../public/_shared/gear/examples/', import.meta.url);
 const html = readFileSync(new URL('../public/gear/index.html', import.meta.url), 'utf8');
-const EXPECTED = { gunslinger: [7, '幻變槍手'], puppeteer: [9, '旋律人偶師'], archer: [4, '秘術遊俠'] };
+const EXPECTED = { bishop: [2, '聖詠者'] };
 
 test('the page offers exactly the samples that exist, by the name of the arcana', () => {
   assert.deepEqual(readdirSync(dir).sort(), Object.keys(EXPECTED).map((n) => `${n}.txt`).sort());

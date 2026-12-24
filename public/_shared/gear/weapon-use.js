@@ -1,5 +1,7 @@
-// Healing wands and instruments by item id: the item table is too big for a phone (gamedata tw v176, item.category).
-// To copy again for a new version: ids with /equip/ and healing_wand in the category, and with /equip/ and /instrument/.
+// Healing wands and instruments by item id: the item table is too big for a phone (gamedata tw v176, item.category). Cylinders are in cylinder.js.
+// To copy again for a new version: ids with /equip/ and healing_wand in the category, with /equip/ and /instrument/.
+import { castsArcanaAlchemy } from './cylinder.js';
+
 const LISTED = {
   healingWand: '40090 40234 40251 40255 40523 40597 40653 40821 1650001-1650006',
   instrument: '40004 40017-40018 40048-40050 40071-40077 40163 40190 40214-40216 40276-40283 40328-40336 40367 40387-40388 40449 40556 40558 40637-40647 40658-40663'
@@ -13,5 +15,5 @@ const USES = new Map(Object.entries(LISTED).flatMap(([use, ids]) => ids.split(' 
   return Array.from({ length: to - from + 1 }, (_, i) => [from + i, use]);
 })));
 
-/** 'healingWand' | 'instrument', or null for anything else and bare hands. */
-export const weaponUse = (itemId) => USES.get(itemId) ?? null;
+/** 'healingWand' | 'instrument' | 'cylinder' (one the skills of the arcana take), or null for anything else and bare hands. */
+export const weaponUse = (itemId) => USES.get(itemId) ?? (castsArcanaAlchemy(itemId) ? 'cylinder' : null);

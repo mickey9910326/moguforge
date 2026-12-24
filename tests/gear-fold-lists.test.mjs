@@ -8,7 +8,7 @@ import { detailOf } from '../public/_shared/gear/detail.js';
 import { createFolds, FOLDED_LISTS, listFold } from '../public/_shared/gear/folds.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 
-const code = readFileSync(new URL('../public/_shared/gear/examples/gunslinger.txt', import.meta.url), 'utf8').trim();
+const code = readFileSync(new URL('./fixtures/gear/examples/gunslinger.txt', import.meta.url), 'utf8').trim();
 const { gear } = await decodeGear(code);
 const classId = gear.profile.multiClass.classes[0].classId;
 const data = buildGearData({
