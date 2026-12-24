@@ -6,6 +6,7 @@ import blastLancer from './blast-lancer.js';
 import variableGunner from './variable-gunner.js';
 import forbiddenAlchemist from './forbidden-alchemist.js';
 import melodicPuppeteer from './melodic-puppeteer.js';
+import furyFighter from './fury-fighter.js';
 
 /**
  * What an arcana has of its own, a file for each named after class_name of the arcana table. The definitions are plain data and import nothing.
@@ -28,7 +29,7 @@ import melodicPuppeteer from './melodic-puppeteer.js';
  * command: the command of 普洛貓 for the arcana, a name in commands.js, or null.
  */
 const NOTHING = { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
-const ARCANA = Object.fromEntries([elementalKnight, bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer]
+const ARCANA = Object.fromEntries([elementalKnight, bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer, furyFighter]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 
 /** classId comes from the code, so it can be anything. An arcana without a definition still has the stat panel. */

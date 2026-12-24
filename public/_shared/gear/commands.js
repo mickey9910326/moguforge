@@ -1,6 +1,7 @@
 // The commands of 普洛貓, a Discord bot, by the name an arcana gives in `command`.
 import * as gunslinger from './procat.js';
 import * as archer from './procat-archer.js';
+import * as fury from './procat-fury.js';
 import * as knight from './procat-knight.js';
 import * as lancer from './procat-lancer.js';
 
@@ -15,6 +16,7 @@ export const COMMANDS = {
   archer: command('秘術遊俠', archer, archer.autoFields),
   lancer: command('爆裂槍兵', lancer, lancer.autoFields),
   knight: command('元素騎士', knight, knight.autoFields),
+  fury: command('狂怒鬥士', fury, fury.autoFields),
 };
 /** Said for an arcana without a command. name: null when the code does not tell the arcana. */
 export const noProcat = (name) => `普洛貓目前不支援${name ?? '這個秘法'}`;
