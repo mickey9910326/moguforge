@@ -57,6 +57,18 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  * IMOWCTS of the stardust item, which lists the ones that are off.
  */
 
+/**
+ * extraSets: { active, sets: [{ index, items: [{ slot, item }], egoWeapons: [{ slot, type, options }] }] }, the extra equipment sets (額外裝備欄), from mogugi v0.8.1.
+ * All numbers are those of the game. active: the set in use, 0 to 19, or -1 when they are off; left out when it was not read. index: 0 to 19. slot: 0 to 8 for
+ * clothes, gloves, shoes, hat, robe, main hand, off hand, left and right accessory.
+ * The set in use holds what it took off, not what it is made of: that is worn, in items. Without it the own gear cannot be told, so it is always in the code,
+ * even without items and when the player leaves it out. Sets without items may be left out otherwise.
+ * item: as in items, without the EXTRA_ITEM_UNUSED fields. egoWeapons: of the items of the set, left out when there are none.
+ * These items never go into the top items list, where older pages would count them.
+ */
+/** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
+export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryMin', 'injuryMax'];
+
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 
