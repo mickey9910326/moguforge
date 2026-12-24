@@ -479,6 +479,9 @@ test('of equal sets the lowest number is taken, and each song goes to its own be
     const best = Math.max(...Object.values(all).map((p) => byKey(p.rows)[row].values[2]));
     assert.equal(rowsIn(party.music)[row].values[2], best, skill);
   }
+  // Only the speed of the player ranks the march, and that of the pets is of the same gear.
+  assert.deepEqual(model.arcana.ranking.find((r) => r.key === 'march').keys, ['marchMove']);
+  assert.equal(rowsIn(party.music).marchPet.values[2], byKey(all[groups[2].from.index].rows).marchPet.values[2]);
   for (const name of ['第 5 組', '原裝備', '第 6 組']) assert.ok(s.rates.includes(name) && !s.overview.includes(name), name);
   const songs = s.overview.split('<h3>音樂增益</h3>')[1].split('</section>')[0];
   assert.deepEqual([songs.split('<ul').length - 1, songs.split('<li>').length - 1, songs.split('不完整').length - 1], [1, 4, 1], 'one list, whatever gear they are of');
