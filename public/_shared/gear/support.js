@@ -4,13 +4,13 @@ import { esc } from './html.js';
 
 export const LEVELS = [
   ['ready', '已支援', '音樂增益、回復與破防；三首歌（普通演奏除外）與沒有增益時的生命的帳幕傷害減少率已和遊戲核對'],
-  ['trial', '試算中', '有技能倍率與普洛貓指令，倍率還沒和實際傷害核對'],
+  ['trial', '試算中', '有技能倍率，還沒和實際傷害核對'],
   ['panel', '只有面板素質', '沒有技能倍率與普洛貓指令'],
 ];
 
-/** [{ level, label, text, names }]: every arcana once. One beyond the panel without a command says so. */
+/** [{ level, label, text, names }]: every arcana once. */
 export const supportOf = (arcana = allArcana) => LEVELS.map(([level, label, text]) => ({
-  level, label, text, names: arcana.filter((a) => a.support === level).map((a) => `${a.name}${a.support !== 'panel' && !a.command ? '（無指令）' : ''}`),
+  level, label, text, names: arcana.filter((a) => a.support === level).map((a) => a.name),
 }));
 
 export const renderSupport = () => `<button type="button" class="g-supportbtn" aria-expanded="false" aria-controls="gear-support-list">秘法支援</button>
