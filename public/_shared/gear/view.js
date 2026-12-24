@@ -17,9 +17,9 @@ import { derivedRows, placeDerived } from './derived.js';
 import { factorText, rateFormula, rateRows } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
-import { styleOf } from './styles.js';
-import { withStyleColumn } from './style-column.js';
-import { styleSection } from './style-section.js';
+import { partyOf } from './party.js';
+import { withPartColumn } from './part-column.js';
+import { partySection } from './party-section.js';
 import { compareSets } from './ranking.js';
 import { rankingSection } from './ranking-section.js';
 import { unreadKeys } from './keys.js';
@@ -45,6 +45,8 @@ export function buildModel(gear, data, ui) {
   // The set of circles the page is on; without one of the arcana, the one about these skills.
   const weaken = { weaponSet, ranks, circles: circles?.chosen ?? ui.circles };
   const best = debuffSets(gear, data, weaken);
+  const comparison = compareSets(gear, data, ui);
+  const totalsOf = (hands) => (hands === weaponSet ? sources : sourceTable(gear, data, { weaponSet: hands, manualFarm, blessing, unmet })).totals;
   return {
     gear, data, arcana, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
     ogham: oghamFact(gear, data),
@@ -53,11 +55,11 @@ export function buildModel(gear, data, ui) {
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
-    style: styleOf(gear, data, { weaponSet, circles, totals: table.totals }),
+    party: partyOf(gear, data, { weaponSet, circles, totalsOf, comparison }),
     debuffs: best?.rows ?? debuffRows(gear, data, weaken),
     debuffSets: best?.sets ?? 0,
     derived,
-    comparison: compareSets(gear, data, ui),
+    comparison,
     weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
     command: procat ? renderProcat(procat, values) : null,
@@ -148,8 +150,8 @@ function basisNote({ support, unsure, differs }) {
 }
 
 function ratesSection(model, ui) {
-  const { rates, procat, style } = model;
-  if (style) return styleSection(style, ui, circlesBlock(model, ui));
+  const { rates, procat, party } = model;
+  if (party) return partySection(party, ui, circlesBlock(model, ui));
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
   const percent = (v) => (v ? `${shown(v)}%` : '—');
   const kindOf = (echo) => (echo ? '回音石' : '細工');
@@ -225,12 +227,22 @@ const HEAD = {
 /** The key of a row with parts among what is open. The button that opens all leaves these shut: there are over 200 skills. */
 const foldOf = (g, r) => (r.children ? `${g.id}:${r.id}` : null);
 
-function totalSection({ gear, data, table, arcana, derived, style }, ui) {
+/** The column of a part is only for the gear of the table; for another one the note says where it is. */
+function partColumn(party, ui) {
+  const part = party?.find((p) => p.column);
+  if (!part) return { column: null, note: '' };
+  const { column, from } = part;
+  if (from.worn && from.weaponSet === ui.weaponSet) return { column, note: '' };
+  return { column: null, note: from.worn ? `${column.label}用武器組 ${from.weaponSet} 計算，切換過去就會列出這一欄。` : `${column.label}用${from.name}計算，沒有列在這張表。` };
+}
+
+function totalSection({ gear, data, table, arcana, derived, party }, ui) {
   const capped = withCritCap(table.groups, gear, data, ui.weaponSet);
   const sharp = withSharpness(capped.groups, gear, data, ui.weaponSet);
-  const { groups, columns: styled, note } = withStyleColumn(sharp.groups, style);
+  const { column: wanted, note: elsewhere } = partColumn(party, ui);
+  const { groups, columns: added, note } = withPartColumn(sharp.groups, wanted);
   const others = arcana.others.length;
-  const columns = tableColumns(arcana, [...derived, capped.column, sharp.column, ...styled], ui.isOpen('otherColumns'));
+  const columns = tableColumns(arcana, [...derived, capped.column, sharp.column, ...added], ui.isOpen('otherColumns'));
   const cells = (stats) => columns.map(({ key, unit }) => { const v = stats[key]; return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rateCell = (r) => `<td class="g-ratecell">${(r.rates ?? []).map((x) => `${esc(x.name)} ${shown(x.value)}%${x.unused ? '<small>未生效</small>' : ''}`).join('<br>') || '—'}</td>`;
   const rates = (rows) => {
@@ -254,7 +266,7 @@ function totalSection({ gear, data, table, arcana, derived, style }, ui) {
   return `<div class="g-bar">${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
     <tbody>${body}${check}</tbody>
-    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note ? `<p class="g-note">${esc(note)}</p>` : ''}`;
+    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note || elsewhere ? `<p class="g-note">${esc(note || elsewhere)}</p>` : ''}`;
 }
 
 function fieldsSection({ gear, procat, auto, values }, ui) {
@@ -311,7 +323,7 @@ function unreadSection(gear, ui) {
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
-  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.style ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
+  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.party ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}${s.compare === undefined ? '' : plain('compare')}

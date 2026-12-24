@@ -49,7 +49,7 @@ function farmMusic(gear, data) {
 
 const named = (list, name) => (list ?? []).reduce((n, raw) => n + Number(new RegExp(`^${name}\\s+\\+?(\\d+)`).exec(raw)?.[1] ?? 0), 0);
 
-export function songStyle({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing }) {
+export function songPart({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing }) {
   const reforge = (code) => [[reforges[code]?.echo ? '回音石' : '細工', reforges[code]?.value ?? 0]];
   const at = { gear, data, arcana };
   const active = setList(worn.map((e) => e.item), data).filter((s) => s.active);
@@ -113,7 +113,7 @@ export function songStyle({ gear, data, arcana, syncRow, circles, worn, main, re
   const shownAs = certain === 'excellent' ? 1 : 2;
   const all = songs.flatMap((s) => s.rows);
   return {
-    title: '音樂增益', certain, durations,
+    certain, durations,
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
     tiles: TILES.map(([key, song]) => { const r = all.find((x) => x.key === key); return { skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [timeText(durations[song].seconds)] }; }),
     tilesNote: `${better[shownAs].name}之音演奏的數值與持續時間。`.replace('優秀之音', '優秀'),

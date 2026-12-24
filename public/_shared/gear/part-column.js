@@ -1,14 +1,14 @@
-// The number of a style as columns of the source table, like withCritCap(): what it counts comes from the style, so the two always agree.
+// The number of a part (party.js) as columns of the source table, like withCritCap(): what it counts comes from the part, so the two always agree.
 const round = (v) => Math.round(v * 100) / 100;
 
 /**
- * { groups, columns, note }. groups: copies of the groups of sourceTable() with stats[key] and sum[key]. Without a column in the style they are as they were.
- * style.column: { key, after, label, unit, note, parts: [{ value, group, row, name }] }. row: what the row of the source has, such as { pocket } or
+ * { groups, columns, note }. groups: copies of the groups of sourceTable() with stats[key] and sum[key]. Without a column they are as they were.
+ * column: { key, after, label, unit, note, parts: [{ value, group, row, name }] }. row: what the row of the source has, such as { pocket } or
  * { label }; the first that fits gets the value, and a source without a row gets one at the end of group.
  */
-export function withStyleColumn(groups, style) {
-  if (!style?.column) return { groups, columns: [], note: '' };
-  const { key, parts, note, ...column } = style.column;
+export function withPartColumn(groups, wanted) {
+  if (!wanted) return { groups, columns: [], note: '' };
+  const { key, parts, note, ...column } = wanted;
   const out = groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, stats: { ...r.stats } })), sum: { ...g.sum } }));
   let total = 0;
   for (const { value, group: id, row: want, name } of parts.filter((p) => p.value)) {

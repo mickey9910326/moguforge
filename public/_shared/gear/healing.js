@@ -28,7 +28,7 @@ const UPGRADE = [2, 3, 5, 7, 10, 13, 16, 20];
 /** xml_healing_heal_bonus (xml_party_healing_heal_bonus is the same), sb_sncb_def_bonus and sb_sncb_prot_bonus of itemDB_Weapon.xml, tw v176: copy again for a new version. */
 const WAND = { __proto__: null, 1650001: { rate: 10, defence: 2, protection: 0.8 }, 1650005: { rate: 10, defence: 2, protection: 0.8 }, 1650002: { rate: 5 }, 1650003: { rate: 5 }, 1650006: { rate: 5 } };
 
-export function healingStyle({ gear, data, arcana, syncRow, worn, main, mainEntry, reforges, oghams, rankRow, unreadOf, unread, totals, missing }) {
+export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry, reforges, oghams, rankRow, unreadOf, unread, totals, missing }) {
   const at = { gear, data, arcana };
   const own = WAND[main.id] ?? {};
   const meta = parseMeta(main.metadata, ITEM_KEYS);
@@ -135,7 +135,6 @@ export function healingStyle({ gear, data, arcana, syncRow, worn, main, mainEntr
   const [, defence, , protection] = discord[0].values;
   const tile = (skill, label, value, mark, sign) => ({ skill, name: label, value, unit: '', sign, marks: [mark] });
   return {
-    title: '回復與破防',
     tables: [{ id: 'discord', caption: '不協和音', head: ['防禦\n每層', `防禦\n${LAYERS} 層`, '保護\n每層', `保護\n${LAYERS} 層`], sums: [1, 3], rows: discord },
       { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed }, { id: 'others', caption: '其他回復', head: ['回復量'], rows }],
     column: { key: 'healing', after: 'magicAttack', label: '治癒效果', unit: '%', parts: sources,

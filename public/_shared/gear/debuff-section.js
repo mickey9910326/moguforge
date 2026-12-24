@@ -1,7 +1,7 @@
 // The card of the skills that break the defence of a target (debuffs.js).
 import { rankText } from './base.js';
 import { shown } from './detail.js';
-import { esc, skillName } from './html.js';
+import { esc, fromLine, skillName } from './html.js';
 import { timeText } from './songs.js';
 
 const valueText = (v, unit) => (v === null ? '—' : unit === 's' ? timeText(v) : `${shown(v)}${unit}`);
@@ -12,9 +12,7 @@ function block(row, ui) {
   const { skill, name, weapon, available, reason, otherSet, rank, assumed, numbers, missing, from } = row;
   const sub = available ? `${weapon}・${rank ? rankText(rank) : '練習段位'}` : weapon;
   const why = `<p class="g-dim">${esc(reason)}</p>${otherSet ? `<p class="g-note">武器組 ${otherSet} 的主手是${esc(weapon)}，切換過去就會列出。</p>` : ''}`;
-  const unsure = from?.uncertain.length ? `<small class="g-warn">不確定：${esc(from.uncertain.map((u) => u.label).join('、'))}</small>` : '';
-  const lacks = from?.lacks.length ? `<small>這組另外缺：${esc(from.lacks.join('、'))}，不影響這個技能</small>` : '';
-  const source = from ? `<p class="g-from"><span class="g-setname">${esc(from.name)}</span>${from.active ? '<span class="g-used">使用中</span>' : ''}<small>${esc([from.weapon, from.weaponSet === 'II' ? '武器組 II' : ''].filter(Boolean).join('・'))}</small>${unsure}${lacks}</p>` : '';
+  const source = from ? fromLine({ ...from, hands: from.weaponSet === 'II' ? 'II' : '', note: from.lacks.length ? `這組另外缺：${from.lacks.join('、')}，不影響這個技能` : '' }) : '';
   return `<section class="g-debuff" aria-label="${esc(name)}"><h3>${skillName(ui, skill, name, 28)}<small>${esc(sub)}</small></h3>
     ${source}${available ? `<div class="g-cells">${numbers.map(cell).join('')}</div>` : why}${
     available && missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}${

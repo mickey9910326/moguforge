@@ -15,7 +15,7 @@ test('headline follows the arcana', () => {
 
 test('an arcana without a definition, or a hostile id, has the panel and nothing else', () => {
   for (const id of [undefined, null, 11, 99, 'constructor', '__proto__']) {
-    assert.deepEqual(arcanaOf(id), { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, styles: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
+    assert.deepEqual(arcanaOf(id), { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, party: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
   }
 });
 
@@ -25,7 +25,7 @@ test('the title names every arcana once, by how far it is supported', () => {
   assert.deepEqual(trial, ['元素騎士', '聖詠者（無指令）', '縛魂者', '爆裂槍兵', '禁忌鍊金士（無指令）', '狂怒鬥士']);
   assert.deepEqual(panel, ['聖盾守衛']);
   assert.deepEqual(allArcana.map((a) => a.id), ids);
-  for (const a of allArcana) assert.equal(a.support === 'panel', !a.rates && !a.styles, a.name); // the level goes with what the arcana has
+  for (const a of allArcana) assert.equal(a.support === 'panel', !a.rates && !a.party, a.name); // the level goes with what the arcana has
   const html = renderSupport();
   for (const { name } of allArcana) assert.ok(html.includes(`<span>${name}`), name);
   const page = readFileSync(new URL('../public/gear/index.html', import.meta.url), 'utf8');

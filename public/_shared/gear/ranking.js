@@ -12,9 +12,9 @@ import { finalTotal } from './final-damage.js';
 import { displayed } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
+import { partOf } from './party.js';
 import { rateRows } from './rates.js';
 import { ALCHEMY, weaponPockets, wornItems } from './sources.js';
-import { styleOf } from './styles.js';
 import { sourceTable } from './total.js';
 import { weaponHand } from './weapon-hand.js';
 import { bowKind, weaponKind } from './weapon-kind.js';
@@ -91,14 +91,15 @@ function damageIndex(def, worn) {
 }
 
 /** The first of the rows with a number, or of a song the number of 天籟. */
-function styleValue(def, { style }) {
-  const rows = def.style.map((key) => style?.rows.find((r) => r.key === key)).filter(Boolean);
+function partValue(def, { party }) {
+  const part = party[def.part];
+  const rows = def.keys.map((key) => part?.rows.find((r) => r.key === key)).filter(Boolean);
   const row = rows.find((r) => Number.isFinite(r.values[def.at])) ?? rows[0];
-  return { score: row?.values[def.at] ?? null, note: def.style.length > 1 ? row?.name ?? '' : '', missing: [...(style?.missing ?? []), ...(style?.assumed ?? []).map((name) => `${name}的段位（假設最高）`)] };
+  return { score: row?.values[def.at] ?? null, note: def.keys.length > 1 ? row?.name ?? '' : '', missing: [...(part?.missing ?? []), ...(part?.assumed ?? []).map((name) => `${name}的段位（假設最高）`)] };
 }
 
 const scoreOf = (def, worn) => {
-  if (def.style) return styleValue(def, worn);
+  if (def.part) return partValue(def, worn);
   if (def.attack) return damageIndex(def, worn);
   const { value, lacks } = rateOf(worn.rates, def.rows);
   return { score: value, missing: lacks };
@@ -109,7 +110,8 @@ function numbersOf(gear, data, arcana, { ranks, manual, manualFarm, blessing, un
   const { totals, finalDamage } = sourceTable(gear, data, { weaponSet: HANDS, manualFarm, blessing, unmet });
   return {
     gear, totals, finalDamage, crit: critParts(gear, data, { totals, weaponSet: HANDS }), derived: derivedRows(arcana, { gear, data, totals, weaponSet: HANDS }),
-    rates: rateRows(gear, data, { weaponSet: HANDS, ranks, manual, circles, totals }), style: styleOf(gear, data, { weaponSet: HANDS, circles, totals }),
+    rates: rateRows(gear, data, { weaponSet: HANDS, ranks, manual, circles, totals }),
+    party: Object.fromEntries(Object.keys(arcana.party ?? {}).map((key) => [key, partOf(key, gear, data, { weaponSet: HANDS, circles, totals })])),
   };
 }
 
@@ -157,14 +159,14 @@ function compare(gear, data, arcana, options) {
       equipment: equipment(put.gear, data, listed.find((s) => s.index === index)), effects: setList(wornItems(put.gear, HANDS).map((e) => e.item), data).filter((s) => s.active).map((s) => s.name ?? `#${s.id}`), worn: numbers,
     }];
   });
-  return { reason: '', items: arcana.ranking.map((def) => rankItem(def, sets)), sets: sets.map(({ worn, ...s }) => ({ ...s, stats: worn.totals })) };
+  return { reason: '', items: arcana.ranking.map((def) => rankItem(def, sets)), sets: sets.map(({ worn, ...s }) => ({ ...s, stats: worn.totals, party: worn.party })) };
 }
 
 const last = new WeakMap();
 
 /**
  * null when the code has no extra sets or the arcana no ranking. Otherwise { reason: why there is nothing to compare, or '', sets, items }.
- * sets: [{ index: -1 for the own gear, name, active, weapon, upgrades, uncertain: [{ slot, label, text }], lacks, equipment, effects, stats }] in the order of the game.
+ * sets: [{ index: -1 for the own gear, name, active, weapon, upgrades, uncertain: [{ slot, label, text }], lacks, equipment, effects, stats, party: { [name]: of partOf() } }] in the order of the game.
  * items: one for each of `ranking` of the arcana: { key, name, skill, unit, trial: whether it is the index, what, entries, unfit: other weapon, unknown: no number }.
  * entries: best first, [{ index, name, active, weapon, uncertain, score, place, gap: % to the best, parts: of the index, note, missing }].
  * The options are those of buildModel(). It is worked out again only when one that counts changes, as the page asks at every key typed.

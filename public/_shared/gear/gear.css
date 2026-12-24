@@ -195,6 +195,9 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-effects .g-sum { color: var(--gear-value); }
 .g-effects tr:has(+ .g-same) > * { border-bottom-color: transparent; }
 .g-lasting { padding: 0; list-style: none; }
+/* the parts of an arcana side by side where there is room */
+.g-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px 20px; }
+.g-party { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .g-total { font-size: 13px; }
 .g-total th, .g-total td { padding: 6px 7px; }
 .g-total thead th { position: sticky; top: 0; z-index: 2; }
