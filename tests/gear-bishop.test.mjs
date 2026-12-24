@@ -6,6 +6,7 @@ import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { pickCircles } from '../public/_shared/gear/circles.js';
 import { TOTEM_KEYS } from '../public/_shared/gear/keys.js';
 import { overviewOf } from '../public/_shared/gear/overview.js';
+import { withStyleColumn } from '../public/_shared/gear/style-column.js';
 import { styleOf } from '../public/_shared/gear/styles.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { weaponUse } from '../public/_shared/gear/weapon-use.js';
@@ -18,7 +19,7 @@ const SWORD = 1000059;
 const WEAPON_OF = { debuff: WAND, music: INSTRUMENT };
 
 const SYNC = { class_id: 2, arcana_level: 10, var1: 10, var3: 300, var5: 7, var10: 3, var15: 50, var17: 200, var20: 10 };
-const RANKS = { 30006: 18, 30008: 15, 10003: 15, 53200: 15, 10006: 15, 53101: 15, 53103: 15, 53106: 15, 59000: 15, 59001: 15, 59002: 15, 59004: 15, 59009: 15 };
+const RANKS = { 30006: 18, 30008: 15, 10003: 15, 53200: 15, 10006: 15, 53101: 15, 53103: 15, 53106: 15, 59000: 15, 59001: 15, 59002: 15, 59004: 15, 59009: 15, 35130: 1 };
 const rows = () => ({
   arcana: [{ class_id: 2, local_name: '聖詠者' }],
   arcana_level: [SYNC],
@@ -28,7 +29,7 @@ const rows = () => ({
     rank(53101, 15, { var3: 30000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 30000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }),
     rank(53106, 15, { var3: 120000, var5: 12, var6: 9 }),
     rank(59000, 15, { var1: 800, var4: 700 }), rank(59001, 15, { var1: 500, var11: 250 }), rank(59002, 15, { var1: 50, var4: 300000 }),
-    rank(59004, 15, { var6: 200, var10: 15000 }), rank(59009, 15, { var5: 7, var6: 180000, var11: 0.005, var12: 0.001, var14: 200, var15: 500 }),
+    rank(59004, 15, { var6: 200, var10: 15000, var11: 0.2 }), rank(35130, 1, { var4: 75000, var5: 10 }), rank(59009, 15, { var5: 7, var6: 180000, var11: 0.005, var12: 0.001, var14: 200, var15: 500 }),
   ],
   skill: Object.keys(RANKS).map((id) => ({ skill_id: Number(id), local_name: `技能${id}` })),
   metalware_ability: [
@@ -47,7 +48,9 @@ const rows = () => ({
   ego_ability: [
     { ego_ability_id: 200101, local_name: '精靈養成', description: '武器治癒生命值恢復增加[*2]', max_level: 5 },
     { ego_ability_id: 200102, local_name: '精靈打磨', description: '武器治癒,組隊治癒獎勵增加[*1%]', max_level: 5 },
-    { ego_ability_id: 200103, local_name: '精靈控制', description: '治癒,組隊治癒最大恢復量增加主人魔力(基礎)的[2%](最多[*3])', max_level: 5 }],
+    { ego_ability_id: 200103, local_name: '精靈控制', description: '治癒,組隊治癒最大恢復量增加主人魔力(基礎)的[2%](最多[*3])', max_level: 5 },
+    { ego_ability_id: 200303, local_name: '實體化增益持續強化', description: '持續時間增加[*3]秒', max_level: 5 },
+    { ego_ability_id: 200304, local_name: '實體化增益效果強化', description: '治癒額外獎勵 [*3%] 增加', max_level: 5 }],
   optionset: [{ ...relicOption(73004, 59001, 14, 100), option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }, { ...relicOption(73005, 59004, 10, 0.001), option_list: ': : SetSkillVarOnEquip(relic_of_murias, 500, 59004, 10, 0.001);' }],
   ogham_ability: [rune(1, 'SkillVar3:30006', 10, 'x[*1]'), rune(2, 'SkillVar1:59002', 10, 'x[*1]')],
   talent: [{ talent_id: 7, local_name: '音樂' }],
@@ -62,6 +65,7 @@ const data = tables(rows());
 const bishop = (items, more = {}) => character(2, items, { ranks: RANKS, arcanaLevel: 10, ...more });
 const TOTALS = { int: { value: 2835 }, magicAttack: { value: 1000 } };
 const read = (gear, { weaponSet = 'I', totals = TOTALS, tablesOf = data, circles } = {}) => styleOf(gear, tablesOf, { weaponSet, totals, circles: circles ?? pickCircles(gear, tablesOf, arcanaOf(2)) });
+const healed = (made) => byKey(made.rows)['heal:none'].values;
 const part = (made, name) => made.makeup.find((m) => m.name === name)?.parts;
 
 test('weapons are told apart by id, new ones and old ones', () => {
@@ -86,7 +90,7 @@ const healer = () => bishop([
     special: { type: 1024, level: 7 }, upgradeEffects: [{ code: 281, value: 20 }, { code: 281, value: 10 }], blessEffects: [{ code: 247, value: 40 }] }),
   { pocket: 6, item: { id: 9, metadata: '', metalware: [{ id: 1, level: 97 }, { id: 2, level: 19 }], suffixEffects: [{ code: 247, value: 7 }] } },
   held(7, 2400488)], {
-  egoWeapons: [{ pocket: 10, type: 20, options: '101:5,102:5,103:5' }],
+  egoWeapons: [{ pocket: 10, type: 20, options: '101:5,102:5,103:5,303:5,304:5' }],
   totems: [{ item: { id: 5160467, metadata: 'IMITHE:f:10;' } }],
   panel: { charType: 10002, level: 1, parts: { base: { mana: 3237 } }, limits: {} },
   profile: { titles: { titleId: 10089, optionTitleId: 9180 }, multiClass: { currentClassId: 2, classes: [{ classId: 2, arcanaLevel: 10 }] } } });
@@ -96,30 +100,91 @@ test('the discord of 音波的洗禮 is the one of the tooltip (game)', () => {
   assert.deepEqual(made.missing, []);
   // Without magic attack 1181.7 and 1148.4, int 2835 x 10% = 283.5, less 323: 2290.6.
   assert.deepEqual(part(made, '不協和音的恢復量').map(([, v]) => v), [1181.7, 1148.4, 283.5, -323]);
-  const { defence, protection } = byKey(made.rows);
-  assert.deepEqual([defence.values, protection.values], [[13.45, 68], [3.09, 16]]); // each layer; 5 layers: 67.27 and 15.45, rounded up
-  assert.equal(defence.note, '最多 5 層，180 秒');
+  const none = byKey(made.rows)['discord:none'];
+  assert.deepEqual(none.values, [13.45, 68, 3.09, 16]); // defence each layer and 5 layers, then protection: 67.27 and 15.45, rounded up
+  assert.equal(none.note, '最多 5 層，180 秒');
+});
+
+test('the discord with 淨化的鼓動, with the ego weapon out, and with both', () => {
+  const made = read(healer());
+  const r = byKey(made.rows);
+  // 淨化的鼓動 adds 20 to the 290% and 260%: 303 x 4.1 + 319 x 3.8 + 283.5 - 323 = 2415
+  assert.deepEqual(r['discord:pulse'].values, [14.08, 71, 3.22, 17]);
+  // the ego weapon multiplies by 1 + (10 + 5 x 3)%: (1181.7 + 1148.4) x 1.25 - 39.5 = 2873.125
+  assert.deepEqual(r['discord:ego'].values, [16.37, 82, 3.67, 19]);
+  // (1242.3 + 1212.2) x 1.25 - 39.5 = 3028.625
+  assert.deepEqual(r['discord:both'].values, [17.14, 86, 3.83, 20]);
+  assert.deepEqual(['pulse', 'ego'].map((k) => r[`discord:${k}`].note), ['治癒效果 +20%，持續 15 秒', '治癒量 ×1.25，持續 90 秒']);
+  assert.ok(!made.leftOut.join().includes('淨化的鼓動') && !made.leftOut.join().includes('實體化'));
+});
+
+test('healing in the same four cases', () => {
+  const r = byKey(read(healer()).rows);
+  assert.deepEqual(['none', 'pulse', 'ego', 'both'].map((k) => r[`heal:${k}`].values), [
+    [[842.4, 1251.9], [1000.8, 1220.4]], [[885.6, 1316.1], [1056.4, 1288.2]], [[1053, 1564.88], [1251, 1525.5]], [[1107, 1645.13], [1320.5, 1610.25]]]);
+});
+
+test('a case that cannot be worked out has no number and says why', () => {
+  const ego = (change, tablesOf) => { const gear = healer(); change(gear); const r = byKey(read(gear, { tablesOf }).rows); return [r['discord:ego'].values, r['discord:both'].values, r['heal:both'].values, r['discord:ego'].note, r['discord:pulse'].values[1]]; };
+  const none = [Array(4).fill(null), Array(4).fill(null), [[null, null], [null, null]]];
+  // Without the ego weapon 淨化的鼓動 still counts: 273 x 4.05 + 294 x 3.75 - 39.5 = 2168.65, x 0.005 + 2 = 12.84, x 5 = 64.2
+  assert.deepEqual(ego((g) => { g.egoWeapons = []; }), [...none, '主手不是精靈治癒魔杖', 65]);
+  assert.deepEqual(ego((g) => { g.egoWeapons[0].type = 1; }).slice(0, 4), [...none, '主手不是精靈治癒魔杖']);
+  assert.deepEqual(ego((g) => { delete g.egoWeapons; }).slice(0, 4), [...none, '代碼沒有精靈武器的資料']);
+  const cut = (table, id, key) => { const all = rows(); all[table] = all[table].filter((x) => x[key] !== id); return tables(all); };
+  assert.deepEqual(ego(() => {}, cut('ego_ability', 200304, 'ego_ability_id')).slice(0, 4), [...none, '缺精靈能力的數值']);
+  assert.deepEqual(ego(() => {}, cut('skill_rank', 35130, 'skill_id')).slice(0, 4), [...none, '缺技能的數值']);
+  const noPulse = byKey(read(healer(), { tablesOf: cut('skill_rank', 59004, 'skill_id') }).rows);
+  assert.deepEqual([noPulse['discord:pulse'].values, noPulse['discord:pulse'].note, noPulse['discord:both'].values, noPulse['discord:ego'].values[1]], [Array(4).fill(null), '缺技能的數值', Array(4).fill(null), 82]);
+});
+
+test('an intellect that may be over its cap is told', () => {
+  assert.deepEqual(read(healer(), { totals: { ...TOTALS, int: { value: 2835, capUnknown: true } } }).missing, ['智力的上限']);
+});
+
+test('the source table has the healing of every source, and only for the way of the wand', () => {
+  const gear = healer();
+  gear.items[0].item.metadata += 'IMDEET:1:1;IMDEEL:2:50;';
+  gear.items.push(held(11, INSTRUMENT));
+  gear.totems.push({ item: { id: 5160468, metadata: 'MIETBI:1:49;MIETBV:2:3;' } });
+  const u = { ...freshUi(), open: new Set(['weapon', 'armour', 'title', 'totem']) };
+  const model = buildModel(gear, data, u);
+  const { groups, columns } = withStyleColumn(model.table.groups, model.style);
+  const sums = Object.fromEntries(groups.filter((g) => g.sum.healing).map((g) => [g.id, g.sum.healing]));
+  // the wand 10 + quality 112 + holy water 40, polish 5, special upgrade 16, erg 20 + 1.5; the shoes or gloves 7; both titles 20; 10 + 3
+  assert.deepEqual(sums, { weapon: 204.5, armour: 7, title: 40, totem: 13 });
+  assert.equal(columns[0].value, 264.5);
+  const weapon = groups.find((g) => g.id === 'weapon').rows.filter((r) => r.stats.healing).map((r) => [r.label, r.stats.healing]);
+  assert.deepEqual(weapon, [['主手', 162], ['聚能', 21.5], ['特殊改造', 16], ['精靈武器', 5]]);
+  assert.ok(!renderSections(model, u).total.includes('缺數值，沒有計入'), 'the special upgrade has a number here');
+  // What the upgrades add is for one skill only, so it is not in the column.
+  assert.equal(part(model.style, '治癒效果').reduce((n, [, v]) => n + v, 0), 294.5);
+  const total = renderSections(model, u).total;
+  assert.ok(total.includes('治癒<br>效果') && total.includes('<td>264.5%</td>') && total.includes('武器改造'));
+  const music = renderSections(buildModel(gear, data, { ...u, weaponSet: 'II' }), { ...u, weaponSet: 'II' }).total;
+  assert.ok(!music.includes('治癒<br>效果'));
+  assert.equal(model.table.groups.some((g) => 'healing' in g.sum), false, 'the table itself stays as it is');
 });
 
 test('healing has the magic attack in it, from the least to the most', () => {
-  const { heal, party } = byKey(read(healer()).rows);
+  const [heal, party] = healed(read(healer()));
   // most: ⌊(⌊106 + 97 + 10 + 1000 x 0.015⌋ + 15 + 20 + 5) x 1.2⌋ = 321, x 3.9; least: ⌊97 + 107 + 12⌋ = 216, x 3.9
-  assert.deepEqual(heal.values, [842.4, 1251.9]);
+  assert.deepEqual(heal, [842.4, 1251.9]);
   // most: ⌊227 + 57.5 + 20⌋ + 15 + 20 = 339, x 3.6; least: ⌊205 + 57.5 + 16⌋ = 278, x 3.6
-  assert.deepEqual(party.values, [1000.8, 1220.4]);
+  assert.deepEqual(party, [1000.8, 1220.4]);
 });
 
 test('dark erg, runes, awakening and a dropped material count in the healing', () => {
   const gear = healer();
   gear.items[0].item.metadata += 'IMDEET:1:1;IMDEEL:2:50;';
   gear.ogham = [{ slot: 1, kind: 1, level: 5, options: [1] }];
-  const { heal, party } = byKey(read(gear).rows);
-  assert.equal(heal.values[1], Math.round((Math.floor((228 + 10 + 40) * 1.2)) * 391.5) / 100); // ⌊333.6⌋ x 3.915
-  assert.equal(party.values[1], 1225.49); // 339 x 3.615 = 1225.485
+  const [heal, party] = healed(read(gear));
+  assert.equal(heal[1], Math.round((Math.floor((228 + 10 + 40) * 1.2)) * 391.5) / 100); // ⌊333.6⌋ x 3.915
+  assert.equal(party[1], 1225.49); // 339 x 3.615 = 1225.485
   const awake = tables({ ...rows(), arcana_awakening_level: [{ awakening_level: 50, exp: 0 }], arcana_awakening_bonus: [{ class_id: 2, awakening_level: 50, healing: 200 }] });
   const old = healer();
   old.profile.multiClass.classes[0].awakeningExp = 5;
-  assert.equal(byKey(read(old, { tablesOf: awake }).rows).heal.values[1], 1316.1); // 321 x 4.1
+  assert.equal(healed(read(old, { tablesOf: awake }))[0][1], 1316.1); // 321 x 4.1
 });
 
 test('the healing of the arcana skills says what is not in it', () => {
@@ -127,17 +192,16 @@ test('the healing of the arcana skills says what is not in it', () => {
   gear.items.push(relic(32, 73004, 6), relic(33, 73005, 1500));
   gear.ogham = [{ slot: 1, kind: 1, level: 5, options: [2] }];
   const { hand, echo, voice, pulse, sonic } = byKey(read(gear).rows);
-  assert.deepEqual([hand.values, hand.note], [[null, 800], '另依治癒的回復量增加，還算不出來']);
-  assert.deepEqual([echo.values, echo.note], [[null, 500], '另依組隊治癒的回復量增加，還算不出來；遺物 +6%']);
-  assert.deepEqual([voice.values, voice.note], [[null, 120], '每秒，持續 300 秒']); // (50 + 10 + 20) x 1.5
-  assert.deepEqual([pulse.values, pulse.note], [[null, 200], '每秒，持續 16.5 秒']);
-  assert.deepEqual([sonic.values, sonic.note], [[null, 500], '被擊中的敵人周圍，生命比例最低的隊友']);
+  assert.deepEqual([hand.values, hand.note], [[800], '另依治癒的回復量增加，還算不出來']);
+  assert.deepEqual([echo.values, echo.note], [[500], '另依組隊治癒的回復量增加，還算不出來；遺物 +6%']);
+  assert.deepEqual([voice.values, voice.note], [[120], '每秒，持續 300 秒']); // (50 + 10 + 20) x 1.5
+  assert.deepEqual([pulse.values, pulse.note], [[200], '每秒，持續 16.5 秒']);
+  assert.deepEqual([sonic.values, sonic.note], [[500], '被擊中的敵人周圍，生命比例最低的隊友']);
 });
 
 test('an unknown magic attack or intellect leaves out only what needs it', () => {
   const made = read(healer(), { totals: { int: { value: null }, magicAttack: { value: null } } });
-  const { heal, defence } = byKey(made.rows);
-  assert.deepEqual([heal.values, defence.values], [[null, null], [null, null]]);
+  assert.deepEqual([...healed(made), byKey(made.rows)['discord:none'].values], [[null, null], [null, null], Array(4).fill(null)]);
   assert.deepEqual(made.missing, ['魔法攻擊力', '智力']);
 });
 

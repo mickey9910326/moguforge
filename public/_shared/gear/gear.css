@@ -282,4 +282,6 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   /* the last column is the one that counts, so all of them have to fit */
   .g-effects, .g-effects .g-stat { font-size: 12px; }
   .g-effects th, .g-effects td { padding-inline: 3px; }
+  /* the card is a .g-rates too, which keeps names whole */
+  .g-effects tbody th .g-skill { word-break: normal; }
 }

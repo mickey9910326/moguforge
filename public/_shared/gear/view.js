@@ -15,6 +15,7 @@ import { factorText, rateFormula, rateRows } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
 import { styleOf } from './styles.js';
+import { withStyleColumn } from './style-column.js';
 import { styleSection } from './style-section.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
 import { weaponPockets } from './sources.js';
@@ -206,17 +207,18 @@ function detailSection({ detail: d }, ui) {
 
 const HEAD = {
   attackMax: '最大<br>傷害', attackMin: '最小<br>傷害', magicAttack: '魔法<br>攻擊', alchemyFire: '鍊金<br>火', alchemyWater: '鍊金<br>水',
-  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critCap: '暴擊率<br>上限', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', armorPierce: '防禦<br>貫通',
+  alchemyWind: '鍊金<br>風', alchemyEarth: '鍊金<br>土', critRate: '暴擊<br>率', critCap: '暴擊率<br>上限', critDamage: '暴擊<br>傷害', extraDamage: '額外<br>傷害', arcanaDamage: '秘法<br>額外', balance: '平衡<br>性', healing: '治癒<br>效果', armorPierce: '防禦<br>貫通',
 };
 
 /** The key of a row with parts among what is open. The button that opens all leaves these shut: there are over 200 skills. */
 const foldOf = (g, r) => (r.children ? `${g.id}:${r.id}` : null);
 
-function totalSection({ gear, data, table, arcana, derived }, ui) {
+function totalSection({ gear, data, table, arcana, derived, style }, ui) {
   const capped = withCritCap(table.groups, gear, data, ui.weaponSet);
-  const { groups, column } = withSharpness(capped.groups, gear, data, ui.weaponSet);
+  const sharp = withSharpness(capped.groups, gear, data, ui.weaponSet);
+  const { groups, columns: styled, note } = withStyleColumn(sharp.groups, style);
   const others = arcana.others.length;
-  const columns = tableColumns(arcana, [...derived, capped.column, column], ui.isOpen('otherColumns'));
+  const columns = tableColumns(arcana, [...derived, capped.column, sharp.column, ...styled], ui.isOpen('otherColumns'));
   const cells = (stats) => columns.map(({ key, unit }) => { const v = stats[key]; return v === null ? '<td class="g-none">缺</td>' : v ? `<td>${shown(v)}${unit}</td>` : '<td class="g-none">—</td>'; }).join('');
   const rateCell = (r) => `<td class="g-ratecell">${(r.rates ?? []).map((x) => `${esc(x.name)} ${shown(x.value)}%${x.unused ? '<small>未生效</small>' : ''}`).join('<br>') || '—'}</td>`;
   const rates = (rows) => {
@@ -240,7 +242,7 @@ function totalSection({ gear, data, table, arcana, derived }, ui) {
   return `<div class="g-bar">${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
     <tbody>${body}${check}</tbody>
-    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>`;
+    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note ? `<p class="g-note">${esc(note)}</p>` : ''}`;
 }
 
 function fieldsSection({ gear, procat, auto, values }, ui) {

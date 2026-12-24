@@ -39,11 +39,10 @@ const MUSIC = '音樂(?:增益|技能|buff|效果)+';
 const TITLE = { healing: amount('治癒效果'), music: amount(MUSIC), duration: amount(`${MUSIC}持續時間`) };
 for (const song of ['戰場的序曲', '活潑板', '進行曲']) TITLE[song] = amount(`${song}(?:增益|技能|效果)+`);
 
-/** Adds up one kind of TITLE in the text of both titles. A part of the text under 「…獎勵效果」 is for that arcana only. */
-export function titleSum(kind, { gear, data, arcana }) {
-  const { titleId, optionTitleId } = gear.profile?.titles ?? {};
+/** Adds up one kind of TITLE in the text of both titles, or of ids. A part of the text under 「…獎勵效果」 is for that arcana only. */
+export function titleSum(kind, { gear, data, arcana }, ids = [gear.profile?.titles?.titleId, gear.profile?.titles?.optionTitleId]) {
   let total = 0;
-  for (const id of [titleId, optionTitleId]) {
+  for (const id of ids) {
     let mine = true;
     for (const line of String(data.titles[id]?.effect_description ?? '').split(/\\n|\n|;/).map((s) => s.trim())) {
       const head = /^(.+)獎勵效果$/.exec(line)?.[1];

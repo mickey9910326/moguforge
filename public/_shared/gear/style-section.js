@@ -8,12 +8,14 @@ export const valueText = (value, { sign = '', unit = '' }) => (value === null ? 
 
 const partsText = ({ parts, unit }) => parts.map(([label, v], i) => (i && v < 0 ? `－${esc(label)} ${shown(-v)}` : `${i ? '＋' : ''}${esc(label)} ${shown(v)}`)).join('') + `＝<b>${shown(parts.reduce((n, [, v]) => n + v, 0))}${unit}</b>`;
 
-function table({ id, caption, head, rows }, ui) {
-  /** A number with nothing least to go with it takes the whole width. */
-  const cells = (r) => (r.values.length > 1 && r.values[0] === null && r.values.at(-1) !== null ? `<td class="g-sum" colspan="${r.values.length}">${valueText(r.values.at(-1), r)}</td>` : r.values.map((v, i) => `<td${i === r.values.length - 1 ? ' class="g-sum"' : ''}>${valueText(v, r)}</td>`).join(''));
+/** One number, or the least and the most of it, which a phone may put on two lines. */
+const cellText = (v, r) => (!Array.isArray(v) ? valueText(v, r) : v.includes(null) ? '—' : v.map((x) => valueText(x, r)).join('～<wbr>'));
+
+function table({ id, caption, head, sums = [head.length - 1], rows }, ui) {
+  const cells = (r) => r.values.map((v, i) => `<td${sums.includes(i) ? ' class="g-sum"' : ''}>${cellText(v, r)}</td>`).join('');
   const same = (r, i) => Boolean(r.stat) && rows[i - 1]?.skill === r.skill;
-  return `<div class="g-scroll" data-keep-scroll="${id}" tabindex="0" role="region" aria-label="${esc(caption ?? '音樂增益')}"><table class="g-table g-effects"><thead><tr><th scope="col">${esc(caption ?? '技能')}</th>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map((r, i) => `<tr${same(r, i) ? ' class="g-same"' : ''}><th scope="row">${same(r, i) ? '' : skillName(ui, r.skill, r.name, 28)}${r.stat ? `<span class="g-stat">${esc(r.stat)}</span>` : ''}${r.note && r.note !== rows[i - 1]?.note ? `<small>${esc(r.note)}</small>` : ''}</th>${cells(r)}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="g-scroll" data-keep-scroll="${id}" tabindex="0" role="region" aria-label="${esc(caption ?? '音樂增益')}"><table class="g-table g-effects"><thead><tr><th scope="col">${esc(caption ?? '技能')}</th>${head.map((h) => `<th scope="col">${esc(h).replace('\n', '<br>')}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r, i) => `<tr${same(r, i) ? ' class="g-same"' : ''}><th scope="row">${same(r, i) ? '' : r.skill === null ? esc(r.name) : skillName(ui, r.skill, r.name, 28)}${r.stat ? `<span class="g-stat">${esc(r.stat)}</span>` : ''}${r.note && r.note !== rows[i - 1]?.note ? `<small>${esc(r.note)}</small>` : ''}</th>${cells(r)}</tr>`).join('')}</tbody></table></div>`;
 }
 
 export function styleSection(style, ui, circles) {

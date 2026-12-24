@@ -11,9 +11,9 @@ const WEAPONS = { healingWand: '治癒魔杖', instrument: '樂器' };
 const NONE = { key: null, name: null, title: null, rows: [], tables: [], tiles: [], makeup: [], durations: [], notes: [], missing: [], assumed: [], leftOut: [] };
 
 /**
- * null for an arcana without styles. Otherwise { key, name, title, tables: [{ id, caption, head, rows }], rows: those of all tables, tiles: for the overview,
- * makeup: [{ name, unit, parts: [[label, value]], note }], durations, missing, assumed: skills taken at the highest rank, … }; key null with a reason when the weapon tells nothing.
- * totals: of sourceTable(); circles: of pickCircles(). A row is { key, skill, name, stat, unit, sign, values: one for each of head, null = unknown, note }.
+ * null for an arcana without styles. Otherwise { key, name, title, tables: [{ id, caption, head, sums: places of the values that stand out, the last by default, rows }], rows: those of all tables, tiles: for the overview,
+ * makeup: [{ name, unit, parts: [[label, value]], note }], durations, column: see withStyleColumn(), missing, assumed: skills taken at the highest rank, … }; key null with a reason when the weapon tells nothing.
+ * totals: of sourceTable(); circles: of pickCircles(). A row is { key, skill, name, stat, unit, sign, values: one for each of head, null = unknown, a pair for the least and the most, note }; skill null for a row that is no skill.
  */
 export function styleOf(gear, data, { weaponSet = 'I', circles = null, totals }) {
   const arcana = arcanaOf(gear.profile?.multiClass?.currentClassId);
