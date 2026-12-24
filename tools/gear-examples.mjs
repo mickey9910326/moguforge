@@ -22,7 +22,7 @@ export function problemsOf(raw) {
   const trimmed = (text, keys) => !text || trimMeta(text, keys) === text;
   const clean = (e) => !e.item.metadata || trimItemMeta(e.item.metadata) === e.item.metadata;
   if (!(raw.items ?? []).every(clean)) out.push('物品有清單外的 metadata');
-  if (!(raw.extraSets?.sets ?? []).every((s) => s.items.every(clean))) out.push('額外裝備欄有清單外的 metadata');
+  if (!(raw.extraSets?.sets ?? []).every((s) => [...s.items, ...(s.echoStones ?? [])].every(clean))) out.push('額外裝備欄有清單外的 metadata');
   if (!(raw.totems ?? []).every(clean)) out.push('圖騰有清單外的 metadata');
   if (!(raw.farm ?? []).every((f) => trimmed(f.text, FARM_KEYS))) out.push('農場有清單外的 metadata');
   if (!(raw.conditions ?? []).every((c) => !c.params || (CONDITION_KEYS[c.id] && trimmed(c.params, CONDITION_KEYS[c.id])))) out.push('狀態有清單外的參數');
