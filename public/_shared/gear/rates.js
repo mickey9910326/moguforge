@@ -2,7 +2,7 @@
 import { arcanaOf } from './arcana/index.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
-import { weaponPockets, wornItems } from './sources.js';
+import { ALCHEMY, weaponPockets, wornItems } from './sources.js';
 import { weaponHand } from './weapon-hand.js';
 import { raceOf } from './info.js';
 import { echoList, metalwareList, oghamCombo, oghamList, relicList, setList } from './bonuses.js';
@@ -35,6 +35,7 @@ const BASE = {
   30202: { min: ['var1', 0.01], max: ['var2', 0.01] }, 30302: { min: ['var1', 0.01], max: ['var2', 0.01] }, 30102: { min: ['var1', 0.01], max: ['var2', 0.01] }, 27012: { hit: ['var1', 1] },
   30101: { min: ['var1', 0.01], max: ['var2', 0.01] },
   59040: { min: ['var2', 0.01], max: ['var3', 0.01] }, 59041: { min: ['var3', 0.01], max: ['var4', 0.01] }, 59042: { min: ['var2', 0.01], max: ['var3', 0.01] }, 59047: { min: ['var2', 0.01], max: ['var3', 0.01] },
+  35004: { max: ['var2', 0.1] }, 35008: { max: ['var2', 0.1] }, 35014: { max: ['var2', 0.1] }, 59143: { four: ['var7', 100] }, 59144: { max: ['var15', 0.1] }, 59145: { max: ['var16', 0.1] },
 };
 const TOP_RANK = 18;
 
@@ -78,14 +79,15 @@ export function baseRate(data, skillId, level) {
   return out;
 }
 
+const inUnits = (f) => Boolean(f.per || f.seconds);
 /** { [ability code]: row name } of the arcana, to show which reforge lines raise a rate. */
 export function rateNames(classId) {
   const out = {};
   const { rates, factors = {} } = arcanaOf(classId);
   for (const d of rates ?? []) if (d.code) out[d.code] ??= d.source ?? d.name.replace(/（第 1 段）$/, '');
   for (const d of rates ?? []) Object.assign(out, d.also);
-  // With `per` the line is not in % (metres), so it cannot stand among the rates.
-  for (const f of Object.values(factors)) if (f.code && !f.per) out[f.code] ??= f.source ?? f.name;
+  // A line in metres or seconds cannot stand among the rates.
+  for (const f of Object.values(factors)) if (f.code && !inUnits(f)) out[f.code] ??= f.source ?? f.name;
   return out;
 }
 
@@ -95,9 +97,9 @@ export function rateNames(classId) {
  */
 export function rateSources(classId) {
   const { rates, factors = {} } = arcanaOf(classId);
-  const defs = [...(rates ?? []), ...Object.values(factors).filter((f) => !f.per)];
+  const defs = [...(rates ?? []), ...Object.values(factors).filter((f) => !inUnits(f))];
   const names = rateNames(classId);
-  const raised = (fits, value) => [...new Set(defs.filter(fits).map((d) => names[d.code] ?? d.name))].map((name) => ({ name, value: round(value) }));
+  const raised = (fits, value) => [...new Set(defs.filter(fits).map((d) => names[d.code] ?? d.source ?? d.name))].map((name) => ({ name, value: round(value) }));
   return {
     ogham: (o) => o.abilities.filter((a) => a.ability_code && Number.isFinite(a.value)).flatMap((a) => raised((d) => (d.oghamCode ?? d.code) === a.ability_code, a.value * oghamFactor(a))),
     relic: (r) => (Number.isFinite(r.value) ? raised((d) => d.key && ofRelic(d, r), r.value * (defs.find((d) => d.key && ofRelic(d, r))?.relicScale ?? 1)) : []),
@@ -158,7 +160,9 @@ export function ergValue(item, data, { set, dark = false, column = 'base_var1' }
   const level = Number(dark ? meta.IMDEEL : meta.IMEEL);
   if (Number(meta.IMEWSI) !== set || !level) return { value: 0, missing: [] };
   const row = data.erg({ dark, type: Number(dark ? meta.IMDEET : meta.IMEET), level, weaponSet: set });
-  if (Number.isFinite(row?.[column])) return { value: row[column], missing: [] };
+  // add_var1 is text in the tables.
+  const value = typeof row?.[column] === 'string' ? parseFloat(row[column]) : row?.[column];
+  if (Number.isFinite(value)) return { value, missing: [] };
   const none = row && column !== 'base_var1' && data.ergColumn(column);
   return { value: 0, missing: none ? [] : [`${dark ? '黑暗聚能' : '聚能'} ${level} 級的數值`] };
 }
@@ -235,11 +239,12 @@ const setPercent = (sets, active) => round((active.reduce((n, s) => n * (1 + (se
  * (name in `factors` of the arcana) => { name, parts: [[label, %]], times, assumed, missing }, or null when it does not apply to the held weapon.
  * times is null when a number that is the factor itself is unknown.
  */
-function factorReader(defs = {}, { gear, data, ranks, hand, hands, syncRow, reforges, oghams, relics, active, ofWeapon, unread }) {
+function factorReader(defs = {}, { gear, data, ranks, hand, hands, syncRow, reforges, oghams, relics, active, ofWeapon, unread, totals }) {
   const said = (b) => (!b.holds || b.holds.includes(hand)) && b.text.test(syncRow?.description ?? '');
   const read = (key) => {
     const f = defs[key];
     if (f.holds && !f.holds.includes(hand)) return null;
+    if (f.ratio) return ratioOf(f, totals);
     const held = f.bothHands ? hands : hands.slice(0, 1);
     const missing = [];
     const own = (value, label) => (Number.isFinite(value) ? value : (missing.push(label), null));
@@ -258,9 +263,16 @@ function factorReader(defs = {}, { gear, data, ranks, hand, hands, syncRow, refo
     if (f.code) missing.push(...unread(f.code));
     missing.push(...ergs.flatMap((e) => e.missing));
     const relic = f.relic ? relics.filter((r) => r.skillId === f.relic).reduce((n, r) => n + (r.value ?? 0), 0) : 0;
-    const parts = [['技能', round(skill ?? 0)], ['同步', sync], [reforges[f.code]?.echo ? '回音石' : '細工', round((reforges[f.code]?.value ?? 0) * (per ?? 0))], ['歐甘', round((oghams[f.code] ?? 0) * (per ?? 0))],
+    const parts = [['技能', round(skill ?? 0)], ['同步', sync], [reforges[f.code]?.echo ? '回音石' : '細工', round((reforges[f.code]?.value ?? 0) * (f.seconds ? 100 : per ?? 0))], ['歐甘', round((oghams[f.code] ?? 0) * (per ?? 0))],
       ['聚能', round(ergs.reduce((n, e) => n + e.value, 0))], ['套裝', raised.reduce((n, s) => n + (f.sets?.[s.id] ?? 0), 0)], ['遺物', relic],
       ['武器', f.weapon ? round(held.reduce((n, item) => n + (weaponOwn(item.id)[f.weapon] ?? 0), 0)) : 0], ...Object.entries(f.fixed ?? {}), ...others.flatMap((o) => o.parts)];
+    const grown = f.grows && read(f.grows.by);
+    if (grown) {
+      const at = rankOf(gear, data, ranks, f.grows.skill);
+      const share = f.grows.vars.reduce((n, v) => n + (data.rank(f.grows.skill, at.rank, 'base')?.[v] ?? NaN), 0);
+      missing.push(...grown.missing);
+      parts.push(['增幅', round(parts.reduce((n, [, v]) => n + v, 0) * (own(share * grown.times, `技能 #${f.grows.skill} 的數值`) ?? 0))]);
+    }
     const byLabel = new Map();
     for (const [label, v] of parts) if (v) byLabel.set(label, round((byLabel.get(label) ?? 0) + v));
     const sum = [...byLabel.values()].reduce((n, v) => n + v, 0);
@@ -269,13 +281,19 @@ function factorReader(defs = {}, { gear, data, ranks, hand, hands, syncRow, refo
   };
   return read;
 }
+/** The alchemy damage of one element against the mean of the four, or null when the panel does not have them all. */
+function ratioOf({ name, ratio }, totals) {
+  const all = ALCHEMY.map((key) => totals?.[key]?.value);
+  const mean = all.reduce((n, v) => n + (Number.isFinite(v) ? v : NaN), 0) / all.length;
+  return mean > 0 ? { name, parts: [], times: Math.round(totals[ratio].value / mean * 10000) / 10000, assumed: false, missing: [] } : null;
+}
 const timesAll = (factors) => (factors.some((f) => f.times === null) ? null : factors.reduce((n, f) => n * f.times, 1));
 
 /**
  * Rows for the current arcana, or null when it is not supported. missing: what the total lacks because the tables do not have it.
- * ranks: { [skillId]: rank } picked by the player; manual: typed circle fields; circles: from pickCircles().
+ * ranks: { [skillId]: rank } picked by the player; manual: typed circle fields; circles: from pickCircles(); totals: of sourceTable(), for `ratio`.
  */
-export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {}, circles = null } = {}) {
+export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {}, circles = null, totals = null } = {}) {
   const { rates: defs, boosts, factors } = arcanaOf(gear.profile?.multiClass?.currentClassId);
   if (!defs) return null;
   const reforges = reforgeTotals(gear, data, weaponSet);
@@ -293,7 +311,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
   const combo = oghamCombo(gear, data);
   const { currentClassId, classes = [] } = gear.profile.multiClass;
   const syncRow = data.arcanaSync(currentClassId, classes.find((c) => c.classId === currentClassId)?.arcanaLevel);
-  const factorOf = factorReader(factors, { gear, data, ranks, hand, hands, syncRow, reforges, oghams, relics, active, ofWeapon, unread });
+  const factorOf = factorReader(factors, { gear, data, ranks, hand, hands, syncRow, reforges, oghams, relics, active, ofWeapon, unread, totals });
   const factorsOf = (names) => (names ?? []).map(factorOf).filter((f) => f && f.times !== 1 || f?.missing.length);
   const rows = defs.map((d) => {
     const { rank, assumed: assumedRank } = rankOf(gear, data, ranks, d.skill);
@@ -304,11 +322,12 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
     const ogham = round(oghams[d.oghamCode ?? d.code] ?? 0);
     const circle = Number(manual[d.circle] ?? circles?.values[d.circle]) || 0;
     const circleUnread = d.circle && circles && manual[d.circle] === undefined && circles.values[d.circle] === undefined ? circles.missing : [];
-    const relic = d.relicTimes ? 0 : round(relics.filter((r) => ofRelic(d, r)).reduce((n, r) => n + (r.value ?? 0), 0) * (d.relicScale ?? 1));
+    const relic = d.relicTimes ? 0 : round(relics.filter((r) => ofRelic(d, r)).reduce((n, r) => n + (r.value ?? 0), 0) * (d.relicScale ?? 1) * (d.relicHits ?? 1));
     const ergs = held.flatMap((item) => [...(d.darkErg ? [d.darkErg].flat().map((set) => ergValue(item, data, { set, dark: true })) : []), ...(d.erg ? [ergValue(item, data, d.erg)] : [])]);
     const erg = ergs.reduce((n, e) => n + e.value, 0);
     const weapon = round((raise([d.weapon ?? []].flat().map((name) => held.reduce((n, item) => n + (weaponOwn(item?.id)[name] ?? 0), 0))) - 1) * 100);
     const own = weaponOwn(main?.id)[d.weaponAdd] ?? 0;
+    const fixed = Object.entries(d.fixed ?? {});
     const setAdd = active.reduce((n, s) => n + (d.setsAdd?.[s.id] ?? 0), 0);
     // Each set is a condition of its own, and the client multiplies by them one after the other.
     const sets = setPercent(d.sets, d.weaponSetsOnly ? active.filter((s) => ofWeapon.has(s.id)) : active);
@@ -318,8 +337,8 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
     const missing = [...((base === null && d.sync) || boost.missing ? ['秘法同步等級的數值'] : []), ...(base === null && BASE[d.skill] && (rank !== 0 || assumedRank) ? [`技能 #${d.skill} 的數值`] : []), ...new Set([...codes, d.oghamCode].filter(Boolean).flatMap(unread)), ...circleUnread, ...ergs.flatMap((e) => e.missing), ...times.flatMap((f) => f.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
     return {
       missing, key: d.key, name: d.name, short: d.short ?? null, skill: d.skill, circleField: d.circle ?? null, leftOut: [...(d.leftOut ?? []), ...(combo?.skill_id === d.skill ? [`歐甘組合「${combo.local_name}」`] : [])], fromClient: d.fromClient ?? false, fromSync: Boolean(d.sync), ownName: d.ownName ?? '本身',
-      rank, assumedRank, brief: d.brief ?? true, factors: times, borrowedFactors: factorsOf(d.borrows?.factors), base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false, unused: reforges[d.code]?.unused ?? null,
-      ogham, circle, relic, erg, own, setAdd, weapon, sets, sync: boost.all, syncBorrowed: boost.borrowing, total: base === null || all === null ? null : round((base + reforge + ogham + circle + relic + erg + own + setAdd) * (1 + weapon / 100) * (1 + sets / 100) * raise(boost.all) * all),
+      rank, assumedRank, brief: d.brief ?? true, factors: times, borrowedFactors: factorsOf(d.borrows?.factors), base, fixed, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false, unused: reforges[d.code]?.unused ?? null,
+      ogham, circle, relic, erg, own, setAdd, weapon, sets, sync: boost.all, syncBorrowed: boost.borrowing, total: base === null || all === null ? null : round((base + fixed.reduce((n, [, v]) => n + v, 0) + reforge + ogham + circle + relic + erg + own + setAdd) * (1 + weapon / 100) * (1 + sets / 100) * raise(boost.all) * all),
     };
   });
   return rows.map((r, i) => ({ ...r, ...borrow(r, defs[i].borrows, rows, data) }));
@@ -352,7 +371,7 @@ export const factorText = ({ name, times, parts }) => `× ${name} ${Math.round(t
 /** What the total of a row is made of, as text; null without a base rate. */
 export function rateFormula(r) {
   if (r.base === null) return null;
-  const parts = [[r.fromSync ? '秘法同步' : '技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg], ['武器', r.own], ['套裝', r.setAdd]]
+  const parts = [[r.fromSync ? '秘法同步' : '技能', r.base], ...r.fixed, [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg], ['武器', r.own], ['套裝', r.setAdd]]
     .filter(([, v], i) => v || !i).map(([label, v]) => `${label} ${v}`).join('＋');
   const times = [...[['武器', r.weapon], ['套裝', r.sets], ...r.sync.map((v) => ['同步', v])].filter(([, v]) => v).map(([label, v]) => `× ${label} ${round(1 + v / 100)}`),
     ...r.factors.map(factorText)].join(' ');

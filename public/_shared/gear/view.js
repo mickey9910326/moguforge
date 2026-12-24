@@ -40,7 +40,7 @@ export function buildModel(gear, data, ui) {
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
-    rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
+    rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
     derived,
     weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
@@ -151,7 +151,7 @@ function ratesSection(model, ui) {
     // A circle bonus that is also a field of the command is typed there.
     const circle = r.circleField && !(procat && r.circleField in procat.FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${skillName(ui, r.skill, r.name, 28)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${rank}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}</th>
-      <td class="g-wide">${r.fromSync ? '—' : r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${kindOf(r.fromEcho)} Lv.${esc(r.reforgeLevel)}</small>` : ''}${r.unused ? `<small>${kindOf(r.unused.echo)} ${percent(r.unused.value)}（Lv.${esc(r.unused.level)}）未生效</small>` : ''}</td>
+      <td class="g-wide">${r.fromSync ? '—' : r.base === null ? '尚無資料' : `${percent(r.base)}${r.fixed.map(([label, v]) => `<small>${esc(label)} +${shown(v)}%</small>`).join('')}`}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${kindOf(r.fromEcho)} Lv.${esc(r.reforgeLevel)}</small>` : ''}${r.unused ? `<small>${kindOf(r.unused.echo)} ${percent(r.unused.value)}（Lv.${esc(r.unused.level)}）未生效</small>` : ''}</td>
       <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.own ? `<small>武器 +${shown(r.own)}%</small>` : ''}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.setAdd ? `<small>套裝 +${shown(r.setAdd)}%</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}${hasSync ? `<td>${syncCell(r)}</td>` : ''}${hasFactors ? `<td class="g-times">${factorCell(r)}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
   }).join('');
   return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}${hasSync ? '<th scope="col">秘法<br>同步</th>' : ''}${hasFactors ? '<th scope="col">其他<br>倍數</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>

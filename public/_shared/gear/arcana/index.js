@@ -19,10 +19,13 @@ import furyFighter from './fury-fighter.js';
  *   leftOut: names of what raises the damage too and is not in the number, told once below the table.
  *   oghamCode: the ability of ogham runes when it is not code; relicVar: the variable a relic must raise, for a skill with several parts; weapon, weaponAdd: fields of WEAPON_OWN; weapon can be a list, each multiplying.
  *   also: { [ability code]: name } of more reforges that add; setsAdd: sets in % points of the rate; weaponSetsOnly: `sets` counts only the ones the weapon itself completes;
- *   bothHands: the erg and the own numbers of the off hand add to those of the main hand; relicScale: what one of the relic is worth in %; relicTimes: the relic multiplies, by a factor;
+ *   fixed: { label: % } added to the rate;
+ *   bothHands: the erg and the own numbers of the off hand add to those of the main hand; relicScale: what one of the relic is worth in %; relicHits: how many times the relic counts; relicTimes: the relic multiplies, by a factor;
  *   factors: names in `factors`; brief: false keeps the row out of the overview; source: its name in the source table, when not name.
  * factors: { [name]: what multiplies rates of several skills }: skill, var, scale and race of the number, whole when it is the factor itself (200% = twice) and not an increase; sync: { column, text, holds, cap: column };
  *   per: a variable that multiplies the number and its reforges, for the ones in metres; plus: other factors that add to this one; fixed: { label: % }; times: the factor itself;
+ *   seconds: the number is a time that multiplies the damage of each second; ratio: a stat of the alchemy damage against the mean of the four, nothing else counts then;
+ *   grows: { by: a factor, skill, vars } the sum rises by these variables of the skill times that factor;
  *   bothHands as above; apart: `sets` without the ones the weapon itself completes;
  *   code, erg, darkErg, sets, weapon as for a rate; relic: the skill of the relic; holds: hands of weaponHand(). The parts of one factor add up.
  * boosts: what the sync multiplies rates by; holds as above. sum: the ones of a rate add up before they multiply.

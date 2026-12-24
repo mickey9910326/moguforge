@@ -13,7 +13,7 @@ const data = buildGearData({});
 const sample = async (name) => (await decodeGear(readFileSync(new URL(`../public/_shared/gear/examples/${name}.txt`, import.meta.url), 'utf8').trim())).gear;
 
 // Without examples of real players yet: bare characters, so all of the page that does not need data.
-for (const id of [1, 3, 6, 10]) {
+for (const id of [1, 3, 6, 8, 10]) {
   test(`no notes about sources and certainty on the page of arcana ${id}`, () => {
     const gear = { v: 1, items: [{ pocket: 10, item: { id: 1230039, metadata: '' } }], profile: { titles: {}, multiClass: { currentClassId: id, classes: [{ classId: id, arcanaLevel: 10 }] } } };
     const ui = { ...freshUi(), img: () => null, isOpen: () => true, moreFields: true };

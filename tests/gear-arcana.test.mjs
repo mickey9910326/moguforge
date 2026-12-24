@@ -22,8 +22,8 @@ test('an arcana without a definition, or a hostile id, has the panel and nothing
 test('the title names every arcana once, by how far it is supported', () => {
   const [ready, trial, panel] = supportOf().map((s) => s.names);
   assert.deepEqual(ready, ['秘術遊俠', '幻變槍手', '旋律人偶師（無指令）']);
-  assert.deepEqual(trial, ['元素騎士', '縛魂者', '爆裂槍兵', '狂怒鬥士']);
-  assert.deepEqual(panel, ['聖詠者', '聖盾守衛', '禁忌鍊金士']);
+  assert.deepEqual(trial, ['元素騎士', '縛魂者', '爆裂槍兵', '禁忌鍊金士（無指令）', '狂怒鬥士']);
+  assert.deepEqual(panel, ['聖詠者', '聖盾守衛']);
   assert.deepEqual(allArcana.map((a) => a.id), ids);
   for (const a of allArcana) assert.equal(a.support === 'panel', !a.rates, a.name); // the level goes with what the arcana has
   const html = renderSupport();
