@@ -1,6 +1,6 @@
 // What the songs give the party. The way the parts combine is that of the Korean calculator hatsu-mabinogi.com (2026-10) and of two Taiwanese
 // ones (fungarium mogugi/notes, music-calc), which agree; the numbers are those of the tw tables.
-// A recording of the overture, 天籟, had the same numbers to six digits (tests/gear-bishop.test.mjs). The other songs were not compared.
+// Recordings of all three songs as 天籟, and of the march as 優秀, had the same numbers to six digits (tests/gear-bishop.test.mjs). None was of an ordinary performance.
 import { conditionList, grandmaster, relicList, setList, talentList } from './bonuses.js';
 import { farmList } from './farm.js';
 import { carriesAllNumbers, ITEM_KEYS, TOTEM_KEYS } from './keys.js';
@@ -117,7 +117,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     certain, durations,
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
     tiles: TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean).map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
-    checked: '戰場的序曲的天籟數值與持續時間已和遊戲核對，其餘還沒核對。',
+    checked: '三首歌的數值與持續時間已和遊戲核對，普通的演奏除外。',
     tilesNote: `${better[shownAs].name}之音演奏的數值與持續時間。`.replace('優秀之音', '優秀'),
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
       ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '樂器與遺物', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },

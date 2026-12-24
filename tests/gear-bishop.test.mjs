@@ -269,6 +269,20 @@ test('the overture of a wonderful performance is the one of the recording (game)
   assert.equal(made.durations[0].seconds, 475);
 });
 
+test('the vivace and the march are those of the recording too (game)', () => {
+  // The same but for the lines of the overture alone: 178% music and 25 seconds less, with 3 levels for the vivace and 1 for the march.
+  const gear = recorded();
+  gear.items[0].item.upgradeEffects = [{ code: 113, value: 125 }, { code: 114, value: 115 }];
+  gear.items[1].item.metalware.push({ id: 8, level: 3 }, { id: 9, level: 1 });
+  const made = read(gear);
+  const r = byKey(made.rows);
+  // 20 x 2.78 x 1.46 x 1.115 = 90.51124, (11 + 3) x 2.78 x 1.46 = 56.8232, 11 x 2.78 x 1.46 = 44.6468; the states had 90.511246, 56.8232, 44.646801 and 9.051124
+  assert.deepEqual(['vivaceMagic', 'vivaceAlchemy', 'vivaceCast', 'vivaceAttack', 'vivaceExtra'].map((k) => r[k].values[2]), [90.51, 90.51, 56.82, 44.65, 9.05]);
+  // (12 + 1) and 9 x 2.78, x 1.1 for an excellent and x 1.46 for a wonderful performance: 39.754, 27.522, 52.7644 and 36.5292
+  assert.deepEqual([r.marchMove, r.marchPet].map((x) => x.values.slice(1)), [[39.75, 52.76], [27.52, 36.53]]);
+  assert.deepEqual(made.durations.slice(1).map((d) => d.seconds), [450, 540]);
+});
+
 test('the upgrades of the instrument and the enhancement of a farm model are parts of their own, for all songs', () => {
   const [made, without] = [read(recorded()), read(recorded('IMRBT:1:5;IMRBV:f:7;', ''))];
   assert.deepEqual(part(made, '音樂技能效果').filter(([l]) => ['樂器', '農場物品'].includes(l)), [['農場物品', 6], ['樂器', 14]]); // the model gives 2 and was enhanced by 4
@@ -295,7 +309,7 @@ test('a code from before all numbers went in says that the instrument may lack i
 test('only what was not compared with the game says so', () => {
   const { s } = page([held(10, WAND), held(11, INSTRUMENT)]);
   for (const html of [s.overview, s.rates]) {
-    assert.equal(html.split('戰場的序曲的天籟數值與持續時間已和遊戲核對，其餘還沒核對。').length, 2);
+    assert.equal(html.split('三首歌的數值與持續時間已和遊戲核對，普通的演奏除外。').length, 2);
     assert.equal(html.split('還沒和遊戲核對').length, 2); // the healing
   }
 });
