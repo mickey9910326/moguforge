@@ -25,7 +25,7 @@ function table({ id, caption, head, sums = [head.length - 1], rows }, ui) {
 function block(part, ui, circles) {
   const { key, title, from } = part;
   if (!from) return `<section class="g-party"><h3>${esc(title)}</h3><p class="g-dim">${esc(part.reason)}</p></section>`;
-  const { tables, durations, missing, assumed, formula, makeup, notes, leftOut } = part;
+  const { tables, durations, missing, assumed, formula, makeup, notes, leftOut, checked } = part;
   const open = ui.isOpen(`${key}Parts`);
   const lasting = durations.length ? `<ul class="g-lines g-lasting" aria-label="持續時間">${durations.map((d) => `<li><span>${esc(d.name)}持續時間</span><b>${timeText(d.seconds)}</b></li>`).join('')}</ul>` : '';
   return `<section class="g-party"><h3>${esc(title)}</h3>${partFrom(from)}
@@ -34,8 +34,8 @@ function block(part, ui, circles) {
     ${durations.length ? circles : ''}
     <button type="button" class="g-fold" data-fold="${key}Parts" aria-expanded="${open}">數值的組成</button>
     ${open ? `<ul class="g-note g-formulas" aria-label="數值的組成"><li>${esc(formula)}</li>${makeup.map((m) => `<li>${esc(m.name)}＝${partsText(m)}${m.note ? `（${esc(m.note)}）` : ''}</li>`).join('')}</ul>` : ''}
-    <p class="g-note">${esc(notes.join(''))}未計入：${esc(leftOut.join('、'))}。</p></section>`;
+    <p class="g-note">${esc(notes.join(''))}未計入：${esc(leftOut.join('、'))}。${esc(checked)}</p></section>`;
 }
 
 export const partySection = (party, ui, circles) => `<div class="g-parties">${party.map((part) => block(part, ui, circles)).join('')}</div>
-  <p class="g-note g-basis">算法依據台服的技能說明與玩家整理的計算方式，還沒和遊戲核對。</p>`;
+  <p class="g-note g-basis">算法依據台服的技能說明與玩家整理的計算方式。</p>`;

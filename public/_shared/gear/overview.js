@@ -98,7 +98,7 @@ export function renderOverview(model, ui) {
   const tile = (skill, name, value, marks) => `<li>${icon('skill', skill, 36)}<span>${esc(name)}</span><b>${esc(value)}</b>${marks.length ? `<small>${esc(marks.join('・'))}</small>` : ''}</li>`;
   /** What a part gives the party, in the place of the rates, or why nothing can be said. */
   const partyPart = (s) => (s.from ? part(s.title, `${partFrom(s.from)}<ul class="g-tiles">${s.tiles.map((t) => tile(t.skill, t.name, valueText(t.value, t), t.marks)).join('')}</ul>
-    ${s.missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(s.missing.join('、'))}</p>` : ''}<p class="g-note">${esc(s.tilesNote)}還沒和遊戲核對。</p>`) : part(s.title, `<p class="g-dim">${esc(s.reason)}</p>`));
+    ${s.missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(s.missing.join('、'))}</p>` : ''}<p class="g-note">${esc(s.tilesNote)}${esc(s.checked)}</p>`) : part(s.title, `<p class="g-dim">${esc(s.reason)}</p>`));
   const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
   return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title${o.color && isBright(o.color) ? ' g-bright' : ''}">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>

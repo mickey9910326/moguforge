@@ -206,7 +206,7 @@ test('an unknown magic attack or intellect leaves out only what needs it', () =>
 const player = (more = {}) => bishop([
   held(10, INSTRUMENT, 'IMRBT:1:5;IMRBV:f:10;', { special: { type: 512, level: 8 }, upgradeEffects: [{ code: 113, value: 2 }] }),
   { pocket: 6, item: { id: 9, metadata: '', metalware: [{ id: 3, level: 5 }, { id: 4, level: 4 }, { id: 5, level: 2 }], suffixEffects: [{ code: 113, value: 3 }] } }],
-{ magicCircles: circlesOf([266, 10]), ...more });
+{ magicCircles: circlesOf([266, 10]), metaRule: 2, ...more });
 
 test('the songs by quality of the performance', () => {
   const made = read(player());
@@ -250,6 +250,52 @@ test('sets, farm, charms and relics of the songs', () => {
   assert.equal(byKey(made.rows).marchMove.values[0], 18.72); // 12 x 1.56
   assert.deepEqual(part(made, '樂器與遺物'), [['特殊改造', 5.5], ['樂器品質', 10], ['遺物', 0.3], ['圖騰', 0.5]]);
   assert.deepEqual(made.durations.map((d) => d.seconds), [367, 352, 442]); // + 10 of the boots + 12 of the coin
+});
+
+/** Sums of the recording of 2026-12-24 with made-up sources: 180% music for the overture, 46% performance, 11.5% instrument. */
+const recorded = (metadata = 'IMRBT:1:5;IMRBV:f:7;MBB:4:14;MBD:4:5;', farm = 'EMU:1:4;ETL:1:4;', more = {}) => bishop([
+  held(10, INSTRUMENT, metadata, { special: { type: 512, level: 7 }, upgradeEffects: [{ code: 113, value: 127 }, { code: 114, value: 140 }] }),
+  { pocket: 6, item: { id: 9, metadata: '', metalware: [{ id: 4, level: 16 }] } }],
+{ magicCircles: circlesOf(), metaRule: 2, farm: [{ facility: 3, text: farm }], ...more });
+
+test('the overture of a wonderful performance is the one of the recording (game)', () => {
+  const made = read(recorded());
+  assert.deepEqual(made.missing, []);
+  const r = byKey(made.rows);
+  // 20 x 2.8 x 1.46 x 1.115 = 91.1624, 11 x 2.8 x 1.46 = 44.968, a tenth of the first; the state had 91.162399, 44.967999 and 9.11624
+  assert.deepEqual(['battleMax', 'battleMin', 'battleCrit', 'battleExtra'].map((k) => r[k].values[2]), [91.16, 91.16, 44.97, 9.12]);
+  assert.equal(made.durations[0].seconds, 475);
+});
+
+test('the upgrades of the instrument and the enhancement of a farm model are parts of their own, for all songs', () => {
+  const [made, without] = [read(recorded()), read(recorded('IMRBT:1:5;IMRBV:f:7;', ''))];
+  assert.deepEqual(part(made, '音樂技能效果').filter(([l]) => ['樂器', '農場物品'].includes(l)), [['農場物品', 6], ['樂器', 14]]); // the model gives 2 and was enhanced by 4
+  assert.deepEqual(part(without, '音樂技能效果').filter(([l]) => ['樂器', '農場物品'].includes(l)), [['農場物品', 2]]);
+  for (const [i, d] of made.durations.entries()) {
+    assert.deepEqual(d.parts.filter(([l]) => l === '樂器'), [['樂器', 5]]);
+    assert.equal(d.seconds - without.durations[i].seconds, 5);
+  }
+  assert.equal(byKey(made.rows).marchMove.values[0] - byKey(without.rows).marchMove.values[0] > 2.1, true); // 12 x 18%
+});
+
+test('two copies of a model do not add up their music, and an ordinary one adds to a special one', () => {
+  const farm = (...list) => part(read(recorded('', '', { farm: list.map(([facility, text]) => ({ facility, text })) })), '音樂技能效果').find(([l]) => l === '農場物品')[1];
+  assert.equal(farm([3, 'EMU:1:4;'], [3, 'EMU:1:1;']), 6);
+  assert.equal(farm([3, 'EMU:1:4;'], [1, ''], [2, '']), 10);
+  assert.equal(farm([999, 'EMU:1:3;'], [2, '']), 7); // a model the tables do not know is a special one when it was enhanced
+});
+
+test('a code from before all numbers went in says that the instrument may lack its upgrades', () => {
+  const missing = (metaRule, metadata = '') => read(recorded(metadata, '', { metaRule })).missing;
+  assert.deepEqual([missing(undefined), missing(2), missing(undefined, 'MBB:4:14;')], [['樂器改造的音樂效果'], [], []]);
+});
+
+test('only what was not compared with the game says so', () => {
+  const { s } = page([held(10, WAND), held(11, INSTRUMENT)]);
+  for (const html of [s.overview, s.rates]) {
+    assert.equal(html.split('戰場的序曲的天籟數值與持續時間已和遊戲核對，其餘還沒核對。').length, 2);
+    assert.equal(html.split('還沒和遊戲核對').length, 2); // the healing
+  }
 });
 
 test('a sum of ratios that makes the best performance certain is told', () => {

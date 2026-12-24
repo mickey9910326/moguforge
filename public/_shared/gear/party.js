@@ -15,7 +15,7 @@ const PARTS = {
 /**
  * One part with the weapon of this weapon set, or null when the main hand holds another one: { key, title, tables: [{ id, caption, head, sums: places of the
  * values that stand out, the last by default, rows }], rows: those of all tables, tiles: for the overview, makeup: [{ name, unit, parts: [[label, value]], note }],
- * durations, column: see withPartColumn(), missing, assumed: skills taken at the highest rank, … }.
+ * durations, checked: what was compared with the game, column: see withPartColumn(), missing, assumed: skills taken at the highest rank, … }.
  * totals: of sourceTable(); circles: of pickCircles(). A row is { key, skill, name, stat, unit, sign, values: one for each of head, null = unknown, a pair for the least and the most, note }; skill null for a row that is no skill.
  */
 export function partOf(key, gear, data, { weaponSet = 'I', circles = null, totals }) {

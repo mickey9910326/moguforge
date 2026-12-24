@@ -142,6 +142,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     tiles: [tile(SONIC, '不協和音 防禦', defence, `${LAYERS} 層`, '−'), tile(SONIC, '不協和音 保護', protection, `${LAYERS} 層`, '−'),
       tile(HEAL, name(HEAL), healed[0].values[0][1], '最大'), tile(PARTY, name(PARTY), healed[0].values[1][1], '最大'),
       ...rows.filter((r) => r.key !== 'sonic').map((r) => tile(r.skill, r.name, r.values[0], r.each ? '每秒' : '基本量'))],
+    checked: '還沒和遊戲核對。',
     tilesNote: '沒有增益時的數值；',
     makeup: [{ name: '治癒的最大回復量', unit: '', parts: heal.amount, note: `未含魔法攻擊力${enhanced ? '，合計 ×1.2（強化治癒）' : ''}` }, { name: '治癒效果', unit: '%', parts: heal.rate },
       { name: '組隊治癒的最大回復量', unit: '', parts: party.amount, note: '未含魔法攻擊力' }, { name: '組隊治癒效果', unit: '%', parts: party.rate },
