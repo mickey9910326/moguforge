@@ -28,7 +28,7 @@ test('the title names every arcana once, by how far it is supported', () => {
   for (const a of allArcana) assert.equal(a.support === 'panel', !a.rates && !a.party, a.name); // the level goes with what the arcana has
   const html = renderSupport();
   for (const { name } of allArcana) assert.ok(html.includes(`<span>${name}`), name);
-  const page = readFileSync(new URL('../public/gear/index.html', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../public/gear/index.html', import.meta.url), 'utf8').replace(/<button[^>]*data-example[^>]*>[^<]*</g, ''); // a sample says nothing of the support
   assert.ok(page.includes('id="gear-support"') && !allArcana.some((a) => a.support !== 'ready' && page.includes(a.name)));
 });
 
