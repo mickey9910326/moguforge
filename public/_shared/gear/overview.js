@@ -1,5 +1,5 @@
 // The character at a glance. It only picks from the model, so its numbers are the ones of the sections below,
-// and renderOverview() can stand alone (no fold; the only input is data-buff). What gear a number is of is only said in those sections.
+// and renderOverview() can stand alone (no fold, no input). What gear a number is of is only said in those sections.
 import { titleName } from './basic.js';
 import { esc, stat, statValue } from './html.js';
 import { shown } from './detail.js';
@@ -76,7 +76,7 @@ function titlesOf({ figures, data }, by) {
 
 /** Everything the overview says, as plain data. rates is null for an arcana without rates, circles when the code has none, party for an arcana without parts. */
 export function overviewOf(model) {
-  const { info, arcana, rates, party, figures, relics, ogham, buffs } = model;
+  const { info, arcana, rates, party, figures, relics, ogham } = model;
   const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
   const cells = (key) => statCell(key)(model);
   return {
@@ -85,7 +85,7 @@ export function overviewOf(model) {
     levels: [['等級', '當前秘法等級'], ['同步', '秘法同步等級'], ['覺醒', '秘法覺醒等級']].filter(([, k]) => by[k] !== '—').map(([label, k]) => `${label} ${by[k]}`),
     main: figures ? figures.map(figureCell) : arcana.headline.flatMap(cells),
     cells: figures ? [] : [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model)), sharpnessFact(model)],
-    weapon: figures?.find((f) => f.forGear)?.weapon ?? model.weapon, relics, ogham, circles: circlesFact(model), party, buffs,
+    weapon: figures?.find((f) => f.forGear)?.weapon ?? model.weapon, relics, ogham, circles: circlesFact(model), party,
     rates: rates && briefRates(rates), ratesNote: arcana.korean ? '算法依據韓服工具，還沒和實際傷害核對。' : '',
   };
 }
@@ -116,9 +116,6 @@ export function renderOverview(model, ui) {
   /** What a part gives the party, in the place of the rates, or why nothing can be said. The gears it comes from are not told apart. */
   const partyPart = ({ title, groups, reason }) => part(title, groups.length ? `<ul class="g-tiles">${groups.flatMap((g) => g.tiles).map((t) => tile(t.skill, t.name, valueText(t.value, t), t.marks)).join('')}</ul>
     ${groups.some((g) => g.missing.length) ? `<p class="g-note g-warn">不完整，缺：${esc([...new Set(groups.flatMap((g) => g.missing))].join('、'))}</p>` : ''}` : `<p class="g-dim">${esc(reason)}</p>`);
-  /** The buffs of the songs the player ticks (song-buffs.js), above the songs so their numbers are in sight. */
-  const box = (b) => `<label${b.full ? ` title="${esc(b.full)}"` : ''}><input type="checkbox" data-buff="${b.id}"${b.on ? ' checked' : ''}><span>${esc(b.name)}</span><small>${esc(b.text)}${b.inCode ? '・代碼已有' : ''}</small></label>`;
-  const buffPart = (list) => part('自訂增益', `<div class="g-buffs">${list.map(({ kind, buffs }) => `<div role="group" aria-label="${esc(kind)}">${buffs.map(box).join('')}</div>`).join('')}</div>`);
   const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
   return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title${o.color && isBright(o.color) ? ' g-bright' : ''}">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>
@@ -130,5 +127,5 @@ export function renderOverview(model, ui) {
       ${relics.length ? part('遺物', `<ul class="g-marks">${relics.join('')}</ul>`) : ''}
       ${part('歐甘組合', `${comboRow}${runeRow.length ? `<ul class="g-marks">${runeRow.join('')}</ul>` : ''}`)}
       ${o.circles ? part('魔法陣', o.circles.lines ? lines(o.circles.lines) : `<p class="g-dim">${esc(o.circles.text)}</p>`) : ''}</div>
-      ${o.rates ? part('技能倍率', `<ul class="g-tiles">${o.rates.map((r) => tile(r.skill, r.name, r.value, r.marks)).join('')}</ul>${o.ratesNote ? `<p class="g-note">${o.ratesNote}</p>` : ''}`) : ''}${o.party ? `<div>${o.buffs ? buffPart(o.buffs) : ''}${o.party.map(partyPart).join('')}</div>` : ''}</div></div>`;
+      ${o.rates ? part('技能倍率', `<ul class="g-tiles">${o.rates.map((r) => tile(r.skill, r.name, r.value, r.marks)).join('')}</ul>${o.ratesNote ? `<p class="g-note">${o.ratesNote}</p>` : ''}`) : ''}${o.party ? `<div>${o.party.map(partyPart).join('')}</div>` : ''}</div></div>`;
 }
