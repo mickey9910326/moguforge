@@ -27,11 +27,12 @@ import { compareSets } from './ranking.js';
 import { rankingSection } from './ranking-section.js';
 import { unreadKeys } from './keys.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
+import { DEFAULT_BUFFS, buffList } from './song-buffs.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
 
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
@@ -60,6 +61,7 @@ export function buildModel(gear, data, ui) {
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates, party, figures,
+    buffs: party?.some((p) => p.key === 'music' && p.groups.length) ? buffList(gear, ui.buffs) : null,
     partColumn: wornPart?.column ?? null,
     debuffs: best?.rows ?? debuffRows(gear, data, weaken),
     debuffSets: best?.sets ?? 0,
@@ -323,17 +325,20 @@ function noticeSection(ui) {
   return ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '';
 }
 
-/** { [section id]: html }; page.js puts each into its own element. compare is only there for a code with extra equipment sets. */
+/** The buffs of the songs the player ticks (song-buffs.js), by kind. */
+const buffSection = (kinds) => `<div class="g-buffs">${kinds.map(({ kind, buffs }) => `<div role="group" aria-label="${esc(kind)}">${buffs.map((b) => `<label${b.full ? ` title="${esc(b.full)}"` : ''}><input type="checkbox" data-buff="${b.id}"${b.on ? ' checked' : ''}><span>${esc(b.name)}</span><small>${esc(b.text)}${b.inCode ? '・代碼已有' : ''}</small></label>`).join('')}</div>`).join('')}</div>`;
+
+/** { [section id]: html }; page.js puts each into its own element. compare is only there for a code with extra equipment sets, buffs for one with the songs. */
 export function renderSections(model, ui) {
   const unread = unreadSection(model.gear, ui);
   return {
     ...(unread && { todo: TODO + unread }),
-    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
+    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.buffs && { buffs: buffSection(model.buffs) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { overview: '綜合資訊', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
+const TITLES = { overview: '綜合資訊', buffs: '自訂增益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
 /** Beside the title, in sight when the card is folded too. */
 const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
 const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
@@ -353,7 +358,7 @@ export function renderPage(model, ui, isOpen = () => true) {
   const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.party ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
-    ${plain('overview')}${s.compare === undefined ? '' : plain('compare')}
+    ${plain('overview')}${s.buffs === undefined ? '' : plain('buffs')}${s.compare === undefined ? '' : plain('compare')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
     ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}`;

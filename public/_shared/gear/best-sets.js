@@ -46,7 +46,7 @@ export function bestRates(candidates, options, { weaponSet = 'I' } = {}) {
  * the skills it was taken for, and `from`, with apart: how it differs from the stat panel, or ''.
  */
 export function partyOf(candidates, options, { weaponSet = 'I', unread = '' } = {}) {
-  const { gear, data, arcana, circles } = options;
+  const { gear, data, arcana, circles, buffs } = options;
   if (!arcana.party) return null;
   return Object.entries(arcana.party).map(([key, wanted]) => {
     const { title, weapon } = partText(key);
@@ -63,7 +63,7 @@ export function partyOf(candidates, options, { weaponSet = 'I', unread = '' } = 
     }
     const groups = [...taken].map(([c, skills]) => {
       const numbers = numbersOf(c, options);
-      const part = taken.size === 1 ? numbers.part(key) : partOf(key, c.gear, data, { weaponSet: c.weaponSet, circles, totals: numbers.sources().totals, only: skills });
+      const part = taken.size === 1 ? numbers.part(key) : partOf(key, c.gear, data, { weaponSet: c.weaponSet, circles, buffs, totals: numbers.sources().totals, only: skills });
       const apart = !c.from.worn ? '素質資訊是目前穿著的數字' : c.weaponSet === weaponSet ? '' : `素質資訊是武器組 ${weaponSet} 的數字`;
       return { ...part, from: { ...c.from, apart } };
     });

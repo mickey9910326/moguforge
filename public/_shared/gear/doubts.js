@@ -2,7 +2,7 @@
 import { esc } from './html.js';
 
 /** How to get what the game sends once for a character while it runs: the circles and the ticks. Logging in to the same one again is not enough. */
-export const LOGIN_AGAIN = '關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼';
+export const LOGIN_AGAIN = '關掉遊戲再登入，然後重新輸出代碼';
 
 export const SLOTS = ['衣服', '手', '腳', '頭', '長袍', '主手', '副手', '左飾品', '右飾品'];
 const NAMES = SLOTS.map((name) => (['手', '腳', '頭'].includes(name) ? `${name}部裝備` : name));

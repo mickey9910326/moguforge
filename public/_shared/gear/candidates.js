@@ -57,11 +57,11 @@ export function candidatesOf(gear, data) {
 }
 
 /** What of the options of buildModel() these numbers depend on, with a key to tell a change. Typed fields only of the command do not count. */
-export function optionsOf(gear, data, { ranks = {}, manual = {}, manualFarm = [], blessing = 0, unmet = new Set(), circles = 'auto' } = {}) {
+export function optionsOf(gear, data, { ranks = {}, manual = {}, manualFarm = [], blessing = 0, unmet = new Set(), circles = 'auto', buffs = [] } = {}) {
   const arcana = arcanaOf(gear.profile?.multiClass?.currentClassId);
   const typed = Object.fromEntries(Object.entries(manual).filter(([field]) => Object.hasOwn(arcana.circles ?? {}, field)));
-  return { gear, data, arcana, ranks, manual: typed, manualFarm, blessing, unmet, circles: pickCircles(gear, data, arcana, circles),
-    key: JSON.stringify([ranks, typed, manualFarm, blessing, [...unmet].sort(), circles]) };
+  return { gear, data, arcana, ranks, manual: typed, manualFarm, blessing, unmet, buffs, circles: pickCircles(gear, data, arcana, circles),
+    key: JSON.stringify([ranks, typed, manualFarm, blessing, [...unmet].sort(), circles, [...buffs].sort()]) };
 }
 
 const once = (make) => { let made; return () => (made ??= { value: make() }).value; };
@@ -70,7 +70,7 @@ const once = (make) => { let made; return () => (made ??= { value: make() }).val
 export function numbersOf(candidate, options) {
   if (candidate.numbers?.key === options.key) return candidate.numbers;
   const { gear, weaponSet, mainId } = candidate;
-  const { data, arcana, ranks, manual, manualFarm, blessing, circles } = options;
+  const { data, arcana, ranks, manual, manualFarm, blessing, circles, buffs } = options;
   // The conditions switched off belong to the items that are worn, so another item in the pocket starts anew.
   const unmet = new Set([...options.unmet].filter((key) => sameItem(key, options.gear, gear)));
   const sources = once(() => sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet }));
@@ -79,7 +79,7 @@ export function numbersOf(candidate, options) {
   candidate.numbers = {
     key: options.key, unmet, sources,
     rates: once(() => rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: needsTotals ? sources().totals : null })),
-    part: (key) => (parts[key] ??= once(() => (weaponUse(mainId) === partUse(key) ? partOf(key, gear, data, { weaponSet, circles, totals: sources().totals }) : null)))(),
+    part: (key) => (parts[key] ??= once(() => (weaponUse(mainId) === partUse(key) ? partOf(key, gear, data, { weaponSet, circles, buffs, totals: sources().totals }) : null)))(),
   };
   return candidate.numbers;
 }

@@ -5,6 +5,7 @@ import { conditionList, grandmaster, relicList, setList, talentList } from './bo
 import { farmList } from './farm.js';
 import { carriesAllNumbers, ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
+import { buffParts } from './song-buffs.js';
 import { specialUpgrade } from './special.js';
 import { linesOf, merged, round, sum, titleSum } from './support-effects.js';
 
@@ -46,7 +47,7 @@ function farmMusic(gear, data) {
 
 const named = (list, name) => (list ?? []).reduce((n, raw) => n + Number(new RegExp(`^${name}\\s+\\+?(\\d+)`).exec(raw)?.[1] ?? 0), 0);
 
-export function songPart({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing, only }) {
+export function songPart({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing, only, buffs }) {
   const reforge = (code) => [[reforges[code]?.echo ? '回音石' : '細工', reforges[code]?.value ?? 0]];
   const at = { gear, data, arcana };
   const active = setList(worn.map((e) => e.item), data).filter((s) => s.active);
@@ -60,7 +61,9 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const totems = (gear.totems ?? []).map((e) => ({ id: e?.item?.id, meta: parseMeta(e?.item?.metadata, TOTEM_KEYS) }));
   const totem = (key) => totems.reduce((n, t) => n + (Number(t.meta[key]) || 0), 0);
   const medal = (key) => conditionList(gear, data).flatMap((r) => r.unmapped).reduce((n, text) => n + (text.startsWith(`${key}:`) ? Number(text.split(':')[1]) : 0), 0);
-  const states = (gear.conditions ?? []).reduce((n, c) => n + Number(/音樂增益技能效果\s*(?:增加)?\s*(\d+)/.exec(data.conditions[c?.id]?.description ?? '')?.[1] ?? 0), 0);
+  const states = {};
+  for (const c of gear.conditions ?? []) states[c?.id] = (states[c?.id] ?? 0) + Number(/音樂增益技能效果\s*(?:增加)?\s*(\d+)/.exec(data.conditions[c?.id]?.description ?? '')?.[1] ?? 0);
+  const ticked = buffParts(buffs, states);
   const [talents, master] = [talentList(gear, data).flatMap((t) => t.unmapped), grandmaster(gear, data)?.unmapped];
   const lines = (code) => unreadOf(linesOf(code, worn, at));
 
@@ -71,7 +74,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
 
   const music = merged([['樂器演奏', rankRow(10003)?.var9 ?? 0], ['歌唱', rankRow(53200)?.var1 ?? 0], ...reforge('SkillVar7:10003'), ...lines(CODE.music), ['稱號', titleSum('music', at)],
     ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], ['套裝', setOf('music')],
-    ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + states]]);
+    ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + ticked.inCode], ...ticked.all]);
   if (totems.some((t) => t.id === MUSIC_CHARM && t.meta.IMITMBB === undefined)) missing.add('圖騰的音樂效果');
 
   const quality = rankRow(10006);
@@ -84,7 +87,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
 
   const songs = SONGS.filter((s) => !only || only.includes(s.skill)).map((song) => {
     const row = rankRow(song.skill);
-    const parts = merged([['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]);
+    const parts = merged([['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)], ...ticked.songs[song.set]]);
     const name = data.skills[song.skill]?.local_name ?? song.title;
     const exact = {};
     const rows = song.rows.map((r) => {
@@ -117,13 +120,13 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     certain, durations,
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
     tiles: TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean).map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
-    checked: '三首歌的數值與持續時間已和遊戲核對，普通的演奏除外。',
+    checked: `三首歌${buffs.length ? '沒有自訂增益時' : ''}的數值與持續時間已和遊戲核對，普通的演奏除外。`,
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
       ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '樂器與遺物', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },
       ...durations.map((d) => ({ name: `${d.name}持續時間`, unit: ' 秒', parts: d.parts }))].filter((m) => m.parts.length),
     formula: '技能數值 ×（1＋音樂技能效果）×（1＋演奏效果）×（1＋樂器與遺物）',
     notes: [certain === 'wonder' ? '天籟之音演奏比例足夠，每次都是天籟之音。' : certain === 'excellent' ? '優秀的演奏比例足夠，每次都是優秀的演奏。' : '演奏結果看運氣，機率沒有列出。'],
-    leftOut: ['寵物、精靈龍與娃娃背包的音樂加成', '忍耐的音樂等其他歌曲'],
+    leftOut: ['寵物的音樂加成', '忍耐的音樂等其他歌曲'],
   };
 }
 

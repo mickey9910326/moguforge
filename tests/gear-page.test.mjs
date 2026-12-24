@@ -263,7 +263,7 @@ test('the circle set in use is chosen in the rates and goes to the rates and the
   const s = renderSections(m, ui());
   assert.match(s.rates, /<select data-circles[^>]*><option value="auto" selected>自動（第 2 組）<\/option>/);
   assert.match(s.rates, /<option value="2" disabled>第 3 組（空的）/);
-  assert.ok(s.rates.includes('十字槍擊&lt;b&gt;傷害值倍率增加 50%') && s.rates.includes('讀不到這個魔法陣') && s.rates.includes('改過要關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼。'));
+  assert.ok(s.rates.includes('十字槍擊&lt;b&gt;傷害值倍率增加 50%') && s.rates.includes('讀不到這個魔法陣') && s.rates.includes('改過要關掉遊戲再登入，然後重新輸出代碼。'));
   const off = ui({ circles: 'none' });
   assert.equal(buildModel(g, CIRCLES, off).rates[0].total, 1300 + 60);
   assert.match(renderSections(buildModel(g, CIRCLES, off), off).rates, /<option value="none" selected>不使用/);
@@ -280,7 +280,7 @@ test('the choice of the circle set tells when the sets were read, when the code 
 
 test('without circles in the code the player fills them in; an arcana without rates has no choice', () => {
   const s = renderSections(buildModel(gear(), CIRCLES, ui()), ui()).rates;
-  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣資料。請開著 mogugi，關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼；也可以手動填寫'));
+  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣資料。請開著 mogugi，關掉遊戲再登入，然後重新輸出代碼；也可以手動填寫'));
   assert.ok(!renderSections(buildModel(gear(2), CIRCLES, ui()), ui()).rates.includes('魔法陣組合'));
   const m = buildModel(withCircles(), CIRCLES, ui());
   assert.equal(m.auto.circleCross.value, 0);
@@ -301,7 +301,7 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo']);
+  assert.deepEqual(openOf(folds, false), ['overview', 'buffs', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo']);
   assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
 });
 
@@ -321,7 +321,7 @@ test('what the player folds is remembered; what the page opens by itself is not'
   folds.show('detail');
   assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
   assert.deepEqual(openOf(createFolds(store), true), ['stats']);
-  assert.deepEqual(openOf(createFolds(store), false), ['compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
+  assert.deepEqual(openOf(createFolds(store), false), ['buffs', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -343,7 +343,7 @@ test('each card has a real button that controls its body, with nothing but the t
   Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
   const m = buildModel(g, data, u);
   const html = renderPage(m, u, (id) => id !== 'total');
-  for (const id of CARDS.filter((c) => c !== 'compare')) {
+  for (const id of CARDS.filter((c) => !['compare', 'buffs'].includes(c))) {
     const open = id !== 'total';
     assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
