@@ -22,28 +22,28 @@ const fury = (items, more = {}) => character(10, items, { ranks, arcanaLevel: 10
 
 test('精通連續技能 multiplies the fist skills with its rank, sync, reforge, erg and set together', () => {
   const r = byKey(rateRows(fury([held(10, 1, ergs(7, true)), glove([1, 20], [2, 10])]), data, {}));
-  assert.deepEqual(r.punch.factors.map((f) => f.times), [2.81, 1.075]); // 30 + 50 of the sync, no more than 70, + 10 + 100 + 1 of the set
+  assert.deepEqual(r.punch.factors.map((f) => f.times), [2.81, 1.075, 1.15]); // 30 + 50 of the sync, no more than 70, + 10 + 100 + 1 of the set
 });
 
 test('an arcana skill adds the fist skill to its own rate; only the last hit of 連鎖重擊 does', () => {
   const r = byKey(rateRows(fury([held(10, 1), glove([1, 20]), relic(32, 73180, 300)]), data, {}));
   assert.deepEqual([r.chain.relic, r.chainLast.relic, r.chain.combined], [0, 300, null]);
-  assert.equal(r.chain.total, 500);
+  assert.equal(r.chain.total, 575); // 15% of 絕對狂怒
   assert.ok(Math.abs(r.chainLast.combined - r.chainLast.total - r.punch.total) < 0.02);
-  assert.ok(Math.abs(r.finalLast.combined - 1500 - r.uppercut.total * 1.5) < 0.02);
-  assert.ok(Math.abs(r.final.combined - 1000 - r.uppercut.total * 1.5) < 0.02);
+  assert.ok(Math.abs(r.finalLast.combined - 1725 - r.uppercut.total * 1.5) < 0.02);
+  assert.ok(Math.abs(r.final.combined - 1150 - r.uppercut.total * 1.5) < 0.02);
 });
 
 test('a knuckle adds what the tw files give it to 精通連續技能', () => {
   const r = byKey(rateRows(fury([held(10, 1260020)]), data, {}));
   assert.deepEqual(r.punch.factors[0].parts, [['技能', 30], ['同步', 40], ['武器', 50]]);
-  assert.equal(r.punch.total, 1012); // 460 x 2.2
+  assert.equal(r.punch.total, 1163.8); // 460 x 2.2 x 1.15
 });
 
 test('導電拳擊 is taken fully charged, and 迴旋落擊 hits three times with the fist skill once', () => {
   const r = byKey(rateRows(fury([held(10, 1)]), data, {}));
-  assert.equal(r.charging.total, 1190); // 400 x 1.75 x 1.7
-  assert.deepEqual([r.whirl.total, r.whirl.combined], [900, 900 + 700 * 1.7]);
+  assert.equal(r.charging.total, 1368.5); // 400 x 1.75 x 1.7 x 1.15
+  assert.deepEqual([r.whirl.total, r.whirl.combined], [1035, 2403.5]);
 });
 
 test('the command takes levels, and the damage a knuckle has by itself is left to the player', () => {
