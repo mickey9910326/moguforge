@@ -96,7 +96,7 @@ test('relics are the picture of their skill and a level; one that is not worn lo
 
 test('the title bar has the colour of the arcana, or the one of the site', () => {
   assert.match(renderOverview(buildModel(gear(), data, ui()), ui()), /^<div class="g-overview" style="--arcana: #[0-9a-f]{6}">/);
-  assert.match(renderOverview(buildModel(gear(2), data, ui()), ui()), /^<div class="g-overview">/);
+  assert.match(renderOverview(buildModel(gear(99), data, ui()), ui()), /^<div class="g-overview">/);
 });
 
 test('rates: arcana skills first with the finished number, the hits of act 2 added up, short marks', () => {
