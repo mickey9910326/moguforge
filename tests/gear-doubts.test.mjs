@@ -26,7 +26,7 @@ test('every phrase explains itself on hover, and one with a warning has its colo
   assert.match(html, /^<small title="[^"]{10,}">沿用目前的長袍<\/small><small class="g-warn" title="[^"]{10,}">讀不到衣服<\/small>$/);
 });
 
-test('the ranking, the debuffs, the parts of 聖詠者 and the list of the sets say the same', () => {
+test('the ranking, the debuffs, the parts of 聖詠者 and the list of the sets say the same, the overview nothing', () => {
   const [KNUCKLE, HARP, SWORD] = [1260001, 45145, 1000059];
   const data = tables({ skill_rank: [rank(24201, 18, { var3: 103, var4: 23, var6: 80, var7: 300000, var11: 22, var12: 11 }), rank(53101, 15, { var3: 30000, var5: 20, var6: 20, var7: 11 })], arcana: [{ class_id: 2, local_name: '聖詠者' }] });
   const sets = [{ index: 0, items: [{ slot: 5, item: { id: SWORD, metadata: '' } }] }, ...[HARP, KNUCKLE].map((id, i) => ({ index: i + 1, items: [{ slot: 5, item: { id, metadata: '' } }, { slot: 0, item: { id: 'x' } }] }))];
@@ -34,9 +34,10 @@ test('the ranking, the debuffs, the parts of 聖詠者 and the list of the sets 
   const gear = normalizeGear({ v: 1, ...character(2, [held(10, SWORD), held(9, 77)], { ranks: { 24201: 18 } }), extraSets: { active: 0, sets } });
   const ui = { ...freshUi(), isOpen: () => true };
   const s = renderSections(buildModel(gear, data, ui), ui);
-  for (const [name, html] of [['ranking', s.compare.split('各組的裝備與套裝')[0]], ['list', s.compare.split('各組的裝備與套裝')[1]], ['debuffs', s.debuffs], ['overview', s.overview], ['section', s.rates]]) {
+  for (const [name, html] of [['ranking', s.compare.split('各組的裝備與套裝')[0]], ['list', s.compare.split('各組的裝備與套裝')[1]], ['debuffs', s.debuffs], ['section', s.rates]]) {
     assert.ok(/<small title="[^"]+">沿用目前的長袍<\/small>/.test(html), `${name} robe`);
     assert.ok(/<small class="g-warn" title="[^"]+">讀不到衣服<\/small>/.test(html), `${name} clothes`);
     assert.ok(!html.includes('不確定：'), name);
   }
+  assert.ok(!/沿用目前的|讀不到衣服/.test(s.overview));
 });

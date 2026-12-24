@@ -66,15 +66,28 @@ export function partyOf(candidates, options, { weaponSet = 'I', unread = '' } = 
       const apart = !c.from.worn ? '素質資訊是目前穿著的數字' : c.weaponSet === weaponSet ? '' : `素質資訊是武器組 ${weaponSet} 的數字`;
       return { ...part, from: { ...c.from, apart } };
     });
-    const { formula, leftOut, checked } = groups[0];
-    return { key, title, formula, leftOut, checked, groups };
+    const { formula, leftOut, checked, settled = false } = groups[0];
+    return { key, title, formula, leftOut, checked, settled, groups };
   });
 }
 
-/** Everything a page needs of them: { candidates, options, rates, party }. */
+/**
+ * The `figures` of an arcana for the overview, or null: [{ key, label, unit, value, missing, note, from, titles: of that gear }], each from the gear with the
+ * largest one. value and from are null when no gear has the weapon.
+ */
+export function figuresOf(candidates, options) {
+  return options.arcana.figures?.map(({ part, key, ...figure }) => {
+    const able = candidates.filter((c) => numbersOf(c, options).part(part));
+    const of = (c) => numbersOf(c, options).part(part).figures[key];
+    const best = highest(able, (c) => of(c).value);
+    return { key, ...figure, ...(best ? of(best) : { value: null, missing: [], note: `沒有${partText(part).weapon}` }), from: best?.from ?? null, titles: best?.gear.profile?.titles ?? null };
+  }) ?? null;
+}
+
+/** Everything a page needs of them: { candidates, options, rates, party, figures }. */
 export function bestNumbers(gear, data, ui) {
   const candidates = candidatesOf(gear, data);
   const options = optionsOf(gear, data, ui);
   const unread = gear.extraSets && gear.extraSets.active === undefined ? '代碼沒有讀到使用中的是哪一組，無法還原各組的裝備。' : '';
-  return { candidates, options, rates: bestRates(candidates, options, ui), party: partyOf(candidates, options, { weaponSet: ui.weaponSet, unread }) };
+  return { candidates, options, rates: bestRates(candidates, options, ui), party: partyOf(candidates, options, { weaponSet: ui.weaponSet, unread }), figures: figuresOf(candidates, options) };
 }

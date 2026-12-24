@@ -1,5 +1,5 @@
-// Healing and the discord of 音波的洗禮. 治癒, 組隊治癒 and the discord are read from the tw client v168 (iruneko knowledge/client/heal-amount.md and
-// sonic-barrage-discord.md) and give the numbers of a tooltip exactly. The other skills only have the number of their text.
+// Healing, the discord of 音波的洗禮 and the life barrier. 治癒, 組隊治癒, the discord and the barrier are read from the tw client v168 (iruneko knowledge/client/
+// heal-amount.md, sonic-barrage-discord.md and life-barrier-reduce.md) and give the numbers of a tooltip exactly. The other skills only have the number of their text.
 import { awakening, egoList, relicList, setList } from './bonuses.js';
 import { characterBase } from './base.js';
 import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
@@ -13,6 +13,7 @@ const HEAL = 30006;
 const PARTY = 30008;
 const SONIC = 59009;
 const PULSE = 59004;
+const WAVE = 59005;
 const EGO_OUT = 35130;
 const EGO_WAND = 20;
 const CODE = { healing: 247, [HEAL]: 281, [PARTY]: 282 };
@@ -21,12 +22,14 @@ const RARITY = 7; // IMRBT
 const ERG = 20;
 const ENHANCE_SET = 16;
 const LAYERS = 5;
+/** The damage the life barrier takes off, in %: ConstantList 10, 25 and 26 of MultiClassCommon.xml. */
+const BARRIER = { base: 40, each: 0.005, most: 90 };
 /** Share of the magic attack that adds to the least and the most; the info of the skills in the client (heal-amount.md). Not in gamedata. */
 const MAGIC = { [HEAL]: [0.012, 0.015], [PARTY]: [0.016, 0.02] };
 /** % by level of the special upgrade of a healing wand, from the Korean calculator; level 7 is 16 in a tw packet too. */
 const UPGRADE = [2, 3, 5, 7, 10, 13, 16, 20];
-/** xml_healing_heal_bonus (xml_party_healing_heal_bonus is the same), sb_sncb_def_bonus and sb_sncb_prot_bonus of itemDB_Weapon.xml, tw v176: copy again for a new version. */
-const WAND = { __proto__: null, 1650001: { rate: 10, defence: 2, protection: 0.8 }, 1650005: { rate: 10, defence: 2, protection: 0.8 }, 1650002: { rate: 5 }, 1650003: { rate: 5 }, 1650006: { rate: 5 } };
+/** xml_healing_heal_bonus (xml_party_healing_heal_bonus is the same), sb_sncb_def_bonus, sb_sncb_prot_bonus and sb_barrier_damage_reduce of itemDB_Weapon.xml, tw v176: copy again for a new version. */
+const WAND = { __proto__: null, 1650001: { rate: 10, defence: 2, protection: 0.8, barrier: 2 }, 1650005: { rate: 10, defence: 2, protection: 0.8, barrier: 2 }, 1650002: { rate: 5 }, 1650003: { rate: 5 }, 1650006: { rate: 5 } };
 
 export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry, reforges, oghams, rankRow, unreadOf, unread, totals, missing }) {
   const at = { gear, data, arcana };
@@ -87,7 +90,8 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     if (r.level === null) missing.add(`${name(skill)}遺物的等級`);
     return n + (r.level === null ? 0 : r.value);
   }, 0);
-  const [hand, echo, voice, pulse] = [59000, 59001, 59002, PULSE].map(rankRow);
+  const named = (r) => ({ ...r, name: name(r.skill), unit: '' });
+  const [hand, echo, voice, pulse, wave] = [59000, 59001, 59002, PULSE, WAVE].map(rankRow);
   const pulseTime = round(pulse?.var10 / 1000 + relicOf(PULSE));
   // The two that raise the healing for a while (heal-amount.md, HealRate and EgoBuff). why: the reason a case has no number.
   const pulseCase = Number.isFinite(pulse?.var11) ? { add: round(pulse.var11 * 100), times: 1, why: null } : { add: 0, times: 1, why: '缺技能的數值' };
@@ -96,10 +100,10 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const egoWhy = !gear.egoWeapons ? '代碼沒有精靈武器的資料' : !isEgo ? '主手不是精靈治癒魔杖' : !Number.isFinite(out?.var5) ? '缺技能的數值' : unknownStep(304) ? '缺精靈能力的數值' : null;
   const egoCase = { add: 0, times: egoWhy ? 1 : 1 + (out.var5 + egoStep(304)) / 100, why: egoWhy };
   const cases = [
+    { key: 'both', skill: null, name: '兩者都開', add: pulseCase.add, times: egoCase.times, why: pulseCase.why ?? egoWhy },
     { key: 'none', skill: null, name: '無增益', add: 0, times: 1, why: null },
     { key: 'pulse', skill: PULSE, name: name(PULSE), ...pulseCase, note: pulseCase.why ?? `治癒效果 +${pulseCase.add}%，持續 ${pulseTime} 秒` },
     { key: 'ego', skill: EGO_OUT, name: data.skills[EGO_OUT]?.local_name ?? '精靈武器實體化', ...egoCase, note: egoWhy ?? `治癒量 ×${round(egoCase.times)}${unknownStep(303) ? '' : `，持續 ${round(out.var4 / 1000 + egoStep(303))} 秒`}` },
-    { key: 'both', skill: null, name: '兩者都開', add: pulseCase.add, times: egoCase.times, why: pulseCase.why ?? egoWhy },
   ];
 
   const sonic = rankRow(SONIC);
@@ -112,7 +116,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const share = syncRow?.var1 ?? 0;
   const countedIn = (c) => (heal.plain(c) === null || party.plain(c) === null || int === null || !Number.isFinite(start) ? null
     : [['治癒', heal.plain(c)], ['組隊治癒', party.plain(c)], [`智力的 ${share}%`, round(int * share / 100)], ['1 段的基本量', -start]]);
-  const counted = countedIn(cases[0]);
+  const counted = countedIn(cases[1]);
   const layer = (parts, column, bonus) => {
     const q = parts && Math.max(0, sum(parts));
     if (q === null || !Number.isFinite(sonic?.[column])) return [null, null];
@@ -120,38 +124,59 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     return [round(each), Math.ceil(round(each * LAYERS, 4))]; // the server rounds the sum of the layers up
   };
 
+  // Told by the sync of the arcana from a level on. The accessories with sb_barrier_damage_reduce need a feature the tw client does not have on.
+  const hasBarrier = /生命的帳幕傷害減少率/.test(syncRow?.description ?? '');
+  const barrier = (parts) => (parts && hasBarrier ? round(Math.min(BARRIER.most, BARRIER.base + Math.max(0, sum(parts)) * BARRIER.each + (own.barrier ?? 0))) : null);
+
   const only = (v) => [Number.isFinite(v) ? v : null];
-  const rows = [
+  const waveTime = `${round(wave?.var10 / 1000 + relicOf(WAVE))} 秒`;
+  const extras = [
     { key: 'hand', skill: 59000, values: only(hand?.var1), partial: true, note: '另依治癒的回復量增加，還算不出來' },
     { key: 'echo', skill: 59001, values: only(echo?.var1), partial: true, note: `另依組隊治癒的回復量增加，還算不出來${relicOf(59001) ? `；遺物 +${relicOf(59001)}%` : ''}` },
-    { key: 'voice', skill: 59002, values: only(round((voice?.var1 + rune('SkillVar1:59002')[1] + voiceOfTitles(gear, data)) * (1 + (syncRow?.var15 ?? 0) / 100))), each: true, note: `每秒，持續 ${voice?.var4 / 1000} 秒` },
+  ].map(named);
+  const others = [
     { key: 'pulse', skill: 59004, values: only(pulse?.var6), each: true, note: `每秒，持續 ${pulseTime} 秒` },
+    { key: 'voice', skill: 59002, values: only(round((voice?.var1 + rune('SkillVar1:59002')[1] + voiceOfTitles(gear, data)) * (1 + (syncRow?.var15 ?? 0) / 100))), each: true, note: `每秒，持續 ${voice?.var4 / 1000} 秒` },
     { key: 'sonic', skill: SONIC, values: only(sonic?.var15), note: '被擊中的敵人周圍，生命比例最低的隊友' },
-  ].map((r) => ({ ...r, name: name(r.skill), unit: '' }));
+  ].map(named);
+  const waves = [{ key: 'wave', skill: WAVE, values: [...only(wave?.var2), ...only(wave?.var1)], sign: '−', note: `持續 ${waveTime}；另依死亡之舞的段位增加，還算不出來` }].map(named);
   const discord = cases.map((c) => ({ key: `discord:${c.key}`, skill: c.skill, name: c.name, unit: '', sign: '−',
-    values: [...layer(countedIn(c), 'var11', own.defence), ...layer(countedIn(c), 'var12', own.protection)], note: c.key === 'none' ? `最多 ${LAYERS} 層，${sonic?.var6 / 1000} 秒` : c.note }));
+    values: [...layer(countedIn(c), 'var12', own.protection), ...layer(countedIn(c), 'var11', own.defence)], note: c.key === 'none' ? `最多 ${LAYERS} 層，${sonic?.var6 / 1000} 秒` : c.note }));
   const healed = cases.map((c) => ({ key: `heal:${c.key}`, skill: c.skill, name: c.name, unit: '', values: [heal.values(c), party.values(c)] }));
+  const barriers = cases.map((c) => ({ key: `barrier:${c.key}`, skill: c.skill, name: c.name, unit: '%', values: [barrier(countedIn(c))], note: hasBarrier ? '' : '這個秘法同步等級沒有' }));
   const upgrades = [[HEAL, heal], [PARTY, party]].filter(([, s]) => s.upgraded).map(([skill, s]) => `${name(skill)} +${s.upgraded}%`);
-  const [, defence, , protection] = discord[0].values;
-  const tile = (skill, label, value, mark, sign) => ({ skill, name: label, value, unit: '', sign, marks: [mark] });
+  const row = (rows, key) => rows.find((r) => r.key === key).values;
+  const tile = (skill, label, value, marks, sign) => ({ skill, name: label, value, unit: '', sign, marks });
+  // All that raises the healing, or what there is of it.
+  const all = [['discord:both', '全開'], ['discord:pulse', `只有${name(PULSE)}`]].find(([key]) => row(discord, key)[1] !== null) ?? ['discord:both', '全開'];
+  const heals = row(healed, 'heal:none');
+  const lacking = (...but) => [...missing].filter((m) => !but.includes(m));
   return {
-    tables: [{ id: 'discord', caption: '不協和音', head: ['防禦\n每層', `防禦\n${LAYERS} 層`, '保護\n每層', `保護\n${LAYERS} 層`], sums: [1, 3], rows: discord },
-      { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed }, { id: 'others', caption: '其他回復', head: ['回復量'], rows }],
+    tables: [{ id: 'discord', caption: '不協和音', head: ['保護\n每層', `保護\n${LAYERS} 層`, '防禦\n每層', `防禦\n${LAYERS} 層`], sums: [1, 3], rows: discord },
+      { id: 'wave', caption: '其他減益', head: ['保護', '防禦'], sums: [0, 1], rows: waves }, { id: 'extras', caption: '秘法治癒', head: ['基本回復量'], rows: extras },
+      { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed },
+      { id: 'others', caption: '其他回復', head: ['回復量'], rows: others }, { id: 'barrier', caption: '生命的帳幕', head: ['傷害減少率'], rows: barriers }],
+    // For the overview, each from the gear that has the most of it. None of them has the magic attack in it.
+    figures: { healing: { value: round(sources.reduce((n, s) => n + s.value, 0)), missing: lacking('魔法攻擊力', '智力', '智力的上限', '魔力的基礎值', '秘法同步等級的數值') },
+      barrier: { value: row(barriers, 'barrier:none')[0], missing: lacking('魔法攻擊力') } },
     column: { key: 'healing', after: 'magicAttack', label: '治癒效果', unit: '%', parts: sources,
       note: `治癒效果是${name(HEAL)}與${name(PARTY)}共同的加成，不含維持中的增益${upgrades.length ? `；武器改造另外加：${upgrades.join('、')}` : ''}。` },
-    tiles: [tile(SONIC, '不協和音 防禦', defence, `${LAYERS} 層`, '−'), tile(SONIC, '不協和音 保護', protection, `${LAYERS} 層`, '−'),
-      tile(HEAL, name(HEAL), healed[0].values[0][1], '最大'), tile(PARTY, name(PARTY), healed[0].values[1][1], '最大'),
-      ...rows.filter((r) => r.key !== 'sonic').map((r) => tile(r.skill, r.name, r.values[0], r.each ? '每秒' : '基本量'))],
-    checked: '還沒和遊戲核對。',
-    tilesNote: '沒有增益時的數值；',
+    // In the order the player asked for; what they did not name comes last.
+    tiles: [tile(SONIC, '不協和音 保護', row(discord, all[0])[1], [all[1], `${LAYERS} 層`], '−'), tile(SONIC, '不協和音 保護', row(discord, 'discord:none')[1], ['平常', `${LAYERS} 層`], '−'),
+      tile(WAVE, `${name(WAVE)} 保護`, waves[0].values[0], [waveTime], '−'), ...extras.map((r) => tile(r.skill, r.name, r.values[0], ['基本量'])),
+      tile(HEAL, name(HEAL), heals[0][1], ['最大']), tile(PARTY, name(PARTY), heals[1][1], ['最大']), ...others.filter((r) => r.each).map((r) => tile(r.skill, r.name, r.values[0], ['每秒'])),
+      tile(SONIC, '不協和音 防禦', row(discord, 'discord:none')[3], ['平常', `${LAYERS} 層`], '−')],
+    checked: '生命的帳幕傷害減少率已和遊戲核對，其他還沒和遊戲核對。',
+    tilesNote: `全開是${name(PULSE)}與精靈武器實體化都維持中，其他是沒有增益時的數值。${name(59000)}與${name(59001)}只列基本量，依治癒增加的部分還算不出來。`,
     makeup: [{ name: '治癒的最大回復量', unit: '', parts: heal.amount, note: `未含魔法攻擊力${enhanced ? '，合計 ×1.2（強化治癒）' : ''}` }, { name: '治癒效果', unit: '%', parts: heal.rate },
       { name: '組隊治癒的最大回復量', unit: '', parts: party.amount, note: '未含魔法攻擊力' }, { name: '組隊治癒效果', unit: '%', parts: party.rate },
       ...(counted ? [{ name: '不協和音的恢復量', unit: '', parts: counted.map(([label, v]) => [label, round(v)]), note: '沒有增益時，不含魔法攻擊力' }] : []),
-      ...(pulseCase.why ? [] : [{ name: `${cases[1].name}維持中`, unit: '%', parts: [['治癒效果', pulseCase.add]], note: '和其他治癒效果相加' }]),
-      ...(egoWhy ? [] : [{ name: cases[2].name, unit: '%', parts: merged([['技能', out.var5], ['精靈能力', egoStep(304)]]), note: '最後再乘上' }])],
+      ...(counted && hasBarrier ? [{ name: '生命的帳幕傷害減少率', unit: '%', parts: merged([['基本', BARRIER.base], ['恢復量 × 0.005', round(Math.max(0, sum(counted)) * BARRIER.each, 4)], ['武器', own.barrier ?? 0]]), note: `沒有增益時，恢復量和不協和音相同，最多 ${BARRIER.most}%` }] : []),
+      ...(pulseCase.why ? [] : [{ name: `${name(PULSE)}維持中`, unit: '%', parts: [['治癒效果', pulseCase.add]], note: '和其他治癒效果相加' }]),
+      ...(egoWhy ? [] : [{ name: cases.find((c) => c.key === 'ego').name, unit: '%', parts: merged([['技能', out.var5], ['精靈能力', egoStep(304)]]), note: '最後再乘上' }])],
     formula: `回復量＝（最大回復量＋魔法攻擊力 × ${MAGIC[HEAL][1] * 100}%，組隊治癒 ${MAGIC[PARTY][1] * 100}%）×（1＋治癒效果）× 實體化的增益；不協和音每層＝恢復量 × ${round((sonic?.var11 ?? 0) * 100)}%（保護 ${round((sonic?.var12 ?? 0) * 100)}%）${own.defence ? `＋武器 ${own.defence}（保護 ${own.protection}）` : ''}`,
     notes: ['不協和音的防禦包含魔法防禦，保護包含魔法保護。', ...(egoWhy ? [] : ['精靈等級達 21 才能實體化，代碼沒有精靈等級，沒有檢查。']), '暴擊時治癒與組隊治癒 ×1.5。', '不協和音是施加的數值，沒有換算成隊伍的傷害。'],
-    leftOut: ['生命的溫度每層的加成', '對生命值過低的隊友的加成'],
+    leftOut: ['不完美的空想王冠光環對生命的帳幕的加成（台服推定還沒開放）', '生命的溫度每層的加成', '對生命值過低的隊友的加成'],
   };
 }
 

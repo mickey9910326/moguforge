@@ -98,8 +98,8 @@ test('each number says which set and weapon it is of', () => {
   const row = (name) => rates.split('<tr>').find((r) => r.includes(name)).replace(/<[^>]*>/g, ' ');
   assert.match(row('破陣突圍'), /第 2 組・單手劍甲/);
   assert.match(row('閃電雷擊'), /原裝備・雙手劍乙・武器組 II\s*使用中/);
-  assert.deepEqual(overviewOf(model).rates.find((r) => r.name === '破陣突圍').marks[0], '第 2 組');
-  assert.ok(overview.includes('第 2 組'));
+  assert.ok(overviewOf(model).rates.some((r) => r.name === '破陣突圍'));
+  assert.ok(!/第 \d+ 組|原裝備|武器組/.test(overview), 'the overview does not say which gear');
 });
 
 test('every arcana with rates names the weapons they need', () => {

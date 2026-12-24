@@ -2,6 +2,7 @@
 // the character as it is; sets are never mixed. The index only compares sets of one character: the target, and what depends on it, is left out.
 // How its parts combine: iruneko puppet-damage.md. fungarium moguforge/features/gear.md has the whole formula.
 import { arcanaOf } from './arcana/index.js';
+import { titleName } from './basic.js';
 import { echoList, setList } from './bonuses.js';
 import { candidatesOf, fitsWeapon, numbersOf, optionsOf } from './candidates.js';
 import { critOf, critParts } from './crit.js';
@@ -110,14 +111,13 @@ function equipment(gear, data, set, before) {
 
 /** { titles, stones } of a set, both null in a code from before them. */
 function extrasOf(gear, data, set, { before, active }) {
-  const name = (id) => (id ? data.titles[id]?.local_name ?? `#${id}` : '無');
   const { titles } = gear.profile ?? {};
   const kept = Boolean(set) && set.titles?.titleId === undefined && (Boolean(set.titles) || set.index !== active);
   const stones = (from) => (from.items ?? []).filter((e) => e.pocket >= 62 && e.pocket <= 64);
   const [now, was] = [stones(gear), stones(before)];
   const read = echoList(gear, data);
   return {
-    titles: titles ? { names: [name(titles.titleId), name(titles.optionTitleId)], kept } : null,
+    titles: titles ? { names: [titleName(titles.titleId, data), titleName(titles.optionTitleId, data)], kept } : null,
     stones: [62, 63, 64].map((pocket) => {
       const stone = read.find((e) => e.pocket === pocket);
       const item = now.find((e) => e.pocket === pocket)?.item;

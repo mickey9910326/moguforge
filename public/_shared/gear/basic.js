@@ -12,6 +12,8 @@ const COMBAT_TALENTS = [
 
 const thousands = (n) => n.toLocaleString('en-US');
 
+export const titleName = (id, data) => (id ? data.titles[id]?.local_name ?? `#${id}` : '無');
+
 /** Same rules as mogugi's characterInfo.ts. state: 'ok' or 'short' of the goal, on rows that have one. value is '—' when the code does not tell. */
 export function basicInfo(gear, data) {
   const { panel, profile } = gear;
@@ -22,7 +24,7 @@ export function basicInfo(gear, data) {
   const level = panel?.level > 0 ? panel.level : null;
   const row = (label, value, extra) => ({ label, value: value || '—', ...extra });
   const capped = (label, n, max) => (Number.isFinite(n) ? row(label, `${thousands(n)}/${thousands(max)}`, { state: n >= max ? 'ok' : 'short' }) : row(label, null));
-  const title = (id) => (id ? data.titles[id]?.local_name ?? `#${id}` : '無');
+  const title = (id) => titleName(id, data);
 
   let mastery = row('一代宗師戰鬥才能', null);
   if (race && talent && Object.keys(data.talentTitle).length) {

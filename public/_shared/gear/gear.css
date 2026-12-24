@@ -326,6 +326,9 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   #gear-result .g-phone { display: block; }
   .g-table th, .g-table td { padding-inline: 7px; }
   .g-total tbody th { min-width: 118px; max-width: 128px; }
+  /* a percentage with two decimals has to fit in half a phone */
+  .g-figures > div { padding-inline: 10px; }
+  #gear-result .g-figures b { font-size: 30px; }
   /* the last column is the one that counts, so all of them have to fit */
   .g-effects, .g-effects .g-stat { font-size: 12px; }
   .g-effects th, .g-effects td { padding-inline: 3px; }

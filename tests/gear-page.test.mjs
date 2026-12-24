@@ -263,7 +263,7 @@ test('the circle set in use is chosen in the rates and goes to the rates and the
   const s = renderSections(m, ui());
   assert.match(s.rates, /<select data-circles[^>]*><option value="auto" selected>自動（第 2 組）<\/option>/);
   assert.match(s.rates, /<option value="2" disabled>第 3 組（空的）/);
-  assert.ok(s.rates.includes('十字槍擊&lt;b&gt;傷害值倍率增加 50%') && s.rates.includes('讀不到這個魔法陣') && s.rates.includes('重新登入'));
+  assert.ok(s.rates.includes('十字槍擊&lt;b&gt;傷害值倍率增加 50%') && s.rates.includes('讀不到這個魔法陣') && s.rates.includes('改過要關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼。'));
   const off = ui({ circles: 'none' });
   assert.equal(buildModel(g, CIRCLES, off).rates[0].total, 1300 + 60);
   assert.match(renderSections(buildModel(g, CIRCLES, off), off).rates, /<option value="none" selected>不使用/);
@@ -280,7 +280,7 @@ test('the choice of the circle set tells when the sets were read, when the code 
 
 test('without circles in the code the player fills them in; an arcana without rates has no choice', () => {
   const s = renderSections(buildModel(gear(), CIRCLES, ui()), ui()).rates;
-  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣資料，請開著 mogugi 重新登入後再輸出，或手動填寫'));
+  assert.ok(!s.includes('data-circles') && s.includes('代碼沒有魔法陣資料。請開著 mogugi，關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼；也可以手動填寫'));
   assert.ok(!renderSections(buildModel(gear(2), CIRCLES, ui()), ui()).rates.includes('魔法陣組合'));
   const m = buildModel(withCircles(), CIRCLES, ui());
   assert.equal(m.auto.circleCross.value, 0);

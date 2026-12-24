@@ -18,8 +18,8 @@ const WAND = 1650001;
 const INSTRUMENT = 45145;
 const SWORD = 1000059;
 
-const SYNC = { class_id: 2, arcana_level: 10, var1: 10, var3: 300, var5: 7, var10: 3, var15: 50, var17: 200, var20: 10 };
-const RANKS = { 30006: 18, 30008: 15, 10003: 15, 53200: 15, 10006: 15, 53101: 15, 53103: 15, 53106: 15, 59000: 15, 59001: 15, 59002: 15, 59004: 15, 59009: 15, 35130: 1 };
+const SYNC = { class_id: 2, arcana_level: 10, var1: 10, var3: 300, var5: 7, var10: 3, var15: 50, var17: 200, var20: 10, description: '生命的帳幕傷害減少率 : {CV0}%' };
+const RANKS = { 30006: 18, 30008: 15, 10003: 15, 53200: 15, 10006: 15, 53101: 15, 53103: 15, 53106: 15, 59000: 15, 59001: 15, 59002: 15, 59004: 15, 59005: 15, 59009: 15, 35130: 1 };
 const rows = () => ({
   arcana: [{ class_id: 2, local_name: '聖詠者' }],
   arcana_level: [SYNC],
@@ -29,7 +29,7 @@ const rows = () => ({
     rank(53101, 15, { var3: 30000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 30000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }),
     rank(53106, 15, { var3: 120000, var5: 12, var6: 9 }),
     rank(59000, 15, { var1: 800, var4: 700 }), rank(59001, 15, { var1: 500, var11: 250 }), rank(59002, 15, { var1: 50, var4: 300000 }),
-    rank(59004, 15, { var6: 200, var10: 15000, var11: 0.2 }), rank(35130, 1, { var4: 75000, var5: 10 }), rank(59009, 15, { var5: 7, var6: 180000, var11: 0.005, var12: 0.001, var14: 200, var15: 500 }),
+    rank(59005, 15, { var1: 75, var2: 25, var3: 75, var4: 25, var10: 10000 }), rank(59004, 15, { var6: 200, var10: 15000, var11: 0.2 }), rank(35130, 1, { var4: 75000, var5: 10 }), rank(59009, 15, { var5: 7, var6: 180000, var11: 0.005, var12: 0.001, var14: 200, var15: 500 }),
   ],
   skill: Object.keys(RANKS).map((id) => ({ skill_id: Number(id), local_name: `技能${id}` })),
   metalware_ability: [
@@ -51,7 +51,7 @@ const rows = () => ({
     { ego_ability_id: 200103, local_name: '精靈控制', description: '治癒,組隊治癒最大恢復量增加主人魔力(基礎)的[2%](最多[*3])', max_level: 5 },
     { ego_ability_id: 200303, local_name: '實體化增益持續強化', description: '持續時間增加[*3]秒', max_level: 5 },
     { ego_ability_id: 200304, local_name: '實體化增益效果強化', description: '治癒額外獎勵 [*3%] 增加', max_level: 5 }],
-  optionset: [{ ...relicOption(73004, 59001, 14, 100), option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }, { ...relicOption(73005, 59004, 10, 0.001), option_list: ': : SetSkillVarOnEquip(relic_of_murias, 500, 59004, 10, 0.001);' }],
+  optionset: [{ ...relicOption(73004, 59001, 14, 100), option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }, { ...relicOption(73005, 59004, 10, 0.001), option_list: ': : SetSkillVarOnEquip(relic_of_murias, 500, 59004, 10, 0.001);' }, { ...relicOption(73006, 59005, 10, 0.001), option_list: ': : SetSkillVarOnEquip(relic_of_murias, 500, 59005, 10, 0.001);' }],
   ogham_ability: [rune(1, 'SkillVar3:30006', 10, 'x[*1]'), rune(2, 'SkillVar1:59002', 10, 'x[*1]')],
   talent: [{ talent_id: 7, local_name: '音樂' }],
   talent_title: [{ talent_title_id: 716, talent_id1: 7, talent_level1: 16 }],
@@ -100,7 +100,7 @@ test('the discord of 音波的洗禮 is the one of the tooltip (game)', () => {
   // Without magic attack 1181.7 and 1148.4, int 2835 x 10% = 283.5, less 323: 2290.6.
   assert.deepEqual(part(made, '不協和音的恢復量').map(([, v]) => v), [1181.7, 1148.4, 283.5, -323]);
   const none = byKey(made.rows)['discord:none'];
-  assert.deepEqual(none.values, [13.45, 68, 3.09, 16]); // defence each layer and 5 layers, then protection: 67.27 and 15.45, rounded up
+  assert.deepEqual(none.values, [3.09, 16, 13.45, 68]); // protection each layer and 5 layers, then defence: 15.45 and 67.27, rounded up
   assert.equal(none.note, '最多 5 層，180 秒');
 });
 
@@ -108,11 +108,11 @@ test('the discord with 淨化的鼓動, with the ego weapon out, and with both',
   const made = read(healer());
   const r = byKey(made.rows);
   // 淨化的鼓動 adds 20 to the 290% and 260%: 303 x 4.1 + 319 x 3.8 + 283.5 - 323 = 2415
-  assert.deepEqual(r['discord:pulse'].values, [14.08, 71, 3.22, 17]);
+  assert.deepEqual(r['discord:pulse'].values, [3.22, 17, 14.08, 71]);
   // the ego weapon multiplies by 1 + (10 + 5 x 3)%: (1181.7 + 1148.4) x 1.25 - 39.5 = 2873.125
-  assert.deepEqual(r['discord:ego'].values, [16.37, 82, 3.67, 19]);
+  assert.deepEqual(r['discord:ego'].values, [3.67, 19, 16.37, 82]);
   // (1242.3 + 1212.2) x 1.25 - 39.5 = 3028.625
-  assert.deepEqual(r['discord:both'].values, [17.14, 86, 3.83, 20]);
+  assert.deepEqual(r['discord:both'].values, [3.83, 20, 17.14, 86]);
   assert.deepEqual(['pulse', 'ego'].map((k) => r[`discord:${k}`].note), ['治癒效果 +20%，持續 15 秒', '治癒量 ×1.25，持續 90 秒']);
   assert.ok(!made.leftOut.join().includes('淨化的鼓動') && !made.leftOut.join().includes('實體化'));
 });
@@ -124,7 +124,7 @@ test('healing in the same four cases', () => {
 });
 
 test('a case that cannot be worked out has no number and says why', () => {
-  const ego = (change, tablesOf) => { const gear = healer(); change(gear); const r = byKey(read(gear, { tablesOf }).rows); return [r['discord:ego'].values, r['discord:both'].values, r['heal:both'].values, r['discord:ego'].note, r['discord:pulse'].values[1]]; };
+  const ego = (change, tablesOf) => { const gear = healer(); change(gear); const r = byKey(read(gear, { tablesOf }).rows); return [r['discord:ego'].values, r['discord:both'].values, r['heal:both'].values, r['discord:ego'].note, r['discord:pulse'].values[3]]; };
   const none = [Array(4).fill(null), Array(4).fill(null), [[null, null], [null, null]]];
   // Without the ego weapon 淨化的鼓動 still counts: 273 x 4.05 + 294 x 3.75 - 39.5 = 2168.65, x 0.005 + 2 = 12.84, x 5 = 64.2
   assert.deepEqual(ego((g) => { g.egoWeapons = []; }), [...none, '主手不是精靈治癒魔杖', 65]);
@@ -134,7 +134,7 @@ test('a case that cannot be worked out has no number and says why', () => {
   assert.deepEqual(ego(() => {}, cut('ego_ability', 200304, 'ego_ability_id')).slice(0, 4), [...none, '缺精靈能力的數值']);
   assert.deepEqual(ego(() => {}, cut('skill_rank', 35130, 'skill_id')).slice(0, 4), [...none, '缺技能的數值']);
   const noPulse = byKey(read(healer(), { tablesOf: cut('skill_rank', 59004, 'skill_id') }).rows);
-  assert.deepEqual([noPulse['discord:pulse'].values, noPulse['discord:pulse'].note, noPulse['discord:both'].values, noPulse['discord:ego'].values[1]], [Array(4).fill(null), '缺技能的數值', Array(4).fill(null), 82]);
+  assert.deepEqual([noPulse['discord:pulse'].values, noPulse['discord:pulse'].note, noPulse['discord:both'].values, noPulse['discord:ego'].values[3]], [Array(4).fill(null), '缺技能的數值', Array(4).fill(null), 82]);
 });
 
 test('an intellect that may be over its cap is told', () => {
@@ -306,12 +306,70 @@ test('a code from before all numbers went in says that the instrument may lack i
   assert.deepEqual([missing(undefined), missing(2), missing(undefined, 'MBB:4:14;')], [['樂器改造的音樂效果'], [], []]);
 });
 
+test('the life barrier is worked out from the same healing as the discord', () => {
+  const made = read(healer());
+  const r = byKey(made.rows);
+  // 40 + (2290.6, 2415, 2873.125 and 3028.625) x 0.005 + 2 of the wand
+  assert.deepEqual(['none', 'pulse', 'ego', 'both'].map((k) => r[`barrier:${k}`].values[0]), [53.45, 54.08, 56.37, 57.14]);
+  assert.equal(made.figures.barrier.value, 53.45);
+  assert.equal(made.figures.healing.value, 260);
+  const low = tables({ ...rows(), arcana_level: [{ ...SYNC, description: '' }] });
+  assert.equal(read(healer(), { tablesOf: low }).figures.barrier.value, null, 'a sync level without it');
+  const strong = healer();
+  strong.items[0].item.metadata = strong.items[0].item.metadata.replace('f:112', 'f:99999');
+  assert.equal(read(strong).figures.barrier.value, 90);
+});
+
+test('崩壞的波動 has the numbers of its text, with the seconds of a relic', () => {
+  const gear = healer();
+  assert.deepEqual(byKey(read(gear).rows).wave.values, [25, 75]);
+  assert.match(byKey(read(gear).rows).wave.note, /^持續 10 秒；.*死亡之舞.*還算不出來$/);
+  gear.items.push(relic(32, 73006, 2000));
+  assert.match(byKey(read(gear).rows).wave.note, /^持續 12 秒/);
+});
+
+test('the healing and the discord come in the order the player asked for', () => {
+  const made = read(healer());
+  assert.deepEqual(made.tiles.map((t) => [t.name, ...t.marks]), [
+    ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '基本量'], ['技能59001', '基本量'],
+    ['技能30006', '最大'], ['技能30008', '最大'], ['技能59004', '每秒'], ['技能59002', '每秒'], ['不協和音 防禦', '平常', '5 層']]);
+  assert.deepEqual(made.tiles.slice(0, 3).map((t) => t.value), [20, 16, 25]);
+  assert.deepEqual(made.tables.map((t) => t.rows.map((r) => r.key)), [
+    ['discord:both', 'discord:none', 'discord:pulse', 'discord:ego'], ['wave'], ['hand', 'echo'], ['heal:both', 'heal:none', 'heal:pulse', 'heal:ego'], ['pulse', 'voice', 'sonic'],
+    ['barrier:both', 'barrier:none', 'barrier:pulse', 'barrier:ego']]);
+  const plain = healer();
+  plain.egoWeapons = [];
+  assert.deepEqual([read(plain).tiles[0].value, read(plain).tiles[0].marks], [15, ['只有技能59004', '5 層']]); // (2168.65 x 0.001 + 0.8) x 5
+});
+
+test('the overview has the healing and the barrier, and the titles of the gear with the most healing', () => {
+  const titled = (index, id, titleId) => ({ ...extra(index, [5, id]), swap: 32, titles: { titleId, optionTitleId: 0 }, echoSwap: 0, echoStones: [] });
+  const TEN = [10, 0, 0, 0, 0, 0];
+  const panel = { charType: 10002, level: 1, limits: { int: 0 }, parts: { str: TEN, int: [900, 0, 0, 0, 0, 0], dex: TEN, will: TEN, luck: TEN, base: { mana: 0 } } };
+  const profile = { titles: { titleId: 10700, optionTitleId: 0 }, multiClass: { currentClassId: 2, classes: [{ classId: 2, arcanaLevel: 10 }] } };
+  const { o, s, model } = page([held(10, INSTRUMENT)], { more: { panel, profile, ...extraSets(-1, titled(1, 1650002, 9180), titled(3, WAND, 10700)) } });
+  assert.deepEqual(o.main.map((c) => [c.label, c.value]), [['治癒效果', '25%'], ['生命的帳幕傷害減少率', `${byKey(model.party.find((p) => p.key === 'debuff').groups[0].rows)['barrier:none'].values[0]}%`]]);
+  assert.deepEqual(model.figures.map((f) => f.from.name), ['第 2 組', '第 4 組']);
+  assert.deepEqual(o.titles, [['主稱號', '歐哈德'], ['第二稱號', '無']]);
+  assert.ok(!/第 \d+ 組|原裝備|武器組/.test(s.overview), 'the overview does not say which gear');
+  assert.deepEqual(o.cells, []);
+  for (const gone of ['暴擊傷害', '平衡性', '銳利', '秘法額外傷害']) assert.ok(!text(s.overview).includes(gone), gone);
+  assert.ok(text(s.stats).includes('暴擊傷害'), 'they stay in the stat panel');
+  const none = page([held(10, SWORD)], { more: { profile } }).o;
+  assert.deepEqual([none.main.map((c) => c.value), none.titles[0][1]], [['—', '—'], '戰場的序曲大師']);
+});
+
+test('the overview has the songs without what the player has no use for', () => {
+  const { s, party } = page([held(10, INSTRUMENT)], { more: { magicCircles: undefined } });
+  assert.deepEqual(party.music.groups[0].tiles.map((t) => t.name), ['技能53101 最大傷害', '技能53103 魔法攻擊力', '技能53103 魔法施展速度', '技能53106 移動速度']);
+  assert.ok(!s.overview.includes('缺：魔法陣') && !s.rates.includes('缺：魔法陣') && s.rates.includes('代碼沒有魔法陣資料'));
+});
+
 test('only what was not compared with the game says so', () => {
   const { s } = page([held(10, WAND), held(11, INSTRUMENT)]);
-  for (const html of [s.overview, s.rates]) {
-    assert.equal(html.split('三首歌的數值與持續時間已和遊戲核對，普通的演奏除外。').length, 2);
-    assert.equal(html.split('還沒和遊戲核對').length, 2); // the healing
-  }
+  const times = (html, words) => html.split(words).length - 1;
+  assert.deepEqual([s.overview, s.rates].map((html) => times(html, '普通的演奏除外')), [0, 1], 'the overview has no word on what is settled');
+  assert.deepEqual([s.overview, s.rates].map((html) => times(html, '還沒和遊戲核對')), [1, 1]); // the healing
 });
 
 test('a sum of ratios that makes the best performance certain is told', () => {
@@ -326,7 +384,7 @@ test('what the code or the tables lack is said, not taken for 0', () => {
   const old = player({ magicCircles: undefined, ranks: { ...RANKS, 10003: undefined } });
   delete old.items[0].item.upgradeEffects;
   old.totems = [{ item: { id: 5160468, metadata: '' } }];
-  assert.deepEqual(read(old).missing, ['裝備的改造效果', '圖騰的音樂效果', '魔法陣']);
+  assert.deepEqual(read(old).missing, ['裝備的改造效果', '圖騰的音樂效果']);
   const low = bishop([held(10, INSTRUMENT, '', { upgradeEffects: [{ code: 113, value: 1 }] })], { ranks: { 53101: 15 }, magicCircles: circlesOf() });
   assert.deepEqual(read(low).assumed, ['技能10003', '技能53200', '技能10006', '技能53103', '技能53106']);
 });
@@ -357,7 +415,8 @@ test('both parts are shown at once, each with the weapon set that holds its weap
     const { party, s } = page(both, { ui: { weaponSet } });
     assert.deepEqual([party.music, party.debuff].map(at), [['目前穿著', 'II', true, false], ['目前穿著', 'I', true, false]]);
     assert.deepEqual([party.music.groups[0].from.apart, party.debuff.groups[0].from.apart], [music, debuff]);
-    for (const html of [s.overview, s.rates]) for (const t of ['<h3>音樂增益</h3>', '<h3>回復與破防</h3>', '武器組 I<', '武器組 II<', `>${music || debuff}<`]) assert.ok(html.includes(t), t);
+    for (const html of [s.overview, s.rates]) for (const t of ['<h3>音樂增益</h3>', '<h3>回復與破防</h3>']) assert.ok(html.includes(t), t);
+    for (const t of ['武器組 I<', '武器組 II<', `>${music || debuff}<`]) assert.ok(s.rates.includes(t) && !s.overview.includes(t), t);
     assert.ok(s.rates.includes('天籟') && s.rates.includes('不協和音') && s.overview.includes('<span>聖詠者</span>'));
   }
 });
@@ -387,7 +446,7 @@ test('a part without its weapon has one line with the reason, and the other one 
   for (const html of [s.overview, s.rates]) assert.equal(html.split('主手都不是樂器').length, 2);
   const none = page([held(10, SWORD), held(12, INSTRUMENT)]);
   assert.deepEqual(none.model.party.map((p) => p.groups), [[], []]);
-  assert.ok(none.s.overview.includes('主手都不是治癒魔杖') && none.s.overview.includes('魔法攻擊力'));
+  assert.ok(none.s.overview.includes('主手都不是治癒魔杖') && none.s.overview.includes('生命的帳幕傷害減少率'));
   assert.equal(buildModel(character(8, [held(10, WAND)]), data, freshUi()).party, null, 'other arcanas have no parts');
 });
 
@@ -403,7 +462,7 @@ test('a weapon that is not worn comes from the best extra set of the ranking, wi
   assert.deepEqual([ranked.battle[0].name, ranked.battle[0].score], ['第 4 組', values.battleMax.values[2]]);
   for (const [key, row] of [['vivace', 'vivaceMagic'], ['march', 'marchMove']]) assert.equal(ranked[key][0].score, values[row].values[2]);
   assert.ok(ranked.discord[0].score > 0);
-  assert.equal(ranked.discord.find((e) => e.name === '原裝備').score, rowsIn(party.debuff)['discord:pulse'].values[3]);
+  assert.equal(ranked.discord.find((e) => e.name === '原裝備').score, rowsIn(party.debuff)['discord:pulse'].values[1]);
   assert.ok(s.rates.includes('第 4 組') && s.rates.includes('素質資訊是目前穿著的數字'));
 });
 
@@ -420,7 +479,9 @@ test('of equal sets the lowest number is taken, and each song goes to its own be
     const best = Math.max(...Object.values(all).map((p) => byKey(p.rows)[row].values[2]));
     assert.equal(rowsIn(party.music)[row].values[2], best, skill);
   }
-  for (const name of ['第 5 組', '原裝備', '第 6 組']) for (const html of [s.rates, s.overview]) assert.ok(html.includes(name));
+  for (const name of ['第 5 組', '原裝備', '第 6 組']) assert.ok(s.rates.includes(name) && !s.overview.includes(name), name);
+  const songs = s.overview.split('<h3>音樂增益</h3>')[1].split('</section>')[0];
+  assert.deepEqual([songs.split('<ul').length - 1, songs.split('<li>').length - 1, songs.split('不完整').length - 1], [1, 4, 1], 'one list, whatever gear they are of');
   assert.equal(s.rates.split('代碼沒有魔法陣資料').length, 2, 'said once for all songs');
   assert.ok(o.party[0].groups.every((g) => g.tiles.length));
 });

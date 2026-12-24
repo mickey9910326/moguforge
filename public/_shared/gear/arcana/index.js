@@ -33,6 +33,7 @@ import furyFighter from './fury-fighter.js';
  * circles: { [circle field]: the skill variable a magic circle raises }, or null.
  * sync: what the client adds for the arcana sync: { kind: weapon kind, 'alchemy' or 'magic', column of arcana_level, hands: of weaponHand(), share: { column, text } the magic attack turned into damage }, or null.
  * derived: names of the numbers in derived.js that belong to the arcana.
+ * figures: numbers of its parts that take the place of the attack and the cells in the overview, [{ key, part, label, unit, forTitles: whether the titles shown are of that gear }].
  * highlights: more cells of the overview, names of HIGHLIGHTS in overview.js. short: the name of a rate there; rates of the same short name are hits of one use and are added up.
  * holds: weapon kinds the rates need in the main hand, as in ranking; a rate of another weapon has holds of its own.
  * party: { [name in party.js]: keys of the rankings its numbers take their extra equipment sets by }, for an arcana that has numbers for its party instead of rates, or null.

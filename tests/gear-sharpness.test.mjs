@@ -45,7 +45,7 @@ test('a main hand without the number in the code: it cannot be told, which is no
   assert.deepEqual([column.value, groups.find((g) => g.id === 'weapon').rows[0].stats.sharpness], [null, null]);
 });
 
-test('every arcana has it in the overview, and the other weapon set has its own number', () => {
-  for (const id of [2, 6, 7, 8, 9]) assert.equal(overviewOf(modelOf(gear('LP:1:5;', id))).cells.at(-1).label, '銳利', String(id));
+test('every arcana with an attack has it in the overview, and the other weapon set has its own number', () => {
+  for (const id of [6, 7, 8, 9]) assert.equal(overviewOf(modelOf(gear('LP:1:5;', id))).cells.at(-1).label, '銳利', String(id));
   assert.equal(overviewOf(modelOf(gear(), { ...freshUi(), weaponSet: 'II' })).cells.at(-1).value, '11');
 });
