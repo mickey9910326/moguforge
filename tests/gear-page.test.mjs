@@ -301,7 +301,7 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'compare', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo']);
+  assert.deepEqual(openOf(folds, false), ['overview', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo']);
   assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
 });
 
@@ -321,7 +321,7 @@ test('what the player folds is remembered; what the page opens by itself is not'
   folds.show('detail');
   assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
   assert.deepEqual(openOf(createFolds(store), true), ['stats']);
-  assert.deepEqual(openOf(createFolds(store), false), ['compare', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
+  assert.deepEqual(openOf(createFolds(store), false), ['compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -349,7 +349,7 @@ test('each card has a real button that controls its body, with nothing but the t
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
   }
   const titles = (page) => [...page.matchAll(/<button type="button" class="g-head"[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner);
-  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
+  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '破防數值<span class="g-tag">試算</span>', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
   assert.deepEqual(titles(html), all);
   assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
   const other = buildModel(gear(5), data, u);

@@ -10,6 +10,8 @@ import { BLESSING_STAGES, sourceTable } from './total.js';
 import { statGroups, tableColumns } from './columns.js';
 import { RANK_NAMES } from './base.js';
 import { FOLDED_LISTS, listFold } from './folds.js';
+import { debuffRows } from './debuffs.js';
+import { debuffSection } from './debuff-section.js';
 import { derivedRows, placeDerived } from './derived.js';
 import { factorText, rateFormula, rateRows } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
@@ -48,6 +50,8 @@ export function buildModel(gear, data, ui) {
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
     style: styleOf(gear, data, { weaponSet, circles, totals: table.totals }),
+    // The set of circles the page is on; without one of the arcana, the one about these skills.
+    debuffs: debuffRows(gear, data, { weaponSet, ranks, circles: circles?.chosen ?? ui.circles }),
     derived,
     comparison: compareSets(gear, data, ui),
     weapon: mainWeapon(gear, data, weaponSet),
@@ -281,14 +285,14 @@ export function renderSections(model, ui) {
   const unread = unreadSection(model.gear, ui);
   return {
     ...(unread && { todo: TODO + unread }),
-    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
+    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { overview: '綜合資訊', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
+const TITLES = { overview: '綜合資訊', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
 /** Beside the title, in sight when the card is folded too. */
-const TAGS = { procat: 'Made by ropkcat' };
+const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
 const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
 
 /** Fields of a code no calculation reads yet, folded below the list; '' when it has none, as all codes from before v0.8.1. */
@@ -307,7 +311,7 @@ export function renderPage(model, ui, isOpen = () => true) {
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}${s.compare === undefined ? '' : plain('compare')}
-    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
+    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
     ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}`;
 }
