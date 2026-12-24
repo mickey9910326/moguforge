@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
-import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
-import { HIGHLIGHTS, overviewOf, renderOverview } from '../public/_shared/gear/overview.js';
+import { allArcana, arcanaOf } from '../public/_shared/gear/arcana/index.js';
+import { HIGHLIGHTS, isBright, overviewOf, renderOverview } from '../public/_shared/gear/overview.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 
 const rank = (skill_id, vars, effect_description) => ({ skill_id, skill_level: 15, race: 'base', ...vars, effect_description });
@@ -96,7 +96,13 @@ test('relics are the picture of their skill and a level; one that is not worn lo
 
 test('the title bar has the colour of the arcana, or the one of the site', () => {
   assert.match(renderOverview(buildModel(gear(), data, ui()), ui()), /^<div class="g-overview" style="--arcana: #[0-9a-f]{6}">/);
-  assert.match(renderOverview(buildModel(gear(2), data, ui()), ui()), /^<div class="g-overview">/);
+  assert.match(renderOverview(buildModel(gear(99), data, ui()), ui()), /^<div class="g-overview">/);
+});
+
+test('only a colour too bright for white text gives the title dark text', () => {
+  assert.deepEqual(allArcana.filter((a) => isBright(a.color)).map((a) => a.name), ['聖盾守衛']);
+  const title = (id) => /class="g-title[^"]*"/.exec(renderOverview(buildModel(gear(id), data, ui()), ui()))[0];
+  assert.deepEqual([title(5), title(2), title(99)], ['class="g-title g-bright"', 'class="g-title"', 'class="g-title"']);
 });
 
 test('rates: arcana skills first with the finished number, the hits of act 2 added up, short marks', () => {

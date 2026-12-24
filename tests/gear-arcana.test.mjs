@@ -1,28 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
+import { allArcana, arcanaOf } from '../public/_shared/gear/arcana/index.js';
+import { renderSupport, supportOf } from '../public/_shared/gear/support.js';
 import { STATS } from '../public/_shared/gear/info.js';
 
-const ids = [2, 3, 4, 6, 7, 8, 9];
+const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 test('headline follows the arcana', () => {
-  assert.deepEqual(ids.map((id) => arcanaOf(id).headline[0]), ['magicAttack', 'magicAttack', 'attackMax', 'attackMax', 'attackMax', 'alchemyFire', 'attackMax']);
+  assert.deepEqual(ids.map((id) => arcanaOf(id).headline[0]), ['attackMax', 'magicAttack', 'magicAttack', 'attackMax', 'attackMax', 'attackMax', 'attackMax', 'alchemyFire', 'attackMax', 'attackMax']);
   assert.equal(arcanaOf(8).headline.length, 4);
   for (const id of ids) for (const key of arcanaOf(id).headline) assert.ok(STATS.some((s) => s.key === key), key);
 });
 
 test('an arcana without a definition, or a hostile id, has the panel and nothing else', () => {
-  for (const id of [undefined, null, 1, 99, 'constructor', '__proto__']) {
-    assert.deepEqual(arcanaOf(id), { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
+  for (const id of [undefined, null, 11, 99, 'constructor', '__proto__']) {
+    assert.deepEqual(arcanaOf(id), { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
   }
 });
 
+test('the title names every arcana once, by how far it is supported', () => {
+  const [ready, trial, panel] = supportOf().map((s) => s.names);
+  assert.deepEqual(ready, ['秘術遊俠', '幻變槍手', '旋律人偶師（無指令）']);
+  assert.deepEqual(trial, ['元素騎士', '縛魂者', '爆裂槍兵', '禁忌鍊金士（無指令）', '狂怒鬥士']);
+  assert.deepEqual(panel, ['聖詠者', '聖盾守衛']);
+  assert.deepEqual(allArcana.map((a) => a.id), ids);
+  for (const a of allArcana) assert.equal(a.support === 'panel', !a.rates, a.name); // the level goes with what the arcana has
+  const html = renderSupport();
+  for (const { name } of allArcana) assert.ok(html.includes(`<span>${name}`), name);
+  const page = readFileSync(new URL('../public/gear/index.html', import.meta.url), 'utf8');
+  assert.ok(page.includes('id="gear-support"') && !allArcana.some((a) => a.support !== 'ready' && page.includes(a.name)));
+});
+
 test('every arcana skill with a talent skill names rows of its own arcana', () => {
-  for (const id of [7, 9]) {
+  for (const id of ids.filter((i) => arcanaOf(i).rates)) {
     const { rates } = arcanaOf(id);
-    const arcanaSkills = rates.filter((r) => r.skill >= 59000);
-    assert.ok(arcanaSkills.length && arcanaSkills.every((r) => r.borrows));
+    const arcanaSkills = rates.filter((r) => r.borrows);
+    assert.ok(arcanaSkills.length && ![7, 9].includes(id) || rates.filter((r) => r.skill >= 59000).every((r) => r.borrows));
     for (const { borrows } of arcanaSkills) for (const key of borrows.from) assert.ok(rates.some((r) => r.key === key && r.skill < 59000), key);
   }
 });

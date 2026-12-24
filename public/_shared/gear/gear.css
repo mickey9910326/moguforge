@@ -1,5 +1,28 @@
 main.gear { max-width: 1272px; gap: 14px; }
 .gear h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; display: flex; align-items: center; gap: 10px; }
+/* How far each arcana is supported: a line beside the title, or a button that opens it where there is no room. */
+.g-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.g-heading .pill { flex: none; }
+#gear-support { display: contents; }
+#gear-support dl { flex: 1 1 480px; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: 13px; }
+.g-level { --level: var(--muted); display: flex; align-items: baseline; gap: 8px; }
+.g-level.g-ready { --level: var(--accent); }
+.g-level.g-trial { --level: var(--gold); }
+.g-level dt { flex: none; padding: 0 6px; border: 1px solid currentColor; border-radius: 6px; color: var(--level); font-size: 12px; }
+.g-level dd { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; }
+.g-level span { white-space: nowrap; }
+.g-level small { display: none; }
+.g-supportbtn { display: none; }
+@media (max-width: 1199px) {
+  .g-supportbtn { display: block; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  .g-supportbtn::after { content: ' ▾'; }
+  .g-supportbtn[aria-expanded="true"]::after { content: ' ▴'; }
+  #gear-support .g-supportbtn[aria-expanded="false"] + dl { display: none; }
+  .g-heading { column-gap: 12px; }
+  #gear-support dl { flex: 1 0 100%; flex-direction: column; gap: 10px; }
+  .g-level { flex-direction: column; gap: 4px; }
+  .g-level small { display: block; flex-basis: 100%; color: var(--muted); font-size: 12px; }
+}
 
 /* Green text on the light theme needs a deeper shade than --accent to stay readable. */
 :root { --gear-value: var(--accent-hi); }
@@ -48,6 +71,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 #gear-result small.g-warn { color: var(--gear-title); }
 .g-dim, .g-note { color: var(--muted); font-size: 14px; }
 .g-note { font-size: 12px; }
+ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-formulas { margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.7; }
 .g-formulas b { color: var(--gear-value); }
 .g-formulas ul { margin: 0; padding-left: 1.2em; list-style: none; }
@@ -86,6 +110,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 /* The colour is darkened until white text on its lightest end has 4.5:1, in both themes. */
 .g-title { container-type: inline-size; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; color: #fff;
   background: color-mix(in srgb, var(--arcana) 74%, #000) linear-gradient(100deg, transparent 30%, rgba(0, 0, 0, .38)); }
+/* A colour too bright for that keeps its full strength, under dark text. */
+.g-title.g-bright { color: #2a2000; background: var(--arcana) linear-gradient(100deg, transparent 30%, rgba(0, 0, 0, .15)); }
 .g-title .g-icon { flex: none; border-radius: 6px; }
 /* The badge (it has data-fallback until it fails) at its own size; the clear edge of its file goes into the padding. */
 .g-title .g-icon[data-fallback] { width: 49px; height: 49px; margin: -4px -4px -4px -6px; border-radius: 0; }
@@ -152,6 +178,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-rates .g-sum { color: var(--gear-value); }
 .g-rates select, .g-rates input { font: 14px var(--font-num); }
 .g-rates input { width: 72px; }
+.g-rates tbody th .g-skill { word-break: keep-all; }
+.g-rates td small:has(> .g-skill) { min-width: 88px; max-width: 210px; margin-left: auto; white-space: normal; }
 .g-total { font-size: 13px; }
 .g-total th, .g-total td { padding: 6px 7px; }
 .g-total thead th { position: sticky; top: 0; z-index: 2; }

@@ -11,7 +11,7 @@ import { statGroups, tableColumns } from './columns.js';
 import { RANK_NAMES } from './base.js';
 import { FOLDED_LISTS, listFold } from './folds.js';
 import { derivedRows, placeDerived } from './derived.js';
-import { rateFormula, rateRows } from './rates.js';
+import { factorText, rateFormula, rateRows } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
 import { pickCircles } from './circles.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
@@ -40,7 +40,7 @@ export function buildModel(gear, data, ui) {
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
-    rates: rateRows(gear, data, { weaponSet, ranks, manual, circles }),
+    rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
     derived,
     weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
@@ -98,8 +98,8 @@ export const rateFormulas = (rates) => rates.filter((r) => r.total !== null && r
   .map((r) => `<li>${esc(r.name)}＝${esc(rateFormula(r))}＝<b>${shown(r.total)}%</b></li>`).join('');
 
 /** 衝射 408% × 4 發 × 同步 1.1, or null for a talent skill that counts once as it is. */
-const hitsText = ({ name, each, hits, unit, sync }) => (each !== null && (hits > 1 || sync.length)
-  ? `${name} ${shown(each)}%${hits > 1 ? ` × ${hits} ${unit}` : ''}${sync.map((v) => ` × 同步 ${shown(1 + v / 100)}`).join('')}` : null);
+const hitsText = ({ name, each, hits, unit, sync, share, factors }) => (each !== null && (hits > 1 || sync.length || share !== 100 || factors.length)
+  ? `${name} ${shown(each)}%${share === 100 ? '' : ` × ${shown(share)}%`}${hits > 1 ? ` × ${hits} ${unit}` : ''}${sync.map((v) => ` × 同步 ${shown(1 + v / 100)}`).join('')}${factors.map((f) => ` ${factorText({ ...f, parts: [] })}`).join('')}` : null);
 
 /** What each arcana skill is made of, with the parts of the talent skill it also deals the damage of. */
 export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null).map((r) => {
@@ -124,6 +124,13 @@ function circlesBlock({ circles, arcana, procat, gear }, ui) {
     ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">取自登入時${at ? `（${esc(at)}）` : ''}，改過要重新登入再輸出代碼。</p></div>`;
 }
 
+/** Where the formulas of an arcana on trial are from, and by name what they are not sure of. */
+function basisNote({ support, unsure, differs }) {
+  if (support !== 'trial') return '';
+  const more = [[unsure, '韓服工具沒有，照台服說明計算'], [differs, '和台服的說明或資料不一致']].filter(([list]) => list.length).map(([list, label]) => `<li>${label}：${esc(list.join('；'))}。</li>`).join('');
+  return `<p class="g-note g-basis">倍率的算法依據韓服的計算工具，數值用台服的，還沒和台服的實際傷害核對。</p>${more ? `<ul class="g-note g-basis">${more}</ul>` : ''}`;
+}
+
 function ratesSection(model, ui) {
   const { rates, procat } = model;
   if (!rates) return `<p class="g-dim">這個秘法還沒支援</p>`;
@@ -132,8 +139,10 @@ function ratesSection(model, ui) {
   const merged = rates.filter((r) => r.borrowed);
   const open = ui.isOpen('rateParts');
   const leftOut = [...new Set(['額外傷害', '秘法額外傷害', ...rates.flatMap((r) => r.leftOut)])];
-  const hasErg = rates.some((r) => r.erg || r.own || r.weapon || r.sets);
+  const hasErg = rates.some((r) => r.erg || r.own || r.weapon || r.sets || r.setAdd);
   const hasSync = rates.some((r) => r.sync.length || r.fromSync);
+  const hasFactors = rates.some((r) => r.factors.length);
+  const factorCell = (r) => r.factors.map((f) => `<small>${esc(f.name)}${f.times === null ? ' 尚無資料' : ` ×${esc(Math.round(f.times * 1000) / 1000)}`}${f.assumed ? '（假設最高段位）' : ''}</small>`).join('') || '—';
   const syncCell = (r) => (r.fromSync ? percent(r.base) : r.sync.map((v) => `×${shown(1 + v / 100)}`).join('<br>') || '—');
   const rows = rates.map((r) => {
     const missing = [...new Set([...r.missing, ...(r.borrowed?.missing ?? [])])];
@@ -142,14 +151,14 @@ function ratesSection(model, ui) {
     // A circle bonus that is also a field of the command is typed there.
     const circle = r.circleField && !(procat && r.circleField in procat.FIELDS) ? input(r.circleField, r.circle, `${r.name}魔法陣`) : percent(r.circle);
     return `<tr><th scope="row">${skillName(ui, r.skill, r.name, 28)}<small class="g-phone">合計 <b data-total="${r.key}">${percent(r.total)}</b></small>${r.borrowed ? `<small class="g-phone">合併 <b data-combined="${r.key}">${percent(r.combined)}</b></small>` : ''}${rank}${missing.length ? `<small class="g-warn">不完整，缺：${esc(missing.join('、'))}</small>` : ''}</th>
-      <td class="g-wide">${r.fromSync ? '—' : r.base === null ? '尚無資料' : percent(r.base)}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${kindOf(r.fromEcho)} Lv.${esc(r.reforgeLevel)}</small>` : ''}${r.unused ? `<small>${kindOf(r.unused.echo)} ${percent(r.unused.value)}（Lv.${esc(r.unused.level)}）未生效</small>` : ''}</td>
-      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.own ? `<small>武器 +${shown(r.own)}%</small>` : ''}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}${hasSync ? `<td>${syncCell(r)}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
+      <td class="g-wide">${r.fromSync ? '—' : r.base === null ? '尚無資料' : `${percent(r.base)}${r.fixed.map(([label, v]) => `<small>${esc(label)} +${shown(v)}%</small>`).join('')}`}</td><td>${percent(r.reforge)}${r.reforgeLevel ? `<small>${kindOf(r.fromEcho)} Lv.${esc(r.reforgeLevel)}</small>` : ''}${r.unused ? `<small>${kindOf(r.unused.echo)} ${percent(r.unused.value)}（Lv.${esc(r.unused.level)}）未生效</small>` : ''}</td>
+      <td>${percent(r.ogham)}</td><td>${circle}</td><td>${percent(r.relic)}</td>${hasErg ? `<td>${percent(r.erg)}${r.own ? `<small>武器 +${shown(r.own)}%</small>` : ''}${r.weapon ? `<small>武器 ×${shown(1 + r.weapon / 100)}</small>` : ''}${r.setAdd ? `<small>套裝 +${shown(r.setAdd)}%</small>` : ''}${r.sets ? `<small>套裝 ×${shown(1 + r.sets / 100)}</small>` : ''}</td>` : ''}${hasSync ? `<td>${syncCell(r)}</td>` : ''}${hasFactors ? `<td class="g-times">${factorCell(r)}</td>` : ''}<td class="g-sum" data-total="${r.key}">${percent(r.total)}</td>${!merged.length ? '' : r.borrowed ? `<td>${percent(r.borrowed.total)}<small>${skillName(ui, r.borrowed.rows[0].skill, hitsText(r.borrowed) ?? r.borrowed.name, 20)}</small></td><td class="g-sum" data-combined="${r.key}">${percent(r.combined)}</td>` : '<td>—</td><td>—</td>'}</tr>`;
   }).join('');
-  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}${hasSync ? '<th scope="col">秘法<br>同步</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
+  return `<div class="g-scroll" data-keep-scroll="rates" tabindex="0" role="region" aria-label="秘法技能倍率表"><table class="g-table g-rates"><thead><tr><th scope="col">技能</th><th scope="col" class="g-wide">基礎</th><th scope="col">細工/回音</th><th scope="col">歐甘</th><th scope="col">魔法陣</th><th scope="col">遺物</th>${hasErg ? '<th scope="col">聚能/武器</th>' : ''}${hasSync ? '<th scope="col">秘法<br>同步</th>' : ''}${hasFactors ? '<th scope="col">其他<br>倍數</th>' : ''}<th scope="col">合計</th>${merged.length ? '<th scope="col">對應技能</th><th scope="col">合併</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>
     ${circlesBlock(model, ui)}
     <button type="button" class="g-fold" data-fold="rateParts" aria-expanded="${open}">倍率的組成</button>
     ${open ? `<ul class="g-note g-formulas g-raised" aria-label="倍率的組成">${rateFormulas(rates)}</ul>${merged.length ? `<ul class="g-note g-formulas g-merged" aria-label="合併倍率的組成">${mergeFormulas(rates)}</ul>` : ''}` : ''}
-    <p class="g-note">倍率未經實際傷害驗證。未計入：${esc(leftOut.join('、'))}。</p>`;
+    ${basisNote(model.arcana)}<p class="g-note">${model.arcana.support === 'trial' ? '' : '倍率未經實際傷害驗證。'}未計入：${esc(leftOut.join('、'))}。${model.arcana.conditions ? `計算條件：${esc(model.arcana.conditions)}。` : ''}</p>`;
 }
 
 const SLOTS = [[16, '左飾品'], [8, '頭'], [17, '右飾品'], ['main', '主手'], [5, '衣服'], ['off', '副手'], [6, '手'], [7, '腳'], [9, '長袍']];

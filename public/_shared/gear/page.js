@@ -3,6 +3,7 @@ import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
+import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const form = $('#gear-form');
@@ -26,6 +27,10 @@ let model = null;
 let shown = {};
 let reading = 0;
 let example = null; // the button of the sample on show
+
+const support = $('#gear-support');
+support.innerHTML = renderSupport();
+$('button', support).addEventListener('click', ({ currentTarget: b }) => b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')));
 
 const say = (text) => { status.textContent = text; status.hidden = !text; };
 
