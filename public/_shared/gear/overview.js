@@ -4,7 +4,7 @@ import { esc, stat, statValue } from './html.js';
 import { shown } from './detail.js';
 import { critOf } from './crit.js';
 import { oghamCombo, oghamList } from './bonuses.js';
-import { partFrom, valueText } from './party-section.js';
+import { partFrom, shared, valueText } from './party-section.js';
 
 /** The first three runes and their combination: { runes: [{ kind, name, level }], combo: { skill, name, points } }, or a text instead of combo. */
 export function oghamFact(gear, data) {
@@ -40,13 +40,16 @@ function circlesFact({ circles }) {
   return { lines: circles.sets[circles.chosen].cells.filter(Boolean).map((c) => [c.text ?? '讀不到的魔法陣', `${c.level} 級`]) };
 }
 
+/** Whether a row of bestRates() has to say which gear it is of: not when it can only be the one the stat panel shows. */
+export const tellsFrom = ({ from, choices }, weaponSet) => Boolean(from) && (choices > 1 || !from.worn || from.weaponSet !== weaponSet);
+
 /** Rows with the same short name are the hits of one use and are added up. An arcana skill has the number with its talent skill in it. */
-function briefRates(all) {
+function briefRates(all, weaponSet) {
   const entries = new Map();
   const rates = all.filter((r) => r.brief);
   for (const r of [...rates.filter((x) => x.borrowed), ...rates.filter((x) => !x.borrowed)]) {
     const name = r.short ?? r.name;
-    if (!entries.has(name)) entries.set(name, { skill: r.skill, name, values: [], marks: new Set() });
+    if (!entries.has(name)) entries.set(name, { skill: r.skill, name, values: [], marks: new Set(tellsFrom(r, weaponSet) ? [r.from.name, ...(r.from.weaponSet === 'II' ? ['武器組 II'] : [])] : []) });
     const { values, marks } = entries.get(name);
     values.push(r.borrowed ? r.combined : r.total);
     if (r.missing.length || r.borrowed?.missing.length) marks.add('不完整');
@@ -69,7 +72,7 @@ export function overviewOf(model) {
     main: arcana.headline.flatMap(cells),
     cells: [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model)), sharpnessFact(model)],
     weapon, relics, ogham, circles: circlesFact(model), party,
-    rates: rates && briefRates(rates), ratesNote: arcana.support === 'trial' ? '算法依據韓服工具，還沒和實際傷害核對。' : '',
+    rates: rates && briefRates(rates, model.weaponSet), ratesNote: arcana.support === 'trial' ? '算法依據韓服工具，還沒和實際傷害核對。' : '',
   };
 }
 
@@ -97,8 +100,9 @@ export function renderOverview(model, ui) {
   const runeRow = runes.map((r) => mark({ kind: 'ogham', id: r.kind, name: r.name, label: `${r.name} ${r.level} 級`, value: r.level, state: ' g-rune' }));
   const tile = (skill, name, value, marks) => `<li>${icon('skill', skill, 36)}<span>${esc(name)}</span><b>${esc(value)}</b>${marks.length ? `<small>${esc(marks.join('・'))}</small>` : ''}</li>`;
   /** What a part gives the party, in the place of the rates, or why nothing can be said. */
-  const partyPart = (s) => (s.from ? part(s.title, `${partFrom(s.from)}<ul class="g-tiles">${s.tiles.map((t) => tile(t.skill, t.name, valueText(t.value, t), t.marks)).join('')}</ul>
-    ${s.missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(s.missing.join('、'))}</p>` : ''}<p class="g-note">${esc(s.tilesNote)}${esc(s.checked)}</p>`) : part(s.title, `<p class="g-dim">${esc(s.reason)}</p>`));
+  const partyGroup = (g) => `${partFrom(g.from)}<ul class="g-tiles">${g.tiles.map((t) => tile(t.skill, t.name, valueText(t.value, t), t.marks)).join('')}</ul>
+    ${g.missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(g.missing.join('、'))}</p>` : ''}`;
+  const partyPart = (s) => part(s.title, s.groups.length ? `${s.groups.map(partyGroup).join('')}<p class="g-note">${esc(shared(s.groups, (g) => g.tilesNote))}${esc(s.checked)}</p>` : `<p class="g-dim">${esc(s.reason)}</p>`);
   const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
   return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title${o.color && isBright(o.color) ? ' g-bright' : ''}">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>

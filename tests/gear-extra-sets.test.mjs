@@ -42,7 +42,8 @@ test('what is worn, and all that is counted, stays the same with the sets in the
     const ui = freshUi();
     return renderPage(buildModel(normalizeGear(g), data, ui), ui);
   // The card of the skills that weaken a target compares the sets on purpose.
-  }).map((page) => page.replace(/<section class="card g-debuffs"[\s\S]*?(?=<div class="g-mid">)/, ''));
+  }).map((page) => page.replace(/<section class="card g-debuffs"[\s\S]*?(?=<div class="g-mid">)/, '')
+    .replace(/<label class="g-gearset">[\s\S]*?<\/label>|<p class="g-looking">[\s\S]*?<\/p>/g, '')); // the choice of the set to look at
   assert.ok(both[0].includes('g-mid') && !both[0].includes('螺旋勾拳'));
   assert.equal(both[1], both[0]);
 });

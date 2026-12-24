@@ -129,7 +129,8 @@ test('the page has the comparison only with the sets in the code', () => {
   const html = page(gear);
   assert.match(html, /data-section="compare"/);
   for (const text of ['額外裝備欄比較', '試算', '破陣突圍', '第 8 組', '使用中', '武器不符', '平均傷害']) assert.ok(html.includes(text), text);
-  assert.ok(html.indexOf('第 8 組') < html.indexOf('原裝備'), 'the best one first');
+  const compared = html.slice(html.indexOf('data-section="compare"'));
+  assert.ok(compared.indexOf('第 8 組') < compared.indexOf('原裝備'), 'the best one first');
   const { extraSets, ...old } = gear;
   assert.ok(!page(old).includes('gear-compare'));
   assert.ok(!('compare' in renderSections(buildModel(old, data, freshUi()), freshUi())));

@@ -12,6 +12,10 @@ export const partFrom = (from) => fromLine({ ...from, hands: from.weaponSet, not
 
 const partsText = ({ parts, unit }) => parts.map(([label, v], i) => (i && v < 0 ? `－${esc(label)} ${shown(-v)}` : `${i ? '＋' : ''}${esc(label)} ${shown(v)}`)).join('') + `＝<b>${shown(parts.reduce((n, [, v]) => n + v, 0))}${unit}</b>`;
 
+const setText = ({ name, weapon, weaponSet }) => [name, weapon, weaponSet === 'II' && '武器組 II'].filter(Boolean).join('・');
+/** A text of every group: once when they agree, otherwise each after its set. */
+export const shared = (groups, textOf) => (new Set(groups.map(textOf)).size === 1 ? textOf(groups[0]) : groups.map((g) => `${setText(g.from)}：${textOf(g)}`).join(''));
+
 /** One number, or the least and the most of it, which a phone may put on two lines. */
 const cellText = (v, r) => (!Array.isArray(v) ? valueText(v, r) : v.includes(null) ? '—' : v.map((x) => valueText(x, r)).join('～<wbr>'));
 
@@ -23,18 +27,20 @@ function table({ id, caption, head, sums = [head.length - 1], rows }, ui) {
 }
 
 function block(part, ui, circles) {
-  const { key, title, from } = part;
-  if (!from) return `<section class="g-party"><h3>${esc(title)}</h3><p class="g-dim">${esc(part.reason)}</p></section>`;
-  const { tables, durations, missing, assumed, formula, makeup, notes, leftOut, checked } = part;
+  const { key, title, groups, formula, leftOut, checked } = part;
+  if (!groups.length) return `<section class="g-party"><h3>${esc(title)}</h3><p class="g-dim">${esc(part.reason)}</p></section>`;
   const open = ui.isOpen(`${key}Parts`);
-  const lasting = durations.length ? `<ul class="g-lines g-lasting" aria-label="持續時間">${durations.map((d) => `<li><span>${esc(d.name)}持續時間</span><b>${timeText(d.seconds)}</b></li>`).join('')}</ul>` : '';
-  return `<section class="g-party"><h3>${esc(title)}</h3>${partFrom(from)}
-    ${tables.map((t) => table(t, ui)).join('')}${lasting}
-    ${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}${assumed.length ? `<p class="g-note g-warn">代碼沒有這些技能的段位，假設是最高段位：${esc(assumed.join('、'))}。</p>` : ''}
-    ${durations.length ? circles : ''}
+  const lasting = (durations) => (durations.length ? `<ul class="g-lines g-lasting" aria-label="持續時間">${durations.map((d) => `<li><span>${esc(d.name)}持續時間</span><b>${timeText(d.seconds)}</b></li>`).join('')}</ul>` : '');
+  const several = groups.length > 1;
+  const makeups = groups.map(({ from, makeup }) => `${several ? `<li><b>${esc(setText(from))}</b></li>` : ''}${makeup.map((m) => `<li>${esc(m.name)}＝${partsText(m)}${m.note ? `（${esc(m.note)}）` : ''}</li>`).join('')}`).join('');
+  const one = ({ from, tables, durations, missing, assumed }) => `<div class="g-group">${partFrom(from)}
+    ${tables.map((t) => table(t, ui)).join('')}${lasting(durations)}
+    ${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}${assumed.length ? `<p class="g-note g-warn">代碼沒有這些技能的段位，假設是最高段位：${esc(assumed.join('、'))}。</p>` : ''}</div>`;
+  return `<section class="g-party"><h3>${esc(title)}</h3>${groups.map(one).join('')}
+    ${groups.some((g) => g.durations.length) ? circles : ''}
     <button type="button" class="g-fold" data-fold="${key}Parts" aria-expanded="${open}">數值的組成</button>
-    ${open ? `<ul class="g-note g-formulas" aria-label="數值的組成"><li>${esc(formula)}</li>${makeup.map((m) => `<li>${esc(m.name)}＝${partsText(m)}${m.note ? `（${esc(m.note)}）` : ''}</li>`).join('')}</ul>` : ''}
-    <p class="g-note">${esc(notes.join(''))}未計入：${esc(leftOut.join('、'))}。${esc(checked)}</p></section>`;
+    ${open ? `<ul class="g-note g-formulas" aria-label="數值的組成"><li>${esc(formula)}</li>${makeups}</ul>` : ''}
+    <p class="g-note">${esc(shared(groups, (g) => g.notes.join('')))}未計入：${esc(leftOut.join('、'))}。${esc(checked)}</p></section>`;
 }
 
 export const partySection = (party, ui, circles) => `<div class="g-parties">${party.map((part) => block(part, ui, circles)).join('')}</div>

@@ -35,7 +35,7 @@ const SONGS = [
   { set: 'march', title: '進行曲', skill: 53106, circle: 'marchTime', rows: [
     { key: 'marchMove', stat: '移動速度', var: 'var5', raised: true }, { key: 'marchPet', stat: '寵物移動速度', var: 'var6', raised: true }] },
 ];
-const TILES = [['battleMax', 0], ['battleCrit', 0], ['vivaceMagic', 1], ['vivaceCast', 1], ['vivaceAttack', 1], ['marchMove', 2]];
+const TILES = ['battleMax', 'battleCrit', 'vivaceMagic', 'vivaceCast', 'vivaceAttack', 'marchMove'];
 
 /** As with the stats: the highest of each kind of model counts, and the kinds add up. */
 function farmMusic(gear, data) {
@@ -46,7 +46,7 @@ function farmMusic(gear, data) {
 
 const named = (list, name) => (list ?? []).reduce((n, raw) => n + Number(new RegExp(`^${name}\\s+\\+?(\\d+)`).exec(raw)?.[1] ?? 0), 0);
 
-export function songPart({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing }) {
+export function songPart({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing, only }) {
   const reforge = (code) => [[reforges[code]?.echo ? '回音石' : '細工', reforges[code]?.value ?? 0]];
   const at = { gear, data, arcana };
   const active = setList(worn.map((e) => e.item), data).filter((s) => s.active);
@@ -82,7 +82,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const instrument = merged([['特殊改造', UPGRADE[upgrade?.level - 1] ?? 0], ['樂器品質', Number(meta.IMRBT) === RARITY ? Number(meta.IMRBV) || 0 : 0],
     ['遺物', linesOf(CODE.attack, worn.filter((e) => on.includes(e.pocket)), at).parts.reduce((n, [, v]) => n + v / 10, 0)], ['圖騰', totem('IMITMBD')]]);
 
-  const songs = SONGS.map((song) => {
+  const songs = SONGS.filter((s) => !only || only.includes(s.skill)).map((song) => {
     const row = rankRow(song.skill);
     const parts = merged([['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]);
     const name = data.skills[song.skill]?.local_name ?? song.title;
@@ -116,7 +116,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   return {
     certain, durations,
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
-    tiles: TILES.map(([key, song]) => { const r = all.find((x) => x.key === key); return { skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [timeText(durations[song].seconds)] }; }),
+    tiles: TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean).map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
     checked: '戰場的序曲的天籟數值與持續時間已和遊戲核對，其餘還沒核對。',
     tilesNote: `${better[shownAs].name}之音演奏的數值與持續時間。`.replace('優秀之音', '優秀'),
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),

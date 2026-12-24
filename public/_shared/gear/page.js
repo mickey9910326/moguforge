@@ -92,19 +92,26 @@ function update(keep) {
     if (focused) $(focused, el)?.focus({ preventScroll: true });
     shown[id] = html;
   }
-  for (const r of model.rates ?? []) {
-    for (const cell of result.querySelectorAll(`[data-total="${r.key}"]`)) cell.textContent = r.total ? `${Math.round(r.total * 100) / 100}%` : '—';
-    for (const cell of result.querySelectorAll(`[data-combined="${r.key}"]`)) cell.textContent = r.combined ? `${Math.round(r.combined * 100) / 100}%` : '—';
-  }
+  if (keep === 'rates') refreshRates(next.rates);
   const formulas = $('.g-raised', result);
   if (formulas) formulas.innerHTML = rateFormulas(model.rates);
   const merged = $('.g-merged', result);
   if (merged) merged.innerHTML = mergeFormulas(model.rates);
 }
 
+/** While a number of the table is typed: every cell but the one with the input. Another number can also make another equipment set the best. */
+function refreshRates(html) {
+  const table = $('.g-rates', result);
+  const fresh = document.createElement('template');
+  fresh.innerHTML = html;
+  const [old, now] = [table, fresh.content].map((root) => [...root.querySelectorAll('.g-rates th, .g-rates td')]);
+  if (old.length !== now.length) return; // a column came or went; the section is drawn anew at the next change
+  old.forEach((cell, i) => { if (!cell.contains(document.activeElement) && cell.innerHTML !== now[i].innerHTML) cell.innerHTML = now[i].innerHTML; });
+}
+
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -233,7 +240,7 @@ for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.pro
 result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
-  const { act, select, set, open, fold } = el.dataset;
+  const { act, select, set, open, fold, look } = el.dataset;
   if (fold) {
     folds.set(fold, !isOpen(fold));
     if (INNER.includes(fold)) update(); else applyFolds();
@@ -243,6 +250,14 @@ result.addEventListener('click', (e) => {
     const pocket = ui.selected === 'p:10' || ui.selected === 'p:11' ? `p:${set === 'I' ? 10 : 11}` : ui.selected;
     ui = { ...ui, weaponSet: set, selected: pocket };
     update();
+  } else if (look !== undefined) {
+    ui.detailSet = look === '' ? null : Number(look);
+    update();
+    if (look === '') $('[data-gearset]', result)?.focus({ preventScroll: true });
+    else {
+      for (const id of ['sources', 'detail']) reveal(id);
+      $('#gear-sources', result).scrollIntoView({ block: 'start' });
+    }
   } else if (open) {
     if (!ui.open.delete(open)) ui.open.add(open);
     update();
@@ -256,7 +271,7 @@ result.addEventListener('click', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met, circles } = e.target.dataset;
+  const { field, rank, blessing, met, circles, gearset } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
@@ -264,6 +279,9 @@ result.addEventListener('input', (e) => {
     update(e.target.closest('[data-section]').dataset.section);
   } else if (met) {
     if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
+    update();
+  } else if (gearset) {
+    ui.detailSet = e.target.value === '' ? null : Number(e.target.value);
     update();
   } else if (circles) {
     const { value } = e.target;

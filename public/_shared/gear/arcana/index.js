@@ -34,7 +34,8 @@ import furyFighter from './fury-fighter.js';
  * sync: what the client adds for the arcana sync: { kind: weapon kind, 'alchemy' or 'magic', column of arcana_level, hands: of weaponHand(), share: { column, text } the magic attack turned into damage }, or null.
  * derived: names of the numbers in derived.js that belong to the arcana.
  * highlights: more cells of the overview, names of HIGHLIGHTS in overview.js. short: the name of a rate there; rates of the same short name are hits of one use and are added up.
- * party: { [name in party.js]: key of the ranking that picks its extra equipment set }, for an arcana that has numbers for its party instead of rates, or null.
+ * holds: weapon kinds the rates need in the main hand, as in ranking; a rate of another weapon has holds of its own.
+ * party: { [name in party.js]: keys of the rankings its numbers take their extra equipment sets by }, for an arcana that has numbers for its party instead of rates, or null.
  * ranking: the main skills the extra equipment sets are ranked by (ranking.js), or null: { name, skill, holds: weapon kinds the skill needs, what: a word on the number }, with
  *   rows: keys of rates that make one use, attack: what they are rates of, 'physical', 'magic', 'alchemy' or 'puppet'; without it the rate itself is ranked; note: told below;
  *   or key, part: a name in party.js, keys: of rows there, the first with a number, at: which of its values, unit.

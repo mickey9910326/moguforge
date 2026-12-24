@@ -3,31 +3,23 @@
 // How its parts combine: iruneko puppet-damage.md. fungarium moguforge/features/gear.md has the whole formula.
 import { arcanaOf } from './arcana/index.js';
 import { setList } from './bonuses.js';
-import { pickCircles } from './circles.js';
+import { candidatesOf, fitsWeapon, numbersOf, optionsOf } from './candidates.js';
 import { critOf, critParts } from './crit.js';
 import { derivedRows } from './derived.js';
 import { mainWeapon } from './detail.js';
 import { SLOTS } from './doubts.js';
-import { POCKETS, setsToCompare, wearSet } from './extra-sets.js';
+import { POCKETS, setsToCompare } from './extra-sets.js';
 import { finalTotal } from './final-damage.js';
 import { displayed } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
-import { partOf } from './party.js';
-import { rateRows } from './rates.js';
+import { partValue } from './party.js';
 import { ALCHEMY, weaponPockets, wornItems } from './sources.js';
-import { sourceTable } from './total.js';
-import { weaponHand } from './weapon-hand.js';
-import { bowKind, weaponKind } from './weapon-kind.js';
-import { weaponUse } from './weapon-use.js';
 
 const HANDS = 'I';
 const DAMAGE_RARITY = 6; // IMRBT
 
-export const setName = (index) => (index === -1 ? '原裝備' : `第 ${index + 1} 組`);
-
-/** Whether a weapon is one of the kinds of `holds` of a ranking. */
-export const fitsWeapon = (id, holds) => id !== undefined && [weaponHand(id), weaponKind(id), bowKind(id), weaponUse(id)].some((kind) => holds.includes(kind));
+export { fitsWeapon };
 
 const numberOf = ({ value, sourcesOnly }) => value ?? (sourcesOnly ? 0 : null);
 
@@ -85,34 +77,26 @@ function damageIndex(def, worn) {
   return { score, parts, missing };
 }
 
-/** The first of the rows with a number, or of a song the number of 天籟. */
-function partValue(def, { party }) {
-  const part = party[def.part];
-  const rows = def.keys.map((key) => part?.rows.find((r) => r.key === key)).filter(Boolean);
-  const row = rows.find((r) => Number.isFinite(r.values[def.at])) ?? rows[0];
-  return { score: row?.values[def.at] ?? null, note: def.keys.length > 1 ? row?.name ?? '' : '', missing: [...(part?.missing ?? []), ...(part?.assumed ?? []).map((name) => `${name}的段位（假設最高）`)] };
-}
+const partScore = (def, part) => ({ ...partValue(def, part), missing: [...(part?.missing ?? []), ...(part?.assumed ?? []).map((name) => `${name}的段位（假設最高）`)] });
 
 const scoreOf = (def, worn) => {
-  if (def.part) return partValue(def, worn);
+  if (def.part) return partScore(def, worn.party[def.part]);
   if (def.attack) return damageIndex(def, worn);
   const { value, lacks } = rateOf(worn.rates, def.rows);
   return { score: value, missing: lacks };
 };
 
 /** What the sections read, for a set that is worn. */
-function numbersOf(gear, data, arcana, { ranks, manual, manualFarm, blessing, unmet, circles }) {
-  const { totals, finalDamage } = sourceTable(gear, data, { weaponSet: HANDS, manualFarm, blessing, unmet });
+function readSet(candidate, options) {
+  const { gear } = candidate;
+  const { data, arcana } = options;
+  const numbers = numbersOf(candidate, options);
+  const { totals, finalDamage } = numbers.sources();
   return {
     gear, totals, finalDamage, crit: critParts(gear, data, { totals, weaponSet: HANDS }), derived: derivedRows(arcana, { gear, data, totals, weaponSet: HANDS }),
-    rates: rateRows(gear, data, { weaponSet: HANDS, ranks, manual, circles, totals }),
-    party: Object.fromEntries(Object.keys(arcana.party ?? {}).map((key) => [key, partOf(key, gear, data, { weaponSet: HANDS, circles, totals })])),
+    rates: numbers.rates(), party: Object.fromEntries(Object.keys(arcana.party ?? {}).map((key) => [key, numbers.part(key)])),
   };
 }
-
-const itemAt = (gear, pocket) => (gear.items ?? []).find((e) => e.pocket === pocket)?.item;
-/** The conditions switched off belong to the items that are worn, by pocket, so another item in the pocket starts anew. */
-const unmetFor = (unmet, from, to) => new Set([...unmet].filter((key) => { const pocket = Number(key.split(':')[0]); return !Number.isFinite(pocket) || itemAt(from, pocket) === itemAt(to, pocket); }));
 
 function equipment(gear, data, set) {
   return POCKETS.map((pockets, slot) => ({ slot, label: SLOTS[slot], own: Boolean(set?.items.some((e) => e.slot === slot)),
@@ -124,7 +108,7 @@ function rankItem(def, sets) {
   for (const s of sets) {
     const { index, name, active, weapon, uncertain, lacks, worn } = s;
     const e = { index, name, active, weapon, uncertain };
-    if (!fitsWeapon(itemAt(worn.gear, weaponPockets(HANDS)[0])?.id, def.holds)) { unfit.push(e); continue; }
+    if (!fitsWeapon(s.mainId, def.holds)) { unfit.push(e); continue; }
     const { missing, ...found } = scoreOf(def, worn);
     Object.assign(e, found, { missing: [...new Set([...missing, ...lacks])] });
     (e.score === null ? unknown : entries).push(e);
@@ -138,42 +122,37 @@ function rankItem(def, sets) {
   return { key: def.key ?? def.rows[0], name: def.name, skill: def.skill, unit: def.unit ?? (def.attack ? '' : '%'), trial: Boolean(def.attack), what: def.what ?? '', entries, unfit, unknown };
 }
 
-function compare(gear, data, arcana, options) {
+function compare(gear, data, options) {
+  const { arcana } = options;
   const { active, sets: listed } = gear.extraSets;
   if (active === undefined) return { reason: '代碼沒有讀到使用中的是哪一組，無法還原各組的裝備。', sets: [], items: [] };
-  const indexes = setsToCompare(gear.extraSets);
-  if (!indexes) return { reason: '額外裝備欄裡沒有裝備。', sets: [], items: [] };
-  const sets = indexes.flatMap((index) => {
-    const put = wearSet(gear, data, index);
-    if (!put) return [];
-    const numbers = numbersOf(put.gear, data, arcana, { ...options, unmet: unmetFor(options.unmet, gear, put.gear) });
-    const { name: weapon, upgrades } = mainWeapon(put.gear, data, HANDS) ?? { name: null, upgrades: '' };
-    return [{
-      index, name: setName(index), active: index === active, weapon, upgrades,
-      uncertain: put.uncertain, lacks: [...put.missing, ...put.assumed.map((text) => `${text}（假設）`)],
-      equipment: equipment(put.gear, data, listed.find((s) => s.index === index)), effects: setList(wornItems(put.gear, HANDS).map((e) => e.item), data).filter((s) => s.active).map((s) => s.name ?? `#${s.id}`), worn: numbers,
-    }];
+  if (!setsToCompare(gear.extraSets)) return { reason: '額外裝備欄裡沒有裝備。', sets: [], items: [] };
+  const sets = candidatesOf(gear, data).filter((c) => c.listed && c.weaponSet === HANDS).map((c) => {
+    const { index, from, gear: worn } = c;
+    const { name: weapon, upgrades } = mainWeapon(worn, data, HANDS) ?? { name: null, upgrades: '' };
+    return {
+      index, mainId: c.mainId, name: from.name, active: from.active, weapon, upgrades, uncertain: from.uncertain, lacks: from.lacks,
+      equipment: equipment(worn, data, listed.find((s) => s.index === index)), effects: setList(wornItems(worn, HANDS).map((e) => e.item), data).filter((s) => s.active).map((s) => s.name ?? `#${s.id}`), worn: readSet(c, options),
+    };
   });
-  return { reason: '', items: arcana.ranking.map((def) => rankItem(def, sets)), sets: sets.map(({ worn, ...s }) => ({ ...s, stats: worn.totals, party: worn.party })) };
+  return { reason: '', items: arcana.ranking.map((def) => rankItem(def, sets)), sets: sets.map(({ worn, mainId, ...s }) => ({ ...s, stats: worn.totals })) };
 }
 
 const last = new WeakMap();
 
 /**
  * null when the code has no extra sets or the arcana no ranking. Otherwise { reason: why there is nothing to compare, or '', sets, items }.
- * sets: [{ index: -1 for the own gear, name, active, weapon, upgrades, uncertain: of wearSet(), lacks, equipment, effects, stats, party: { [name]: of partOf() } }] in the order of the game.
+ * sets: [{ index: -1 for the own gear, name, active, weapon, upgrades, uncertain: of wearSet(), lacks, equipment, effects, stats }] in the order of the game.
  * items: one for each of `ranking` of the arcana: { key, name, skill, unit, trial: whether it is the index, what, entries, unfit: other weapon, unknown: no number }.
  * entries: best first, [{ index, name, active, weapon, uncertain, score, place, gap: % to the best, parts: of the index, note, missing }].
  * The options are those of buildModel(). It is worked out again only when one that counts changes, as the page asks at every key typed.
  */
-export function compareSets(gear, data, { ranks = {}, manual = {}, manualFarm = [], blessing = 0, unmet = new Set(), circles = 'auto' } = {}) {
-  const arcana = arcanaOf(gear.profile?.multiClass?.currentClassId);
-  if (!gear.extraSets || !arcana.ranking) return null;
-  const typed = Object.fromEntries(Object.entries(manual).filter(([field]) => Object.hasOwn(arcana.circles ?? {}, field)));
-  const key = JSON.stringify([ranks, typed, manualFarm, blessing, [...unmet].sort(), circles]);
+export function compareSets(gear, data, ui = {}) {
+  if (!gear.extraSets || !arcanaOf(gear.profile?.multiClass?.currentClassId).ranking) return null;
+  const options = optionsOf(gear, data, ui);
   const known = last.get(gear);
-  if (known?.key === key && known.data === data) return known.value;
-  const value = compare(gear, data, arcana, { ranks, manual: typed, manualFarm, blessing, unmet, circles: pickCircles(gear, data, arcana, circles) });
-  last.set(gear, { key, data, value });
+  if (known?.key === options.key && known.data === data) return known.value;
+  const value = compare(gear, data, options);
+  last.set(gear, { key: options.key, data, value });
   return value;
 }

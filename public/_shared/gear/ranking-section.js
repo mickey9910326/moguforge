@@ -7,6 +7,8 @@ const FIRST = 5; // places in sight; the set in use is always shown
 const rounded = (v) => Math.round(v).toLocaleString('en-US');
 const scoreText = (item, v) => (item.trial ? rounded(v) : `${shown(v)}${item.unit}`);
 const warn = (text) => (text ? `<small class="g-warn">${esc(text)}</small>` : '');
+/** Shows the set in the details further down; see look.js. */
+const lookButton = ({ index, name }) => `<button type="button" class="g-link" data-look="${index}" aria-label="看${esc(name)}的明細">看明細</button>`;
 const inUse = ({ active }) => (active ? '<span class="g-used">使用中</span>' : '');
 
 /** What every number of a ranking lacks is said once for the whole card. */
@@ -21,7 +23,7 @@ function rankBlock(item, ui, common) {
   const hidden = item.entries.length - item.entries.filter((e, i) => i < FIRST || e.active).length;
   const line = (e) => {
     const gaps = e.missing.filter((text) => !common.includes(text));
-    return `<li${e.place === 1 ? ' class="g-first"' : ''}><span class="g-place">${e.place}</span><div><span class="g-setname">${esc(e.name)}</span>${inUse(e)}<small>${esc([e.weapon, e.note].filter(Boolean).join('・'))}</small>${doubtsHtml(e.uncertain)}${warn(gaps.length ? `不完整，缺：${gaps.join('、')}` : '')}</div>
+    return `<li${e.place === 1 ? ' class="g-first"' : ''}><span class="g-place">${e.place}</span><div><span class="g-setname">${esc(e.name)}</span>${inUse(e)}${lookButton(e)}<small>${esc([e.weapon, e.note].filter(Boolean).join('・'))}</small>${doubtsHtml(e.uncertain)}${warn(gaps.length ? `不完整，缺：${gaps.join('、')}` : '')}</div>
       <div class="g-score"><b>${esc(scoreText(item, e.score))}</b><small>${e.place === 1 ? '最高' : `${shown(e.gap)}%`}</small></div></li>`;
   };
   const others = (list, title, text) => (list.length ? `<p class="g-note">${title}：${esc(list.map(text).join('、'))}</p>` : '');
@@ -47,7 +49,7 @@ function numbersTable({ sets, items }, arcana) {
 function equipmentList(s) {
   const doubt = (slot) => s.uncertain.filter((u) => u.slot === slot);
   const kept = (e) => !e.own && s.index !== -1 && e.names.length && !doubt(e.slot).some((u) => u.why === 'original'); // that one says so itself
-  return `<div class="g-setitems"><h4>${esc(s.name)}${inUse(s)}</h4>${s.upgrades ? `<small>${esc(s.upgrades)}</small>` : ''}
+  return `<div class="g-setitems"><h4>${esc(s.name)}${inUse(s)}${lookButton(s)}</h4>${s.upgrades ? `<small>${esc(s.upgrades)}</small>` : ''}
     <ul class="g-lines">${s.equipment.map((e) => `<li${e.own || s.index === -1 ? '' : ' class="g-kept"'}><span>${e.label}</span><b>${esc(e.names.join('、') || '—')}${kept(e) ? '<small>沿用原裝備</small>' : ''}${doubtsHtml(doubt(e.slot))}</b></li>`).join('')}</ul>
     <small>套裝：${esc(s.effects.join('、') || '沒有生效的套裝')}</small></div>`;
 }

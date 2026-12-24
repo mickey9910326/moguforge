@@ -24,6 +24,9 @@ export function doubtsOf(uncertain) {
 
 export const doubtsHtml = (uncertain) => doubtsOf(uncertain).map(({ text, hint, warn }) => `<small${warn ? ' class="g-warn"' : ''} title="${esc(hint)}">${esc(text)}</small>`).join('');
 
+/** The same in short, for one row of a table: 第 3 組・單手劍甲・武器組 II. */
+export const fromSmall = ({ name, active, weapon, weaponSet, uncertain }) => `<small class="g-rowfrom">${esc([name, weapon, weaponSet === 'II' && '武器組 II'].filter(Boolean).join('・'))}${active ? '<span class="g-used">使用中</span>' : ''}</small>${doubtsHtml(uncertain)}`;
+
 /** The equipment set a number is of. hands: the weapon set, '' to leave it out; apart: how it differs from the rest of the page. */
 export const fromLine = ({ name, active, weapon, hands, uncertain, note = '', apart = '' }) => `<p class="g-from"><span class="g-setname">${esc(name)}</span>${active ? '<span class="g-used">使用中</span>' : ''}<small>${esc([weapon, hands && `武器組 ${hands}`].filter(Boolean).join('・'))}</small>${
   doubtsHtml(uncertain)}${note ? `<small>${esc(note)}</small>` : ''}${apart ? `<small class="g-warn">${esc(apart)}</small>` : ''}</p>`;

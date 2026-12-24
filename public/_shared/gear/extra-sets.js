@@ -7,6 +7,7 @@ import { weaponHand } from './weapon-hand.js';
 import { weaponKind } from './weapon-kind.js';
 
 export const MAIN = 5, OFF = 6;
+export const setName = (index) => (index === -1 ? '原裝備' : `第 ${index + 1} 組`);
 /** The pockets a slot of a set goes to. An off hand takes the place of the one worn, in whichever of its two pockets that is. */
 export const POCKETS = [[5], [6], [7], [8], [9], [10], [12, 14], [16], [17]];
 

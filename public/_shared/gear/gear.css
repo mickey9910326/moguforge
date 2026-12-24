@@ -252,6 +252,17 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
 .g-item { border-radius: 10px; }
 
 /* extra equipment sets */
+.g-gearset { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; font-size: 14px; }
+.g-gearset select { width: 100%; min-width: 0; min-height: 36px; }
+.g-looking { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.g-looking.g-other { border-color: var(--accent); }
+.g-looking p, p.g-looking { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; }
+.g-looking b { margin: 0 4px; }
+.g-looking small { display: block; }
+.gear .g-looking .btn { min-height: 34px; padding: 2px 10px; font-size: 13px; border-radius: 8px; }
+.g-rowfrom .g-used { margin-left: 6px; font-size: 11px; }
+.g-group + .g-group { margin-top: 14px; }
+.g-places .g-link, .g-setitems h4 .g-link { margin-left: 8px; font-size: 13px; }
 .g-ranks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 18px 24px; }
 .g-ranks h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 #gear-result .g-ranks h3 small { font-weight: 400; }

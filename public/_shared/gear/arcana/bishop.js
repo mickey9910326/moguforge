@@ -3,7 +3,7 @@ export default {
   name: '聖詠者',
   support: 'trial',
   headline: ['magicAttack'],
-  party: { music: 'battle', debuff: 'discord' },
+  party: { music: ['battle', 'vivace', 'march'], debuff: ['discord'] },
   // Without the ego weapon out there is only 淨化的鼓動 to raise the discord. Songs count as 天籟.
   ranking: [
     { key: 'discord', part: 'debuff', keys: ['discord:both', 'discord:pulse'], at: 3, unit: '', name: '音波的洗禮破保', skill: 59009, what: '減少的保護（5 層）', holds: ['healingWand'] },

@@ -4,10 +4,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { pickCircles } from '../public/_shared/gear/circles.js';
+import { setsToCompare, wearSet } from '../public/_shared/gear/extra-sets.js';
 import { TOTEM_KEYS } from '../public/_shared/gear/keys.js';
 import { overviewOf } from '../public/_shared/gear/overview.js';
 import { withPartColumn } from '../public/_shared/gear/part-column.js';
 import { partOf } from '../public/_shared/gear/party.js';
+import { sourceTable } from '../public/_shared/gear/total.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { weaponUse } from '../public/_shared/gear/weapon-use.js';
 import { byKey, character, circle, circlesOf, erg, glove, held, rank, reforge, relic, relicOption, rune, set, setItem, tables } from './fixtures/gear/fake.mjs';
@@ -147,7 +149,7 @@ test('the source table has the healing of every source, and only for the weapon 
   const u = { ...freshUi(), open: new Set(['weapon', 'armour', 'title', 'totem']) };
   const model = buildModel(gear, data, u);
   const debuff = byKey(model.party).debuff;
-  const { groups, columns } = withPartColumn(model.table.groups, debuff.column);
+  const { groups, columns } = withPartColumn(model.table.groups, model.partColumn);
   const sums = Object.fromEntries(groups.filter((g) => g.sum.healing).map((g) => [g.id, g.sum.healing]));
   // the wand 10 + quality 112 + holy water 40, polish 5, special upgrade 16, erg 20 + 1.5; the shoes or gloves 7; both titles 20; 10 + 3
   assert.deepEqual(sums, { weapon: 204.5, armour: 7, title: 40, totem: 13 });
@@ -156,7 +158,7 @@ test('the source table has the healing of every source, and only for the weapon 
   assert.deepEqual(weapon, [['主手', 162], ['聚能', 21.5], ['特殊改造', 16], ['精靈武器', 5]]);
   assert.ok(!renderSections(model, u).total.includes('缺數值，沒有計入'), 'the special upgrade has a number here');
   // What the upgrades add is for one skill only, so it is not in the column.
-  assert.equal(part(debuff, '治癒效果').reduce((n, [, v]) => n + v, 0), 294.5);
+  assert.equal(part(debuff.groups[0], '治癒效果').reduce((n, [, v]) => n + v, 0), 294.5);
   const total = renderSections(model, u).total;
   assert.ok(total.includes('治癒<br>效果') && total.includes('<td>264.5%</td>') && total.includes('武器改造'));
   const music = renderSections(buildModel(gear, data, { ...u, weaponSet: 'II' }), { ...u, weaponSet: 'II' }).total;
@@ -324,7 +326,15 @@ const page = (items, { ui = {}, more = {} } = {}) => {
 };
 const extra = (index, ...items) => ({ index, items: items.map(([slot, id, metadata = '']) => ({ slot, item: { id, metadata } })) });
 const extraSets = (active, ...sets) => ({ extraSets: { active, sets } });
-const at = ({ from }) => from && [from.name, from.weaponSet, from.worn, from.active];
+const from = (g) => [g.from.name, g.from.weaponSet, g.from.worn, g.from.active];
+/** Where a part has its numbers from, when all of them are of one gear. */
+const at = ({ groups }) => { assert.ok(groups.length < 2); return groups[0] ? from(groups[0]) : null; };
+const rowsIn = (part) => byKey(part.groups.flatMap((g) => g.rows));
+/** The songs of every set with weapon set I, worked out one by one. */
+const compareAll = ({ gear }) => Object.fromEntries(setsToCompare(gear.extraSets).map((index) => {
+  const { gear: worn } = wearSet(gear, data, index);
+  return [index, partOf('music', worn, data, { circles: pickCircles(worn, data, arcanaOf(2)), totals: sourceTable(worn, data).totals })];
+}));
 const text = (html) => html.replace(/<[^>]*>/g, '');
 
 test('both parts are shown at once, each with the weapon set that holds its weapon', () => {
@@ -332,7 +342,7 @@ test('both parts are shown at once, each with the weapon set that holds its weap
   for (const [weaponSet, music, debuff] of [['I', '素質資訊是武器組 I 的數字', ''], ['II', '', '素質資訊是武器組 II 的數字']]) {
     const { party, s } = page(both, { ui: { weaponSet } });
     assert.deepEqual([party.music, party.debuff].map(at), [['目前穿著', 'II', true, false], ['目前穿著', 'I', true, false]]);
-    assert.deepEqual([party.music.from.apart, party.debuff.from.apart], [music, debuff]);
+    assert.deepEqual([party.music.groups[0].from.apart, party.debuff.groups[0].from.apart], [music, debuff]);
     for (const html of [s.overview, s.rates]) for (const t of ['<h3>音樂增益</h3>', '<h3>回復與破防</h3>', '武器組 I<', '武器組 II<', `>${music || debuff}<`]) assert.ok(html.includes(t), t);
     assert.ok(s.rates.includes('天籟') && s.rates.includes('不協和音') && s.overview.includes('<span>聖詠者</span>'));
   }
@@ -341,25 +351,28 @@ test('both parts are shown at once, each with the weapon set that holds its weap
 test('a part has the same numbers whichever weapon set is chosen', () => {
   const gear = healer();
   gear.items.push(held(11, INSTRUMENT, 'IMRBT:1:5;IMRBV:f:10;'));
-  const rowsOf = (weaponSet) => buildModel(gear, data, { ...freshUi(), weaponSet }).party.map((p) => p.rows);
+  const rowsOf = (weaponSet) => buildModel(gear, data, { ...freshUi(), weaponSet }).party.map((p) => p.groups.flatMap((g) => g.rows));
   assert.deepEqual(rowsOf('I'), rowsOf('II'));
   assert.ok(rowsOf('I').every((r) => r.length > 5));
 });
 
-test('with the same weapon in both sets the chosen one counts', () => {
+test('with the same weapon in both sets the better one counts, whichever is chosen', () => {
   const twice = [held(10, INSTRUMENT), held(11, INSTRUMENT, 'IMRBT:1:5;IMRBV:f:10;')];
   const read2 = (weaponSet) => page(twice, { ui: { weaponSet } }).party.music;
-  assert.deepEqual([read2('I').from.weaponSet, read2('II').from.weaponSet], ['I', 'II']);
-  assert.ok(byKey(read2('II').rows).battleMax.values[2] > byKey(read2('I').rows).battleMax.values[2]);
+  // The quality of the instrument is only in the damage and the magic attack, so of the equal rest weapon set I counts.
+  for (const weaponSet of ['I', 'II']) {
+    const { groups } = read2(weaponSet);
+    assert.deepEqual(groups.map((g) => [g.from.weaponSet, g.rows.map((r) => r.key)[0], g.durations.length]), [['II', 'battleMax', 2], ['I', 'marchMove', 1]]);
+  }
 });
 
 test('a part without its weapon has one line with the reason, and the other one is as usual', () => {
   const { party, s } = page([held(10, WAND), held(11, SWORD)]);
-  assert.deepEqual([party.music.from, party.music.rows, party.music.reason], [null, undefined, '目前穿著的武器組 I、II 的主手都不是樂器。']);
+  assert.deepEqual([party.music.groups, party.music.reason], [[], '目前穿著的武器組 I、II 的主手都不是樂器。']);
   assert.ok(s.rates.includes('不協和音') && !s.rates.includes('天籟') && !s.rates.includes('魔法陣組合'));
   for (const html of [s.overview, s.rates]) assert.equal(html.split('主手都不是樂器').length, 2);
   const none = page([held(10, SWORD), held(12, INSTRUMENT)]);
-  assert.deepEqual(none.model.party.map((p) => p.from), [null, null]);
+  assert.deepEqual(none.model.party.map((p) => p.groups), [[], []]);
   assert.ok(none.s.overview.includes('主手都不是治癒魔杖') && none.s.overview.includes('魔法攻擊力'));
   assert.equal(buildModel(character(8, [held(10, WAND)]), data, freshUi()).party, null, 'other arcanas have no parts');
 });
@@ -369,19 +382,38 @@ test('a weapon that is not worn comes from the best extra set of the ranking, wi
   const TEN = [10, 0, 0, 0, 0, 0];
   const panel = { charType: 10002, level: 1, limits: { int: 0 }, parts: { str: TEN, int: [900, 0, 0, 0, 0, 0], dex: TEN, will: TEN, luck: TEN, base: { mana: 0 } } };
   const { party, model, s } = page([held(10, WAND)], { more: { ...sets, panel } });
-  assert.deepEqual([at(party.debuff), at(party.music)], [['原裝備', 'I', true, true], ['第 4 組', 'I', false, false]]);
+  assert.deepEqual(at(party.debuff), ['原裝備', 'I', true, true]);
+  assert.deepEqual(party.music.groups.map(from), [['第 4 組', 'I', false, false], ['第 2 組', 'I', false, false]], 'the march has no use for the quality');
   const ranked = Object.fromEntries(model.comparison.items.map((i) => [i.key, i.entries]));
-  const values = byKey(party.music.rows);
+  const values = rowsIn(party.music);
   assert.deepEqual([ranked.battle[0].name, ranked.battle[0].score], ['第 4 組', values.battleMax.values[2]]);
-  for (const [key, row] of [['vivace', 'vivaceMagic'], ['march', 'marchMove']]) assert.equal(ranked[key].find((e) => e.name === '第 4 組').score, values[row].values[2]);
+  for (const [key, row] of [['vivace', 'vivaceMagic'], ['march', 'marchMove']]) assert.equal(ranked[key][0].score, values[row].values[2]);
   assert.ok(ranked.discord[0].score > 0);
-  assert.equal(ranked.discord.find((e) => e.name === '原裝備').score, byKey(party.debuff.rows)['discord:pulse'].values[3]);
+  assert.equal(ranked.discord.find((e) => e.name === '原裝備').score, rowsIn(party.debuff)['discord:pulse'].values[3]);
   assert.ok(s.rates.includes('第 4 組') && s.rates.includes('素質資訊是目前穿著的數字'));
 });
 
-test('of equal sets the lowest number is taken, and what is worn goes before a better set', () => {
-  assert.equal(page([held(10, SWORD)], { more: extraSets(-1, extra(4, [5, INSTRUMENT]), extra(2, [5, INSTRUMENT])) }).party.music.from.name, '第 3 組');
-  assert.equal(page([held(10, INSTRUMENT)], { more: extraSets(-1, extra(2, [5, INSTRUMENT, 'IMRBT:1:5;IMRBV:f:10;'])) }).party.music.from.name, '原裝備');
+test('of equal sets the lowest number is taken, and each song goes to its own best set before what is worn', () => {
+  assert.equal(page([held(10, SWORD)], { more: extraSets(-1, extra(4, [5, INSTRUMENT]), extra(2, [5, INSTRUMENT])) }).party.music.groups[0].from.name, '第 3 組');
+  // Set 5 has the pieces of 戰場的序曲 and set 6 those of 進行曲, which also last longer: made up like the rest.
+  const sets = extraSets(-1, extra(4, [5, INSTRUMENT], [1, 2200204]), extra(5, [5, INSTRUMENT], [2, 2400079]));
+  const { party, model, s, o } = page([held(10, INSTRUMENT)], { more: sets });
+  const { groups } = party.music;
+  assert.deepEqual(groups.map((g) => [g.from.name, g.durations.map((d) => d.skill)]), [['第 5 組', [53101]], ['原裝備', [53103]], ['第 6 組', [53106]]]);
+  const all = compareAll(model);
+  for (const g of groups) for (const d of g.durations) assert.equal(d.seconds, all[g.from.index].durations.find((x) => x.skill === d.skill).seconds);
+  for (const [skill, row] of [[53101, 'battleMax'], [53103, 'vivaceMagic'], [53106, 'marchMove']]) {
+    const best = Math.max(...Object.values(all).map((p) => byKey(p.rows)[row].values[2]));
+    assert.equal(rowsIn(party.music)[row].values[2], best, skill);
+  }
+  for (const name of ['第 5 組', '原裝備', '第 6 組']) for (const html of [s.rates, s.overview]) assert.ok(html.includes(name));
+  assert.equal(s.rates.split('代碼沒有魔法陣資料').length, 2, 'said once for all songs');
+  assert.ok(o.party[0].groups.every((g) => g.tiles.length));
+});
+
+test('what a song lacks is only told of the set it is taken from', () => {
+  const { party } = page([held(10, INSTRUMENT)], { more: extraSets(-1, extra(4, [5, INSTRUMENT], [1, 2200204])) });
+  assert.ok(party.music.groups.every((g) => g.makeup.length && !g.makeup.some((m) => m.name.includes('進行曲') && !g.durations.some((d) => d.skill === 53106))));
 });
 
 test('the set in use is named, and its originals can give the other part', () => {
