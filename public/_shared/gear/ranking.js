@@ -7,7 +7,7 @@ import { pickCircles } from './circles.js';
 import { critOf, critParts } from './crit.js';
 import { derivedRows } from './derived.js';
 import { mainWeapon } from './detail.js';
-import { POCKETS, wearSet } from './extra-sets.js';
+import { POCKETS, setsToCompare, wearSet } from './extra-sets.js';
 import { finalTotal } from './final-damage.js';
 import { displayed } from './info.js';
 import { ITEM_KEYS } from './keys.js';
@@ -23,10 +23,13 @@ import { weaponUse } from './weapon-use.js';
 const HANDS = 'I';
 const DAMAGE_RARITY = 6; // IMRBT
 export const SLOTS = ['衣服', '手', '腳', '頭', '長袍', '主手', '副手', '左飾品', '右飾品'];
-const MAIN = 5;
 const WHY = {
   original: '原裝備可能在使用額外裝備欄時換過', unread: '讀不到這件裝備', offHand: '不確定換主手時副手會不會留著', noWeapon: '這組沒有武器，不確定會不會沿用原本的',
 };
+
+export const setName = (index) => (index === -1 ? '原裝備' : `第 ${index + 1} 組`);
+/** `uncertain` of wearSet() with the words for the page. */
+export const unsureOf = (uncertain) => uncertain.map(({ slot, why }) => ({ slot, label: SLOTS[slot], text: WHY[why] }));
 
 /** Whether a weapon is one of the kinds of `holds` of a ranking. */
 export const fitsWeapon = (id, holds) => id !== undefined && [weaponHand(id), weaponKind(id), bowKind(id), weaponUse(id)].some((kind) => holds.includes(kind));
@@ -141,16 +144,16 @@ function rankItem(def, sets) {
 function compare(gear, data, arcana, options) {
   const { active, sets: listed } = gear.extraSets;
   if (active === undefined) return { reason: '代碼沒有讀到使用中的是哪一組，無法還原各組的裝備。', sets: [], items: [] };
-  const filled = listed.filter((s) => s.index === active || s.items.length || s.unread?.length).sort((a, b) => a.index - b.index);
-  if (!filled.length) return { reason: '額外裝備欄裡沒有裝備。', sets: [], items: [] };
-  const sets = [{ index: -1 }, ...filled].flatMap(({ index }) => {
+  const indexes = setsToCompare(gear.extraSets);
+  if (!indexes) return { reason: '額外裝備欄裡沒有裝備。', sets: [], items: [] };
+  const sets = indexes.flatMap((index) => {
     const put = wearSet(gear, data, index);
     if (!put) return [];
     const numbers = numbersOf(put.gear, data, arcana, { ...options, unmet: unmetFor(options.unmet, gear, put.gear) });
     const { name: weapon, upgrades } = mainWeapon(put.gear, data, HANDS) ?? { name: null, upgrades: '' };
     return [{
-      index, name: index === -1 ? '原裝備' : `第 ${index + 1} 組`, active: index === active, weapon, upgrades,
-      uncertain: put.uncertain.map(({ slot, why }) => ({ slot, label: SLOTS[slot], text: WHY[why] })), lacks: [...put.missing, ...put.assumed.map((text) => `${text}（假設）`)],
+      index, name: setName(index), active: index === active, weapon, upgrades,
+      uncertain: unsureOf(put.uncertain), lacks: [...put.missing, ...put.assumed.map((text) => `${text}（假設）`)],
       equipment: equipment(put.gear, data, listed.find((s) => s.index === index)), effects: setList(wornItems(put.gear, HANDS).map((e) => e.item), data).filter((s) => s.active).map((s) => s.name ?? `#${s.id}`), worn: numbers,
     }];
   });

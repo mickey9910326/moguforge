@@ -64,12 +64,13 @@ function markSet({ gear, data, weaponSet }) {
 function readSkill(def, at) {
   const { gear, data, weaponSet, ranks } = at;
   const { skill, name, weapon } = def;
-  const row = { skill, name, weapon, available: false, reason: null, otherSet: null, rank: null, assumed: false, numbers: [], missing: [] };
+  const row = { skill, name, weapon, available: false, fits: false, reason: null, otherSet: null, rank: null, assumed: false, numbers: [], missing: [] };
   const held = mainHand(gear, weaponSet);
   if (!held || !def.holds(held.id)) {
     const other = weaponSet === 'II' ? 'I' : 'II';
     return { ...row, reason: held ? `主手不是${weapon}` : `主手沒有武器，需要${weapon}`, otherSet: def.holds(mainHand(gear, other)?.id) ? other : null };
   }
+  row.fits = true;
   // Skills never learnt are absent from the ranks of the code; 0 is the practice rank.
   if (gear.skillRanks && gear.skillRanks[skill] === undefined && ranks[skill] === undefined) return { ...row, reason: '還沒學會這個技能' };
   const { rank, assumed } = rankOf(gear, data, ranks, skill);
@@ -98,8 +99,8 @@ function readSkill(def, at) {
 }
 
 /**
- * One row for each skill: { skill, name, weapon, available, reason, otherSet, rank, assumed, numbers, missing }.
- * numbers: [{ key, label, unit: '' | '%' | 's', value, parts: [[label, value]] }]; none when the skill cannot be used.
+ * One row for each skill: { skill, name, weapon, available, fits, reason, otherSet, rank, assumed, numbers, missing }.
+ * fits: whether the main hand is the weapon. numbers: [{ key, label, unit: '' | '%' | 's', value, parts: [[label, value]] }]; none when the skill cannot be used.
  * otherSet: the weapon set that holds the weapon it needs. circles: the choice for pickCircles().
  */
 export function debuffRows(gear, data, { weaponSet = 'I', ranks = {}, circles = 'auto' } = {}) {
@@ -112,7 +113,7 @@ const beats = (a, b) => { const i = a.findIndex((v, k) => v !== b[k]); return i 
 
 /**
  * The best of several gears for each skill, on its own: rows of debuffRows() with `from`, the candidate it is of, or null
- * when none can use the skill; then the row is that of the first candidate. The first of equals wins.
+ * when none can use the skill; then the row is that of the first candidate with the weapon, or the first of all. The first of equals wins.
  * candidates: [{ gear, weaponSet, …anything of the caller }].
  */
 export function bestDebuffs(candidates, data, { ranks = {}, circles = 'auto' } = {}) {
@@ -124,6 +125,6 @@ export function bestDebuffs(candidates, data, { ranks = {}, circles = 'auto' } =
       const row = { ...rows[i], from };
       if (row.available && (!best || beats(scoreOf(def, row), scoreOf(def, best)))) best = row;
     }
-    return best ?? { ...all[0].rows[i], from: null };
+    return best ?? { ...(all.find((c) => c.rows[i].fits) ?? all[0]).rows[i], from: null };
   });
 }

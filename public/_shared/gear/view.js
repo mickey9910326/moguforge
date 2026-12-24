@@ -11,6 +11,7 @@ import { statGroups, tableColumns } from './columns.js';
 import { RANK_NAMES } from './base.js';
 import { FOLDED_LISTS, listFold } from './folds.js';
 import { debuffRows } from './debuffs.js';
+import { debuffSets } from './debuff-sets.js';
 import { debuffSection } from './debuff-section.js';
 import { derivedRows, placeDerived } from './derived.js';
 import { factorText, rateFormula, rateRows } from './rates.js';
@@ -41,6 +42,9 @@ export function buildModel(gear, data, ui) {
   const circles = pickCircles(gear, data, arcana, ui.circles);
   const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) : {};
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
+  // The set of circles the page is on; without one of the arcana, the one about these skills.
+  const weaken = { weaponSet, ranks, circles: circles?.chosen ?? ui.circles };
+  const best = debuffSets(gear, data, weaken);
   return {
     gear, data, arcana, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
     ogham: oghamFact(gear, data),
@@ -50,8 +54,8 @@ export function buildModel(gear, data, ui) {
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
     style: styleOf(gear, data, { weaponSet, circles, totals: table.totals }),
-    // The set of circles the page is on; without one of the arcana, the one about these skills.
-    debuffs: debuffRows(gear, data, { weaponSet, ranks, circles: circles?.chosen ?? ui.circles }),
+    debuffs: best?.rows ?? debuffRows(gear, data, weaken),
+    debuffSets: best?.sets ?? 0,
     derived,
     comparison: compareSets(gear, data, ui),
     weapon: mainWeapon(gear, data, weaponSet),
@@ -285,7 +289,7 @@ export function renderSections(model, ui) {
   const unread = unreadSection(model.gear, ui);
   return {
     ...(unread && { todo: TODO + unread }),
-    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui), sources: sourcesSection(model, ui),
+    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }

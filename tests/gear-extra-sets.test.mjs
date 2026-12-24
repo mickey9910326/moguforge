@@ -41,7 +41,9 @@ test('what is worn, and all that is counted, stays the same with the sets in the
   const both = [plain, { ...plain, extraSets: { active: -1, sets: [set(1, inSlot(5, GREATSWORD, { attackMax: 99 }))] } }].map((g) => {
     const ui = freshUi();
     return renderPage(buildModel(normalizeGear(g), data, ui), ui);
-  });
+  // The card of the skills that weaken a target compares the sets on purpose.
+  }).map((page) => page.replace(/<section class="card g-debuffs"[\s\S]*?(?=<div class="g-mid">)/, ''));
+  assert.ok(both[0].includes('g-mid') && !both[0].includes('螺旋勾拳'));
   assert.equal(both[1], both[0]);
 });
 

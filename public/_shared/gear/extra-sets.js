@@ -6,7 +6,7 @@ import { reforgeTotals } from './rates.js';
 import { weaponHand } from './weapon-hand.js';
 import { weaponKind } from './weapon-kind.js';
 
-const MAIN = 5, OFF = 6;
+export const MAIN = 5, OFF = 6;
 /** The pockets a slot of a set goes to. An off hand takes the place of the one worn, in whichever of its two pockets that is. */
 export const POCKETS = [[5], [6], [7], [8], [9], [10], [12, 14], [16], [17]];
 
@@ -26,6 +26,13 @@ function handsOf(id) {
   return hand || weaponKind(id) !== 'melee' ? 'one' : null;
 }
 const sameKind = (a, b) => handsOf(a) === 'one' && handsOf(b) === 'one' && weaponKind(a) === weaponKind(b) && weaponHand(a) === weaponHand(b);
+
+/** The numbers of the sets worth putting on, in the order of the game with -1 for the own gear first; null when there are none or the one in use was not read. */
+export function setsToCompare(extraSets) {
+  if (!extraSets || extraSets.active === undefined) return null;
+  const filled = extraSets.sets.filter((s) => s.index === extraSets.active || s.items.length || s.unread?.length).map((s) => s.index).sort((a, b) => a - b);
+  return filled.length ? [-1, ...filled] : null;
+}
 
 /** What a set holds in a slot, as [{ pocket, item, ego }]. */
 function cellOf(set, slot) {
