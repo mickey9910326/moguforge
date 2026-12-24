@@ -32,13 +32,18 @@ test('each skill takes its best set on its own', () => {
   assert.deepEqual([upper.from.name, upper.from.weapon, upper.from.active], ['第 5 組', '拳套甲', false]);
 });
 
-test('what is worn wins against its equals, and the clothes of a set also count with the second weapon set', () => {
+test('of equals the lowest number wins, the own gear before all sets, and the clothes of a set also count with the second weapon set', () => {
   const gear = player([held(10, SWORD), held(11, KNUCKLE)], [set(2, [7, thing(GLOVE)]), set(3, [1, thing(GLOVE, [2, 5])])]);
   assert.deepEqual([from(read(gear).rows[0]), value(read(gear).rows[0], 'protection')], [[3, 'II'], 28]);
   const same = player([held(10, KNUCKLE)], [set(2, [7, thing(GLOVE)])]);
   assert.deepEqual([from(read(same).rows[0]), read(same).rows[0].from.name, read(same).rows[0].from.active], [[-1, 'I'], '原裝備', true]);
   const two = player([held(10, KNUCKLE), held(11, KNUCKLE)], [set(2, [7, thing(GLOVE)])]);
   assert.deepEqual(from(read(two, { weaponSet: 'II' }).rows[0]), [-1, 'II']);
+});
+
+test('the set in use does not win against an equal set with a lower number', () => {
+  const [upper] = read(player([held(10, KNUCKLE)], [set(1, [5, thing(KNUCKLE)]), set(3, [5, thing(CHAIN)]), set(4, [5, thing(SWORD)])], 4)).rows;
+  assert.deepEqual([from(upper), upper.from.active], [[1, 'I'], false]);
 });
 
 test('the set in use is what is worn, and its items are the originals', () => {
@@ -69,7 +74,7 @@ const card = (gear) => { const ui = freshUi(); return renderSections(buildModel(
 test('the card says which set, and is as before for a code without sets', () => {
   const sets = [{ index: 5, items: [{ slot: 5, item: thing(KNUCKLE) }, { slot: 1, item: null }] }];
   const html = card(player([held(10, SWORD)], sets));
-  for (const text of ['第 6 組', '拳套甲', '不確定：手', '各組的主手都不是鋼瓶', '分別挑出最高的一組']) assert.ok(html.includes(text), text);
+  for (const text of ['第 6 組', '拳套甲', '不確定：手', '各組的主手都不是鋼瓶', '分別挑出最高的一組', '相同時以編號低的為準']) assert.ok(html.includes(text), text);
   const plain = card(player([held(10, KNUCKLE)]));
   assert.ok(!/第 \d+ 組|原裝備|最高的一組/.test(plain) && plain.includes('主手不是鋼瓶'));
 });

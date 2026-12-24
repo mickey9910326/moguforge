@@ -13,11 +13,11 @@ const MARK_TIME = 'SkillVar3:27010';
 // numbers: per is what one step of the var is in the shown unit. raised: gear can add to the var (gamedata tw v176).
 // best: what decides between two sets of gear, the first difference counts.
 const SKILLS = [
-  { skill: 24201, name: '螺旋勾拳', weapon: '拳套', holds: (id) => weaponKind(id) === 'knuckle', best: ['protection', 'defence', 'chance'], numbers: [
+  { skill: 24201, name: '螺旋勾拳', weapon: '拳套', holds: (id) => weaponKind(id) === 'knuckle', best: ['protection', 'defence'], numbers: [
     { key: 'defence', label: '防禦減少', variable: 3, raised: true }, { key: 'defencePercent', label: '防禦減少', variable: 11, unit: '%' },
     { key: 'protection', label: '保護減少', variable: 4, raised: true }, { key: 'protectionPercent', label: '保護減少', variable: 12, unit: '%' },
     { key: 'duration', label: '維持時間', variable: 7, per: 0.001, unit: 's' }, { key: 'chance', label: '破壞成功率', variable: 6, unit: '%', raised: true }] },
-  { skill: 27010, name: '死神烙印', weapon: '鎖鏈鐮刃', holds: (id) => weaponKind(id) === 'chainBlade', best: ['damage', 'setDamage', 'duration'], numbers: [
+  { skill: 27010, name: '死神烙印', weapon: '鎖鏈鐮刃', holds: (id) => weaponKind(id) === 'chainBlade', best: ['damage', 'setDamage'], numbers: [
     { key: 'damage', label: '受到傷害增加', variable: 9, unit: '%', raised: true },
     { key: 'duration', label: '維持時間', variable: 3, per: 0.001, unit: 's', raised: true, more: markTime }], extra: markSet },
   { skill: 35024, name: '海德拉鍊成', weapon: '鋼瓶', holds: castsAlchemy, best: ['protection', 'defence'], numbers: [

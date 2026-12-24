@@ -22,8 +22,8 @@ function block(row, ui) {
 }
 
 // Says how the sets are compared: `best` of the skills in debuffs.js.
-const COMPARED = '螺旋勾拳與海德拉鍊成先比保護、再比防禦，死神烙印先比受到傷害增加、再比套裝、再比維持時間';
+const COMPARED = '螺旋勾拳與海德拉鍊成先比保護、再比防禦，死神烙印先比受到傷害增加、再比套裝';
 
 /** sets: how many equipment sets the rows are the best of, 0 when they are of what is worn. */
 export const debuffSection = (rows, ui, sets = 0) => `<div class="g-debuffs">${rows.map((r) => block(r, ui)).join('')}</div>
-  ${sets ? `<p class="g-note">三招分別挑出最高的一組，共比較 ${sets} 組（含原裝備），武器組 I、II 都算。${COMPARED}；相同時以使用中的為準。</p>` : ''}<p class="g-note">固定值與百分比是兩項各自的減少，沒有合併。還沒和遊戲核對。</p>`;
+  ${sets ? `<p class="g-note">三招分別挑出最高的一組，共比較 ${sets} 組（含原裝備），武器組 I、II 都算。${COMPARED}；相同時以編號低的為準，原裝備排在第 1 組之前。</p>` : ''}<p class="g-note">固定值與百分比是兩項各自的減少，沒有合併。還沒和遊戲核對。</p>`;

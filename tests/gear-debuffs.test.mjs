@@ -93,11 +93,12 @@ test('of several gears the best is taken for each skill on its own', () => {
     { label: '二', weaponSet: 'II', gear: player([held(11, KNUCKLE), glove([2, 1])]) },
     { label: '三', weaponSet: 'I', gear: player([held(10, CHAIN), glove([4, 1])]) },
     { label: '四', weaponSet: 'I', gear: player([held(10, CHAIN), glove([4, 1], [5, 3])]) },
+    { label: '五', weaponSet: 'I', gear: player([held(10, KNUCKLE), glove([2, 1], [3, 15])]) },
   ];
   const best = bestDebuffs(candidates, data);
-  // Protection goes before defence, and time decides between equals.
-  assert.deepEqual(best.map((r) => r.from?.label ?? null), ['二', '四', null]);
-  assert.deepEqual([values(best[0]).protection, values(best[1]).duration, best[2].reason], [24, 245, '主手不是鋼瓶']);
+  // Protection goes before defence. Neither the time nor the chance decides: the first of equals is taken.
+  assert.deepEqual(best.map((r) => r.from?.label ?? null), ['二', '三', null]);
+  assert.deepEqual([values(best[0]).protection, values(best[1]).duration, best[2].reason], [24, 200, '主手不是鋼瓶']);
   assert.deepEqual(bestDebuffs([], data), []);
 });
 

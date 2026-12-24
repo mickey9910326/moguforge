@@ -9,13 +9,13 @@ const both = (first) => (first === 'II' ? ['II', 'I'] : ['I', 'II']);
 /**
  * null when the code has no sets that can be put on. Otherwise { sets: how many were compared, rows }: rows of bestDebuffs(), from being null or
  * { index: -1 for the own gear, name, active, weaponSet, weapon, uncertain: [{ slot, label, text }], lacks }. lacks: numbers of the set that
- * are not read, all of them of the panel, which these skills do not need. The gear in use comes first, so it wins against its equals.
+ * are not read, all of them of the panel, which these skills do not need. Of equals the lowest index wins, the own gear before all sets.
  */
 export function debuffSets(gear, data, { weaponSet = 'I', ranks = {}, circles = 'auto' } = {}) {
   const indexes = setsToCompare(gear.extraSets);
   if (!indexes) return null;
   const { active } = gear.extraSets;
-  const worn = [active, ...indexes.filter((i) => i !== active)].map((index) => ({ index, put: wearSet(gear, data, index) })).filter((s) => s.put);
+  const worn = indexes.map((index) => ({ index, put: wearSet(gear, data, index) })).filter((s) => s.put);
   const candidates = worn.flatMap(({ index, put }) => both(weaponSet).map((hands) => ({ index, put, gear: put.gear, weaponSet: hands })));
   const rows = bestDebuffs(candidates, data, { ranks, circles }).map((row) => {
     if (!row.from) return { ...row, otherSet: null, reason: row.fits ? row.reason : `各組的主手都不是${row.weapon}` };
