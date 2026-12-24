@@ -76,6 +76,12 @@ const part = (title, html) => `<section class="g-sec"><h3>${title}</h3>${html}</
 const lines = (rows) => `<ul class="g-lines">${rows.map(([text, value]) => `<li><span>${esc(text)}</span><b>${esc(value)}</b></li>`).join('')}</ul>`;
 const cell = (m) => `<div><span>${esc(m.label)}</span><b>${esc(m.value)}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</div>`;
 
+/** Whether white text on the title bar has less contrast than 4.5. The bar is 74% of the colour with black, see .g-title. */
+export function isBright(color) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255 * 0.74).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) < 4.5;
+}
+
 export function renderOverview(model, ui) {
   const o = overviewOf(model);
   const icon = (kind, id, size, fallback) => { const src = id && ui.img(kind, id); return src ? `<img class="g-icon" src="${esc(src)}" width="${size}" height="${size}" alt="" loading="lazy"${fallback ? ` data-fallback="${esc(fallback)}"` : ''}>` : ''; };
@@ -88,7 +94,7 @@ export function renderOverview(model, ui) {
   const comboRow = combo ? `<div class="g-mark g-combo">${icon('skill', combo.skill, 32)}<b aria-label="合計 ${esc(combo.points)} 分">${esc(combo.points)}</b><span>${esc(combo.name)}</span></div>` : `<p class="g-dim">${esc(text)}</p>`;
   const runeRow = runes.map((r) => mark({ kind: 'ogham', id: r.kind, name: r.name, label: `${r.name} ${r.level} 級`, value: r.level, state: ' g-rune' }));
   const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
-  return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
+  return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title${o.color && isBright(o.color) ? ' g-bright' : ''}">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>
     <div class="g-main">${o.main.map(cell).join('')}</div>
     <div class="g-cells">${o.cells.map(cell).join('')}</div>
