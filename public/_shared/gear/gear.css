@@ -152,6 +152,8 @@ main.gear { max-width: 1272px; gap: 14px; }
 .g-rates .g-sum { color: var(--gear-value); }
 .g-rates select, .g-rates input { font: 14px var(--font-num); }
 .g-rates input { width: 72px; }
+.g-rates tbody th .g-skill { word-break: keep-all; }
+.g-rates td small:has(> .g-skill) { min-width: 88px; max-width: 210px; margin-left: auto; white-space: normal; }
 .g-total { font-size: 13px; }
 .g-total th, .g-total td { padding: 6px 7px; }
 .g-total thead th { position: sticky; top: 0; z-index: 2; }
