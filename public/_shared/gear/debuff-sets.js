@@ -2,13 +2,13 @@
 import { mainWeapon } from './detail.js';
 import { bestDebuffs } from './debuffs.js';
 import { MAIN, OFF, setsToCompare, wearSet } from './extra-sets.js';
-import { setName, unsureOf } from './ranking.js';
+import { setName } from './ranking.js';
 
 const both = (first) => (first === 'II' ? ['II', 'I'] : ['I', 'II']);
 
 /**
  * null when the code has no sets that can be put on. Otherwise { sets: how many were compared, rows }: rows of bestDebuffs(), from being null or
- * { index: -1 for the own gear, name, active, weaponSet, weapon, uncertain: [{ slot, label, text }], lacks }. lacks: numbers of the set that
+ * { index: -1 for the own gear, name, active, weaponSet, weapon, uncertain: of wearSet(), lacks }. lacks: numbers of the set that
  * are not read, all of them of the panel, which these skills do not need. Of equals the lowest index wins, the own gear before all sets.
  */
 export function debuffSets(gear, data, { weaponSet = 'I', ranks = {}, circles = 'auto' } = {}) {
@@ -21,7 +21,7 @@ export function debuffSets(gear, data, { weaponSet = 'I', ranks = {}, circles = 
     if (!row.from) return { ...row, otherSet: null, reason: row.fits ? row.reason : `各組的主手都不是${row.weapon}` };
     const { index, put, weaponSet: hands } = row.from;
     // The hands of a set are those of the first weapon set.
-    const uncertain = unsureOf(put.uncertain.filter(({ slot }) => hands === 'I' || ![MAIN, OFF].includes(slot)));
+    const uncertain = put.uncertain.filter(({ slot }) => hands === 'I' || ![MAIN, OFF].includes(slot));
     return { ...row, from: { index, name: setName(index), active: index === active, weaponSet: hands, weapon: mainWeapon(put.gear, data, hands)?.name ?? '', uncertain, lacks: [...put.missing, ...put.assumed.map((text) => `${text}（假設）`)] } };
   });
   return { sets: worn.length, rows };

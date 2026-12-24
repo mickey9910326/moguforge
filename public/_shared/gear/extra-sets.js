@@ -56,12 +56,13 @@ function originals(gear, { active, sets }) {
     if (taken.length) return taken;
     if (current?.unread?.includes(slot)) { why[slot] = 'unread'; return []; }
     // 7,754 of 7,799 were the own item; the others were put on while the set was in use.
-    if (!current) { why[slot] = 'original'; return worn; }
     if (!worn.length) return worn;
+    if (!current) { why[slot] = 'original'; return worn; }
     // The off hand left with the set in all 126 switches seen; a weapon for both hands had none next to it.
     const ownMain = slot === OFF ? cellOf(current, MAIN)[0]?.item.id : undefined;
-    if (ownMain === undefined || handsOf(ownMain) !== 'both') why[slot] = 'original';
-    return slot === OFF ? [] : worn;
+    if (slot !== OFF) { why[slot] = 'original'; return worn; }
+    if (ownMain === undefined || handsOf(ownMain) !== 'both') why[slot] = 'offGone';
+    return [];
   });
   return { held, why };
 }
@@ -75,7 +76,7 @@ function putOn({ held, why }, set) {
     if (has(slot)) { held[slot] = cellOf(set, slot); delete why[slot]; }
     if (unread(slot)) why[slot] = 'unread';
   });
-  if (has(OFF) && off.length > 1) why[OFF] = 'offHand'; // which of the two it replaces was not seen
+  if (has(OFF) && off.length > 1) why[OFF] = 'offPair'; // which of the two it replaces was not seen
   if (!has(OFF) && !unread(OFF) && (has(MAIN) || unread(MAIN))) {
     const id = held[MAIN][0]?.item.id;
     if (has(MAIN) && handsOf(id) === 'both') { held[OFF] = []; delete why[OFF]; }
@@ -133,8 +134,8 @@ function weaponAttack(from, to, data) {
 /**
  * The character of a code with the set of this number on; -1 for none. null when the code does not tell: no sets, no such set, or which one is in use was not read.
  * → { gear, uncertain: [{ slot, why }], missing: [text], assumed: [text] }. gear has no extraSets.
- * uncertain: slots whose item may be another one. original: worn over an empty slot of the set in use, or that set is not in the code. unread: its item
- * could not be read. offHand: whether the other hand keeps its item. noWeapon: whether a set without weapons leaves the own ones.
+ * uncertain: slots whose item may be another one, in words in doubts.js. original: worn over an empty slot of the set in use, or that set is not in the code, so it
+ * stays. offGone: the same for the off hand, which leaves with that set. unread: its item could not be read. offHand: whether the other hand keeps its item. offPair: which of two off hands a new one replaces. noWeapon: whether a set without weapons leaves the own ones.
  * missing: what the numbers lack. assumed: rules no character confirmed.
  */
 export function wearSet(gear, data, index) {

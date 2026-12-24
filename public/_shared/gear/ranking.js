@@ -7,6 +7,7 @@ import { pickCircles } from './circles.js';
 import { critOf, critParts } from './crit.js';
 import { derivedRows } from './derived.js';
 import { mainWeapon } from './detail.js';
+import { SLOTS } from './doubts.js';
 import { POCKETS, setsToCompare, wearSet } from './extra-sets.js';
 import { finalTotal } from './final-damage.js';
 import { displayed } from './info.js';
@@ -22,14 +23,8 @@ import { weaponUse } from './weapon-use.js';
 
 const HANDS = 'I';
 const DAMAGE_RARITY = 6; // IMRBT
-export const SLOTS = ['衣服', '手', '腳', '頭', '長袍', '主手', '副手', '左飾品', '右飾品'];
-const WHY = {
-  original: '原裝備可能在使用額外裝備欄時換過', unread: '讀不到這件裝備', offHand: '不確定換主手時副手會不會留著', noWeapon: '這組沒有武器，不確定會不會沿用原本的',
-};
 
 export const setName = (index) => (index === -1 ? '原裝備' : `第 ${index + 1} 組`);
-/** `uncertain` of wearSet() with the words for the page. */
-export const unsureOf = (uncertain) => uncertain.map(({ slot, why }) => ({ slot, label: SLOTS[slot], text: WHY[why] }));
 
 /** Whether a weapon is one of the kinds of `holds` of a ranking. */
 export const fitsWeapon = (id, holds) => id !== undefined && [weaponHand(id), weaponKind(id), bowKind(id), weaponUse(id)].some((kind) => holds.includes(kind));
@@ -155,7 +150,7 @@ function compare(gear, data, arcana, options) {
     const { name: weapon, upgrades } = mainWeapon(put.gear, data, HANDS) ?? { name: null, upgrades: '' };
     return [{
       index, name: setName(index), active: index === active, weapon, upgrades,
-      uncertain: unsureOf(put.uncertain), lacks: [...put.missing, ...put.assumed.map((text) => `${text}（假設）`)],
+      uncertain: put.uncertain, lacks: [...put.missing, ...put.assumed.map((text) => `${text}（假設）`)],
       equipment: equipment(put.gear, data, listed.find((s) => s.index === index)), effects: setList(wornItems(put.gear, HANDS).map((e) => e.item), data).filter((s) => s.active).map((s) => s.name ?? `#${s.id}`), worn: numbers,
     }];
   });
@@ -166,7 +161,7 @@ const last = new WeakMap();
 
 /**
  * null when the code has no extra sets or the arcana no ranking. Otherwise { reason: why there is nothing to compare, or '', sets, items }.
- * sets: [{ index: -1 for the own gear, name, active, weapon, upgrades, uncertain: [{ slot, label, text }], lacks, equipment, effects, stats, party: { [name]: of partOf() } }] in the order of the game.
+ * sets: [{ index: -1 for the own gear, name, active, weapon, upgrades, uncertain: of wearSet(), lacks, equipment, effects, stats, party: { [name]: of partOf() } }] in the order of the game.
  * items: one for each of `ranking` of the arcana: { key, name, skill, unit, trial: whether it is the index, what, entries, unfit: other weapon, unknown: no number }.
  * entries: best first, [{ index, name, active, weapon, uncertain, score, place, gap: % to the best, parts: of the index, note, missing }].
  * The options are those of buildModel(). It is worked out again only when one that counts changes, as the page asks at every key typed.

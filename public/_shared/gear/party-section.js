@@ -1,5 +1,6 @@
 // The section of an arcana with parts for its party (party.js), in the place of the table of rates.
-import { esc, fromLine, skillName } from './html.js';
+import { fromLine } from './doubts.js';
+import { esc, skillName } from './html.js';
 import { shown } from './detail.js';
 import { timeText } from './songs.js';
 

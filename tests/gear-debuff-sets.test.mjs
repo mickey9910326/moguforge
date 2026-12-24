@@ -56,7 +56,7 @@ test('the set in use is what is worn, and its items are the originals', () => {
 test('what is unsure about the set comes along, without the hands when the second weapon set is used', () => {
   const broken = { index: 5, items: [{ slot: 5, item: thing(KNUCKLE) }, { slot: 1, item: null }] };
   const [upper] = read(player([held(10, SWORD)], [broken])).rows;
-  assert.deepEqual([from(upper), upper.from.uncertain.map((u) => u.label)], [[5, 'I'], ['手']]);
+  assert.deepEqual([from(upper), upper.from.uncertain], [[5, 'I'], [{ slot: 1, why: 'unread' }]]);
   const [other] = read(player([held(10, SWORD), held(11, KNUCKLE)], [set(5, [1, thing(GLOVE, [1, 1])])])).rows;
   assert.deepEqual([from(other), other.from.uncertain], [[5, 'II'], []]);
 });
@@ -74,7 +74,7 @@ const card = (gear) => { const ui = freshUi(); return renderSections(buildModel(
 test('the card says which set, and is as before for a code without sets', () => {
   const sets = [{ index: 5, items: [{ slot: 5, item: thing(KNUCKLE) }, { slot: 1, item: null }] }];
   const html = card(player([held(10, SWORD)], sets));
-  for (const text of ['第 6 組', '拳套甲', '不確定：手', '各組的主手都不是鋼瓶', '分別挑出最高的一組', '相同時以編號低的為準']) assert.ok(html.includes(text), text);
+  for (const text of ['第 6 組', '拳套甲', '讀不到手部裝備', '各組的主手都不是鋼瓶', '分別挑出最高的一組', '相同時以編號低的為準']) assert.ok(html.includes(text), text);
   const plain = card(player([held(10, KNUCKLE)]));
   assert.ok(!/第 \d+ 組|原裝備|最高的一組/.test(plain) && plain.includes('主手不是鋼瓶'));
 });

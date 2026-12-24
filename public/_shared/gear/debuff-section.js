@@ -1,7 +1,8 @@
 // The card of the skills that break the defence of a target (debuffs.js).
 import { rankText } from './base.js';
 import { shown } from './detail.js';
-import { esc, fromLine, skillName } from './html.js';
+import { fromLine } from './doubts.js';
+import { esc, skillName } from './html.js';
 import { timeText } from './songs.js';
 
 const valueText = (v, unit) => (v === null ? '—' : unit === 's' ? timeText(v) : `${shown(v)}${unit}`);

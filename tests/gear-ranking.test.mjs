@@ -67,7 +67,7 @@ test('the set in use is worn as it is, and what it took off counts for the other
 
 test('uncertain slots are told, and so is what a number lacks', () => {
   const c = compareSets(knight(weapon(SWORD, 300, 300), [{ index: 0, items: [{ slot: 0, item: { id: 'x' } }, { slot: 5, item: weapon(SWORD, 1, 1) }] }]), data);
-  assert.deepEqual(c.sets[1].uncertain, [{ slot: 0, label: '衣服', text: '讀不到這件裝備' }]);
+  assert.deepEqual(c.sets[1].uncertain, [{ slot: 0, why: 'unread' }]);
   const gear = knight(weapon(SWORD, 300, 300), [set(0, [5, weapon(SWORD, 1, 1)])]);
   delete gear.panel.limits.critical;
   const rush = item(compareSets(gear, data), 'rush');

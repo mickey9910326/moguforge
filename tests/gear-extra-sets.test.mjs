@@ -104,13 +104,13 @@ test('worn over an empty slot of the set in use: it may be of that set, so it st
 
 test('an off hand over an empty slot of the set in use is of that set', () => {
   const leave = (...own) => wearSet(wearing([held(10, SWORD), held(12, SHIELD)], { active: 0, sets: [set(0, ...own), set(1, inSlot(5, WAND))] }), data, 1);
-  assert.deepEqual([worn(leave(inSlot(5, SWORD))), why(leave(inSlot(5, SWORD)))], [{ 10: WAND }, { 6: 'original' }]);
+  assert.deepEqual([worn(leave(inSlot(5, SWORD))), why(leave(inSlot(5, SWORD)))], [{ 10: WAND }, { 6: 'offGone' }]);
   assert.deepEqual([worn(leave(inSlot(5, GREATSWORD))), why(leave(inSlot(5, GREATSWORD)))], [{ 10: WAND }, {}], 'the own weapon took both hands');
 });
 
-test('without the set in use in the code nothing says what it took off', () => {
+test('without the set in use in the code all that is worn may be of it, and an empty slot is no doubt', () => {
   const r = wearSet(wearing([held(5, 101)], { active: 4, sets: [set(1, inSlot(3, 204))] }), data, 1);
-  assert.deepEqual(why(r), Object.fromEntries([0, 1, 2, 4, 5, 6, 7, 8].map((s) => [s, 'original'])));
+  assert.deepEqual(why(r), { 0: 'original' });
 });
 
 test('a slot that could not be read is marked', () => {
@@ -147,6 +147,11 @@ test('any other weapon leaves it, which is certain only for the same kind of wea
 test('an off hand put on next to a weapon for both hands is marked', () => {
   const r = wearSet(wearing([held(10, GREATSWORD)], { active: -1, sets: [set(0, inSlot(6, SHIELD))] }), data, 0);
   assert.deepEqual([worn(r), why(r)], [{ 10: GREATSWORD, 12: SHIELD }, { 5: 'offHand' }]);
+});
+
+test('with an off hand in both pockets it is not known which one a new one replaces', () => {
+  const r = wearSet(wearing([held(10, SWORD), held(12, SHIELD), held(14, PUPPET)], { active: -1, sets: [set(0, inSlot(6, SHIELD))] }), data, 0);
+  assert.deepEqual([worn(r), why(r)], [{ 10: SWORD, 12: SHIELD }, { 6: 'offPair' }]);
 });
 
 test('a set without any weapon: recordings differ on whether the own ones stay', () => {
