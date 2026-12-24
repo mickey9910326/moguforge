@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
+import { detailOf } from '../public/_shared/gear/detail.js';
 import { STATS } from '../public/_shared/gear/info.js';
 import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { statGroups } from '../public/_shared/gear/columns.js';
@@ -107,6 +108,21 @@ test('a relic shows its enchant', () => {
   const u = ui({ selected: 'p:32' });
   assert.match(renderSections(buildModel(g, data, u), u).detail, /關鍵的[\s\S]*最大傷害[\s\S]*\+16/);
 });
+
+for (const [title, names, want] of [
+  ['shows its second name, the one of the game', { local_name: '甲名', local_name2: '乙名' }, '乙名'],
+  ['with an empty second name shows the first', { local_name: '甲名', local_name2: '' }, '甲名'],
+  ['of tables without the second name shows the first', { local_name: '甲名' }, '甲名'],
+  ['without any name shows its id', {}, '#7'],
+]) {
+  test(`an enchant ${title}`, () => {
+    const d = buildGearData({ optionset: [{ optionset_id: 7, ...names }] });
+    const g = { items: [{ pocket: 16, item: { id: 1, enchantPrefix: 7, enchantSuffix: 7 } }] };
+    const { sections } = detailOf('p:16', g, d, { weaponSet: 0, groups: [], unmet: new Set() });
+    const rows = sections.find((s) => s.title === '魔力賦予').rows;
+    assert.deepEqual(rows.map((r) => [r.label, r.value]), [['接頭', want], ['接尾', want]]);
+  });
+}
 
 test('the balance field tells the cap most characters reach', () => {
   const g = gear();
