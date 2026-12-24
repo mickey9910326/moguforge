@@ -86,7 +86,7 @@ export function healingStyle({ gear, data, arcana, syncRow, worn, main, mainEntr
   const name = (skill) => data.skills[skill]?.local_name ?? `#${skill}`;
   const relics = relicList(gear, data).filter((r) => r.enabled);
   const relicOf = (skill) => relics.filter((r) => r.skillId === skill).reduce((n, r) => {
-    if (r.value !== null && r.level === null) missing.add(`${name(skill)}遺物的等級`); // codes before 2026-12 hold another unit
+    if (r.level === null) missing.add(`${name(skill)}遺物的等級`);
     return n + (r.level === null ? 0 : r.value);
   }, 0);
   const [hand, echo, voice, pulse] = [59000, 59001, 59002, 59004].map(rankRow);

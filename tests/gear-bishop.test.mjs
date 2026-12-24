@@ -124,13 +124,13 @@ test('dark erg, runes, awakening and a dropped material count in the healing', (
 
 test('the healing of the arcana skills says what is not in it', () => {
   const gear = healer();
-  gear.items.push(relic(32, 73004, 6), relic(33, 73005, 2.5));
+  gear.items.push(relic(32, 73004, 6), relic(33, 73005, 1500));
   gear.ogham = [{ slot: 1, kind: 1, level: 5, options: [2] }];
   const { hand, echo, voice, pulse, sonic } = byKey(read(gear).rows);
   assert.deepEqual([hand.values, hand.note], [[null, 800], '另依治癒的回復量增加，還算不出來']);
   assert.deepEqual([echo.values, echo.note], [[null, 500], '另依組隊治癒的回復量增加，還算不出來；遺物 +6%']);
   assert.deepEqual([voice.values, voice.note], [[null, 120], '每秒，持續 300 秒']); // (50 + 10 + 20) x 1.5
-  assert.deepEqual([pulse.values, pulse.note], [[null, 200], '每秒，持續 17.5 秒']);
+  assert.deepEqual([pulse.values, pulse.note], [[null, 200], '每秒，持續 16.5 秒']);
   assert.deepEqual([sonic.values, sonic.note], [[null, 500], '被擊中的敵人周圍，生命比例最低的隊友']);
 });
 
