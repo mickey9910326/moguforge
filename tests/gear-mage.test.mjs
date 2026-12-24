@@ -91,3 +91,25 @@ test('the command reads the weapon, both hands, the titles and the circles', () 
   assert.ok(!('enchantFire' in of([held(10, STAFF), { pocket: 7, item: { id: 5, metadata: '', enchantSuffix: 31685 } }]).auto));
   assert.ok(!('weaponMastery' in master.auto));
 });
+
+test('the 火雷 of the bolt combination: both bolts together, 0.85 times of 130% and what raises the combination', () => {
+  const more = tables({
+    skill_rank: [rank(30453, 15, { var1: 130, var2: 0.85 }, '箭系組合魔法攻擊力追加30%'), rank(30201, 18, { var1: 2100, var2: 3000 }, '21%~30%'),
+      rank(30101, 18, { var1: 2000, var2: 4000, var4: 28 }, '20%~40% 28%'), rank(30016, 18, { var1: 15 }, '15%'), rank(30018, 18, { var1: 15 }, '15%'), rank(30019, 15, { var1: 15 }, '15%')],
+    metalware_ability: [reforge(1, 'SkillVar2:30201', 10, 0.01), reforge(2, 'SkillVar1:30453', 1), reforge(3, 'SkillVar1:30019', 1)],
+    erg_weapon_ability: [erg(8, { add_var3: 10 }), erg(8, { base_var1: 7 }, 1)], set_element: [set(201, '箭系組合')], item_set_element: [setItem(9, 201)],
+    arcana_level: [{ class_id: 3, arcana_level: 10, var17: 10, var18: 15, description: '魔法才能和縛魂者技能傷害增加' }], magic_circle_ability: [circle(5, 30453, 1, 1)],
+  });
+  const at = { ranks: { ...ranks, 30453: 15, 30201: 18 }, arcanaLevel: 10 };
+  const r = byKey(rateRows(character(3, [held(10, WAND, ergs(8, true)), glove([1, 20], [2, 20], [3, 20])], at), more, { manual: { circleCompose: 20 } }));
+  const talent = 1 + 0.10 + 0.07;
+  const fire = (30 + 2) * 6.25 * (1 + 1.5 + 0.15 + 0.15 + 0.2) * talent;
+  const bolt = 40 * (1 + 0.28 + 1.5 + 0.15 + 0.15 + 0.2) * talent;
+  near(r.firebolt.total, fire);
+  near(r.bolt.total, bolt);
+  const share = 0.85 * (1.3 + 0.2 + 0.2) * 1.35 * 1.1 * 1.1; // the wand has 35%, the set 10% and the erg 10%
+  assert.ok(Math.abs(r.compose.combined / ((fire + bolt) * share) - 1) < 1e-4, String(r.compose.combined));
+  const ui = { ...freshUi(), img: () => '' };
+  const { overview } = renderSections(buildModel(character(3, [held(10, WAND)], at), more, ui), ui);
+  assert.ok(overview.includes('火雷') && !overview.includes('火焰'));
+});
