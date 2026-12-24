@@ -1,5 +1,28 @@
 main.gear { max-width: 1272px; gap: 14px; }
 .gear h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; display: flex; align-items: center; gap: 10px; }
+/* How far each arcana is supported: a line beside the title, or a button that opens it where there is no room. */
+.g-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.g-heading .pill { flex: none; }
+#gear-support { display: contents; }
+#gear-support dl { flex: 1 1 480px; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: 13px; }
+.g-level { --level: var(--muted); display: flex; align-items: baseline; gap: 8px; }
+.g-level.g-ready { --level: var(--accent); }
+.g-level.g-trial { --level: var(--gold); }
+.g-level dt { flex: none; padding: 0 6px; border: 1px solid currentColor; border-radius: 6px; color: var(--level); font-size: 12px; }
+.g-level dd { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; }
+.g-level span { white-space: nowrap; }
+.g-level small { display: none; }
+.g-supportbtn { display: none; }
+@media (max-width: 1199px) {
+  .g-supportbtn { display: block; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  .g-supportbtn::after { content: ' ▾'; }
+  .g-supportbtn[aria-expanded="true"]::after { content: ' ▴'; }
+  #gear-support .g-supportbtn[aria-expanded="false"] + dl { display: none; }
+  .g-heading { column-gap: 12px; }
+  #gear-support dl { flex: 1 0 100%; flex-direction: column; gap: 10px; }
+  .g-level { flex-direction: column; gap: 4px; }
+  .g-level small { display: block; flex-basis: 100%; color: var(--muted); font-size: 12px; }
+}
 
 /* Green text on the light theme needs a deeper shade than --accent to stay readable. */
 :root { --gear-value: var(--accent-hi); }
@@ -48,6 +71,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 #gear-result small.g-warn { color: var(--gear-title); }
 .g-dim, .g-note { color: var(--muted); font-size: 14px; }
 .g-note { font-size: 12px; }
+ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-formulas { margin: 8px 0 0; padding: 0; list-style: none; line-height: 1.7; }
 .g-formulas b { color: var(--gear-value); }
 .g-formulas ul { margin: 0; padding-left: 1.2em; list-style: none; }

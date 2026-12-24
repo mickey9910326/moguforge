@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { decodeGear } from '../public/_shared/gear/codec.js';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
@@ -19,6 +20,11 @@ for (const id of [1, 3, 6, 10]) {
     const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
     assert.deepEqual([...REMOVED, '範本', '參考', '驗證過'].filter((word) => html.includes(word)), []);
     assert.ok(html.includes('未計入：'));
+    // The player asked for this one: where the formulas are from, and what is not sure, by name.
+    assert.equal(html.split('倍率的算法依據韓服的計算工具，數值用台服的，還沒和台服的實際傷害核對。').length, 2);
+    assert.equal(html.split('算法依據韓服工具，還沒和實際傷害核對。').length, 2);
+    const { unsure, differs } = arcanaOf(id);
+    for (const name of [...unsure, ...differs]) assert.ok(html.includes(name), name);
   });
 }
 
@@ -29,7 +35,7 @@ for (const name of ['gunslinger', 'puppeteer', 'archer']) {
     ui.open = new Set(buildModel(gear, data, ui).table.groups.map((g) => g.id));
     // A title is only seen on hovering.
     const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
-    assert.deepEqual(REMOVED.filter((word) => html.includes(word)), []);
+    assert.deepEqual([...REMOVED, '韓服'].filter((word) => html.includes(word)), []);
     assert.ok(html.includes('遊戲改版後可能失真') && html.includes('<th scope="row">未知差值</th>') && !html.includes('未歸類'));
   });
 }

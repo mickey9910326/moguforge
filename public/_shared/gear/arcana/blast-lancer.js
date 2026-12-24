@@ -1,14 +1,16 @@
 // The text of 騎槍衝擊 has only the first number: the parts for the main target (var6) and for the charge on a pet (var11) are in the names of the reforges.
-// Not checked with damage: that they multiply, that the two sync numbers of 湮滅一槍 multiply, and how its overheat number counts.
+// How the parts combine follows the Korean calculator hatsu-mabinogi.com (2026-12-24) with tw numbers. It has no sets for the charge, so those multiply as before.
 const CHARGE = { from: ['charge'] };
 const SKILLS = ['blade', 'bladeNext', 'crush', 'storm', 'rush', 'overStab', 'overBurst', 'annihilateStab', 'annihilateBurst'];
 
 export default {
   id: 6,
+  name: '爆裂槍兵',
+  support: 'trial',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'lance', column: 'var1' },
   rates: [
-    { key: 'charge', name: '騎槍衝擊', skill: 20017, part: 'hit', code: 'SkillVar3:20017', darkErg: 17, weapon: 'lanceCharge', sets: { 57: 15, 123: 15, 202: 10, 206: 20 }, factors: ['target', 'mount'], leftOut: ['騎槍衝擊的距離加成'] },
+    { key: 'charge', name: '騎槍衝擊', skill: 20017, part: 'hit', code: 'SkillVar3:20017', darkErg: 17, weapon: 'lanceCharge', sets: { 57: 15, 123: 15, 202: 10, 206: 20 }, factors: ['target', 'distance', 'mount'] },
     { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross', brief: false },
     { key: 'pull', name: '拉近', skill: 54304, part: 'hit', code: 'SkillVar2:54304', circle: 'circlePull', brief: false },
     { key: 'thrust', name: '騎槍疾刺', skill: 21016, part: 'hit', brief: false },
@@ -25,18 +27,21 @@ export default {
   ],
   factors: {
     target: { name: '主要目標', source: '騎槍衝擊主要目標', skill: 20017, var: 'var6', whole: true, code: 'SkillVar6:20017' },
+    // 10% (var8) for each metre, at most 4 m (var10), and the metres of the reforge on top.
+    distance: { name: '衝擊距離', skill: 20017, var: 'var10', scale: 0.01, per: 'var8', code: 'SkillVar10:20017' },
     mount: { name: '搭乘', source: '騎槍衝擊搭乘', skill: 20017, var: 'var11', scale: 100, whole: true, code: 'SkillVar11:20017' },
   },
   boosts: [
-    { column: 'var4', keys: SKILLS, borrowed: true, text: /爆裂槍兵技能的最終傷害增加\{3\}%/ },
-    { column: 'var11', keys: ['annihilateStab', 'annihilateBurst'], borrowed: true, text: /湮滅一槍主要目標物最終傷害增加\{10\}%/ },
+    { column: 'var4', keys: SKILLS, borrowed: true, sum: true, text: /爆裂槍兵技能的最終傷害增加\{3\}%/ },
+    { column: 'var11', keys: ['annihilateStab', 'annihilateBurst'], borrowed: true, sum: true, text: /湮滅一槍主要目標物最終傷害增加\{10\}%/ },
   ],
   circles: {
     circleCross: 'SkillVar2:54303', circlePull: 'SkillVar2:54304',
     circleRage: 'SkillVar3:20018', // 憤怒衝擊, only for the command
   },
-  conditions: '主要目標、騎槍衝擊的搭乘效果、湮滅一槍施放時魔法護盾與過熱精力全滿',
+  unsure: ['騎槍衝擊的套裝效果'],
+  conditions: '主要目標、騎槍衝擊的搭乘效果與最遠的距離加成、湮滅一槍施放時魔法護盾與過熱精力全滿',
   highlights: ['balance', 'armorPierce'],
-  emblem: 59106,
+  color: '#2b9bc9', emblem: 59106,
   command: 'lancer',
 };

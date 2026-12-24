@@ -16,7 +16,7 @@ test('one hand, two hands, wand and staff go by the id, with the older and the o
 });
 
 test('own numbers of a weapon can come from several attributes', () => {
-  assert.deepEqual(weaponOwn(1260020), { pounding: 80, dropkick: 15 });
+  assert.deepEqual(weaponOwn(1260020), { pounding: 80, dropkick: 15, chainDamage: 50 });
   assert.deepEqual(weaponOwn(1230039), { intermediate: 35, advanced: 30, thunder: 10 });
   assert.deepEqual(weaponOwn(1270029), { bullet: 20, charge: 20 });
   assert.deepEqual(weaponOwn(1), {});

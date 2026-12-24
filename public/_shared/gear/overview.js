@@ -68,7 +68,7 @@ export function overviewOf(model) {
     main: arcana.headline.flatMap(cells),
     cells: [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model)), sharpnessFact(model)],
     weapon, relics, ogham, circles: circlesFact(model),
-    rates: rates && briefRates(rates),
+    rates: rates && briefRates(rates), ratesNote: arcana.support === 'trial' ? '算法依據韓服工具，還沒和實際傷害核對。' : '',
   };
 }
 
@@ -98,5 +98,5 @@ export function renderOverview(model, ui) {
       ${relics.length ? part('遺物', `<ul class="g-marks">${relics.join('')}</ul>`) : ''}
       ${part('歐甘組合', `${comboRow}${runeRow.length ? `<ul class="g-marks">${runeRow.join('')}</ul>` : ''}`)}
       ${o.circles ? part('魔法陣', o.circles.lines ? lines(o.circles.lines) : `<p class="g-dim">${esc(o.circles.text)}</p>`) : ''}</div>
-      ${o.rates ? part('技能倍率', `<ul class="g-tiles">${o.rates.map((r) => `<li>${icon('skill', r.skill, 36)}<span>${esc(r.name)}</span><b>${esc(r.value)}</b>${r.marks.length ? `<small>${esc(r.marks.join('・'))}</small>` : ''}</li>`).join('')}</ul>`) : ''}</div></div>`;
+      ${o.rates ? part('技能倍率', `<ul class="g-tiles">${o.rates.map((r) => `<li>${icon('skill', r.skill, 36)}<span>${esc(r.name)}</span><b>${esc(r.value)}</b>${r.marks.length ? `<small>${esc(r.marks.join('・'))}</small>` : ''}</li>`).join('')}</ul>${o.ratesNote ? `<p class="g-note">${o.ratesNote}</p>` : ''}`) : ''}</div></div>`;
 }
