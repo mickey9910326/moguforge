@@ -77,6 +77,7 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-formulas ul { margin: 0; padding-left: 1.2em; list-style: none; }
 .g-circles { margin-top: 10px; }
 .g-todo ul { margin: 0; padding-left: 1.4em; line-height: 1.9; }
+.g-todo .g-unread { overflow-wrap: anywhere; line-height: 1.6; }
 .g-circles ul { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
 .g-circles li { display: flex; justify-content: space-between; gap: 10px; }
 .g-circles li small { color: var(--muted); white-space: nowrap; }

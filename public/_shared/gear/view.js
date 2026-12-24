@@ -19,6 +19,7 @@ import { withStyleColumn } from './style-column.js';
 import { styleSection } from './style-section.js';
 import { compareSets } from './ranking.js';
 import { rankingSection } from './ranking-section.js';
+import { unreadKeys } from './keys.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
@@ -277,7 +278,9 @@ function noticeSection(ui) {
 
 /** { [section id]: html }; page.js puts each into its own element. compare is only there for a code with extra equipment sets. */
 export function renderSections(model, ui) {
+  const unread = unreadSection(model.gear, ui);
   return {
+    ...(unread && { todo: TODO + unread }),
     notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
@@ -286,7 +289,16 @@ export function renderSections(model, ui) {
 const TITLES = { overview: '綜合資訊', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
 /** Beside the title, in sight when the card is folded too. */
 const TAGS = { procat: 'Made by ropkcat' };
-const TODO = ['娃娃包支援', '編輯素質', '理論傷害計算'];
+const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
+
+/** Fields of a code no calculation reads yet, folded below the list; '' when it has none, as all codes from before v0.8.1. */
+function unreadSection(gear, ui) {
+  const keys = unreadKeys(gear);
+  if (!keys.length) return '';
+  const open = ui.isOpen('unreadKeys');
+  const rows = () => keys.map(({ key, items, values }) => `<li><code>${esc(key)}</code>（${items} 件）${esc(values.join('、'))}</li>`).join('');
+  return `<button type="button" class="g-fold" data-fold="unreadKeys" aria-expanded="${open}">代碼帶了但還沒支援的欄位（${keys.length}）</button>${open ? `<ul class="g-unread">${rows()}</ul>` : ''}`;
+}
 
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
@@ -297,7 +309,7 @@ export function renderPage(model, ui, isOpen = () => true) {
     ${plain('overview')}${s.compare === undefined ? '' : plain('compare')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
-    ${card('todo', `<ul>${TODO.map((t) => `<li>${t}</li>`).join('')}</ul>`, '')}`;
+    ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}`;
 }
 
 export { esc, signed };
