@@ -10,7 +10,7 @@ import { overviewOf } from '../public/_shared/gear/overview.js';
 import { autoFields } from '../public/_shared/gear/procat.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 
-const code = readFileSync(new URL('../public/_shared/gear/examples/gunslinger.txt', import.meta.url), 'utf8').trim();
+const code = readFileSync(new URL('./fixtures/gear/examples/gunslinger.txt', import.meta.url), 'utf8').trim();
 const { gear } = await decodeGear(code);
 // The gunslinger of the example has awakening 21.
 const data = buildGearData({ arcana_awakening_level: Array.from({ length: 21 }, (_, i) => ({ awakening_level: i + 1, exp: i < 20 ? 1 : 0 })),
