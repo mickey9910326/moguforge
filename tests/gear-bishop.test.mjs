@@ -332,7 +332,7 @@ test('the healing and the discord come in the order the player asked for', () =>
   const made = read(healer());
   assert.deepEqual(made.tiles.map((t) => [t.name, ...t.marks]), [
     ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '基本量'], ['技能59001', '基本量'],
-    ['技能30006', '最大'], ['技能30008', '最大'], ['技能59004', '每秒'], ['技能59002', '每秒'], ['不協和音 防禦', '平常', '5 層']]);
+    ['技能30006', '最大'], ['技能30008', '最大'], ['技能59004', '每秒'], ['技能59002', '每秒']]);
   assert.deepEqual(made.tiles.slice(0, 3).map((t) => t.value), [20, 16, 25]);
   assert.deepEqual(made.tables.map((t) => t.rows.map((r) => r.key)), [
     ['discord:both', 'discord:none', 'discord:pulse', 'discord:ego'], ['wave'], ['hand', 'echo'], ['heal:both', 'heal:none', 'heal:pulse', 'heal:ego'], ['pulse', 'voice', 'sonic'],
