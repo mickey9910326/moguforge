@@ -404,7 +404,7 @@ test('what the code or the tables lack is said, not taken for 0', () => {
 /** The page of a character with everything unfolded; more: such as extraSets. */
 const page = (items, { ui = {}, more = {} } = {}) => {
   const gear = { ...bishop(items), ...more };
-  const u = { ...freshUi(), isOpen: () => true, ...ui };
+  const u = { ...freshUi(), buffs: [], isOpen: () => true, ...ui }; // the numbers compared with the game are without the ticked buffs
   const model = buildModel(gear, data, u);
   return { model, o: overviewOf(model), s: renderSections(model, u), party: byKey(model.party) };
 };

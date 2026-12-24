@@ -27,11 +27,12 @@ import { compareSets } from './ranking.js';
 import { rankingSection } from './ranking-section.js';
 import { unreadKeys } from './keys.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
+import { DEFAULT_BUFFS, buffList } from './song-buffs.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
 
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
@@ -60,6 +61,7 @@ export function buildModel(gear, data, ui) {
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates, party, figures,
+    buffs: party?.some((p) => p.key === 'music' && p.groups.length) ? buffList(gear, ui.buffs) : null,
     partColumn: wornPart?.column ?? null,
     debuffs: best?.rows ?? debuffRows(gear, data, weaken),
     debuffSets: best?.sets ?? 0,
