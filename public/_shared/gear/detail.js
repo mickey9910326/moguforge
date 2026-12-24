@@ -7,7 +7,7 @@ import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
-import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
+import { itemEffects, ownMagicAttack, sumEffects, weaponPockets, wornItems } from './sources.js';
 import { gradeDamage, supportList, SWITCHED } from './stardust.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, holyPoints, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
@@ -121,7 +121,7 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
     sections: [
       section('道具屬性', [
         row('攻擊', range(item.attackMin, item.attackMax)), row('平衡性', percent(item.balance)), row('暴擊率', percent(item.critical)),
-        row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null),
+        row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null), row('魔法攻擊力', ownMagicAttack(item.metadata) || null),
         item.id === DAGDA.id ? row('所有攻擊', finalDamageText(DAGDA.percent)) : null,
         Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
       enchantSection(entry, gear, data, unmet),

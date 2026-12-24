@@ -14,11 +14,12 @@ export const SET_ROLLS = {
  * LP is the piercing level of the item itself, without its enchants.
  * EHLV and EHTY are the special upgrade in codes without special: { type, level } on the item (256 N, 512 S, 1024 R, from the
  * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust.
+ * WU is 14 hex digits; the last two are the magic attack of the item itself with its upgrades (iruneko itemrecord-metadata.md). The first five are blanked.
  * FL_BonusDamage0 is when the artisan bonus of a weapon ends: ms since the year 1, Taiwan time. */
 export const ITEM_KEYS = new RegExp(`^(?:${[
   'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI', 'LP',
   'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
-  'EHLV', 'EHTY', 'MIESBG', 'FL_BonusDamage0',
+  'EHLV', 'EHTY', 'MIESBG', 'FL_BonusDamage0', 'WU',
 ].join('|')})$`);
 
 /**
@@ -60,7 +61,7 @@ const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 
 // Type codes of the game. 8 is 64 bits wide and often an entity id, and s is any text: only pet slots, whose value is not kept, may have
-// them, FL_BonusDamage0 is an 8 that must look like a time, and MIESUI is an s of short numbers. No listed key was seen with another use of the two.
+// them, FL_BonusDamage0 is an 8 that must look like a time, MIESUI is an s of short numbers, and WU an s of 14 hex digits. No listed key was seen with another use of the two.
 const TYPES = /^[1248fsb]$/;
 const PLAIN_TYPES = /^[124fb]$/;
 
@@ -69,6 +70,7 @@ function allowed(key, type, value) {
   if (key.startsWith('PHSLOT')) return !TYPES.test(type) ? null : value === '' ? '' : '1';
   if (key === 'FL_BonusDamage0') return type === '8' && /^\d{14}$/.test(value) ? value : null; // an entity id has 16 digits
   if (key === 'MIESUI') return type === 's' && NUMBERS.test(value) ? value : null;
+  if (key === 'WU') return type === 's' && /^[\da-f]{14}$/i.test(value) ? `00000${value.slice(5)}` : null;
   return PLAIN_TYPES.test(type) && NUMBER.test(value) ? value : null;
 }
 
