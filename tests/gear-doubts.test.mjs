@@ -54,7 +54,7 @@ test('when no set has the ticks of its stones, the comparison says it once and h
   const times = (html, words) => html.split(words).length - 1;
   const none = compare([{}, {}, {}]);
   assert.deepEqual([times(none, '回音石沿用目前的'), times(none, '代碼沒有各組回音石的勾選')], [0, 1]);
-  assert.ok(none.includes('關掉遊戲再登入，或先登入別的角色再換回來，然後重新輸出代碼'));
+  assert.ok(none.includes('關掉遊戲再登入，然後重新輸出代碼'));
   const some = compare([{ echoSwap: 0 }, { echoSwap: 0 }, {}]);
   assert.ok(times(some, '回音石沿用目前的') > 0 && !some.includes('代碼沒有各組回音石的勾選'), 'a set of its own says so itself');
 });
