@@ -217,7 +217,9 @@ test('sums of the server for the old gear are gone, and the parts that are not o
 
 test('whatever a code holds there, putting a set on does not crash', () => {
   const good = () => ({ v: 1, items: [held(10, SWORD), held(12, SHIELD)], panel: panel({ melee: [1, 2] }), egoWeapons: [],
-    extraSets: { active: 0, sets: [{ ...set(0, inSlot(5, WAND, line(1, 1))), egoWeapons: [{ slot: 5, type: 1, options: '1:1' }] }, set(1, inSlot(0, 1), inSlot(6, PUPPET))] } });
+    extraSets: { active: 0, ownTitles: { titleId: 1, optionTitleId: 2 }, sets: [
+      { ...set(0, inSlot(5, WAND, line(1, 1))), egoWeapons: [{ slot: 5, type: 1, options: '1:1' }], swap: 32, titles: { titleId: 3, optionTitleId: 0 }, echoSwap: 5, echoStones: [{ slot: 2, item: { id: 53935, metadata: 'MIESBG:4:30;', awakening: [{ code: 155, level: 1, skill: 23002, var: 2 }] } }] },
+      { ...set(1, inSlot(0, 1), inSlot(6, PUPPET)), swap: 65, titles: {}, echoSwap: 1, echoStones: [{ slot: 0, item: { id: 53934 } }] }] } });
   const paths = (v, at = []) => (v && typeof v === 'object' ? Object.keys(v).flatMap((k) => [[...at, k], ...paths(v[k], [...at, k])]) : []);
   for (const path of paths(good().extraSets)) {
     for (const value of ['<img src=x>', null, {}, [], [null], -1, 1.5, true, '__proto__', 1e308]) {

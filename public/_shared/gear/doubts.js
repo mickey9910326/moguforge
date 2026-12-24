@@ -11,6 +11,10 @@ const WORDS = {
   unread: { text: (names) => `讀不到${names}`, hint: '代碼有這件裝備，但讀不出是什麼，所以沒有算進去。', warn: true },
   offHand: { text: (names) => `不確定${names}會不會留著`, hint: '這組只換主手或副手的其中一邊，另一邊原本的武器可能留著，也可能被拿下。這裡當作留著。', warn: true },
   offPair: { text: () => '不確定換掉哪一件副手', hint: '原本有兩件副手，這組只有一件。這裡當作兩件都換掉。', warn: true },
+  titles: { text: () => '稱號沿用目前的', hint: '分不出現在戴的是原本的稱號，還是使用中那組的稱號。這裡當作是原本的。', warn: true },
+  titlesUnread: { text: () => '讀不到這組的稱號', hint: '這組可能設定了自己的稱號。這裡用原本的稱號計算。', warn: true },
+  echo: { text: () => '不確定換了哪幾顆回音石', hint: '同色回音石的對應和其他勾選的格子互相影響，換的先後會改變結果。這裡用其中一種結果計算。', warn: true },
+  echoUnread: { text: () => '回音石沿用目前的', hint: '代碼缺少這組或使用中那組的回音石資料，所以沒有換。', warn: true },
   noWeapon: { text: (names) => `不確定${names}會不會沿用`, hint: '這組沒有放武器，有的角色會沿用原本的武器，有的會變成空手。這裡當作沿用。', warn: true },
 };
 

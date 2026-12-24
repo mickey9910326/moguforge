@@ -49,8 +49,12 @@ function numbersTable({ sets, items }, arcana) {
 function equipmentList(s) {
   const doubt = (slot) => s.uncertain.filter((u) => u.slot === slot);
   const kept = (e) => !e.own && s.index !== -1 && e.names.length && !doubt(e.slot).some((u) => u.why === 'original'); // that one says so itself
+  const row = (label, kept, body) => `<li${kept ? ' class="g-kept"' : ''}><span>${label}</span><b>${body}</b></li>`;
+  const titleRow = s.titles ? row('稱號', s.titles.kept, `${esc(s.titles.names.join('、'))}${s.titles.kept && !doubt('titles').length ? '<small>沿用原稱號</small>' : ''}${doubtsHtml(doubt('titles'))}`) : '';
+  const stoneText = ({ name, kept: same, off }) => (off ? '<small>這組會拿下一顆</small>' : name && `${esc(name)}${same ? '<small>沿用</small>' : ''}`);
+  const stoneRow = s.stones ? row('回音石', s.stones.some((e) => e.name) && s.stones.every((e) => !e.off && (e.kept || !e.name)), `${s.stones.map(stoneText).filter(Boolean).join('、') || '—'}${doubtsHtml(doubt('echo'))}`) : '';
   return `<div class="g-setitems"><h4>${esc(s.name)}${inUse(s)}${lookButton(s)}</h4>${s.upgrades ? `<small>${esc(s.upgrades)}</small>` : ''}
-    <ul class="g-lines">${s.equipment.map((e) => `<li${e.own || s.index === -1 ? '' : ' class="g-kept"'}><span>${e.label}</span><b>${esc(e.names.join('、') || '—')}${kept(e) ? '<small>沿用原裝備</small>' : ''}${doubtsHtml(doubt(e.slot))}</b></li>`).join('')}</ul>
+    <ul class="g-lines">${titleRow}${s.equipment.map((e) => `<li${e.own || s.index === -1 ? '' : ' class="g-kept"'}><span>${e.label}</span><b>${esc(e.names.join('、') || '—')}${kept(e) ? '<small>沿用原裝備</small>' : ''}${e.off ? '<small>這組會脫下</small>' : ''}${doubtsHtml(doubt(e.slot))}</b></li>`).join('')}${stoneRow}</ul>
     <small>套裝：${esc(s.effects.join('、') || '沒有生效的套裝')}</small></div>`;
 }
 
@@ -58,10 +62,10 @@ const AVERAGE = {
   physical: '平均傷害＝最小傷害＋（最大傷害－最小傷害）× 平衡性', magic: '平均傷害用魔法攻擊力，倍率用最大倍率', alchemy: '平均傷害用四屬性鍊金術傷害的平均', puppet: '平均傷害用小丑人偶的最大、最小傷害與平衡性，暴擊傷害用人偶的',
 };
 
-function notes({ ranking }) {
+function notes({ ranking }, extras) {
   const damage = ranking.filter((r) => r.attack);
   const talents = damage.filter((r) => r.skill < 59000).map((r) => r.name);
-  return `<p class="g-note">每一組都整組換上，套裝效果重新計算，角色的其他部分不變；不會混搭各組的裝備。以武器組 I 計算，倍率的條件同秘法技能倍率。</p>
+  return `<p class="g-note">每一組都整組換上，套裝效果重新計算，${extras ? '裝備、稱號與回音石照該組的設定替換，' : ''}角色的其他部分不變；不會混搭各組的裝備。以武器組 I 計算，倍率的條件同秘法技能倍率。</p>
     ${damage.length ? `<p class="g-note">試算的傷害指數＝平均傷害 × 技能倍率 ×（1＋暴擊率 × 暴擊傷害）×（1＋額外傷害＋秘法額外傷害）×（1＋武器等級額外傷害）× 最終傷害，只用來比較自己的各組，不是實際傷害。${esc([...new Set(damage.map((r) => AVERAGE[r.attack]))].join('；'))}。${talents.length ? `${esc(talents.join('、'))}是才能技能，不計秘法額外傷害。` : ''}${damage.map((r) => r.note).filter(Boolean).map(esc).join('')}</p>
     <p class="g-note">未計入：目標的防禦與保護、防禦貫通、銳利、精靈武器對目標的加成、箭矢倍率、連續技卡片。</p>` : ''}`;
 }
@@ -74,6 +78,6 @@ export function rankingSection(comparison, arcana, ui) {
   return `<div class="g-ranks">${items.map((i) => rankBlock(i, ui, common)).join('')}</div>
     ${common.length ? `<p class="g-note g-warn">各組都不完整，缺：${esc(common.join('、'))}。</p>` : ''}
     ${fold('setNumbers', '各組的數值', () => numbersTable(comparison, arcana))}
-    ${fold('setItems', '各組的裝備與套裝', () => `<div class="g-setlist">${sets.map(equipmentList).join('')}</div>`)}
-    ${notes(arcana)}`;
+    ${fold('setItems', sets.some((s) => s.stones) ? '各組的裝備、稱號與回音石' : '各組的裝備與套裝', () => `<div class="g-setlist">${sets.map(equipmentList).join('')}</div>`)}
+    ${notes(arcana, sets.some((s) => s.stones))}`;
 }
