@@ -4,7 +4,7 @@ export default {
   support: 'trial',
   headline: ['magicAttack'],
   // The titles of the overview are those of the gear with the most healing.
-  figures: [{ key: 'healing', part: 'debuff', label: '治癒效果', unit: '%', forTitles: true }, { key: 'barrier', part: 'debuff', label: '生命的帳幕傷害減少率', unit: '%' }],
+  figures: [{ key: 'healing', part: 'debuff', label: '治癒效果', unit: '%', forGear: true }, { key: 'barrier', part: 'debuff', label: '生命的帳幕傷害減少率', unit: '%' }],
   party: { music: ['battle', 'vivace', 'march'], debuff: ['discord'] },
   // Without the ego weapon out there is only 淨化的鼓動 to raise the discord. Songs count as 天籟.
   ranking: [

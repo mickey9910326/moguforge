@@ -1,5 +1,6 @@
 // The numbers of the skills, each from the gear of candidates.js with the highest one. What belongs to one use is never mixed from two gears.
 import { candidatesOf, fitsWeapon, numbersOf, optionsOf } from './candidates.js';
+import { mainWeapon } from './detail.js';
 import { partOf, partText, partValue } from './party.js';
 
 /** The first of the candidates with the largest score; one without a number is only taken when none has any. */
@@ -72,15 +73,16 @@ export function partyOf(candidates, options, { weaponSet = 'I', unread = '' } = 
 }
 
 /**
- * The `figures` of an arcana for the overview, or null: [{ key, label, unit, value, missing, note, from, titles: of that gear }], each from the gear with the
- * largest one. value and from are null when no gear has the weapon.
+ * The `figures` of an arcana for the overview, or null: [{ key, label, unit, value, missing, note, from, titles and weapon: of that gear }], each from
+ * the gear with the largest one. value, from, titles and weapon are null when no gear has the weapon.
  */
 export function figuresOf(candidates, options) {
   return options.arcana.figures?.map(({ part, key, ...figure }) => {
     const able = candidates.filter((c) => numbersOf(c, options).part(part));
     const of = (c) => numbersOf(c, options).part(part).figures[key];
     const best = highest(able, (c) => of(c).value);
-    return { key, ...figure, ...(best ? of(best) : { value: null, missing: [], note: `沒有${partText(part).weapon}` }), from: best?.from ?? null, titles: best?.gear.profile?.titles ?? null };
+    return { key, ...figure, ...(best ? of(best) : { value: null, missing: [], note: `沒有${partText(part).weapon}` }), from: best?.from ?? null, titles: best?.gear.profile?.titles ?? null,
+      weapon: best && mainWeapon(best.gear, options.data, best.weaponSet) };
   }) ?? null;
 }
 

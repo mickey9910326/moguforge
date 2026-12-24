@@ -69,14 +69,14 @@ const figureCell = (f) => ({
 
 /** The titles worn, or those of the gear the arcana wants them of. */
 function titlesOf({ figures, data }, by) {
-  const f = figures?.find((x) => x.forTitles && x.titles);
+  const f = figures?.find((x) => x.forGear && x.titles);
   const [first, second] = f ? [f.titles.titleId, f.titles.optionTitleId].map((id) => titleName(id, data)) : [by['稱號'], by['第二稱號']];
   return [['主稱號', first], ['第二稱號', second]];
 }
 
 /** Everything the overview says, as plain data. rates is null for an arcana without rates, circles when the code has none, party for an arcana without parts. */
 export function overviewOf(model) {
-  const { info, arcana, rates, party, figures, weapon, relics, ogham } = model;
+  const { info, arcana, rates, party, figures, relics, ogham } = model;
   const by = Object.fromEntries(info.map((r) => [r.label, r.value]));
   const cells = (key) => statCell(key)(model);
   return {
@@ -85,7 +85,7 @@ export function overviewOf(model) {
     levels: [['等級', '當前秘法等級'], ['同步', '秘法同步等級'], ['覺醒', '秘法覺醒等級']].filter(([, k]) => by[k] !== '—').map(([label, k]) => `${label} ${by[k]}`),
     main: figures ? figures.map(figureCell) : arcana.headline.flatMap(cells),
     cells: figures ? [] : [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model)), sharpnessFact(model)],
-    weapon, relics, ogham, circles: circlesFact(model), party,
+    weapon: figures?.find((f) => f.forGear)?.weapon ?? model.weapon, relics, ogham, circles: circlesFact(model), party,
     rates: rates && briefRates(rates), ratesNote: arcana.support === 'trial' ? '算法依據韓服工具，還沒和實際傷害核對。' : '',
   };
 }

@@ -359,6 +359,16 @@ test('the overview has the healing and the barrier, and the titles of the gear w
   assert.deepEqual([none.main.map((c) => c.value), none.titles[0][1]], [['—', '—'], '戰場的序曲大師']);
 });
 
+test('the main hand in the overview is that of the gear with the most healing, whatever is worn', () => {
+  const DARK = 'IMDEET:1:1;IMDEEL:1:5;';
+  const weapon = (...args) => { const { o, s } = page(...args); assert.ok(s.overview.includes(`<p>${o.weapon.name}</p>`)); return [o.weapon.name, o.weapon.upgrades]; };
+  const wand = [`#${WAND}`, '黑暗聚能 5 級'];
+  // A set with an instrument is in use, and its entry holds the sword it took off.
+  assert.deepEqual(weapon([held(10, INSTRUMENT)], { more: extraSets(0, extra(0, [5, SWORD]), extra(2, [5, WAND, DARK])) }), wand);
+  for (const weaponSet of ['I', 'II']) assert.deepEqual(weapon([held(10, INSTRUMENT), held(11, WAND, DARK)], { ui: { weaponSet } }), wand, weaponSet);
+  assert.deepEqual(weapon([held(10, INSTRUMENT, DARK), held(11, SWORD)]), [`#${INSTRUMENT}`, '黑暗聚能 5 級'], 'without a healing wand, what is worn');
+});
+
 test('the overview has the songs without what the player has no use for', () => {
   const { s, party } = page([held(10, INSTRUMENT)], { more: { magicCircles: undefined } });
   assert.deepEqual(party.music.groups[0].tiles.map((t) => t.name), ['技能53101 最大傷害', '技能53103 魔法攻擊力', '技能53103 魔法施展速度', '技能53106 移動速度']);
