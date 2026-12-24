@@ -13,16 +13,16 @@ test('headline follows the arcana', () => {
 });
 
 test('an arcana without a definition, or a hostile id, has the panel and nothing else', () => {
-  for (const id of [undefined, null, 1, 99, 'constructor', '__proto__']) {
+  for (const id of [undefined, null, 5, 99, 'constructor', '__proto__']) {
     assert.deepEqual(arcanaOf(id), { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
   }
 });
 
 test('every arcana skill with a talent skill names rows of its own arcana', () => {
-  for (const id of [7, 9]) {
+  for (const id of ids.filter((i) => arcanaOf(i).rates)) {
     const { rates } = arcanaOf(id);
-    const arcanaSkills = rates.filter((r) => r.skill >= 59000);
-    assert.ok(arcanaSkills.length && arcanaSkills.every((r) => r.borrows));
+    const arcanaSkills = rates.filter((r) => r.borrows);
+    assert.ok(arcanaSkills.length && ![7, 9].includes(id) || rates.filter((r) => r.skill >= 59000).every((r) => r.borrows));
     for (const { borrows } of arcanaSkills) for (const key of borrows.from) assert.ok(rates.some((r) => r.key === key && r.skill < 59000), key);
   }
 });

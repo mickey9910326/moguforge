@@ -23,7 +23,7 @@ const BASE = {
   21002: { hit: ['var1', 1] }, 22011: { shard: ['var2', 1] },
   59060: { hit: ['var2', 100] }, 59061: { full: ['var5', 100] }, 59062: { hit: ['var2', 100] }, 59063: { hit: ['var1', 100] }, 59064: { hit: ['var3', 100], final: ['var4', 100] },
   20017: { hit: ['var3', 1] }, 21016: { hit: ['var2', 1] }, 54304: { hit: ['var2', 1] },
-  59101: { hit: ['var16', 100], next: ['var17', 100] }, 59102: { hit: ['var11', 100] }, 59103: { hit: ['var9', 100] }, 59104: { hit: ['var12', 100] }, 59105: { stab: ['var11', 100] },
+  59101: { hit: ['var16', 100], next: ['var17', 100] }, 59102: { hit: ['var11', 100] }, 59103: { hit: ['var9', 100] }, 59104: { hit: ['var12', 100] }, 59105: { stab: ['var11', 100], burst: (row) => row.var16 * 100 },
   // The great explosion with the shield and the overheat full: (6 + 0.3) x 5 hits. How the numbers combine is assumed.
   59106: { stab: ['var5', 100], burst: (row) => (row.var11 + row.var10) * row.var15 * 100 },
   20019: { fifth: ['var13', 1] }, 20002: { hit: ['var1', 1] }, 22001: { hit: ['var1', 1] }, 20012: { hit: ['var4', 1] },
@@ -336,7 +336,7 @@ export const factorText = ({ name, times, parts }) => `× ${name} ${Math.round(t
 export function rateFormula(r) {
   if (r.base === null) return null;
   const parts = [[r.fromSync ? '秘法同步' : '技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg], ['武器', r.own]]
-    .filter(([label, v]) => v || v === r.base).map(([label, v]) => `${label} ${v}`).join('＋');
+    .filter(([, v], i) => v || !i).map(([label, v]) => `${label} ${v}`).join('＋');
   const times = [...[['武器', r.weapon], ['套裝', r.sets], ...r.sync.map((v) => ['同步', v])].filter(([, v]) => v).map(([label, v]) => `× ${label} ${round(1 + v / 100)}`),
     ...r.factors.map(factorText)].join(' ');
   return times ? `（${parts}）${times}` : parts;

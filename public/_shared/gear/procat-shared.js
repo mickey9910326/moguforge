@@ -42,6 +42,12 @@ export function readTemplate(text, spec, labels = {}) {
   return { TEMPLATE, FIELDS };
 }
 
+/** Names for the fields two sections of a template call the same. */
+export const DAMAGE_LABELS = {
+  farmCrit: '農場物 暴擊傷害', totemCrit: '圖騰 暴擊傷害', titleCrit: '稱號 暴擊傷害', holyCrit: '聖水 暴擊傷害', setCrit: '套裝效果 暴擊傷害',
+  farmBonus: '農場物 額外傷害', totemBonus: '圖騰 額外傷害', titleBonus: '稱號 額外傷害',
+};
+
 /** Of `fields`, those the command has. */
 export const only = (FIELDS, fields) => Object.fromEntries(Object.entries(fields).filter(([field]) => Object.hasOwn(FIELDS, field)));
 
