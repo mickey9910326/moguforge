@@ -116,10 +116,8 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   return {
     certain, durations,
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
-    tiles: TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean).map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
+    tiles: TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean).map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
     checked: '三首歌的數值與持續時間已和遊戲核對，普通的演奏除外。',
-    settled: true,
-    tilesNote: `${better[shownAs].name}之音演奏的數值與持續時間。`.replace('優秀之音', '優秀'),
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
       ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '樂器與遺物', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },
       ...durations.map((d) => ({ name: `${d.name}持續時間`, unit: ' 秒', parts: d.parts }))].filter((m) => m.parts.length),

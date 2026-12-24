@@ -166,7 +166,6 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
       tile(WAVE, `${name(WAVE)} 保護`, waves[0].values[0], [waveTime], '−'), ...extras.map((r) => tile(r.skill, r.name, r.values[0], ['基本量'])),
       tile(HEAL, name(HEAL), heals[0][1], ['最大']), tile(PARTY, name(PARTY), heals[1][1], ['最大']), ...others.filter((r) => r.each).map((r) => tile(r.skill, r.name, r.values[0], ['每秒']))],
     checked: '沒有增益時的生命的帳幕傷害減少率已和遊戲核對，其他還沒和遊戲核對。',
-    tilesNote: `全開是${name(PULSE)}與精靈武器實體化都維持中，其他是沒有增益時的數值。${name(59000)}與${name(59001)}只列基本量，依治癒增加的部分還算不出來。`,
     makeup: [{ name: '治癒的最大回復量', unit: '', parts: heal.amount, note: `未含魔法攻擊力${enhanced ? '，合計 ×1.2（強化治癒）' : ''}` }, { name: '治癒效果', unit: '%', parts: heal.rate },
       { name: '組隊治癒的最大回復量', unit: '', parts: party.amount, note: '未含魔法攻擊力' }, { name: '組隊治癒效果', unit: '%', parts: party.rate },
       ...(counted ? [{ name: '不協和音的恢復量', unit: '', parts: counted.map(([label, v]) => [label, round(v)]), note: '沒有增益時，不含魔法攻擊力' }] : []),

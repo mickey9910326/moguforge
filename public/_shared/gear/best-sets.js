@@ -67,8 +67,8 @@ export function partyOf(candidates, options, { weaponSet = 'I', unread = '' } = 
       const apart = !c.from.worn ? '素質資訊是目前穿著的數字' : c.weaponSet === weaponSet ? '' : `素質資訊是武器組 ${weaponSet} 的數字`;
       return { ...part, from: { ...c.from, apart } };
     });
-    const { formula, leftOut, checked, settled = false } = groups[0];
-    return { key, title, formula, leftOut, checked, settled, groups };
+    const { formula, leftOut, checked } = groups[0];
+    return { key, title, formula, leftOut, checked, groups };
   });
 }
 

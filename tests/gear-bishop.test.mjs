@@ -375,11 +375,12 @@ test('the overview has the songs without what the player has no use for', () => 
   assert.ok(!s.overview.includes('缺：魔法陣') && !s.rates.includes('缺：魔法陣') && s.rates.includes('代碼沒有魔法陣資料'));
 });
 
-test('only what was not compared with the game says so', () => {
+test('the overview has no word on how the numbers are made or compared, the section below has', () => {
   const { s } = page([held(10, WAND), held(11, INSTRUMENT)]);
   const times = (html, words) => html.split(words).length - 1;
-  assert.deepEqual([s.overview, s.rates].map((html) => times(html, '普通的演奏除外')), [0, 1], 'the overview has no word on what is settled');
-  assert.deepEqual([s.overview, s.rates].map((html) => times(html, '還沒和遊戲核對')), [1, 1]); // the healing
+  assert.deepEqual([s.overview, s.rates].map((html) => times(html, '普通的演奏除外')), [0, 1]);
+  assert.deepEqual([s.overview, s.rates].map((html) => times(html, '還沒和遊戲核對')), [0, 1]);
+  for (const gone of ['演奏的數值與持續時間', '全開是', '只列基本量']) assert.ok(!s.overview.includes(gone), gone);
 });
 
 test('a sum of ratios that makes the best performance certain is told', () => {
@@ -388,6 +389,7 @@ test('a sum of ratios that makes the best performance certain is told', () => {
   assert.equal(withRatio(6, 12).certain, 'wonder');
   assert.equal(withRatio(6, 11).certain, null);
   assert.equal(withRatio(7, 35).certain, 'excellent');
+  assert.deepEqual([withRatio(6, 12), withRatio(7, 35)].map((m) => m.tiles.every((t) => t.marks.includes('優秀'))), [false, true], 'the overview shows the numbers of that one');
 });
 
 test('what the code or the tables lack is said, not taken for 0', () => {

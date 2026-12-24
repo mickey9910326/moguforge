@@ -114,10 +114,8 @@ export function renderOverview(model, ui) {
   const runeRow = runes.map((r) => mark({ kind: 'ogham', id: r.kind, name: r.name, label: `${r.name} ${r.level} 級`, value: r.level, state: ' g-rune' }));
   const tile = (skill, name, value, marks) => `<li>${icon('skill', skill, 36)}<span>${esc(name)}</span><b>${esc(value)}</b>${marks.length ? `<small>${esc(marks.join('・'))}</small>` : ''}</li>`;
   /** What a part gives the party, in the place of the rates, or why nothing can be said. The gears it comes from are not told apart. */
-  const each = (groups, listOf) => [...new Set(groups.flatMap(listOf))];
-  const partyPart = ({ title, groups, reason, settled, checked }) => part(title, groups.length ? `<ul class="g-tiles">${groups.flatMap((g) => g.tiles).map((t) => tile(t.skill, t.name, valueText(t.value, t), t.marks)).join('')}</ul>
-    ${groups.some((g) => g.missing.length) ? `<p class="g-note g-warn">不完整，缺：${esc(each(groups, (g) => g.missing).join('、'))}</p>` : ''}
-    <p class="g-note">${esc(each(groups, (g) => g.tilesNote).join(''))}${settled ? '' : esc(checked)}</p>` : `<p class="g-dim">${esc(reason)}</p>`);
+  const partyPart = ({ title, groups, reason }) => part(title, groups.length ? `<ul class="g-tiles">${groups.flatMap((g) => g.tiles).map((t) => tile(t.skill, t.name, valueText(t.value, t), t.marks)).join('')}</ul>
+    ${groups.some((g) => g.missing.length) ? `<p class="g-note g-warn">不完整，缺：${esc([...new Set(groups.flatMap((g) => g.missing))].join('、'))}</p>` : ''}` : `<p class="g-dim">${esc(reason)}</p>`);
   const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
   return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title${o.color && isBright(o.color) ? ' g-bright' : ''}">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>
