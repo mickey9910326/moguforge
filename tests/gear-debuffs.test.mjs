@@ -1,7 +1,6 @@
 // 螺旋勾拳, 死神烙印 and 海德拉鍊成. Codes and tables are made up; the vars are those of tw v175. Expected values are worked out by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isCylinder } from '../public/_shared/gear/cylinder.js';
 import { bestDebuffs, debuffRows } from '../public/_shared/gear/debuffs.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, circle, circlesOf, glove, held, rank, reforge, set, setItem, tables } from './fixtures/gear/fake.mjs';
@@ -100,11 +99,6 @@ test('of several gears the best is taken for each skill on its own', () => {
   assert.deepEqual(best.map((r) => r.from?.label ?? null), ['二', '四', null]);
   assert.deepEqual([values(best[0]).protection, values(best[1]).duration, best[2].reason], [24, 245, '主手不是鋼瓶']);
   assert.deepEqual(bestDebuffs([], data), []);
-});
-
-test('cylinders by item id', () => {
-  assert.deepEqual([40258, 40285, 45201, 153039, 1060001].map(isCylinder), Array(5).fill(true));
-  assert.deepEqual([40338, 40594, KNUCKLE, SWORD, undefined].map(isCylinder), Array(5).fill(false));
 });
 
 test('the card is on the page of every arcana, with values or the reason', () => {

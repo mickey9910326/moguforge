@@ -3,7 +3,7 @@
 // the notice of the Korean server says the percent goes first, and nothing of ours confirms it.
 import { setList } from './bonuses.js';
 import { pickCircles } from './circles.js';
-import { isCylinder } from './cylinder.js';
+import { castsAlchemy } from './cylinder.js';
 import { rankOf, reforgeTotals, unreadLines } from './rates.js';
 import { weaponPockets, wornItems } from './sources.js';
 import { weaponKind } from './weapon-kind.js';
@@ -20,7 +20,7 @@ const SKILLS = [
   { skill: 27010, name: '死神烙印', weapon: '鎖鏈鐮刃', holds: (id) => weaponKind(id) === 'chainBlade', best: ['damage', 'setDamage', 'duration'], numbers: [
     { key: 'damage', label: '受到傷害增加', variable: 9, unit: '%', raised: true },
     { key: 'duration', label: '維持時間', variable: 3, per: 0.001, unit: 's', raised: true, more: markTime }], extra: markSet },
-  { skill: 35024, name: '海德拉鍊成', weapon: '鋼瓶', holds: isCylinder, best: ['protection', 'defence'], numbers: [
+  { skill: 35024, name: '海德拉鍊成', weapon: '鋼瓶', holds: castsAlchemy, best: ['protection', 'defence'], numbers: [
     { key: 'defence', label: '魔法防禦減少', variable: 8, raised: true }, { key: 'defencePercent', label: '魔法防禦減少', variable: 12, unit: '%' },
     { key: 'protection', label: '魔法保護減少', variable: 9, raised: true }, { key: 'protectionPercent', label: '魔法保護減少', variable: 13, unit: '%' },
     { key: 'duration', label: '維持時間', variable: 11, per: 0.001, unit: 's' }] },
