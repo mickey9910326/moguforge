@@ -76,7 +76,8 @@ const part = (title, html) => `<section class="g-sec"><h3>${title}</h3>${html}</
 const lines = (rows) => `<ul class="g-lines">${rows.map(([text, value]) => `<li><span>${esc(text)}</span><b>${esc(value)}</b></li>`).join('')}</ul>`;
 const cell = (m) => `<div><span>${esc(m.label)}</span><b>${esc(m.value)}</b>${m.note ? `<small>${esc(m.note)}</small>` : ''}</div>`;
 
-/** Whether white text on the title bar has less contrast than 4.5. The bar is 74% of the colour with black, see .g-title. */
+/** Whether white text on the title bar has less contrast than 4.5. The bar is 74% of the colour with black, see .g-title;
+ * a brighter one gets .g-bright, the full colour with dark text. */
 export function isBright(color) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255 * 0.74).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) < 4.5;

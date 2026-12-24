@@ -42,6 +42,6 @@ export default {
   unsure: ['騎槍衝擊的套裝效果'],
   conditions: '主要目標、騎槍衝擊的搭乘效果與最遠的距離加成、湮滅一槍施放時魔法護盾與過熱精力全滿',
   highlights: ['balance', 'armorPierce'],
-  color: '#2b9bc9', emblem: 59106,
+  color: '#0fa3b8', emblem: 59106,
   command: 'lancer',
 };

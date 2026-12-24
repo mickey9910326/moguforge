@@ -42,6 +42,6 @@ export default {
   highlights: ['balance', 'armorPierce'],
   unsure: ['旋風擺蓮腿的聚能效果', '高級防禦'],
   conditions: '猛擊疊加到第 5 次、秘法技能都有注魔、閃電雷擊打中冰凍的敵人、寒冰旋風的持續傷害算 3 次',
-  color: '#c98a12', emblem: 59026,
+  color: '#8a9bb0', emblem: 59026,
   command: 'knight',
 };

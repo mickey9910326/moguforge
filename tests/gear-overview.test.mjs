@@ -99,7 +99,7 @@ test('the title bar has the colour of the arcana, or the one of the site', () =>
   assert.match(renderOverview(buildModel(gear(99), data, ui()), ui()), /^<div class="g-overview">/);
 });
 
-test('only a colour too bright for white text gives the title a shadow', () => {
+test('only a colour too bright for white text gives the title dark text', () => {
   assert.deepEqual(allArcana.filter((a) => isBright(a.color)).map((a) => a.name), ['聖盾守衛']);
   const title = (id) => /class="g-title[^"]*"/.exec(renderOverview(buildModel(gear(id), data, ui()), ui()))[0];
   assert.deepEqual([title(5), title(2), title(99)], ['class="g-title g-bright"', 'class="g-title"', 'class="g-title"']);
