@@ -11,7 +11,8 @@ import furyFighter from './fury-fighter.js';
 
 /**
  * What an arcana has of its own, a file for each named after class_name of the arcana table. The definitions are plain data and import nothing.
- * name: as in the arcana table. support: 'ready' (rates, and the panel was compared with real codes), 'trial' (rates or parts, nothing compared) or 'panel' (stats only).
+ * name: as in the arcana table. support: 'ready' (the player decides), 'trial' (rates not compared with real damage) or 'panel' (stats only).
+ * korean: whether the formulas of the rates are those of the Korean calculator, which the page then says.
  * unsure: names of what that calculator does not have. differs: where it says something else than the tw text or files. Both are told below the table.
  * headline: the stats that come first, and the attack of the overview. others: stats of no use to the arcana, folded away at the end; leave out the ones in doubt.
  * rates: skill rates, or null. code: the ability shared by reforges, echo stones and ogham; circle: field of the
@@ -43,7 +44,7 @@ import furyFighter from './fury-fighter.js';
  * color, emblem: of the title bar of the overview: a #rrggbb the user agreed to, and the skill whose picture stands for the arcana (gamedata has no picture of an arcana).
  * command: the command of 普洛貓 for the arcana, a name in commands.js, or null.
  */
-const NOTHING = { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, party: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
+const NOTHING = { name: null, support: 'panel', korean: false, unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, party: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
 const ARCANA = Object.fromEntries([elementalKnight, bishop, darkMage, alchemicArcher, sacredGuard, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer, furyFighter]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 

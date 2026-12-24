@@ -35,7 +35,7 @@ for (const name of ['gunslinger', 'puppeteer', 'archer']) {
     ui.open = new Set(buildModel(gear, data, ui).table.groups.map((g) => g.id));
     // A title is only seen on hovering.
     const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
-    assert.deepEqual([...REMOVED, '韓服'].filter((word) => html.includes(word)), []);
+    assert.deepEqual([...REMOVED, '韓服', '還沒和實際傷害核對'].filter((word) => html.includes(word)), []); // their formulas are not from there
     assert.ok(html.includes('遊戲改版後可能失真') && html.includes('<th scope="row">未知差值</th>') && !html.includes('未歸類'));
   });
 }

@@ -1,7 +1,7 @@
 export default {
   id: 2,
   name: '聖詠者',
-  support: 'trial',
+  support: 'ready',
   headline: ['magicAttack'],
   // The titles of the overview are those of the gear with the most healing.
   figures: [{ key: 'healing', part: 'debuff', label: '治癒效果', unit: '%', forGear: true }, { key: 'barrier', part: 'debuff', label: '生命的帳幕傷害減少率', unit: '%' }],

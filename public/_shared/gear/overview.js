@@ -86,7 +86,7 @@ export function overviewOf(model) {
     main: figures ? figures.map(figureCell) : arcana.headline.flatMap(cells),
     cells: figures ? [] : [critFact(model), ...['critDamage', 'extraDamage', 'arcanaDamage'].flatMap(cells), ...arcana.highlights.flatMap((name) => HIGHLIGHTS[name](model)), sharpnessFact(model)],
     weapon: figures?.find((f) => f.forGear)?.weapon ?? model.weapon, relics, ogham, circles: circlesFact(model), party,
-    rates: rates && briefRates(rates), ratesNote: arcana.support === 'trial' ? '算法依據韓服工具，還沒和實際傷害核對。' : '',
+    rates: rates && briefRates(rates), ratesNote: arcana.korean ? '算法依據韓服工具，還沒和實際傷害核對。' : '',
   };
 }
 

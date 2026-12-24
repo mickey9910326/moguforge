@@ -150,9 +150,9 @@ function circlesBlock({ circles, arcana, procat, gear }, ui) {
     ${cells.length ? `<ul>${cells.map(line).join('')}</ul>` : ''}<p class="g-note">取自登入時${at ? `（${esc(at)}）` : ''}，改過要${LOGIN_AGAIN}。</p></div>`;
 }
 
-/** Where the formulas of an arcana on trial are from, and by name what they are not sure of. */
-function basisNote({ support, unsure, differs }) {
-  if (support !== 'trial') return '';
+/** Where the formulas from the Korean calculator are from, and by name what they are not sure of. */
+function basisNote({ korean, unsure, differs }) {
+  if (!korean) return '';
   const more = [[unsure, '韓服工具沒有，照台服說明計算'], [differs, '和台服的說明或資料不一致']].filter(([list]) => list.length).map(([list, label]) => `<li>${label}：${esc(list.join('；'))}。</li>`).join('');
   return `<p class="g-note g-basis">倍率的算法依據韓服的計算工具，數值用台服的，還沒和台服的實際傷害核對。</p>${more ? `<ul class="g-note g-basis">${more}</ul>` : ''}`;
 }
@@ -187,7 +187,7 @@ function ratesSection(model, ui) {
     ${picked}${unfit.length ? `<p class="g-note">主手的武器都不合，用目前穿著的武器組 ${ui.weaponSet} 計算：${esc(unfit.join('、'))}。</p>` : ''}${circlesBlock(model, ui)}
     <button type="button" class="g-fold" data-fold="rateParts" aria-expanded="${open}">倍率的組成</button>
     ${open ? `<ul class="g-note g-formulas g-raised" aria-label="倍率的組成">${rateFormulas(rates)}</ul>${merged.length ? `<ul class="g-note g-formulas g-merged" aria-label="合併倍率的組成">${mergeFormulas(rates)}</ul>` : ''}` : ''}
-    ${basisNote(model.arcana)}<p class="g-note">${model.arcana.support === 'trial' ? '' : '倍率未經實際傷害驗證。'}未計入：${esc(leftOut.join('、'))}。${model.arcana.conditions ? `計算條件：${esc(model.arcana.conditions)}。` : ''}</p>`;
+    ${basisNote(model.arcana)}<p class="g-note">${model.arcana.korean ? '' : '倍率未經實際傷害驗證。'}未計入：${esc(leftOut.join('、'))}。${model.arcana.conditions ? `計算條件：${esc(model.arcana.conditions)}。` : ''}</p>`;
 }
 
 const SLOTS = [[16, '左飾品'], [8, '頭'], [17, '右飾品'], ['main', '主手'], [5, '衣服'], ['off', '副手'], [6, '手'], [7, '腳'], [9, '長袍']];

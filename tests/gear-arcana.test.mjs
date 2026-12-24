@@ -15,14 +15,14 @@ test('headline follows the arcana', () => {
 
 test('an arcana without a definition, or a hostile id, has the panel and nothing else', () => {
   for (const id of [undefined, null, 11, 99, 'constructor', '__proto__']) {
-    assert.deepEqual(arcanaOf(id), { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, party: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
+    assert.deepEqual(arcanaOf(id), { name: null, support: 'panel', korean: false, unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, party: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null });
   }
 });
 
 test('the title names every arcana once, by how far it is supported', () => {
   const [ready, trial, panel] = supportOf().map((s) => s.names);
-  assert.deepEqual(ready, ['秘術遊俠', '幻變槍手', '旋律人偶師（無指令）']);
-  assert.deepEqual(trial, ['元素騎士', '聖詠者（無指令）', '縛魂者', '爆裂槍兵', '禁忌鍊金士（無指令）', '狂怒鬥士']);
+  assert.deepEqual(ready, ['聖詠者（無指令）'], 'as the player decided');
+  assert.deepEqual(trial, ['元素騎士', '縛魂者', '秘術遊俠', '爆裂槍兵', '幻變槍手', '禁忌鍊金士（無指令）', '旋律人偶師（無指令）', '狂怒鬥士']);
   assert.deepEqual(panel, ['聖盾守衛']);
   assert.deepEqual(allArcana.map((a) => a.id), ids);
   for (const a of allArcana) assert.equal(a.support === 'panel', !a.rates && !a.party, a.name); // the level goes with what the arcana has
