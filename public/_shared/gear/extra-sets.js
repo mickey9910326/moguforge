@@ -8,7 +8,7 @@ import { weaponKind } from './weapon-kind.js';
 
 const MAIN = 5, OFF = 6;
 /** The pockets a slot of a set goes to. An off hand takes the place of the one worn, in whichever of its two pockets that is. */
-const POCKETS = [[5], [6], [7], [8], [9], [10], [12, 14], [16], [17]];
+export const POCKETS = [[5], [6], [7], [8], [9], [10], [12, 14], [16], [17]];
 
 // Off hands of pocket 14: arrows, bolts, scores and puppets. Shields, orbs, guard cylinders and second weapons go to 12 (gamedata tw v176).
 const IN_14 = '40210 40832 40925 40933 40939 41476 45001-45034 45040-45041 45103-45105 45111-45117 45127-45128 45166-45167 45208 46017 46036-46045 46047-46050'

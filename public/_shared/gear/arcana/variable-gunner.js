@@ -26,6 +26,10 @@ export default {
     circleCross: 'SkillVar2:54303', circleBulletCap: 'SkillVar8:54307', circleCharge: 'SkillVar2:54306', circleRetreat: 'SkillVar2:54305',
     circleFrenzy: 'SkillVar1:54402', // seconds of 雙槍射擊, only for the command
   },
+  ranking: [
+    { rows: ['cannon'], name: '毀滅砲擊', skill: 59122, attack: 'physical', holds: ['dualGun'] },
+    { rows: ['eye'], name: '槍手之眼', skill: 59124, what: '增傷率', holds: ['dualGun'] },
+  ],
   highlights: ['balance', 'armorPierce'],
   color: '#5b7cfa', emblem: 59121,
   command: 'gunslinger',

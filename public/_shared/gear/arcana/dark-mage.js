@@ -60,6 +60,11 @@ export default {
     circleFireball: 'SkillVar2:30202', circleThunder: 'SkillVar2:30102', circleRelease: 'SkillVar1:27012', circleBolt: 'SkillVar2:30101',
     circleCompose: 'SkillVar1:30453', circleFirebolt: 'SkillVar2:30201', // only for the command
   },
+  ranking: [
+    { rows: ['compose'], name: '火雷', skill: 30453, attack: 'magic', holds: ['wand', 'staff'] },
+    { rows: ['thunder'], name: '雷擊', skill: 30102, attack: 'magic', holds: ['wand', 'staff'] },
+    { rows: ['flame'], name: '龍焰', skill: 59040, attack: 'magic', holds: ['wand', 'staff'] },
+  ],
   sync: { kind: 'magic', column: 'var19' },
   unsure: ['所有技能的最小倍率'],
   differs: ['雷矢與火焰最大蓄力另加 150%，台服說明沒有寫'],

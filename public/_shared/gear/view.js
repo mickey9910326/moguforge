@@ -17,6 +17,8 @@ import { pickCircles } from './circles.js';
 import { styleOf } from './styles.js';
 import { withStyleColumn } from './style-column.js';
 import { styleSection } from './style-section.js';
+import { compareSets } from './ranking.js';
+import { rankingSection } from './ranking-section.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
@@ -46,6 +48,7 @@ export function buildModel(gear, data, ui) {
     rates: rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals }),
     style: styleOf(gear, data, { weaponSet, circles, totals: table.totals }),
     derived,
+    comparison: compareSets(gear, data, ui),
     weapon: mainWeapon(gear, data, weaponSet),
     detail: detailOf(ui.selected, gear, data, { weaponSet, groups: detailGroups(table, gear, data, weaponSet), unmet }),
     command: procat ? renderProcat(procat, values) : null,
@@ -272,15 +275,15 @@ function noticeSection(ui) {
   return ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '';
 }
 
-/** { [section id]: html }; page.js puts each into its own element. */
+/** { [section id]: html }; page.js puts each into its own element. compare is only there for a code with extra equipment sets. */
 export function renderSections(model, ui) {
   return {
-    notice: noticeSection(ui), overview: renderOverview(model, ui), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
+    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { overview: '綜合資訊', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
+const TITLES = { overview: '綜合資訊', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
 /** Beside the title, in sight when the card is folded too. */
 const TAGS = { procat: 'Made by ropkcat' };
 const TODO = ['娃娃包支援', '編輯素質', '理論傷害計算'];
@@ -291,7 +294,7 @@ export function renderPage(model, ui, isOpen = () => true) {
   const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.style ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
-    ${plain('overview')}
+    ${plain('overview')}${s.compare === undefined ? '' : plain('compare')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div><div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
     ${card('todo', `<ul>${TODO.map((t) => `<li>${t}</li>`).join('')}</ul>`, '')}`;
