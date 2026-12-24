@@ -12,7 +12,7 @@ const data = tables({
   metalware_ability: [reforge(1, 'SkillVar1:24101', 3), reforge(2, 'SkillVar1:24001', 1)],
   ogham_ability: [rune(1, 'SkillVar14:59180', 0.4, '連鎖[*100] %')],
   erg_weapon_ability: [erg(7, { add_var2: 100 }), erg(7, { base_var1: 7.5 }, 1)],
-  optionset: [relicOption(73180, 59180, 11, 1)],
+  optionset: [relicOption(73180, 59180, 11, 100)],
   magic_circle_ability: [circle(254, 24101, 1, 2)],
   set_element: [set(143, '精通連續'), set(87, '連續攻擊發動機率增加')], item_set_element: [setItem(9, 143), setItem(8, 87)],
   arcana_level: [{ class_id: 10, arcana_level: 10, var7: 50, var8: 70, description: LEVEL_10 }],
@@ -26,8 +26,8 @@ test('精通連續技能 multiplies the fist skills with its rank, sync, reforge
 });
 
 test('an arcana skill adds the fist skill to its own rate; only the last hit of 連鎖重擊 does', () => {
-  const r = byKey(rateRows(fury([held(10, 1), glove([1, 20]), relic(31, 73180, 3)]), data, {}));
-  assert.equal(r.chain.combined, null);
+  const r = byKey(rateRows(fury([held(10, 1), glove([1, 20]), relic(32, 73180, 300)]), data, {}));
+  assert.deepEqual([r.chain.relic, r.chainLast.relic, r.chain.combined], [0, 300, null]);
   assert.equal(r.chain.total, 500);
   assert.ok(Math.abs(r.chainLast.combined - r.chainLast.total - r.punch.total) < 0.02);
   assert.ok(Math.abs(r.finalLast.combined - 1500 - r.uppercut.total * 1.5) < 0.02);

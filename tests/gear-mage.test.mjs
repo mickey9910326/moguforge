@@ -1,0 +1,83 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { rateRows } from '../public/_shared/gear/rates.js';
+import { sourceTable } from '../public/_shared/gear/total.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
+import { byKey, character, circle, circlesOf, erg, ergs, glove, held, rank, reforge, relic, relicOption, rune, set, setItem, tables } from './fixtures/gear/fake.mjs';
+
+// tw v176 numbers, texts shortened.
+const data = tables({
+  skill_rank: [rank(30202, 18, { var1: 70000, var2: 101000 }, '700%~1010%'), rank(30302, 18, { var1: 4500, var2: 13000 }, '45%~130%'), rank(27012, 18, { var1: 1620 }, '1620%'),
+    rank(30016, 18, { var1: 15 }, '15%'), rank(30017, 18, { var1: 15 }, '15%'), rank(59040, 15, { var2: 400000, var3: 500000 }, '4000%~5000%'),
+    rank(59042, 15, { var2: 60000, var3: 86000 }, '600%~860%'), rank(59047, 15, { var2: 520000, var3: 650000, var4: 8 }, '5200%~6500% 800%')],
+  metalware_ability: [reforge(1, 'SkillVar2:30202', 3), reforge(2, 'SkillVar1:30016', 0.5)],
+  ogham_ability: [rune(1, 'SkillVar3:59040', 125)],
+  erg_weapon_ability: [erg(9, { add_var3: 10 }), erg(9, { base_var1: 7 }, 1)],
+  optionset: [relicOption(73007, 59040, 9, 100), relicOption(73009, 59042, 6, 0.001)],
+  magic_circle_ability: [circle(227, 30202, 2, 5)],
+  set_element: [set(139, '精通屬性')], item_set_element: [setItem(9, 139)],
+  title: [{ title_id: 1, local_name: 'a', effect_description: '火焰最大傷害5%\\n箭系魔法傷害3%\\n箭系組合魔法傷害2%' }, { title_id: 2, local_name: 'b', effect_description: '箭系魔法最大傷害增加8%' }, { title_id: 10104, local_name: 'c', effect_description: '火屬性魔法的效率增加 10%' }, { title_id: 10119, local_name: 'd', effect_description: '箭系組合魔法攻擊力增加 5%' }],
+  arcana_level: [{ class_id: 3, arcana_level: 10, var17: 10, var18: 15, var19: 250, description: '魔法才能和縛魂者技能傷害增加\\n(裝備魔杖時{16}%,裝備集魔杖時{17}%)' },
+    { class_id: 3, arcana_level: 6, var17: 5, var18: 10, var19: 250, description: '魔法才能技能傷害增加\\n(裝備魔杖時{16}%,裝備集魔杖時{17}%)' }],
+});
+const ranks = { 30202: 18, 30302: 18, 27012: 18, 30016: 18, 30017: 18, 59040: 15, 59042: 15, 59047: 15 };
+const mage = (items, more = {}) => character(3, items, { ranks, arcanaLevel: 10, ...more });
+const STAFF = 1230039; // 中級魔法 35%
+const WAND = 1050002;
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.1, `${a} is not ${b}`);
+
+test('a talent skill has the weapon, the erg, the mastery and the sync; the dark erg adds to the sync', () => {
+  const r = byKey(rateRows(mage([held(10, STAFF, ergs(9, true)), glove([1, 20], [2, 20])]), data, {}));
+  near(r.fireball.total, (1010 + 60) * 1.35 * 1.1 * 1.4 * 1.22); // 精通 15 + 10 + 15 of the set
+  near(r.fireballMin.total, 700 * 1.35 * 1.1 * 1.4 * 1.22);
+  near(r.iceSpear.total, 130 * 1.35 * 1.1 * 1.3 * 1.22);
+});
+
+test('an arcana skill has the sync from the level that speaks of it, and the dark erg only through the talent skill', () => {
+  const rows = (item, arcanaLevel) => byKey(rateRows(mage([held(10, item, ergs(9, true))], { arcanaLevel }), data, {}));
+  near(rows(STAFF, 10).flame.total, 5000 * 1.15 * 1.15);
+  near(rows(WAND, 10).flame.total, 5000 * 1.15 * 1.1);
+  const six = rows(STAFF, 6);
+  near(six.flame.total, 5000 * 1.15);
+  near(six.fireball.total, 1010 * 1.35 * 1.1 * 1.15 * 1.17);
+  near(six.flame.combined, six.flame.total + six.fireball.total);
+});
+
+test('the relic of 龍焰 multiplies both parts, and the one of 寒冰送葬 raises no damage', () => {
+  const r = byKey(rateRows(mage([held(10, STAFF), relic(32, 73007, 20), relic(33, 73009, 5)], { ogham: [{ slot: 1, kind: 1, level: 5, options: [1] }] }), data, {}));
+  near(r.flame.total, 5125 * 1.15 * 1.15 * 1.2);
+  near(r.flame.combined, r.flame.total + r.fireball.total * 1.2);
+  assert.equal(r.storm.relic, 0);
+  near(r.storm.combined, 860 * 1.15 * 1.15 + r.iceSpear.total);
+});
+
+test('潛伏點燃 takes 800% of 信念解放', () => {
+  const r = byKey(rateRows(mage([held(10, STAFF)]), data, {}));
+  assert.equal(r.release.total, 1620);
+  near(r.ignition.combined, (6500 + 1620 * 8) * 1.15 * 1.15);
+});
+
+test('the sync gives magic attack, and the overview shows the largest rates only', () => {
+  const row = sourceTable(mage([]), data, {}).groups.find((g) => g.id === 'arcana').rows[0];
+  assert.deepEqual(row.stats, { magicAttack: 250 });
+  const ui = { ...freshUi(), img: () => '' };
+  const { overview } = renderSections(buildModel(mage([held(10, STAFF)]), data, ui), ui);
+  assert.ok(overview.includes('龍焰') && overview.includes('潛伏點燃') && !overview.includes('（最小）') && !overview.includes('火球'));
+});
+
+test('the command reads the weapon, both hands, the titles and the circles', () => {
+  const ui = { ...freshUi(), img: () => '' };
+  const of = (items, titleId = 0, optionTitleId = 0) => {
+    const gear = mage(items, { magicCircles: circlesOf([227, 10]) });
+    gear.profile.titles = { titleId, optionTitleId };
+    return buildModel(gear, data, ui);
+  };
+  const v = of([held(10, WAND, 'IMRBT:1:6;IMRBV:f:56;'), held(12, 7, 'IMRBT:1:6;IMRBV:f:28;'), glove([1, 20])], 1, 10104).values;
+  assert.deepEqual([v.wand, v.staff, v.weaponBonus, v.fireballMax, v.setMastery, v.circleFireball, v.weaponCompose], [1, 0, 84, 20, 15, 50, 35]);
+  assert.deepEqual([v.titleFirebolt, v.titleBolt, v.titleCompose, v.titleFire, v.titleLightning, v.masterCompose], [5, 3, 2, 10, 0, 0]);
+  const master = of([held(10, STAFF)], 10119, 2);
+  assert.deepEqual([master.values.masterCompose, master.values.titleCompose, 'titleBolt' in master.auto], [1, 0, false]);
+  assert.equal(of([held(10, STAFF)], 0, 10119).values.masterCompose, 0);
+  assert.ok(!('enchantFire' in of([held(10, STAFF), { pocket: 7, item: { id: 5, metadata: '', enchantSuffix: 31685 } }]).auto));
+  assert.ok(!('weaponMastery' in master.auto));
+});

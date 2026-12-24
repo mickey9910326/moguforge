@@ -11,6 +11,17 @@ const REMOVED = ['推定', '待驗', '由代碼帶入', '輸出代碼當下的�
 const data = buildGearData({});
 const sample = async (name) => (await decodeGear(readFileSync(new URL(`../public/_shared/gear/examples/${name}.txt`, import.meta.url), 'utf8').trim())).gear;
 
+// Without examples of real players yet: bare characters, so all of the page that does not need data.
+for (const id of [1, 3, 6, 10]) {
+  test(`no notes about sources and certainty on the page of arcana ${id}`, () => {
+    const gear = { v: 1, items: [{ pocket: 10, item: { id: 1230039, metadata: '' } }], profile: { titles: {}, multiClass: { currentClassId: id, classes: [{ classId: id, arcanaLevel: 10 }] } } };
+    const ui = { ...freshUi(), img: () => null, isOpen: () => true, moreFields: true };
+    const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
+    assert.deepEqual([...REMOVED, '範本', '參考', '驗證過'].filter((word) => html.includes(word)), []);
+    assert.ok(html.includes('未計入：'));
+  });
+}
+
 for (const name of ['gunslinger', 'puppeteer', 'archer']) {
   test(`no notes about sources and certainty on the page of ${name}`, async () => {
     const gear = await sample(name);
