@@ -40,8 +40,9 @@ function circlesFact({ circles }) {
 }
 
 /** Rows with the same short name are the hits of one use and are added up. An arcana skill has the number with its talent skill in it. */
-function briefRates(rates) {
+function briefRates(all) {
   const entries = new Map();
+  const rates = all.filter((r) => r.brief);
   for (const r of [...rates.filter((x) => x.borrowed), ...rates.filter((x) => !x.borrowed)]) {
     const name = r.short ?? r.name;
     if (!entries.has(name)) entries.set(name, { skill: r.skill, name, values: [], marks: new Set() });

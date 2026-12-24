@@ -1,11 +1,9 @@
 // The !alchshooter_dmg_calc command of 普洛貓. The wording and the full-width spaces must stay as they are.
-import { ARTISAN, artisanDamage } from './final-damage.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
-import { oghamCombo, oghamList, relicList, setList } from './bonuses.js';
-import { arrowRatio, ergValue, reforgeTotals, weaponOwn } from './rates.js';
-import { autoFields as sharedFields, panelFields } from './procat.js';
+import { arrowRatio, ergValue } from './rates.js';
+import { COMBO_SETS, artisanField, circleLevelFields, commonFields, ergField, oghamFields, only, ownFields, panelFields, ratioFields, reforgeFields, relicLevelFields, setFields } from './procat-shared.js';
 
 /** A line as it is, or [label, field]. */
 export const TEMPLATE = [
@@ -236,84 +234,30 @@ const OGHAM = {
   magnumOgham: 'SkillVar1:21002', crashOgham: 'SkillVar2:22011', burstOgham: 'SkillVar2:59060', streamOgham: 'SkillVar5:59061', tripleOgham: 'SkillVar6:59064',
 };
 const RELIC = { burstRelic: 59060, streamRelic: 59061, tripleRelic: 59064 };
-const ROBE = 9;
 const MAGNUM_SET = 20;
-const COMBO_SETS = [87, 93]; // 連續攻擊發動機率增加
 const CIRCLE_STEP = 10; // % per level of the magnum shot circle
 const BOWS = [5, 6]; // weapon sets of the erg tables: bow, crossbow
 
-const NONE = '沒有這項';
-const loaded = (index) => Object.keys(index).length > 0;
-
-/** { [field]: { value, detail } } for what the code tells; see autoFields() of procat.js. */
+/** { [field]: { value, detail } } for what the code tells; see procat-shared.js. */
 export function autoFields({ gear, data, weaponSet, manualFarm, table, circles, manual = {} }) {
-  const shared = { ...sharedFields(gear, data, { weaponSet, manualFarm }), ...panelFields(table) };
-  const out = Object.fromEntries(Object.entries(shared).filter(([field]) => field in FIELDS));
-  const set = (field, value, detail) => { out[field] = { value, detail }; };
-  const nameOf = (item) => data.names[item.id] ?? `#${item.id}`;
-  if (shared.farmBarrier) set('farmRate', shared.farmBarrier.value, '農場有擺結界模型就填 1');
-
-  if (Array.isArray(gear.ogham) && loaded(data.oghamAbility)) {
-    const combo = oghamCombo(gear, data);
-    if (data.oghamCombos.length) set('changed', CHANGED[combo?.skill_id] ?? 0, combo ? `歐甘組合「${combo.local_name}」` : '沒有歐甘組合');
-    const abilities = oghamList(gear, data).flatMap((o) => o.abilities);
-    if (abilities.every((a) => a.ability_code && Number.isFinite(a.level))) {
-      for (const [field, code] of Object.entries(OGHAM)) {
-        const mine = abilities.filter((a) => a.ability_code === code);
-        set(field, mine.reduce((n, a) => n + a.level, 0), mine.map((a) => `歐甘 ${a.level} 級`).join('＋') || NONE);
-      }
-    }
-  }
-
-  // The rate table takes the bonus in %, this command the level.
-  const circle = manual.circleMagnum ?? circles?.values.circleMagnum;
-  if (circle !== undefined) set('magnumCircle', circle / CIRCLE_STEP, `魔法陣 +${circle}%，每級 ${CIRCLE_STEP}%`);
-
+  const common = commonFields(gear, data, { weaponSet, manualFarm });
+  const out = { ...only(FIELDS, { ...common, ...panelFields(table) }), ...ratioFields(gear, table, common), ...oghamFields(gear, data, OGHAM, CHANGED),
+    ...circleLevelFields(circles, manual, { magnumCircle: ['circleMagnum', CIRCLE_STEP] }), ...reforgeFields(gear, data, weaponSet, REFORGE), ...relicLevelFields(gear, data, RELIC),
+    ...setFields(gear, data, weaponSet, { magnumSet: [MAGNUM_SET], comboSet: COMBO_SETS }) };
   if (!Array.isArray(gear.items)) return out;
   const worn = wornItems(gear, weaponSet);
-  const robe = table.groups.find((g) => g.id === 'armour').rows.find((r) => r.pocket === ROBE);
-  set('robeBonus', robe?.stats.extraDamage ?? 0, robe?.stats.extraDamage ? robe.name ?? `#${robe.itemId}` : NONE);
+  const nameOf = (item) => data.names[item.id] ?? `#${item.id}`;
   const [mainPocket, ...offPockets] = weaponPockets(weaponSet);
   const main = worn.find((e) => e.pocket === mainPocket)?.item;
   if (main) {
-    // The propeller is the artisan bonus of ranged weapons; the user confirms that the materials of all weapon kinds give the same bonus.
-    const artisan = artisanDamage(main, gear.capturedAt);
-    if (!artisan) set('propeller', 0, NONE);
-    else if (artisan.active !== null) set('propeller', Number(artisan.active), `${ARTISAN}，${artisan.active ? `到 ${artisan.until}` : `已過期（${artisan.until.slice(0, 10)}）`}`);
-    const own = weaponOwn(main.id);
-    for (const [field, key] of [['magnumAdd', 'magnumAdd'], ['crashAdd', 'crashAdd'], ['magnumMultiply', 'magnum'], ['crashMultiply', 'crash']]) {
-      set(field, own[key] ?? 0, own[key] ? `${nameOf(main)} 本身的效果` : `${nameOf(main)} 沒有這項`);
-    }
-    const ergs = BOWS.map((kind) => ergValue(main, data, { set: kind, dark: true }));
-    if (ergs.every((e) => !e.missing.length)) set('darkErg', ergs.reduce((n, e) => n + e.value, 0), ergs.some((e) => e.value) ? `${nameOf(main)} 黑暗聚能` : NONE);
+    Object.assign(out, artisanField('propeller', main, gear.capturedAt), ownFields(main, data, { magnumAdd: 'magnumAdd', crashAdd: 'crashAdd', magnumMultiply: 'magnum', crashMultiply: 'crash' }),
+      ergField('darkErg', BOWS.map((kind) => ergValue(main, data, { set: kind, dark: true })), `${nameOf(main)} 黑暗聚能`));
   }
   const arrow = worn.find((e) => offPockets.includes(e.pocket))?.item;
   if (arrow) {
     const meta = parseMeta(arrow.metadata, ITEM_KEYS);
-    set('arrowBonus', Number(meta.IMRBT) === 6 ? Number(meta.IMRBV) || 0 : 0, nameOf(arrow));
-    set('arrowRate', arrowRatio(arrow.id), `${nameOf(arrow)} 本身的效果`);
-  }
-
-  if (loaded(data.metalware)) {
-    const totals = reforgeTotals(gear, data, weaponSet);
-    for (const [field, code] of Object.entries(REFORGE)) {
-      const r = totals[code];
-      set(field, r?.level ?? 0, r ? `${r.echo ? '回音石' : '細工合計'} ${r.level}` : NONE);
-    }
-  }
-  if (loaded(data.optionsets)) {
-    const relics = relicList(gear, data);
-    for (const [field, skill] of Object.entries(RELIC)) {
-      const mine = relics.find((r) => r.skillId === skill);
-      if (mine) { if (mine.level !== null) set(field, mine.level, `${mine.name} ${mine.level} 級`); } else if (!relics.some((r) => r.enabled && r.text === null)) set(field, 0, NONE);
-    }
-  }
-  if (loaded(data.setElements) && data.itemSets.size) {
-    const sets = setList(worn.map((e) => e.item), data);
-    for (const [field, ids] of [['magnumSet', [MAGNUM_SET]], ['comboSet', COMBO_SETS]]) {
-      const mine = sets.filter((s) => ids.includes(s.id));
-      if (mine.every((s) => s.points !== null)) set(field, Number(mine.some((s) => s.active)), mine.map((s) => `${s.name} ${s.points}/${s.need}`).join('、') || NONE);
-    }
+    out.arrowBonus = { value: Number(meta.IMRBT) === 6 ? Number(meta.IMRBV) || 0 : 0, detail: nameOf(arrow) };
+    out.arrowRate = { value: arrowRatio(arrow.id), detail: `${nameOf(arrow)} 本身的效果` };
   }
   return out;
 }

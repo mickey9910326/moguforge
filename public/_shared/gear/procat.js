@@ -1,14 +1,12 @@
 // The !varigunslinger_dmg_calc command of 普洛貓, a Discord bot. The wording and the full-width spaces must stay as they are.
-import { DAGDA } from './final-damage.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
-import { itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
-import { farmList, farmTotal } from './farm.js';
-import { BATTLE_SERVICE, unreadBless, awakening, echoList, egoList, metalwareList, relicList, setList, titleEffects } from './bonuses.js';
+import { weaponPockets, wornItems } from './sources.js';
+import { echoList, metalwareList } from './bonuses.js';
 import { weaponOwn } from './rates.js';
-import { sharpnessOf } from './sharpness.js';
-import { specialUpgrade } from './special.js';
-import { displayed } from './info.js';
+import { NONE, commonFields, loaded, relicValueFields } from './procat-shared.js';
+
+export { circleFields, panelFields } from './procat-shared.js';
 
 /** A line as it is, or [label, field]. */
 export const TEMPLATE = [
@@ -205,190 +203,41 @@ export const FIELDS = {
   outSpecial: { from: 'fixed', default: 0 },
 };
 
-const HOLY_WATER_CRIT = 265;
-const ACCESSORIES = [16, 17];
-const FARM_BARRIER = 5030526; // the other barrier model gives nothing
-const COMBO_SETS = [87, 93]; // 連續攻擊發動機率增加
-const SUMMON_BONUS = 10; // bonus damage of the summoned dual guns at every rank, tw v175
 const REFORGE = {
   reforgeCross: 'SkillVar2:54303', reforgeBulletHit: 'SkillVar2:54307', reforgeBulletCap: 'SkillVar8:54307',
   reforgeCharge: 'SkillVar2:54306', reforgeRetreat: 'SkillVar2:54305', reforgeFrenzy: 'SkillVar1:54402',
 };
 const RELIC = { relicArtillery: 59121, relicCannon: 59122, relicScope: 59123 };
 
-const round = (v) => Math.round(v * 100) / 100;
-const loaded = (index) => Object.keys(index).length > 0;
-
-/**
- * { [field]: { value, detail } } for what the code tells. A field that is missing here
- * could not be read, so the player has to fill it.
- */
+/** { [field]: { value, detail } } for what the code tells, with the fields every command shares. */
 export function autoFields(gear, data, { weaponSet = 'I', manualFarm = [] } = {}) {
-  const out = {};
-  const set = (field, value, detail) => { out[field] = { value: round(value), detail }; };
+  const out = { ...commonFields(gear, data, { weaponSet, manualFarm }), ...relicValueFields(gear, data, RELIC) };
+  if (!Array.isArray(gear.items)) return out;
+  const set = (field, value, detail) => { out[field] = { value, detail }; };
   const nameOf = (item) => data.names[item.id] ?? `#${item.id}`;
-  /** rows: [{ name, stats }] → the sum of one stat and the rows that give it. */
-  const fromRows = (field, stat, rows) => {
-    const giving = rows.filter((r) => r.stats[stat]);
-    set(field, giving.reduce((n, r) => n + r.stats[stat], 0), giving.map((r) => `${r.name} ${round(r.stats[stat])}`).join('＋') || '沒有這項');
-  };
-
-  if (Array.isArray(gear.items)) {
-    const worn = wornItems(gear, weaponSet);
-    const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
-    if (main) mainHand(main);
-    // Holy water on a relic that is off does nothing, as in the source table.
-    const off = relicList(gear, data).filter((r) => !r.enabled).map((r) => r.pocket);
-    const wet = worn.filter((e) => !off.includes(e.pocket)).map(({ item }) => ({ name: nameOf(item),
-      value: (item.blessEffects ?? []).reduce((n, l) => n + (l.code === HOLY_WATER_CRIT ? l.value : 0), 0) })).filter((r) => r.value);
-    if (!worn.some((e) => unreadBless(e.item))) set('holyCrit', wet.reduce((n, r) => n + r.value, 0), wet.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
-    const arcanaOf = (e) => { const { base, enchant } = itemEffects(e, gear, data); return sumEffects([...base, ...enchant]).arcanaDamage ?? 0; };
-    const accessories = worn.filter((e) => ACCESSORIES.includes(e.pocket)).map((e) => ({ name: nameOf(e.item), value: arcanaOf(e) })).filter((r) => r.value);
-    set('accessoryArcana', accessories.reduce((n, r) => n + r.value, 0), accessories.map((r) => `${r.name} ${round(r.value)}`).join('＋') || '沒有這項');
-    const sharpness = sharpnessOf(gear, data, weaponSet);
-    if (sharpness) set('sharpness', sharpness.value, `${sharpness.parts.map((p) => `${p.name} ${p.value}`).join('＋') || '沒有這項'}。依複製代碼當下穿戴的裝備計算，沒穿長袍就不含長袍`);
-    if (loaded(data.metalware)) reforges(worn);
-    if (loaded(data.optionsets)) {
-      const relics = relicList(gear, data);
-      for (const [field, skill] of Object.entries(RELIC)) {
-        const mine = relics.filter((r) => r.skillId === skill);
-        if (mine.every((r) => Number.isFinite(r.value))) set(field, mine.reduce((n, r) => n + (r.value ?? 0), 0), mine.map((r) => r.text).join('＋') || '沒有這項');
-      }
-    }
-    if (loaded(data.names)) outfits(worn);
-    if (loaded(data.setElements) && data.itemSets.size) {
-      const sets = setList(worn.map((e) => e.item), data);
-      const active = sets.filter((s) => s.active).map((s) => ({ name: s.name, stats: sumEffects(s.effects) }));
-      fromRows('setCrit', 'critDamage', active);
-      fromRows('setBonus', 'extraDamage', active);
-      if (loaded(data.names)) gaius(worn, sets);
-    }
-  }
-
-  const titles = gear.profile?.titles;
-  if (titles && loaded(data.titles)) {
-    const rows = [titles.titleId, titles.optionTitleId].map((id) => titleEffects(id, data, gear.profile.multiClass?.currentClassId))
-      .filter(Boolean).map((t) => ({ name: t.name, stats: sumEffects(t.effects) }));
-    fromRows('titleCrit', 'critDamage', rows);
-    fromRows('titleBonus', 'extraDamage', rows);
-  }
-  const farmKnown = loaded(data.names) && loaded(data.farm.facilities);
-  if (Array.isArray(gear.farm) ? farmKnown : manualFarm.length) {
-    const total = farmTotal(farmList(gear, data, manualFarm));
-    set('farmCrit', total.critDamage ?? 0, '農場物品合計');
-    set('farmBonus', total.extraDamage ?? 0, '農場物品合計');
-  }
-  if (Array.isArray(gear.farm) && loaded(data.farm.facilities)) {
-    set('farmBarrier', Number(gear.farm.some((f) => data.farm.facilities[f?.facility] === FARM_BARRIER)), '農場擺設');
-  }
-  if (Array.isArray(gear.totems)) {
-    const total = sumEffects(totemList(gear, data.names).flatMap((t) => t.effects));
-    set('totemCrit', total.critDamage ?? 0, '圖騰合計');
-    set('totemBonus', total.extraDamage ?? 0, '圖騰合計');
-    if (!lacksArcanaDamage(gear)) {
-      const totem = total.arcanaDamage ?? 0;
-      const given = (part) => wornItems(gear, weaponSet).reduce((n, e) => n + (sumEffects(itemEffects(e, gear, data)[part]).arcanaDamage ?? 0), 0);
-      const [enchant, own] = [given('enchant'), given('base')];
-      set('totemArcana', totem, '圖騰合計');
-      const awake = awakening(gear, data)?.arcanaDamage ?? 0;
-      set('arcanaBonus', round(totem + enchant + awake + own), `圖騰 ${round(totem)}＋附魔 ${round(enchant)}＋覺醒 ${round(awake)}${own ? `＋裝備 ${round(own)}` : ''}`);
-    }
-  }
-  if (Number.isFinite(gear.stardust?.supportDamage)) {
-    const most = gear.stardust.supportDamage;
-    const detail = most ? '星塵形象' : '沒有這項';
-    set('stardustShape', Number(most > 0), detail);
-    set('dustShape', most, detail);
-  }
-  if (Array.isArray(gear.conditions)) {
-    const on = gear.conditions.some((c) => c?.id === BATTLE_SERVICE);
-    set('shopService', Number(on), on ? '優質戰鬥服務' : '沒有這項');
-  }
-  return out;
-
-  function mainHand({ pocket, item }) {
-    const meta = parseMeta(item.metadata, ITEM_KEYS);
-    if (Number(meta.IMRBT) === 6 && Number.isFinite(Number(meta.IMRBV))) set('weaponBonus', Number(meta.IMRBV), nameOf(item));
-    const up = specialUpgrade(item);
-    if (!up || up.known) {
-      const given = sumEffects(up?.effects ?? []);
-      const detail = up ? `${nameOf(item)} 特殊改造 ${up.label}` : `${nameOf(item)} 沒有特殊改造`;
-      set('specialR', up?.type === 'R' ? given.critDamage : 0, detail);
-      set('specialS', up?.type === 'S' ? given.extraDamage : 0, detail);
-    }
-    const own = weaponOwn(item.id);
-    if (own.bullet) set('ergBullet', own.bullet, `${nameOf(item)} 本身的效果`);
-    if (own.charge) set('chargeMultiply', own.charge, `${nameOf(item)} 本身的效果`);
+  const worn = wornItems(gear, weaponSet);
+  const main = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
+  if (main) {
+    const own = weaponOwn(main.id);
+    if (own.bullet) set('ergBullet', own.bullet, `${nameOf(main)} 本身的效果`);
+    if (own.charge) set('chargeMultiply', own.charge, `${nameOf(main)} 本身的效果`);
+    const meta = parseMeta(main.metadata, ITEM_KEYS);
     const erg = data.erg({ dark: false, type: Number(meta.IMEET), level: Number(meta.IMEEL), weaponSet: 1 });
     if (Number(meta.IMEWSI) === 1 && erg) {
-      const detail = `${nameOf(item)} 聚能 ${meta.IMEEL} 級`;
+      const detail = `${nameOf(main)} 聚能 ${meta.IMEEL} 級`;
       if (data.ergColumn('add_var2')) set('ergCharge', Number(erg.add_var2) || 0, detail);
       if (data.ergColumn('add_var3')) set('ergCooldown', Number(erg.add_var3) || 0, detail);
     }
-    const ego = egoList(gear, data).find((e) => e.pocket === pocket);
-    if (!ego || ego.rows.some((r) => !r.description)) return;
-    const stats = sumEffects(ego.effects);
-    const row = (id) => ego.rows.find((r) => r.id === id);
-    const step = (r) => (r ? Number(/\[\*?([\d.]+)%\]/.exec(r.description)?.[1]) * r.level : 0);
-    set('egoAttack', stats.attackMax ?? 0, '精靈武器能力');
-    set('egoCrit', stats.critDamage ?? 0, '精靈武器能力');
-    set('egoFinalCrit', step(row(105)), '精靈武器能力');
-    set('egoWeakness', step(row(202)), '精靈武器能力');
-    set('egoSummon', SUMMON_BONUS + step(row(304)), `實體化 ${SUMMON_BONUS}＋能力 ${step(row(304))}`);
   }
-
-  function reforges(worn) {
-    const lines = worn.flatMap(({ item }) => metalwareList(item, data).map((r) => ({ ...r, name: nameOf(item) })));
-    const echoes = echoList(gear, data).flatMap((e) => e.awakening);
-    for (const [field, code] of Object.entries(REFORGE)) {
-      const mine = lines.filter((r) => r.code === code);
-      const total = mine.reduce((n, r) => n + r.level, 0);
-      const echo = Math.max(0, ...echoes.filter((a) => a.code === code).map((a) => a.level));
-      if (echo > total) set(field, echo, `回音石 ${echo}`);
-      else set(field, total, mine.map((r) => `${r.name} ${r.level}`).join('＋') || '沒有這項');
-    }
+  if (!loaded(data.metalware)) return out;
+  const lines = worn.flatMap(({ item }) => metalwareList(item, data).map((r) => ({ ...r, name: nameOf(item) })));
+  const echoes = echoList(gear, data).flatMap((e) => e.awakening);
+  for (const [field, code] of Object.entries(REFORGE)) {
+    const mine = lines.filter((r) => r.code === code);
+    const total = mine.reduce((n, r) => n + r.level, 0);
+    const echo = Math.max(0, ...echoes.filter((a) => a.code === code).map((a) => a.level));
+    if (echo > total) set(field, echo, `回音石 ${echo}`);
+    else set(field, total, mine.map((r) => `${r.name} ${r.level}`).join('＋') || NONE);
   }
-
-  function outfits(worn) {
-    const at = (pocket) => { const e = worn.find((x) => x.pocket === pocket); return e ? nameOf(e.item) : ''; };
-    const flag = (field, pocket, start) => set(field, Number(at(pocket).startsWith(start)), at(pocket) || '沒有裝備');
-    const aura = worn.some((e) => e.pocket === 51 && e.item.id === DAGDA.id);
-    set('auraDakoda', Number(aura), aura ? DAGDA.name : at(51) || '沒有裝備');
-    flag('outfitSun', 5, '特別的日月之神');
-    flag('outfitAcademy', 5, '特別的皇家學會戶外服裝');
-  }
-
-  function gaius(worn, sets) {
-    const mine = sets.filter((s) => COMBO_SETS.includes(s.id));
-    if (mine.some((s) => s.points === null)) return;
-    const active = mine.some((s) => s.active);
-    const has = (start) => worn.some((e) => nameOf(e.item).startsWith(start));
-    const final = active && has('終焉蓋亞斯破壞');
-    const detail = mine.map((s) => `${s.name} ${s.points}/${s.need}`).join('、') || '沒有這項套裝';
-    set('setFinalGaius', Number(final), detail);
-    set('setGaius', Number(active && !final && has('蓋亞斯破壞')), detail);
-  }
-}
-
-/**
- * The fields that are numbers of the stat panel, from sourceTable(). The attack is asked for without bullets.
- * A number that lacks a part, or may be over a cap the code does not tell, is left to the player.
- */
-export function panelFields({ totals, bullets }) {
-  const out = {};
-  for (const [field, label] of [['attackMax', '最大傷害'], ['attackMin', '最小傷害'], ['balance', '平衡性'], ['armorPierce', '防禦貫通']]) {
-    const { value, partial, capUnknown } = totals[field];
-    if (value === null || partial || capUnknown) continue;
-    const loadedWith = bullets[field] ?? 0;
-    out[field] = { value: displayed(field, value - loadedWith), detail: `素質資訊的${label}${loadedWith ? `，扣掉子彈 ${loadedWith}` : ''}` };
-  }
-  // Taken for the damage the window adds while the gun is loaded, 5 for the sample; the default of the template is 10.
-  if (bullets.attackMax) out.bulletAttack = { value: bullets.attackMax, detail: '主手裝填的子彈所加的最大傷害' };
   return out;
-}
-
-/** circles: what pickCircles() gives. */
-export function circleFields(circles) {
-  const detail = !circles || circles.chosen === null ? '沒有使用魔法陣' : `魔法陣第 ${circles.chosen + 1} 組`;
-  return Object.fromEntries(Object.entries(circles?.values ?? {}).map(([field, value]) => [field, { value, detail }]));
 }
