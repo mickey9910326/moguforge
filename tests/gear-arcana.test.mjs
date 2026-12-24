@@ -4,10 +4,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { STATS } from '../public/_shared/gear/info.js';
 
-const ids = [2, 3, 4, 6, 7, 8, 9];
+const ids = [1, 2, 3, 4, 6, 7, 8, 9];
 
 test('headline follows the arcana', () => {
-  assert.deepEqual(ids.map((id) => arcanaOf(id).headline[0]), ['magicAttack', 'magicAttack', 'attackMax', 'attackMax', 'attackMax', 'alchemyFire', 'attackMax']);
+  assert.deepEqual(ids.map((id) => arcanaOf(id).headline[0]), ['attackMax', 'magicAttack', 'magicAttack', 'attackMax', 'attackMax', 'attackMax', 'alchemyFire', 'attackMax']);
   assert.equal(arcanaOf(8).headline.length, 4);
   for (const id of ids) for (const key of arcanaOf(id).headline) assert.ok(STATS.some((s) => s.key === key), key);
 });

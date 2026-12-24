@@ -1,3 +1,4 @@
+import elementalKnight from './elemental-knight.js';
 import bishop from './bishop.js';
 import darkMage from './dark-mage.js';
 import alchemicArcher from './alchemic-archer.js';
@@ -27,7 +28,7 @@ import melodicPuppeteer from './melodic-puppeteer.js';
  * command: the command of 普洛貓 for the arcana, a name in commands.js, or null.
  */
 const NOTHING = { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
-const ARCANA = Object.fromEntries([bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer]
+const ARCANA = Object.fromEntries([elementalKnight, bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 
 /** classId comes from the code, so it can be anything. An arcana without a definition still has the stat panel. */
