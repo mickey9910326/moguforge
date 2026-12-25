@@ -3,7 +3,7 @@
 import { tryPart } from './candidates.js';
 import { detailsOf } from './limit-details.js';
 import { BUFF_KIND, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
-import { buffList, tickBuff, withoutBuff } from './song-buffs.js';
+import { bestOf, buffList, isBest, setKind, tickBuff } from './song-buffs.js';
 import { oghamFactor } from './rates.js';
 import { titleRows } from './title-limits.js';
 import { weaponChoice } from './weapon-limits.js';
@@ -106,6 +106,8 @@ export function tryOut(trial, id, checked, mine) {
   const { [id]: _, ...picks } = trial.picks; // ticked, it is the most
   return put({ ...trial, picks }, id, checked);
 }
+/** The trial with one buff of a kind, or none without an id. */
+export const pickBuff = (trial, kind, id, mine) => ({ ...trial, buffs: setKind(trial.buffs ?? mine, kind, id ? [id] : []) });
 /** The trial with a row of limits.js one step further (by 1) or back (-1), which ticks it unless it is where the gear is; row: as gainsOf() gives it. The same trial at an end. */
 export function stepBy(trial, row, by) {
   const next = Math.max(0, Math.min(row.steps.length - 1, row.place + by));
@@ -135,7 +137,7 @@ function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts 
   const after = valuesOf(state);
   const worth = (more, less_) => { const [a, b] = [more, less_].map((s) => (s === state ? after : valuesOf(s))); return a.map((v, i) => less(v, b[i])); };
   const mine = buffs.filter((b) => b.mine).map((b) => b.id);
-  const row = (r, own, on, more, less_) => ({ ...r, own, on, changed: on !== own, values: worth(on ? state : more, on || r.group === 'buffs' ? less_ : state) }); // a buff can take the place of another
+  const row = (r, own, on, more, less_) => ({ ...r, own, on, changed: on !== own, values: worth(on ? state : more, on ? less_ : state) });
   const either = (r, own, on) => row(r, own, on, put(state, r.id, true), put(state, r.id, false));
   const weapon = tops.find((t) => t.weapon);
   const without = (drop) => ({ ...state, on: state.on.filter((id) => !drop(id)) });
@@ -159,11 +161,16 @@ function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts 
     return apart(valuesOf(without(further)), valuesOf(without((x) => x === id || x.includes('@'))));
   };
   const sources = [
-    ...buffs.map((b) => {
-      const on = state.buffs.includes(b.id);
-      const none = withoutBuff(state.buffs, b.id);
-      const r = { id: `${BUFF}${b.id}`, name: b.name, text: `${b.text}${b.inCode ? '・代碼已有' : ''}`, full: b.full, group: 'buffs', kind: BUFF_KIND, atMost: b.mine };
-      return { ...row(r, b.mine, on, { ...state, buffs: tickBuff(state.buffs, b.id, true) }, { ...state, buffs: none }), orderOf: () => (b.mine ? null : apart(valuesOf({ on: [], picks: {}, buffs: tickBuff(mine, b.id, true) }), now)) };
+    // A row for each kind. With none ticked it tells what the best would give.
+    ...[...new Set(buffs.map((b) => b.kind))].map((kind) => {
+      const of = buffs.filter((b) => b.kind === kind);
+      const options = of.map((b) => ({ ...b, on: state.buffs.includes(b.id) }));
+      const on = options.some((b) => b.on);
+      const best = (ticked) => setKind(ticked, kind, bestOf(kind));
+      const values = on ? apart(after, valuesOf({ ...state, buffs: setKind(state.buffs, kind, []) })) : apart(valuesOf({ ...state, buffs: best(state.buffs) }), after);
+      const atMost = isBest(mine, kind);
+      return { id: of.length > 1 ? `buffs:${kind}` : `${BUFF}${of[0].id}`, name: kind, group: 'buffs', kind: BUFF_KIND, options, on, atMost, changed: options.some((b) => b.on !== b.mine), values,
+        orderOf: () => (atMost ? null : apart(valuesOf({ on: [], picks: {}, buffs: best(mine) }), now)) };
     }),
     // orderOf: only one way to list them asks for it. What its most is worth with nothing else tried, so a row stays where it is while others are ticked.
     ...tops.map((t) => {
@@ -284,7 +291,7 @@ function musicGains(taken, options, typed, trial) {
 /**
  * party: of partyOf(); typed: like START_GAINS; trial: like START_TRIAL. → null when there is nothing to tell, or a table for each part:
  * [{ key, title, columns: [{ key, skill, name, stat, has: what the gear has of the stats that count for it }], scenes: [{ id, name, text, on }] of SCENES, now: the numbers of the overview, with the scenes that are on, after: with
- * the trial, gained: the difference, sources: [{ id, name, text, kind: of LIMIT_KINDS, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
+ * the trial, gained: the difference, sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on and mine, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
  * atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
  * for the amounts [{ …of GAINS, amount, levels: of stepsOf() and runeStep: what a level gives, has: of hasOf(), reforged, values: null for an amount that does not count, and for int: int and
  * magic: what was added, capped }], changes: how many differ from what the player has, steps: of stepOf(), missing }].

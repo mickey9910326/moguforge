@@ -4,7 +4,7 @@ import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
-import { amountOf, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
+import { amountOf, pickBuff, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -122,7 +122,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -344,6 +344,9 @@ result.addEventListener('input', (e) => {
     update();
   } else if (pick) {
     ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).sources.find((r) => r.id === pick), Number(e.target.value));
+    update();
+  } else if (e.target.dataset.buff) {
+    ui.trial = pickBuff(ui.trial, e.target.dataset.buff, e.target.value, ui.buffs);
     update();
   } else if (gainview !== undefined || gainmost !== undefined) {
     if (gainview !== undefined) ui.gainView = e.target.value; else ui.gainMost = e.target.checked;

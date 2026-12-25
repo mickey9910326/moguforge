@@ -2,10 +2,11 @@
 // a real line on an item and compare. Codes and tables are made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAINS, START_GAINS, START_TRIAL, amountOf, pickStep, stepAmount, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
+import { GAINS, START_GAINS, START_TRIAL, amountOf, pickBuff, pickStep, stepAmount, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
 import { titleRows } from '../public/_shared/gear/title-limits.js';
 import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
+import { BUFFS } from '../public/_shared/gear/song-buffs.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, rune, tables } from './fixtures/gear/fake.mjs';
 
@@ -300,13 +301,21 @@ test('buffs are tried without a change of the overview, and each says what it is
   const p = part(model, 'music');
   assert.deepEqual([p.changes, p.canSave, part(plain, 'music').canSave], [2, true, false]);
   assert.ok(Math.abs(p.gained[0] - 20 * 0.03 * 1.3) < 1e-6); // + 5 - 2
-  const id = (r) => r.id.replace('buff:', '');
-  const buffs = (own) => p.sources.filter((r) => r.group === 'buffs' && r.atMost === own).map(id);
-  assert.deepEqual([buffs(true), buffs(false)], [['fireDragon', 'firstDragon', 'bigDoll'], ['iceDragon', 'smallDoll', 'potion', 'bigHorn', 'smallHorn']]);
-  const battle = (name) => Math.round(thing(p, `buff:${name}`).values[0] * 1e4) / 1e4;
-  // The first dragon is behind the fire one; a small doll alone is 1%, a small horn 3% even while the big one is ticked.
-  assert.deepEqual(['fireDragon', 'firstDragon', 'smallDoll', 'smallHorn', 'bigHorn'].map(battle), [0.52, 0, 0.26, 0.78, 1.3]);
+  const buffs = (own) => p.sources.filter((r) => r.group === 'buffs' && r.atMost === own).map((r) => r.id);
+  // Two of the dragons are not all three: 活潑板 can still get more.
+  assert.deepEqual([buffs(true), buffs(false)], [['buffs:娃娃包'], ['buffs:精靈龍', 'buff:potion', 'buffs:喇叭']]);
+  const battle = (id) => Math.round(thing(p, id).values[0] * 1e4) / 1e4;
+  // The dragons 5% together, no doll: what the best gives; the big horn 5%.
+  assert.deepEqual(['buffs:精靈龍', 'buffs:娃娃包', 'buff:potion', 'buffs:喇叭'].map(battle), [1.3, 0.52, 0.52, 1.3]);
   assert.deepEqual(values(part(modelOf(bishop(), { buffs: ['fireDragon', 'firstDragon', 'bigHorn'] }), 'music').now), values(p.after), 'what the overview has once they are saved');
+});
+
+test('one of a kind is picked in place of the other, and none by an empty choice', () => {
+  const trial = { on: [], picks: {}, buffs: null };
+  assert.deepEqual(pickBuff(trial, '娃娃包', 'smallDoll', ['potion', 'bigDoll']).buffs, ['potion', 'smallDoll']);
+  assert.deepEqual(pickBuff(trial, '娃娃包', '', ['potion', 'bigDoll']).buffs, ['potion']);
+  const html = trying(bishop(), [], { buffs: ['smallDoll'] }).html('music');
+  assert.match(html, /<select class="g-choice" data-buff="娃娃包"[^>]*>(?:(?!<\/select>).)*<option value="smallDoll" selected>/);
 });
 
 test('a ticked amount counts in the numbers below what the player has, an invalid one does not', () => {
@@ -335,19 +344,20 @@ test('undoing one part leaves the other', () => {
 });
 
 test('all that counts is in one list by kind: no row of its own for what the gear has', () => {
-  const { model, u } = trying(bishop({ bless: [{ code: MUSIC, value: 6 }] }), [], { buffs: ['fireDragon'] });
+  const { model, u } = trying(bishop({ bless: [{ code: MUSIC, value: 6 }] }), [], { buffs: ['bigHorn'] });
   for (const p of model.gains) {
     const ids = p.sources.map((r) => r.id);
     assert.equal(new Set(ids).size, ids.length);
     assert.ok(p.sources.every((r) => LIMIT_KINDS.includes(r.kind)));
     for (const gainView of ['zones', 'kinds', 'amount']) {
       const html = renderSections(model, { ...u, gainTab: p.key, gainView }).gains;
-      assert.deepEqual([...html.matchAll(/data-try="([^"]*:[^"]*)"/g)].map((m) => m[1]).sort(), [...ids].filter((id) => id.includes(':')).sort(), `${p.key} ${gainView}`);
+      assert.deepEqual([...html.matchAll(/data-try="(top:[^"]*)"/g)].map((m) => m[1]).sort(), ids.filter((id) => id.startsWith('top:')).sort(), `${p.key} ${gainView}`);
+      assert.deepEqual(BUFFS.filter((b) => [`data-try="buff:${b.id}"`, `<option value="${b.id}"`].some((x) => html.split(x).length === 2)).length, p.key === 'music' ? BUFFS.length : 0);
       assert.ok(!html.includes('已經有的') && !html.includes('還沒有的'));
     }
   }
   const html = renderSections(model, { ...u, gainTab: 'music' }).gains;
-  assert.ok(html.indexOf('data-try="buff:potion"') < html.indexOf('>已達上限') && html.indexOf('data-try="buff:fireDragon"') > html.indexOf('>已達上限'), 'a buff the player has is with what is at its most');
+  assert.ok(html.indexOf('data-try="buff:potion"') < html.indexOf('>已達上限') && html.indexOf('data-try="buff:bigHorn"') > html.indexOf('>已達上限'), 'a buff the player has is with what is at its most');
 });
 
 test('what is known only by what the gear has can be taken off, and nothing more', () => {
