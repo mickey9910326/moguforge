@@ -3,6 +3,7 @@ import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
+import { amountOf } from './gains.js';
 import { tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
 
@@ -67,7 +68,7 @@ function renderAll() {
 function applyFolds() {
   for (const id of CARDS) {
     const head = $(`[data-fold="${id}"]`, result);
-    if (!head) continue; // buffs and compare are not on every page
+    if (!head) continue; // buffs, gains and compare are not on every page
     head.setAttribute('aria-expanded', String(isOpen(id)));
     $(`#gear-${id}-body`, result).hidden = !isOpen(id);
   }
@@ -94,6 +95,7 @@ function update(keep) {
     shown[id] = html;
   }
   if (keep === 'rates') refreshRates(next.rates);
+  if (keep === 'gains') refreshGains(next.gains);
   const formulas = $('.g-raised', result);
   if (formulas) formulas.innerHTML = rateFormulas(model.rates);
   const merged = $('.g-merged', result);
@@ -110,9 +112,17 @@ function refreshRates(html) {
   old.forEach((cell, i) => { if (!cell.contains(document.activeElement) && cell.innerHTML !== now[i].innerHTML) cell.innerHTML = now[i].innerHTML; });
 }
 
+/** While an amount is typed: all that changes in the card is marked, and no input is in it. */
+function refreshGains(html) {
+  const fresh = document.createElement('template');
+  fresh.innerHTML = html;
+  const now = [...fresh.content.querySelectorAll('[data-live]')];
+  $('[data-section="gains"]', result).querySelectorAll('[data-live]').forEach((el, i) => { if (el.innerHTML !== now[i].innerHTML) el.innerHTML = now[i].innerHTML; });
+}
+
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'buff']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'buff', 'gain']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -159,7 +169,7 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gains: ui.gains }), img: imageUrl, isOpen }; // the ticked buffs and typed amounts are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -272,12 +282,16 @@ result.addEventListener('click', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met, circles, gearset, buff } = e.target.dataset;
+  const { field, rank, blessing, met, circles, gearset, buff, gain } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
     if (Number.isFinite(value)) ui.manual[field] = value; else delete ui.manual[field];
     update(e.target.closest('[data-section]').dataset.section);
+  } else if (gain) {
+    ui.gains = { ...ui.gains, [gain]: e.target.value };
+    e.target.setAttribute('aria-invalid', String(amountOf(gain, e.target.value) === null));
+    update('gains');
   } else if (met) {
     if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
     update();

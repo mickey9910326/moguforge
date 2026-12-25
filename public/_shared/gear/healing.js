@@ -37,7 +37,7 @@ const UPGRADE = [2, 3, 5, 7, 10, 13, 16, 20];
 /** xml_healing_heal_bonus (xml_party_healing_heal_bonus is the same), sb_sncb_def_bonus, sb_sncb_prot_bonus and sb_barrier_damage_reduce of itemDB_Weapon.xml, tw v176: copy again for a new version. */
 const WAND = { __proto__: null, 1650001: { rate: 10, defence: 2, protection: 0.8, barrier: 2 }, 1650005: { rate: 10, defence: 2, protection: 0.8, barrier: 2 }, 1650002: { rate: 5 }, 1650003: { rate: 5 }, 1650006: { rate: 5 } };
 
-export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry, reforges, oghams, rankRow, unreadOf, unread, totals, missing }) {
+export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry, reforges, oghams, rankRow, unreadOf, unread, totals, missing, trial }) {
   const at = { gear, data, arcana };
   const own = WAND[main.id] ?? {};
   const meta = parseMeta(main.metadata, ITEM_KEYS);
@@ -68,17 +68,18 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     { part: '武器本身', value: own.rate ?? 0, row: mainRow }, { part: '武器品質', value: own.rate && Number(meta.IMRBT) === RARITY ? Number(meta.IMRBV) || 0 : 0, row: mainRow },
     { part: '精靈打磨', value: egoStep(102), group: 'weapon', row: { label: '精靈武器', ...mainRow } }, { part: '特殊改造', value: UPGRADE[upgrade?.level - 1] ?? 0, group: 'weapon', row: { label: '特殊改造' } },
     { part: '聚能', value: erg({ column: 'add_var3' }), group: 'weapon', row: { label: '聚能' } }, { part: '黑暗聚能', value: erg({ dark: true }), group: 'weapon', row: { label: '聚能' } },
-    { part: '秘法覺醒', value: awake, group: 'arcana', row: { label: `覺醒 Lv.${awakening(gear, data)?.level}` } }];
+    { part: '秘法覺醒', value: awake, group: 'arcana', row: { label: `覺醒 Lv.${awakening(gear, data)?.level}` } },
+    ...(trial.healing ? [{ part: '試算', value: trial.healing, name: null, row: { label: '試算' } }] : [])];
   const shared = sources.map((s) => [s.part, s.value]);
 
   const magic = totals.magicAttack.value;
-  const of = (skill, { least, top, code, bonus, extra, times }) => {
+  const of = (skill, { least, top, code, bonus, extra, times, more = 0 }) => {
     const row = rankRow(skill);
     const known = Number.isFinite(row?.[least]) && Number.isFinite(row?.[top]);
     if (!known) missing.add(`技能 #${skill} 的數值`);
     const upgraded = unreadOf(linesOf(CODE[skill], [mainEntry], at)).map(([, v]) => ['武器改造', v]);
     const rate = merged([...shared, ...upgraded]);
-    const raised = [reforge(code), ['精靈養成', egoStep(101)]];
+    const raised = [reforge(code), ['精靈養成', egoStep(101)], ['試算', more]];
     const amount = [['技能', row?.[top] ?? 0], ...raised, rune(bonus)];
     const low = [['技能', row?.[least] ?? 0], ...raised];
     const all = ({ add, times: more }) => (100 + sum(rate) + add) * more;
@@ -90,8 +91,8 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     return { rate, exact, fullMin, upgraded: sum(upgraded), amount: merged([...amount, ...flat, ...extra]), plain: (c) => (known && c.why === null ? max(0) * all(c) / 100 : null),
       values: (c) => (known && magic !== null && c.why === null ? [min, max].map((f) => Math.round(round(f(magic) * all(c), 4)) / 100) : [null, null]) };
   };
-  const heal = of(HEAL, { least: 'var1', top: 'var3', code: `SkillVar1:${HEAL}`, bonus: `SkillVar3:${HEAL}`, extra: [['治癒魔杖', rankRow(HEAL)?.var2 ?? 0]], times: enhanced ? 1.2 : 1 });
-  const party = of(PARTY, { least: 'var1', top: 'var9', code: `SkillVar1:${PARTY}`, bonus: `SkillVar9:${PARTY}`, extra: [], times: 1 });
+  const heal = of(HEAL, { least: 'var1', top: 'var3', code: `SkillVar1:${HEAL}`, bonus: `SkillVar3:${HEAL}`, extra: [['治癒魔杖', rankRow(HEAL)?.var2 ?? 0]], times: enhanced ? 1.2 : 1, more: trial.heal });
+  const party = of(PARTY, { least: 'var1', top: 'var9', code: `SkillVar1:${PARTY}`, bonus: `SkillVar9:${PARTY}`, extra: [], times: 1, more: trial.party });
   if (magic === null) missing.add('魔法攻擊力');
 
   const name = (skill) => data.skills[skill]?.local_name ?? `#${skill}`;
@@ -127,12 +128,9 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const countedIn = (c) => (heal.plain(c) === null || party.plain(c) === null || int === null || !Number.isFinite(start) ? null
     : [['治癒', heal.plain(c)], ['組隊治癒', party.plain(c)], [`智力的 ${share}%`, round(int * share / 100)], ['1 段的基本量', -start]]);
   const counted = countedIn(cases[1]);
-  const layer = (parts, column, bonus) => {
-    const q = parts && Math.max(0, sum(parts));
-    if (q === null || !Number.isFinite(sonic?.[column])) return [null, null];
-    const each = q * sonic[column] + (bonus ?? 0);
-    return [round(each), Math.ceil(round(each * LAYERS, 4))]; // the server rounds the sum of the layers up
-  };
+  const eachLayer = (parts, column, bonus) => (parts && Number.isFinite(sonic?.[column]) ? Math.max(0, sum(parts)) * sonic[column] + (bonus ?? 0) : null);
+  const allLayers = (each) => (each === null ? null : round(each * LAYERS, 4));
+  const layer = (...of) => { const each = eachLayer(...of); return each === null ? [null, null] : [round(each), Math.ceil(allLayers(each))]; }; // the server rounds the sum of the layers up
 
   // Told by the sync of the arcana from a level on. The accessories with sb_barrier_damage_reduce need a feature the tw client does not have on.
   const hasBarrier = /生命的帳幕傷害減少率/.test(syncRow?.description ?? '');
@@ -170,8 +168,13 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   // All that raises the healing, or what there is of it.
   const all = [['discord:both', '全開'], ['discord:pulse', `只有${name(PULSE)}`]].find(([key]) => row(discord, key)[1] !== null) ?? ['discord:both', '全開'];
   const heals = row(healed, 'heal:none');
+  // What the tiles have without a buff, before it is rounded: for gains.js.
+  const plain = [{ key: 'heal', skill: HEAL, name: name(HEAL), value: heal.exact(cases[1])[1] }, { key: 'party', skill: PARTY, name: name(PARTY), value: party.exact(cases[1])[1] },
+    ...strong.map((s) => ({ key: s.key, skill: s.skill, name: name(s.skill), value: s.most })),
+    { key: 'defence', skill: SONIC, name: '破防禦', stat: `${LAYERS} 層`, value: allLayers(eachLayer(counted, 'var11', own.defence)) }, { key: 'protection', skill: SONIC, name: '破保護', stat: `${LAYERS} 層`, value: allLayers(eachLayer(counted, 'var12', own.protection)) }];
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
+    plain, warm: warmth ? WARM : 0,
     tables: [{ id: 'discord', caption: '不協和音', head: ['保護\n每層', `保護\n${LAYERS} 層`, '防禦\n每層', `防禦\n${LAYERS} 層`], sums: [1, 3], rows: discord },
       { id: 'wave', caption: '其他減益', head: ['保護', '防禦'], sums: [0, 1], rows: waves }, ...strong.map((s) => ({ id: s.key, caption: name(s.skill), head: ['一般', '暴擊'], sums: [0, 1], rows: s.rows })),
       { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed },

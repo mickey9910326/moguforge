@@ -1,5 +1,5 @@
-// Which cards of the gear page are open; buffs and compare are not on every page. A choice of the player is stored; the page may also open a card for now.
-export const CARDS = ['overview', 'buffs', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo', 'compare'];
+// Which cards of the gear page are open; buffs, gains and compare are not on every page. A choice of the player is stored; the page may also open a card for now.
+export const CARDS = ['overview', 'buffs', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo', 'compare'];
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;

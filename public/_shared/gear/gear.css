@@ -178,6 +178,20 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 #gear-result .g-buffs input { flex: none; margin: 0; width: 16px; height: 16px; min-height: 0; }
 .g-buffs small { margin-left: auto; color: var(--muted); text-align: right; }
 
+/* what a bit more of a stat is worth */
+.g-gains .g-body { gap: 16px; }
+.g-gainpart { display: grid; gap: 8px; min-width: 0; }
+.g-gaintable tbody th { font-weight: 500; }
+.g-gaintable tbody tr:not(.g-gainnow) > th { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+.g-amount { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-num); }
+.g-amount i { width: 1em; font-style: normal; color: var(--muted); }
+#gear-result .g-amount input { width: 84px; min-height: 34px; padding: 2px 8px; }
+#gear-result .g-amount input[aria-invalid="true"] { border-color: var(--cap); }
+.g-gainnote { grid-column: 1 / -1; }
+#gear-result .g-gaintable td b { color: var(--gear-value); }
+#gear-result .g-gaintable .g-zero { color: var(--muted); }
+.g-gainpart .g-lines { max-width: 520px; margin: 0; padding: 0 10px; list-style: none; }
+
 /* tables scroll inside their own box; the first column stays */
 .g-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
 .g-scroll:focus-visible, #gear-command:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -338,4 +352,13 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-effects th, .g-effects td { padding-inline: 3px; }
   /* the card is a .g-rates too, which keeps names whole */
   .g-effects tbody th .g-skill { word-break: normal; }
+  /* a block for each amount, with the name of a number above it: there are too many columns for a phone */
+  .g-gaintable, .g-gaintable tbody { display: block; }
+  .g-gaintable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .g-gaintable tbody tr { display: grid; grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr)); gap: 6px 8px; padding: 10px; }
+  .g-gaintable tbody tr + tr { border-top: 1px solid var(--line); }
+  .g-gaintable tbody :is(th, td) { padding: 0; border: 0; text-align: left; white-space: normal; }
+  .g-gaintable tbody th { grid-column: 1 / -1; }
+  .g-gaintable tbody td::before { content: attr(data-name); display: block; font: 12px/1.4 var(--font-body); color: var(--muted); word-break: keep-all; }
+  #gear-result .g-amount input { min-height: 40px; }
 }

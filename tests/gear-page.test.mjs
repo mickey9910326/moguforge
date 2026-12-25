@@ -301,7 +301,7 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'buffs', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'all but the comparison, which is for checking');
+  assert.deepEqual(openOf(folds, false), ['overview', 'buffs', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'all but the comparison, which is for checking');
   assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
   folds.set('compare', true);
   assert.ok(folds.isOpen('compare', false) && folds.isOpen('compare', true), 'the player can open it');
@@ -323,7 +323,7 @@ test('what the player folds is remembered; what the page opens by itself is not'
   folds.show('detail');
   assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
   assert.deepEqual(openOf(createFolds(store), true), ['stats']);
-  assert.deepEqual(openOf(createFolds(store), false), ['buffs', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
+  assert.deepEqual(openOf(createFolds(store), false), ['buffs', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -345,7 +345,7 @@ test('each card has a real button that controls its body, with nothing but the t
   Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
   const m = buildModel(g, data, u);
   const html = renderPage(m, u, (id) => id !== 'total');
-  for (const id of CARDS.filter((c) => !['compare', 'buffs'].includes(c))) {
+  for (const id of CARDS.filter((c) => !['compare', 'buffs', 'gains'].includes(c))) {
     const open = id !== 'total';
     assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);

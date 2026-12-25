@@ -83,3 +83,12 @@ export function numbersOf(candidate, options) {
   };
   return candidate.numbers;
 }
+
+/** One of its parts and the totals behind it, with trial: { stats: for sourceTable(), more: for partOf() } added to the same gear. */
+export function tryPart(candidate, options, key, { stats, more = {} } = {}) {
+  const { gear, weaponSet } = candidate;
+  const { data, manualFarm, blessing, circles, buffs } = options;
+  const { unmet, sources } = numbersOf(candidate, options);
+  const { totals } = stats ? sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet, trial: stats }) : sources();
+  return { totals, part: partOf(key, gear, data, { weaponSet, circles, buffs, totals, trial: more }) };
+}

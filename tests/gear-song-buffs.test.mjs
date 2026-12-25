@@ -88,8 +88,8 @@ test('the choice is on the page of 聖詠者 only, as boxes that say what the co
 test('the choice is a card of its own right after the overview, and no card without the songs', () => {
   const cards = (gear) => { const ui = freshUi(); return [...renderPage(buildModel(gear, data, ui), ui).matchAll(/class="g-head" data-fold="(\w+)"/g)].map((m) => m[1]); };
   const extraSets = { active: -1, sets: [{ index: 0, items: [{ slot: 5, item: { id: HARP, metadata: '' } }] }] };
-  assert.deepEqual(cards(bard()).slice(0, 3), ['overview', 'buffs', 'basic']);
-  assert.deepEqual(cards(bard({ extraSets })).slice(0, 3), ['overview', 'buffs', 'basic']);
+  assert.deepEqual(cards(bard()).slice(0, 4), ['overview', 'buffs', 'gains', 'basic']);
+  assert.deepEqual(cards(bard({ extraSets })).slice(0, 4), ['overview', 'buffs', 'gains', 'basic']);
   assert.ok(!cards(bard({ items: [] })).includes('buffs') && !cards(bard({}, 4)).includes('buffs'));
 });
 
