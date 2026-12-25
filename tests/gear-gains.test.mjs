@@ -301,3 +301,97 @@ test('the card tells what is tried, and shows one part at a time', () => {
   assert.ok(html('debuff').includes('和現況相同') && !html('debuff').includes('gain-save') && !html('debuff').includes('data-try="music'));
   assert.ok(!modelOf(bishop({ items: [held(10, WAND)] })).gains.some((p) => p.key === 'music'));
 });
+
+/** Tables with what healing-limits.js asks for, and a gear short of everything. */
+const limitTables = tables({
+  arcana: [{ class_id: 2, local_name: '聖詠者' }], arcana_level: [{ class_id: 2, arcana_level: 10, var1: 10, var5: 7, description: '' }],
+  arcana_awakening_level: [{ awakening_level: 1, exp: 100 }, { awakening_level: 2, exp: 0 }], arcana_awakening_bonus: [1, 2, 3].map((n) => ({ class_id: 2, awakening_level: n, healing: n * 40 })),
+  skill_rank: [rank(30006, 15, { var1: 78, var2: 5, var3: 91 }), rank(30008, 15, { var1: 205, var9: 227 }), rank(59000, 15, { var1: 800, var2: 7 }), rank(59001, 15, { var1: 500, var2: 3 }), rank(59009, 15, { var6: 180000, var11: 0.005, var12: 0.001, var15: 500 })],
+  metalware_ability: [{ ...reforge(1, 'SkillVar1:30006', 1), initial_value: 25 }, reforge(2, 'SkillVar1:30008', 2.5)].map((r) => ({ ...r, base_max_level: 20, base_max_level_acc: 3 })),
+  erg_weapon_ability: [{ weapon_set_id: 20, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20, add_var3: 20 }, { weapon_set_id: 20, is_dark: 0, erg_type_id: 1, erg_level: 40, base_var1: 15, add_var3: 12 }, { weapon_set_id: 20, is_dark: 1, erg_type_id: 1, erg_level: 50, base_var1: 25 }],
+  optionset: [{ optionset_id: 21600, local_name: '慈悲的' }, { optionset_id: 7, local_name: '別的' }, { optionset_id: 73004, description: '救贖的迴聲恢復量增加{0}%(上限10%)', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }],
+});
+const TOTEM = 5160467;
+const COIN = 5160412;
+const short = ({ holy = 59, totems = [[TOTEM, 10]], erg = 40, body = {}, levels = [19, 3, 3], relic = 3 } = {}) => {
+  const gear = character(2, [held(10, WAND, erg ? `IMEET:1:1;IMEEL:2:${erg};IMEWSI:2:20;` : ''),
+    { pocket: 5, item: { id: 8, metadata: '', upgradeEffects: [{ code: MAGIC, value: 100 }], blessEffects: [{ code: HEALING, value: holy }], metalware: [{ id: 1, level: levels[0] }], ...body } },
+    ...levels.slice(1).map((level, i) => ({ pocket: 16 + i, item: { id: 9, metadata: '', ...(level && { metalware: [{ id: 1, level }] }) } })),
+    ...(relic ? [{ pocket: 32, item: { id: 3600007, metadata: 'IMROM:4:73004;', relicEffects: [{ code: 1, value: relic }] } }] : [])], { ranks: RANKS, arcanaLevel: 10 });
+  gear.profile.multiClass.classes[0].awakeningExp = 0;
+  gear.totems = totems && totems.map(([id, value]) => ({ item: { id, metadata: `IMITHE:f:${value};` } }));
+  Object.assign(gear.panel, { parts: { int: [0, 0, 0, 0, 0, 0], base: { mana: 0 } }, limits: { int: 950 } });
+  return gear;
+};
+const limited = (gear, ids = [], ui = {}) => {
+  const u = { ...freshUi(), buffs: [], isOpen: () => true, trial: ids.reduce((t, [id, on]) => tryOut(t, id, on, []), START_TRIAL), ...ui };
+  const model = buildModel(gear, limitTables, u);
+  const p = part(model, 'debuff');
+  assert.ok(!p.now.includes(null), `every number is there: ${p.missing}`);
+  return { p, u, tops: p.lacking.filter((r) => r.group === 'top'), html: renderSections(model, u).gains };
+};
+
+test('what is not at its most: ticked, the numbers are those of the same gear with the most of it', () => {
+  for (const [id, more] of [
+    ['top:healing:聖水', { holy: 80 }], ['top:healing:布里萊赫的硬幣', { totems: [[TOTEM, 10], [COIN, 20]] }], ['top:heal:reforge', { levels: [20, 3, 3] }],
+    ['top:erg', { erg: 50 }], ['top:relic:echo', { relic: 10 }],
+  ]) assert.deepEqual(values(limited(short(), [[id, true]]).p.after), values(limited(short(more)).p.now), id);
+  assert.deepEqual(values(limited(short({ levels: [19, 0, 0] }), [['top:heal:reforge', true]]).p.after), values(limited(short({ levels: [20, 3, 3] })).p.now), 'a new line starts with what its first level gives');
+});
+
+test('the totem of the healing and the coin are told apart, each with its own most', () => {
+  const { p, tops } = limited(short({ totems: [[TOTEM, 10], [COIN, 3]] }));
+  assert.deepEqual(p.owned.filter((r) => /圖騰|硬幣/.test(r.id)).map((r) => [r.id, r.text]), [['healing:治癒圖騰', '+10%'], ['healing:布里萊赫的硬幣', '+3%']]);
+  assert.equal(tops.find((r) => r.id === 'top:healing:布里萊赫的硬幣').text, '+3% → +20%');
+  assert.ok(p.full.includes('治癒圖騰') && !tops.some((r) => r.id === 'top:healing:治癒圖騰'));
+  // A code from before the totems were read tells nothing about them.
+  const old = short(); delete old.totems;
+  assert.ok(!limited(old).tops.some((r) => /圖騰|硬幣|護身符/.test(r.id)));
+});
+
+test('the levels of the reforge go to 20, and a broken limit is only told', () => {
+  const row20 = limited(short()).tops.find((r) => r.id === 'top:heal:reforge');
+  assert.deepEqual([row20.count, row20.unit], [1, '級']);
+  assert.ok(row20.text.includes('25 級 +97 → 細工 26 級 +98') && row20.note.includes('突破'));
+  const past = limited(short({ levels: [25, 4, 4] }));
+  assert.ok(!past.tops.some((r) => r.id === 'top:heal:reforge') && past.p.full.some((n) => n.includes('細工')));
+});
+
+test('the awakening goes as far as there are levels, not as far as the bonus table', () => {
+  assert.equal(limited(short()).tops.find((r) => r.id === 'top:healing:秘法覺醒').raise['healing:秘法覺醒'], 8 - 4);
+});
+
+test('the prefix of the body armour is told with what it takes the place of', () => {
+  const of = (body) => limited(short({ body }));
+  assert.ok(!of({}).tops.find((r) => r.id === 'top:healing:慈悲的').note.includes('換掉'));
+  assert.ok(of({ enchantPrefix: 7 }).tops.find((r) => r.id === 'top:healing:慈悲的').note.includes('會換掉現在的「別的」'));
+  assert.ok(of({ enchantPrefix: 21600 }).p.full.some((n) => n.includes('慈悲的')));
+});
+
+test('the most of a thing and the thing itself go together', () => {
+  const of = (...ids) => { const { off, on } = ids.reduce((t, [id, on_]) => tryOut(t, id, on_, []), START_TRIAL); return [off, on]; };
+  assert.deepEqual(of(['healing:聖水', false], ['top:healing:聖水', true]), [[], ['top:healing:聖水']]);
+  assert.deepEqual(of(['top:healing:聖水', true], ['healing:聖水', false]), [['healing:聖水'], []]);
+  assert.deepEqual(of(['top:erg', true], ['amount:erg', false]), [['amount:erg'], []]);
+  assert.deepEqual(of(['healing:聚能', false], ['amount:erg', false], ['top:erg', true]), [[], ['top:erg']]);
+  assert.deepEqual(undoTrial({ buffs: null, off: [], on: ['top:erg', 'music'] }, 'debuff').on, ['music']);
+  // Off, it is worth all of its most; the box then gives just that.
+  const { p } = limited(short(), [['healing:聖水', false]]);
+  const top = thing(p, 'top:healing:聖水');
+  assert.deepEqual(values(top.values), values(limited(short(), [['healing:聖水', false], ['top:healing:聖水', true]]).p.after.map((v, i) => v - p.after[i])));
+});
+
+test('the list is by the number the player picks, and does not move while things are ticked or typed', () => {
+  const order = (html) => [...html.matchAll(/data-try="(top:[^"]+)"/g)].map((m) => m[1]);
+  const plain = limited(short());
+  const by = (column) => order(limited(short(), [], { gainColumn: { debuff: column } }).html);
+  for (const column of [0, 3]) {
+    const worth = by(column).map((id) => plain.tops.find((r) => r.id === id).values[column]);
+    assert.deepEqual(worth, [...worth].sort((a, b) => b - a));
+  }
+  assert.equal(by(3)[0] === 'top:heal:rune', false);
+  assert.notDeepEqual(by(0), by(3));
+  assert.deepEqual(order(limited(short(), [['top:heal:rune', true], ['healing:聖水', false], ['heal', true]], typed('heal', '50')).html), by(0));
+  assert.ok(plain.html.includes('依哪個數字排') && plain.html.includes('每 1% ') && plain.html.includes('已經拉滿：'));
+  assert.match(plain.html, /特殊改造.*?8 階（推定）/s);
+});

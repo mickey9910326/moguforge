@@ -3,6 +3,7 @@
 // (itsmabi.com/heal-calculator, 2026-12) and agree with tw packets (2026-12-25), but for the least of 救贖的迴聲 and the buffs. The other skills only have the number of their text.
 import { awakening, egoList, relicList, setList } from './bonuses.js';
 import { characterBase } from './base.js';
+import { COIN, limitsOf } from './healing-limits.js';
 import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ergValue } from './rates.js';
@@ -40,14 +41,15 @@ const WAND = { __proto__: null, 1650001: { rate: 10, defence: 2, protection: 0.8
 export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry, reforges, oghams, rankRow, unreadOf, unread, totals, missing, trial }) {
   const at = { gear, data, arcana };
   const off = trial.off ?? new Set(); // ids of `owned` below that are taken off
-  const kept = (id, part) => (off.has(id) ? [part[0], 0] : part);
+  const raise = trial.raise ?? {}; // { [id]: more of it }, of healing-limits.js
+  const kept = (id, [label, value]) => [label, (off.has(id) ? 0 : value) + (raise[id] ?? 0)];
   const own = WAND[main.id] ?? {};
   const meta = parseMeta(main.metadata, ITEM_KEYS);
   const ego = egoList(gear, data).find((e) => e.pocket === mainEntry.pocket);
   const isEgo = ego?.type === EGO_WAND;
   const egoStep = (n) => { const r = ego?.rows.find((x) => x.id === n); return r ? r.level * (data.ego(ego.type, n)?.perLevel ?? 0) : 0; };
   const erg = (options) => { const e = ergValue(main, data, { set: ERG, ...options }); for (const m of e.missing) missing.add(m); return e.value; };
-  const reforge = (code, id) => { for (const m of unread(code)) missing.add(m); return reforgePart(reforges[code], off.has(id)); };
+  const reforge = (code, id) => { for (const m of unread(code)) missing.add(m); const [label, value] = reforgePart(reforges[code], off.has(id)); return [label, value + (raise[id] ?? 0)]; };
   const rune = (code) => { for (const m of unread(code)) missing.add(m); return ['歐甘', oghams[code] ?? 0]; };
 
   const [mana, most] = [characterBase(gear, data).mana, egoStep(103)];
@@ -58,7 +60,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const growth = kept('amount:growth', ['精靈養成', egoStep(101)]);
   const sets = setList(worn.map((e) => e.item), data).filter((s) => s.id === ENHANCE_SET);
   if (sets.some((s) => s.points === null)) missing.add(`套裝「${sets[0].name}」的點數`);
-  const enhanced = sets.some((s) => s.active) && !off.has('amount:set');
+  const enhanced = Boolean((sets.some((s) => s.active) && !off.has('amount:set')) || raise['amount:set']);
   const awake = (awakening(gear, data)?.bonus.healing ?? 0) / 10;
   const upgrade = specialUpgrade(main);
   const { titleId, optionTitleId } = gear.profile?.titles ?? {};
@@ -67,14 +69,15 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const sources = [
     ...[['稱號', titleId], ['第二稱號', optionTitleId]].map(([label, id]) => ({ part: '稱號', value: titleSum('healing', at, [id]), group: 'title', row: { label } })),
     ...worn.flatMap((e) => unreadOf(linesOf(CODE.healing, [e], at)).map(([part, value]) => ({ part, value, name: data.names[e.item.id] ?? null, row: part === '工匠改造' ? { label: part, name: data.names[e.item.id] ?? `#${e.item.id}` } : { pocket: e.pocket } }))),
-    ...(gear.totems ?? []).filter((e) => e?.item).flatMap(({ item }) => [['護身符', charmOption({ totems: [{ item }] }, CHARM)], ['圖騰', Number(parseMeta(item.metadata, TOTEM_KEYS).IMITHE) || 0]]
+    ...(gear.totems ?? []).filter((e) => e?.item).flatMap(({ item }) => [['護身符', charmOption({ totems: [{ item }] }, CHARM)], [item.id === COIN ? '布里萊赫的硬幣' : '治癒圖騰', Number(parseMeta(item.metadata, TOTEM_KEYS).IMITHE) || 0]]
       .map(([part, value]) => ({ part, value, name: data.names[item.id] ?? null, group: 'totem', row: { itemId: item.id } }))),
     { part: '武器本身', value: own.rate ?? 0, row: mainRow }, { part: '武器品質', value: own.rate && Number(meta.IMRBT) === RARITY ? Number(meta.IMRBV) || 0 : 0, row: mainRow },
     { part: '精靈打磨', value: egoStep(102), group: 'weapon', row: { label: '精靈武器', ...mainRow } }, { part: '特殊改造', value: UPGRADE[upgrade?.level - 1] ?? 0, group: 'weapon', row: { label: '特殊改造' } },
     { part: '聚能', value: erg({ column: 'add_var3' }), group: 'weapon', row: { label: '聚能' } }, { part: '黑暗聚能', value: erg({ dark: true }), group: 'weapon', row: { label: '聚能' } },
     { part: '秘法覺醒', value: awake, group: 'arcana', row: { label: `覺醒 Lv.${awakening(gear, data)?.level}` } },
     ...(trial.healing ? [{ part: '試算', value: trial.healing, name: null, row: { label: '試算' } }] : [])];
-  const shared = sources.filter((s) => !off.has(`healing:${s.part}`)).map((s) => [s.part, s.value]);
+  const shared = [...sources.filter((s) => !off.has(`healing:${s.part}`)).map((s) => [s.part, s.value]),
+    ...Object.entries(raise).flatMap(([id, more]) => (id.startsWith('healing:') ? [[id.slice('healing:'.length), more]] : []))];
 
   const magic = totals.magicAttack.value;
   const of = (skill, { id, least, top, code, bonus, extra, times, more = 0 }) => {
@@ -114,7 +117,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const out = isEgo ? rankRow(EGO_OUT) : null;
   const unknownStep = (n) => Boolean(ego?.rows.some((r) => r.id === n && r.level)) && !data.ego(EGO_WAND, n)?.perLevel;
   const egoWhy = !gear.egoWeapons ? '代碼沒有精靈武器的資料' : !isEgo ? '主手不是精靈治癒魔杖' : !Number.isFinite(out?.var5) ? '缺技能的數值' : unknownStep(304) ? '缺精靈能力的數值' : null;
-  const egoCase = { add: 0, times: egoWhy ? 1 : 1 + (out.var5 + egoStep(304)) / 100, why: egoWhy };
+  const egoCase = { add: 0, times: egoWhy ? 1 : 1 + (out.var5 + egoStep(304) + (raise['ego:boost'] ?? 0)) / 100, why: egoWhy };
   const cases = [
     { key: 'both', skill: null, name: '兩者都開', add: pulseCase.add, times: egoCase.times, why: pulseCase.why ?? egoWhy },
     { key: 'none', skill: null, name: '無增益', add: trial.pulse ? pulseCase.add : 0, times: trial.ego ? egoCase.times : 1, why: null },
@@ -188,9 +191,11 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     .filter((o) => o.value);
   const boosts = [...(pulseCase.why ? [] : [{ id: 'pulse', name: name(PULSE), text: `維持中，治癒效果 +${pulseCase.add}%` }]), ...(egoWhy ? [] : [{ id: 'ego', name: cases.find((c) => c.key === 'ego').name, text: `維持中，治癒量 ×${round(egoCase.times)}` }])];
   const reforgeNow = (skill) => { const { level = 0, value = 0, echo = false } = reforges[`SkillVar1:${skill}`] ?? {}; return { level: Number.isFinite(level) ? level : null, value, echo, behind: reforges[`SkillVar1:${skill}`]?.unused?.value ?? 0 }; };
+  const now = { ...Object.fromEntries(owned.map((o) => [o.id, o.value])), 'ego:boost': egoStep(304) };
+  const limits = limitsOf({ gear, data, worn, mana, isEgo, now, reforges, own, erg: ERG, enhanced, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
-    plain, owned, boosts, reforged: { heal: reforgeNow(HEAL), party: reforgeNow(PARTY) }, warm: warmth ? WARM : 0,
+    plain, owned, boosts, limits, reforged: { heal: reforgeNow(HEAL), party: reforgeNow(PARTY) }, warm: warmth ? WARM : 0,
     tables: [{ id: 'discord', caption: '不協和音', head: ['保護\n每層', `保護\n${LAYERS} 層`, '防禦\n每層', `防禦\n${LAYERS} 層`], sums: [1, 3], rows: discord },
       { id: 'wave', caption: '其他減益', head: ['保護', '防禦'], sums: [0, 1], rows: waves }, ...strong.map((s) => ({ id: s.key, caption: name(s.skill), head: ['一般', '暴擊'], sums: [0, 1], rows: s.rows })),
       { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed },

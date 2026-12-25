@@ -182,11 +182,14 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-gaintabs .btn[aria-pressed="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--accent); }
 .g-gainpart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; container-type: inline-size; }
 .g-gainpick { display: none; }
+.g-gainsort { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.g-gainsort select { min-height: 34px; }
 /* clip, not auto: the numbers above stay in sight while the page scrolls */
 .g-gainbox { overflow: clip; border: 1px solid var(--line); border-radius: 10px; }
 .g-gaintable thead { position: sticky; top: 0; z-index: 2; }
 .g-gaintable thead :is(th, td) { background: var(--surface-2); }
 .g-gaintable tbody th { font-weight: 500; }
+.g-gaintable tbody td small { color: var(--muted); white-space: nowrap; }
 .g-gaintable .g-gainafter > * { font-weight: 500; border-bottom: 1px solid var(--accent); }
 .g-gaintable .g-gainafter small { min-height: 18px; color: var(--gear-value) !important; }
 .g-gaintable .g-gainafter small.g-warn { color: var(--gear-title) !important; }
