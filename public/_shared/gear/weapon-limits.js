@@ -28,7 +28,7 @@ export function weaponChoice(part, candidates, data, tried) {
   const same = kinds[0] ? kinds.every((k) => k === kinds[0]) : items.every((item) => item.id === items[0].id);
   const kind = same ? kinds[0] : undefined;
   const mine = items.map((item) => upgradeOf(part, item));
-  const none = { raises: items.map(() => ({})), counts: items.map(() => null) };
+  const none = { raises: items.map(() => ({})) };
   const row = (id, name, steps, at, more) => ({ id, kind: '武器', name, guess: false, unit: '', choice: true, steps: steps.map((s) => ({ ...none, goal: s.label, ...s })), at, atMost: false, from: steps[at].label, now: steps[at].short, ...more });
 
   const own = { label: kind?.name ?? (same ? data.names[items[0].id] ?? `#${items[0].id}` : MINE), weapon: null, short: part === 'debuff' ? percent(kind?.rate) : [...new Set(mine.map(upgradeText))].join('、') };

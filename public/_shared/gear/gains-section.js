@@ -22,8 +22,8 @@ function rowNote(r) {
 }
 
 const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
-/** The columns are told apart by their colours too (.g-c0 and on). A row of limits.js has a second line: what each % or level is worth. */
-const eachText = (r, i) => (r.group === 'top' ? `<small${r.each[i] ? '' : ' class="g-zero"'}>${r.each[i] === null ? '&nbsp;' : gainText(r.each[i])}</small>` : '');
+/** The columns are told apart by their colours too (.g-c0 and on). A row of limits.js has a second line: what one more click gives. */
+const eachText = (r, i) => (r.group === 'top' ? `<small${r.click[i] ? '' : ' class="g-zero"'}>${r.click[i] === null ? '&nbsp;' : gainText(r.click[i])}</small>` : '');
 const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b${v && (r.group === 'top' || r.on) ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, i)}</span></td>`; }).join('');
 /** What is at its most has nothing to tick until it is moved. */
 const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.group === 'top' && r.at === mostOf(r) && !r.on ? ' disabled' : ''} aria-label="${esc(label)}">`;
@@ -106,7 +106,7 @@ function table(p, ui) {
   const view = VIEWS.some(([id]) => id === ui.gainView) ? ui.gainView : VIEWS[0][0];
   const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
     .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 4}">${kind}</th></tr>${things(tag ? l.map((r) => (r.atMost && r.group === 'top' && !r.fixed ? { ...r, tag } : r)) : l)}`).join('');
-  const hint = '左右箭頭從現況調整，武器與稱號用選的、稱號只列有相關效果的，勾選直接拉滿，紅色箭頭再往上是細工突破；小字是每 1% 或每級的差';
+  const hint = '箭頭從現況調整，勾選直接拉滿，紅色箭頭是細工突破；小字是再按一下的差';
   // A folded group says when something in it was changed.
   const foldOf = (group, heading, list, names = '') => {
     if (!list.length) return '';
@@ -118,7 +118,7 @@ function table(p, ui) {
   const LISTS = {
     zones: () => (tops.length ? head('可提升', hint) + byKind(tops) : '') + (most.length ? head('已達上限', tops.length ? '' : hint) + byKind(most) : ''),
     kinds: () => head('全部來源', hint) + byKind(ui.gainMost === false ? sources.filter((r) => !r.atMost || r.changed) : sources, '已達上限'),
-    amount: () => (tops.length ? head('可提升', `${hint}；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things([...tops].sort((a, b) => (b.order[picked] ?? 0) - (a.order[picked] ?? 0))) : '') + foldOf('full', '已達上限', most, most.map((r) => r.name).join('、')),
+    amount: () => (tops.length ? head('可提升', `${hint}；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things(tops.map((r) => [r, r.orderOf()?.[picked] ?? 0]).sort((a, b) => b[1] - a[1]).map(([r]) => r)) : '') + foldOf('full', '已達上限', most, most.map((r) => r.name).join('、')),
   };
   return `<section class="g-gainpart" aria-label="${title}">
     <div class="g-gainviews">${sources.length ? `<label>顯示方式<select data-gainview>${VIEWS.map(([id, name]) => `<option value="${id}"${id === view ? ' selected' : ''}>${name}</option>`).join('')}</select></label>` : ''}${sources.length && view === 'kinds' ? `<label class="g-gainmost"><input type="checkbox" data-gainmost${ui.gainMost === false ? '' : ' checked'}>顯示已達上限的（${most.length} 項）</label>` : ''}

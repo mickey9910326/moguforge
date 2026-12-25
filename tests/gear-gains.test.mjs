@@ -202,7 +202,8 @@ test('songs have the ticked buffs in them, and count as what every performance i
   assert.ok(part(some, 'music').now[0] > part(none, 'music').now[0]);
   // 演奏效果 multiplies by the effect of the music, 1.02 with the potion
   assert.deepEqual(values(row(some, 'play').values).slice(0, 2), [0.204, 0.204]);
-  assert.deepEqual(part(some, 'debuff'), part(none, 'debuff'));
+  const told = (p) => JSON.stringify(p); // without orderOf()
+  assert.equal(told(part(some, 'debuff')), told(part(none, 'debuff')));
   assert.equal(part(none, 'music').plays.join(), '天籟');
   const rows = { arcana: [{ class_id: 2, local_name: '聖詠者' }], arcana_level: [{ class_id: 2, arcana_level: 10, var20: 10 }], skill_rank: [rank(10006, 15, { var5: 10, var6: 30 }), rank(53101, 15, { var3: 1000, var5: 20, var6: 20, var7: 11 })],
     metalware_ability: [reforge(6, 'SkillVar2:10006', 35)] };
@@ -337,13 +338,13 @@ test('all that counts is in one list by kind: no row of its own for what the gea
 
 test('what is known only by what the gear has can be taken off, and nothing more', () => {
   const [row] = fixedRows([{ id: 'music:樂器', name: '樂器', text: '+14%', values: [14, 0] }]);
-  assert.deepEqual([row.kind, row.at, row.atMost, row.steps.map((s) => s.label), row.steps[0].counts], ['武器', 1, true, ['沒有', '+14%'], [-14, 0]]);
+  assert.deepEqual([row.kind, row.at, row.atMost, row.steps.map((s) => s.label)], ['武器', 1, true, ['沒有', '+14%']]);
   const own = bishop({ instrument: { fireEffects: [{ code: MUSIC, value: 14 }] } });
   const p = part(modelOf(own), 'music');
   assert.equal(thing(p, 'top:music:聖火').steps[1].label, '+14%');
   const off = part(trying(own, [['music:聖火', false]]).model, 'music');
   assert.deepEqual(values(off.after), values(part(modelOf(bishop()), 'music').now));
-  assert.deepEqual(values(thing(p, 'top:music:聖火').each), values(off.gained.map((v) => v / 14)));
+  assert.deepEqual(values(thing(p, 'top:music:聖火').click), values(off.gained));
 });
 
 test('the card tells what is tried, and shows one part at a time', () => {
@@ -404,7 +405,7 @@ test('the totem of the healing and the coin are told apart, each with its own mo
 
 test('the levels of the reforge go to 20, and past that with a broken limit', () => {
   const row20 = thing(limited(short(), [['top:heal:reforge', true]]).p, 'top:heal:reforge');
-  assert.deepEqual([row20.steps[row20.cap].counts, row20.steps[row20.place].label, row20.unit], [[1], '26 級', '級']);
+  assert.deepEqual([row20.steps[row20.place].label, row20.unit], ['26 級', '級']);
   assert.ok(row20.text.includes('25 級 +97 → 26 級 +98') && row20.note.includes('突破'));
   const id = 'top:heal:reforge';
   const last = (levels) => { const r = thing(limited(short({ levels })).p, id); return [r.steps[r.cap].label, r.steps.at(-1).label, r.atMost]; };
@@ -472,7 +473,7 @@ test('a row can stop at any step on the way, and gives what the same gear with t
   for (const [back, levels] of [[0, [20, 3, 3]], [3, [20, 3, 0]], [5, [20, 1, 0]], [6, [20, 0, 0]], [7, [19, 0, 0]], [9, [17, 0, 0]], [25, [1, 0, 0]], [99, [0, 0, 0]]]) assert.deepEqual(values(at(bare, 'top:heal:reforge', back).p.after), now({ levels }), levels.join());
   // A step ticks the row, so the numbers above follow at once.
   const { p, html } = at(short(), 'top:healing:聖水', -11, false);
-  assert.deepEqual([p.changes, thing(p, 'top:healing:聖水').text, thing(p, 'top:healing:聖水').steps[70].counts], [1, '+59% → +70%', [11]]);
+  assert.deepEqual([p.changes, thing(p, 'top:healing:聖水').text], [1, '+59% → +70%']);
   assert.match(html, /data-step="top:healing:聖水\|-1"[^>]*>.*?<\/button><output>\+70%<\/output><button[^>]*data-step="top:healing:聖水\|1"/);
   const lowest = at(short(), 'top:healing:聖水', 99, false).html;
   assert.match(lowest, /data-step="top:healing:聖水\|-1"[^>]*aria-disabled="true"/);
@@ -489,7 +490,7 @@ test('what is at its most can be taken down too, and up again', () => {
   assert.deepEqual([down.p.changes, thing(down.p, 'top:healing:治癒圖騰').text], [1, '+10% → +7%']);
   assert.deepEqual(values(down.p.after), values(limited(short({ totems: [[TOTEM, 7]] })).p.now));
   assert.ok(thing(down.p, 'top:healing:治癒圖騰').values[0] < 0);
-  assert.ok(thing(down.p, 'top:healing:治癒圖騰').each[0] < 0, 'and each % is told as less');
+  assert.ok(thing(down.p, 'top:healing:治癒圖騰').click[0] > 0, 'and a click goes up again');
   press(1); press(1);
   const back = press(1);
   assert.deepEqual([back.p.changes, back.p.after, trial.on], [0, back.p.now, []], 'where the gear is nothing is tried');
@@ -583,7 +584,7 @@ test('the sets of the songs count for their own songs', () => {
   const raised = (id) => p.columns.filter((c, i) => of(id)[i] > 0).map((c) => c.key);
   assert.deepEqual(raised('top:song:set:battle'), ['battleMax']);
   assert.deepEqual(raised('top:song:set:march'), ['marchMove']);
-  for (const r of p.sources.filter((x) => x.group === 'top' && !x.choice)) assert.ok(!r.each.includes(null), `${r.id} has a number in each column`);
+  for (const r of p.sources.filter((x) => x.group === 'top' && !x.choice)) assert.ok(!r.click.includes(null), `${r.id} has a number in each column`);
   assert.deepEqual(thing(p, 'top:song:set:battle').steps.map((s) => s.label), ['沒有', '+3%', '+5%']);
 });
 
@@ -626,25 +627,22 @@ test('a row starts where the gear is: the arrows go from there, the box takes it
   assert.ok(!/data-try="top:healing:聖水" disabled/.test(html));
 });
 
-test('each row tells what one % or level is worth: more on the way up, less on the way down', () => {
-  const near = (list, wanted, text) => list.forEach((v, i) => assert.ok(Math.abs(v - wanted[i]) < 1e-6, `${text}: ${list} is ${wanted}`));
-  const id = 'top:healing:聖水';
+test('each row tells what one more click gives, whatever it is a step of', () => {
   const gear = short();
-  const plain = limited(gear).p;
-  const at = (holy) => limited(short({ holy })).p.now;
-  near(thing(plain, id).each, at(80).map((v, i) => (v - plain.now[i]) / 21), 'where the gear is, up to the most');
-  const down = limited(gear, [], { trial: stepBy(START_TRIAL, thing(plain, id), -1) }).p;
-  near(thing(down, id).each, at(58).map((v, i) => v - plain.now[i]), 'lowered');
-  assert.ok(thing(down, id).each.every((v) => v < 0) && thing(down, id).each.length);
-  // At the most there is only the way down.
-  near(thing(plain, 'top:healing:治癒圖騰').each, limited(short({ totems: [[TOTEM, 9]] })).p.now.map((v, i) => v - plain.now[i]), 'at the most');
-  // Levels, not what they give, also down to nothing.
-  const none = thing(plain, 'top:heal:reforge').steps[0];
-  assert.deepEqual([none.label, none.counts], ['沒有', [-25]]);
-  // Something else that is ticked counts in it.
-  near(thing(limited(gear, [['top:healing:布里萊赫的硬幣', true]]).p, id).each, limited(short({ holy: 80, totems: [[TOTEM, 10], [COIN, 20]] })).p.now.map((v, i) => (v - limited(short({ totems: [[TOTEM, 10], [COIN, 20]] })).p.now[i]) / 21), 'beside the coin');
-  const { html } = limited(gear);
-  assert.ok(!/每 1% [+−]|每級 [+−]\d+(\.\d+)?<\/small><\/span><\/td>/.test(html));
+  const checkAll = (p, trial, options) => {
+    for (const r of p.sources.filter((x) => x.group === 'top' && !x.choice)) {
+      const last = r.place === r.steps.length - 1;
+      const next = limited(gear, [], { trial: stepBy(trial, r, last ? -1 : 1), ...options }).p.after;
+      assert.deepEqual(values(r.click), values(next.map((v, i) => v - p.after[i])), r.id);
+    }
+  };
+  const { p, html } = limited(gear);
+  checkAll(p, START_TRIAL);
+  // Beside something else that is ticked, and from a step on the way.
+  const trial = stepBy(tryOut(START_TRIAL, 'top:healing:布里萊赫的硬幣', true, []), thing(p, 'top:healing:聖水'), -1);
+  checkAll(limited(gear, [], { trial }).p, trial);
+  assert.ok(thing(p, 'top:healing:聖水').click[0] > 0);
+  assert.ok(thing(p, 'top:healing:治癒圖騰').click[0] < 0, 'at the most there is only the way down');
   assert.match(html, /<td role="cell" class="g-c0 g-picked"><span data-live><b class="g-zero">0<\/b><small>\+/);
 });
 

@@ -37,7 +37,7 @@ export function titleRows(part, gears, data, arcana) {
     const all = [{ id: 0, value: 0, text: '' }, ...listed, ...[...new Set(worn)].filter((w) => w && !listed.some((t) => t.id === w)).map((w) => ({ id: w, ...worthOf(part, w, data, arcana) }))];
     // From the least to the most; of equal ones that of the gear is the last, so it is at the most with it.
     all.sort((a, b) => a.value - b.value || (a.id !== 0) - (b.id !== 0) || worn.includes(a.id) - worn.includes(b.id) || b.id - a.id);
-    const none = { raises: gears.map(() => ({})), counts: gears.map(() => null) };
+    const none = { raises: gears.map(() => ({})) };
     const steps = all.map((t) => ({ label: `${nameOf(t.id)}${t.text && `（${t.text}）`}`, goal: nameOf(t.id), short: t.text || '沒有', title: { [field]: t.id }, ...none }));
     if (!same) steps.splice(worn.every((w) => all.find((t) => t.id === w).value === all.at(-1).value) ? steps.length : steps.length - 1, 0, { label: '現況', goal: '現況', title: {}, ...none });
     const at = same ? all.findIndex((t) => t.id === worn[0]) : steps.findIndex((s) => s.label === '現況');
