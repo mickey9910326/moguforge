@@ -85,6 +85,9 @@ const moveCell = (inner = '') => `<td role="cell" class="g-move">${inner}</td>`;
 /** .g-told is for a narrow card, which has no room for the cells of the limits. */
 const thing = (r, columns, picked) => `${opened(r)}<div class="g-named"><label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${r.tag ? `<em class="g-change g-full">${r.tag}</em>` : ''}${r.group === 'top' && r.text ? `<small class="g-told">${esc(r.text)}</small>` : ''}</span></label>${r.details?.length ? sourceInfo(r) : info(noteOf(r))}</div></th>${limitCells(r)}${moveCell(r.choice ? choice(r) : r.steps?.length > 1 ? stepper(r) : '')}${worthCells(r, columns, picked)}</tr>`;
 
+/** What is on for a while has no numbers of its own. */
+const scene = (r, columns, picked) => `${opened(r)}<div class="g-named"><label class="g-thing">${box(r, r.name)}<span>${esc(r.name)}</span></label>${info(r.text)}</div></th>${'<td role="cell" class="g-lim"></td>'.repeat(2)}${moveCell()}${columns.map((c, i) => `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"></td>`).join('')}</tr>`;
+
 function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);
   const id = `gear-gain-${r.id}`;
@@ -96,9 +99,9 @@ function amountRow(r, columns, plays, picked) {
 }
 
 /** How the sources of limits.js are listed. */
-const VIEWS = [['zones', '可提升、已達上限分開'], ['kinds', '全部依種類'], ['amount', '依提升量']];
+const VIEWS = [['zones', 'A - 可提升／已達上限'], ['kinds', 'B - 全部依種類'], ['amount', 'C - 依提升量']];
 function table(p, ui) {
-  const { key, title, columns, now, after, gained, sources, rows, steps, missing, plays, changes, canSave } = p;
+  const { key, title, columns, now, after, gained, scenes, sources, rows, steps, missing, plays, changes, canSave } = p;
   const picked = Math.min(ui.gainColumn?.[key] ?? 0, columns.length - 1);
   const number = (v, c) => (v === null ? '—' : `${shown(v)}${c.unit ?? (key === 'music' ? '%' : '')}`);
   const blank = '<td role="cell" class="g-lim"></td>'.repeat(2) + moveCell();
@@ -129,7 +132,7 @@ function table(p, ui) {
     <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">現況</th>${blank}${columns.map((c, i) => `<td role="cell">${number(now[i], c)}</td>`).join('')}</tr>
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">修改後</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}" data-name="${esc(nameOf(c))}">${info(c.full)}<span data-live>${number(after[i], c)}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr>
     <tr role="row" class="g-gainmore"><th scope="row" role="rowheader">增減</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}"><span data-live><b class="${gained[i] < 0 ? 'g-warn' : gained[i] ? '' : 'g-zero'}">${gainText(gained[i])}</b></span></td>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${sources.length ? LISTS[view]() : ''}
+    <tbody role="rowgroup">${scenes.length ? head('情境', '勾選後，現況與下面的數字都以這個狀態計算') + scenes.map((s) => scene(s, columns, picked)).join('') : ''}${sources.length ? LISTS[view]() : ''}
     ${head('自己填', '例如多一點賦予或細工，用箭頭調整或直接輸入數字')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
     <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button>${key === 'music' ? `<button type="button" class="btn line" data-act="gain-save"${canSave ? '' : ' disabled'} title="精靈龍、娃娃包、藥水與喇叭的勾選會存成現況，綜合資訊跟著變">存成我的現況</button>` : ''}</div>
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
@@ -141,7 +144,8 @@ function caseText(p) {
   if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾；按「存成我的現況」後綜合資訊才會跟著變。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
   const all = p.columns.some((c) => c.stat?.endsWith('全開')) ? '「全開」是淨化的鼓動與精靈武器實體化都開著' : '';
-  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。音波破保是音波的洗禮 5 層合計減少的保護${all ? `，${all}` : ''}，是進位前的數值；遊戲會無條件進位，所以另外列出修改後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
+  const on = p.scenes.filter((s) => s.on).map((s) => s.name).join('與');
+  return `現況是${on ? `開著${on}` : '沒有增益'}、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。音波破保是音波的洗禮 5 層合計減少的保護${all ? `，${all}` : ''}，是進位前的數值；遊戲會無條件進位，所以另外列出修改後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
 }
 
 /** The part the card is on. */

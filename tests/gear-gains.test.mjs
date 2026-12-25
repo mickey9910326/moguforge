@@ -99,6 +99,18 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   assert.deepEqual([ticked.after[2], ticked.after[3]], [p.now[3], p.now[3]], 'both ticked, the plain one is the same');
   assert.deepEqual(p.steps.map((s) => s.stat), ['5 層', '5 層＋全開']);
   assert.ok(html.includes('「全開」是淨化的鼓動與精靈武器實體化都開著'));
+  // The two are a scene: no change and no number of their own, but all others are told with them.
+  assert.deepEqual([ticked.now, ticked.changes, ticked.scenes.map((s) => [s.id, s.on])], [ticked.after, 0, [['pulse', true], ['ego', true]]]);
+  const [blessed, both] = [['healing'], ['pulse', 'ego', 'healing']].map((on) => of(ego, on).p);
+  const gain = (x) => x.rows.find((r) => r.id === 'healing').values[0];
+  assert.ok(gain(both) > gain(blessed));
+  assert.deepEqual([values(both.gained), both.changes], [values(both.rows.find((r) => r.id === 'healing').values), 1]);
+  assert.ok(!p.sources.some((r) => ['pulse', 'ego'].includes(r.id)));
+  const listed = html.indexOf('情境<small>');
+  assert.ok(listed > 0 && listed < html.indexOf('data-try="pulse"') && html.indexOf('data-try="ego"') < html.indexOf('可提升<small>'), 'above all others');
+  assert.ok(!/<b[ >]/.test(html.split('data-try="pulse"')[1].split('</tr>')[0]));
+  assert.ok(of(ego, ['pulse']).html.includes('現況是開著#59004、沒有暴擊'));
+  for (const name of ['A - 可提升／已達上限', 'B - 全部依種類', 'C - 依提升量']) assert.ok(html.includes(`>${name}</option>`), name);
   const more = of(ego, ['top:ego:boost']).p;
   assert.ok(more.gained[3] > 0 && more.gained.slice(0, 3).every((v) => v === 0), 'what makes the ego weapon better counts there only');
   const plain = of([]);
@@ -319,7 +331,7 @@ test('the least that raises a number counts from what is ticked', () => {
 test('undoing one part leaves the other', () => {
   const trial = { buffs: ['potion'], picks: { 'top:erg': 1 }, on: ['music', 'play', 'pulse', 'healing', 'party', 'top:erg'] };
   assert.deepEqual(undoTrial(trial, 'music'), { buffs: null, picks: { 'top:erg': 1 }, on: ['pulse', 'healing', 'party', 'top:erg'] });
-  assert.deepEqual(undoTrial(trial, 'debuff'), { buffs: ['potion'], picks: {}, on: ['music', 'play'] });
+  assert.deepEqual(undoTrial(trial, 'debuff'), { buffs: ['potion'], picks: {}, on: ['music', 'play', 'pulse'] }, 'the scene stays');
 });
 
 test('all that counts is in one list by kind: no row of its own for what the gear has', () => {
