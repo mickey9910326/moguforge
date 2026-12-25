@@ -1,0 +1,61 @@
+// The rows of 提升效益 that go from nothing to the most there is of a source: healing-limits.js and song-limits.js list the sources with this.
+import { round } from './support-effects.js';
+
+/** The order of the kinds in the card. */
+export const LIMIT_KINDS = ['稱號與才能', '裝備', '武器', '秘法與歐甘', '圖騰與護身符', '農場'];
+export const NONE = '沒有';
+export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+export const percent = (v) => (v ? `+${round(v)}%` : NONE);
+
+/**
+ * now: { [id]: amount } of what counts. rows: [{ id: top:…, kind, name, note, guess, unit, from: what the gear has, at: the place of the step the gear is on,
+ * -1 when it is on none, steps }]; each of steps, from nothing to the most, is { label, goal, raise: { [id]: more, or less below what the gear has },
+ * count: how many of `unit` that is, or null }. A gear above the most has its own amount as the last step.
+ */
+export function limitRows(now) {
+  const rows = [];
+  let kind = LIMIT_KINDS[0];
+  const has = (id) => now[id] ?? 0;
+  const push = (id, name, from, steps, at, { unit = '', note = '', guess = false } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps });
+  /** One source; steps: [{ to, label, goal, count }]. Nothing at all and what the gear has are steps too. */
+  const add = (id, name, steps, { unit = '%', from, ...more } = {}) => {
+    const shown = (v) => (unit === '%' || !v ? percent(v) : `+${round(v)}`);
+    const known = steps.filter((s) => Number.isFinite(s.to) && s.to > 0);
+    if (!known.length) return;
+    const mine = round(has(id), 4);
+    const all = [...known];
+    for (const to of [0, mine]) if (!all.some((s) => round(s.to, 4) === to)) all.push({ to });
+    all.sort((a, b) => a.to - b.to);
+    push(id, name, from ?? shown(mine), all.map(({ to, label = shown(to), goal = shown(to), count }) => {
+      const up = round(to - mine, 4);
+      return { label, goal, raise: up ? { [id]: up } : {}, count: up && count !== undefined ? count : up };
+    }), all.findIndex((s) => round(s.to, 4) === mine), { unit, ...more });
+  };
+  const oneByOne = (id, name, most, more) => add(id, name, range(1, most).map((to) => ({ to })), more);
+  /** On or off; raise: what it gives, by id. */
+  const either = (id, name, on, raise, { from = [NONE, '發動'], ...more } = {}) => {
+    const turned = (by) => Object.fromEntries(Object.entries(raise).map(([k, v]) => [k, v * by]));
+    push(id, name, from[on ? 1 : 0], [{ label: from[0], goal: from[0], raise: on ? turned(-1) : {}, count: null }, { label: from[1], goal: from[1], raise: on ? {} : turned(1), count: null }], on ? 1 : 0, more);
+  };
+  return { rows, has, push, add, oneByOne, either, under: (name) => { kind = name; } };
+}
+
+/**
+ * The rows of several gears as one, a list for each. All go to the same amount, so only the steps that every one of them has are kept, told apart by their
+ * labels; an amount that only one gear has is none of them. raises: what a step adds on each gear; at: -1 when the gears are not on the same step.
+ */
+export function joinLimits(lists) {
+  const ids = [...new Set(lists.flatMap((rows) => rows.map((r) => r.id)))];
+  return ids.map((id) => {
+    const each = lists.map((rows) => rows.find((r) => r.id === id));
+    const [first, ...others] = each.filter(Boolean);
+    const stepOf = (row, s) => (row === first ? s : row.steps.find((x) => x.label === s.label));
+    const steps = first.steps.filter((s) => others.every((r) => stepOf(r, s))).map((s) => {
+      const own = each.map((r) => r && stepOf(r, s));
+      const counts = [...new Set(own.filter(Boolean).map((x) => x.count))];
+      return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), count: counts.length === 1 ? counts[0] : null };
+    });
+    return { ...first, from: [...new Set([first, ...others].map((r) => r.from))].join('、'), steps, at: steps.findIndex((s) => s.raises.every((r) => !Object.keys(r).length)),
+      atMost: [first, ...others].every((r) => r.at === r.steps.length - 1) };
+  });
+}

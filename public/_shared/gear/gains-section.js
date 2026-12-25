@@ -2,6 +2,7 @@
 import { shown } from './detail.js';
 import { amountOf } from './gains.js';
 import { esc } from './html.js';
+import { LIMIT_KINDS } from './limits.js';
 
 /** Small gains have a digit more. */
 const gainText = (v) => (v === null ? '—' : v === 0 ? '0' : `${v < 0 ? '−' : '+'}${Math.abs(v) < 1 ? Math.round(Math.abs(v) * 1000) / 1000 : shown(Math.abs(v))}`);
@@ -42,7 +43,7 @@ function stepper({ id, name, steps, place }) {
 }
 
 const note = (r) => [r.note, r.guess ? '推定' : ''].filter(Boolean).join('；');
-const thing = (r, columns, picked) => `${opened(r)}<label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${r.group === 'top' ? '' : changeTag(r)}<small class="g-now">${esc(r.text)}</small>${note(r) ? `<small>${esc(note(r))}</small>` : ''}</span></label>${r.steps?.length > 1 ? stepper(r) : ''}</th>${worthCells(r, columns, picked)}</tr>`;
+const thing = (r, columns, picked) => `${opened(r)}<label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${r.group === 'top' ? '' : changeTag(r)}<small class="g-now">${esc(r.text)}</small>${r.tag ? `<em class="g-change g-full">${r.tag}</em>` : ''}${note(r) ? `<small>${esc(note(r))}</small>` : ''}</span></label>${r.steps?.length > 1 ? stepper(r) : ''}</th>${worthCells(r, columns, picked)}</tr>`;
 
 function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);
@@ -53,6 +54,8 @@ function amountRow(r, columns, plays, picked) {
     amountOf(r.id, r.text) === null ? ' aria-invalid="true"' : ''}><i>${r.unit}</i></span></div></th>${worthCells(r, columns, picked)}</tr>`;
 }
 
+/** How the sources of limits.js are listed. */
+const VIEWS = [['zones', '可提升、已達上限分開'], ['kinds', '全部依種類'], ['amount', '依提升量']];
 /** The two groups of what the gear has, folded at first: there are many. */
 const GROUPS = { debuff: ['治癒效果', '回復量與遺物'], music: ['音樂技能效果', '演奏與樂器'] };
 
@@ -64,8 +67,12 @@ function table(p, ui) {
   const head = (text, note = '') => `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 1}">${text}${note && `<small>${note}</small>`}</th></tr>`;
   const things = (list) => list.map((r) => thing(r, columns, picked)).join('');
   const of = (group) => owned.filter((r) => r.group === group);
-  const tops = lacking.filter((r) => r.group === 'top' && !r.atMost).sort((a, b) => (b.order[picked] ?? 0) - (a.order[picked] ?? 0));
-  const most = lacking.filter((r) => r.atMost);
+  const limits = lacking.filter((r) => r.group === 'top');
+  const [tops, most] = [limits.filter((r) => !r.atMost), limits.filter((r) => r.atMost)];
+  const view = VIEWS.some(([id]) => id === ui.gainView) ? ui.gainView : VIEWS[0][0];
+  const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
+    .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 1}">${kind}</th></tr>${things(tag ? l.map((r) => (r.atMost ? { ...r, tag } : r)) : l)}`).join('');
+  const hint = '用左右箭頭調整，可以比現在低';
   const boosts = lacking.filter((r) => r.group === 'boost');
   const without = lacking.filter((r) => r.group === 'buffs');
   // A folded group says when something in it was changed.
@@ -77,27 +84,32 @@ function table(p, ui) {
     return `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 1}"><button type="button" class="g-fold" data-fold="${fold}" aria-expanded="${open}">${heading}（${list.length} 項${changed ? `，改了 ${changed} 項` : ''}）</button>${!open && names ? `<small>${esc(names)}</small>` : ''}</th></tr>${open ? things(list) : ''}`;
   };
   const folded = ['main', 'more'].map((group, i) => foldOf(group, GROUPS[key][i], of(group))).join('');
+  const LISTS = {
+    zones: () => (tops.length ? head('可提升', hint) + byKind(tops) : '') + (most.length ? head('已達上限', tops.length ? '' : hint) + byKind(most) : ''),
+    kinds: () => head('全部來源', hint) + byKind(ui.gainMost === false ? limits.filter((r) => !r.atMost || r.changed) : limits, '已達上限'),
+    amount: () => (tops.length ? head('可提升', `${hint}；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things([...tops].sort((a, b) => (b.order[picked] ?? 0) - (a.order[picked] ?? 0))) : '') + foldOf('full', '已達上限', most, most.map((r) => r.name).join('、')),
+  };
   return `<section class="g-gainpart" aria-label="${title}">
-    <label class="g-gainpick${tops.length ? ' g-gainsort' : ''}">${tops.length ? '依哪個數字排' : '每項看'}<select data-gaincol="${key}">${columns.map((c, i) => `<option value="${i}"${i === picked ? ' selected' : ''}>${esc(nameOf(c))}</option>`).join('')}</select></label>
+    <div class="g-gainviews">${limits.length ? `<label>顯示方式<select data-gainview>${VIEWS.map(([id, name]) => `<option value="${id}"${id === view ? ' selected' : ''}>${name}</option>`).join('')}</select></label>` : ''}${limits.length && view === 'kinds' ? `<label class="g-gainmost"><input type="checkbox" data-gainmost${ui.gainMost === false ? '' : ' checked'}>顯示已達上限的（${most.length} 項）</label>` : ''}
+    <label class="g-gainpick${view === 'amount' ? ' g-gainsort' : ''}">${view === 'amount' ? '依哪個數字排' : '每項看'}<select data-gaincol="${key}">${columns.map((c, i) => `<option value="${i}"${i === picked ? ' selected' : ''}>${esc(nameOf(c))}</option>`).join('')}</select></label></div>
     <div class="g-gainbox"><table class="g-table g-gaintable" role="table" style="--phone-columns: ${columns.length > 4 ? 3 : 2}"><thead role="rowgroup"><tr role="row" class="g-gainhead"><td role="cell"></td>${columns.map((c) => `<th scope="col" role="columnheader">${esc(c.name)}${c.stat ? `<br>${esc(c.stat)}` : ''}</th>`).join('')}</tr>
     <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">我的現況</th>${columns.map((c, i) => `<td role="cell">${number(now[i])}</td>`).join('')}</tr>
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">勾選後</th>${columns.map((c, i) => `<td role="cell" data-name="${esc(nameOf(c))}"><span data-live>${number(after[i])}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr></thead>
     <tbody role="rowgroup">${owned.length ? head('已經有的', '取消勾選，看少了它會差多少') : ''}${things(of('buffs'))}${folded}
-    ${without.length ? head('還沒有的', '勾選，看多了它會差多少') + things(without) : ''}
-    ${tops.length ? head('還沒有或還沒拉滿的', `用左右箭頭調整，可以比現在低；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things(tops) : ''}
-    ${foldOf('full', '已經拉滿的', most, most.map((r) => r.name).join('、'))}
+    ${without.length ? head(key === 'music' ? '還沒有的增益' : '還沒有的', '勾選，看多了它會差多少') + things(without) : ''}
+    ${limits.length ? LISTS[view]() : ''}
     ${boosts.length ? head('維持中的增益', '現況沒有算進去') + things(boosts) : ''}
     ${head('自己填', '例如多一點細工或賦予，勾選才算進「勾選後」')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
     <div class="g-gainfoot"><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button>${key === 'music' ? `<button type="button" class="btn line" data-act="gain-save"${canSave ? '' : ' disabled'} title="精靈龍、娃娃包、藥水與喇叭的勾選會存成現況，綜合資訊跟著變">存成我的現況</button>` : ''}</div>
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(s.name)} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
 }
 
+const limitText = (p) => `各來源的上限依遊戲資料${p.lacking.some((r) => r.guess) ? '，標「推定」的除外' : ''}。`;
 /** What the numbers of the card are of; the same cases as the tiles of the overview. */
 function caseText(p) {
-  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾；按「存成我的現況」後綜合資訊才會跟著變。裝備與稱號等來源以代碼為準，只能試算。`;
+  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾；按「存成我的現況」後綜合資訊才會跟著變。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
-  const guessed = p.lacking.some((r) => r.guess) ? '，標「推定」的除外' : '';
-  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。破防禦與破保護是 5 層合計、進位前的數值；遊戲會無條件進位，所以另外列出勾選後治癒效果再加多少才會多 1（以 0.1% 為單位）。「還沒拉滿的」最高到多少依遊戲資料${guessed}。`;
+  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。破防禦與破保護是 5 層合計、進位前的數值；遊戲會無條件進位，所以另外列出勾選後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
 }
 
 /** The part the card is on. */

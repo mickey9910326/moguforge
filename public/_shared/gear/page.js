@@ -122,7 +122,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gain', 'gaintab', 'gaincol']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -169,7 +169,7 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gains: ui.gains, gainTab: ui.gainTab, gainColumn: ui.gainColumn }), img: imageUrl, isOpen }; // the ticked buffs and typed amounts are the player's, not of the code
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gains: ui.gains, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs and typed amounts are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -312,7 +312,7 @@ result.addEventListener('keydown', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met, circles, gearset, gain, gaincol } = e.target.dataset;
+  const { field, rank, blessing, met, circles, gearset, gain, gaincol, gainview, gainmost } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
@@ -327,6 +327,9 @@ result.addEventListener('input', (e) => {
     update();
   } else if (e.target.dataset.try) {
     ui.trial = tryOut(ui.trial, e.target.dataset.try, e.target.checked, ui.buffs);
+    update();
+  } else if (gainview !== undefined || gainmost !== undefined) {
+    if (gainview !== undefined) ui.gainView = e.target.value; else ui.gainMost = e.target.checked;
     update();
   } else if (gaincol) {
     ui.gainColumn = { ...ui.gainColumn, [gaincol]: Number(e.target.value) };

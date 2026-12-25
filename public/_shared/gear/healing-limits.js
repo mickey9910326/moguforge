@@ -1,6 +1,7 @@
 // How far each source of the healing of 聖詠者 goes, for 提升效益: what the gear has now, each step up to the most there is, and what to add in the formulas to get there.
 import { awakening, metalwareList } from './bonuses.js';
 import { ITEM_KEYS } from './keys.js';
+import { limitRows, NONE, percent, range } from './limits.js';
 import { parseMeta } from './meta.js';
 import { round } from './support-effects.js';
 
@@ -8,52 +9,32 @@ import { round } from './support-effects.js';
 export const COIN = 5160412;
 const GRACIOUS = 21600; // 慈悲的, a prefix of body armour
 const BODY = 5;
-const ACCESSORIES = [16, 17];
+export const ACCESSORIES = [16, 17];
 const ECHO_RELIC = 73004;
 const [ERG_TOP, S_TYPE] = [50, 1];
 const EGO_WAND = 20;
 /**
  * The most there is, in %. HOLY: 10 on one item (optionset 72022), on 8 items. TOTEM and COIN: the range of the client's itemDB_ETC.xml (iruneko itemrecord-totem.md).
- * CHARM: 10, and 2 of the stone. RUNE: 10 of one ability on each of 5 runes. TITLES: 20 for each of the two. QUALITY is guessed for want of a table.
+ * CHARM: 10, and 2 of the stone. RUNE: 10 of one ability on each of 5 runes. TITLES: 20 for each of the two. QUALITY: ItemRarity.xml, by the % the wand has itself.
  */
-const MOST = { holy: 80, totem: 10, coin: 20, charm: 12, gracious: 10, titles: 40, rune: 50, quality: 112 };
+const MOST = { holy: 80, totem: 10, coin: 20, charm: 12, gracious: 10, titles: 40, rune: 50, quality: { 5: 84, 10: 112 } };
 
-const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
-const NONE = '沒有';
-
-/**
- * now: { [id]: amount } of what counts, by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade. → [{ id: top:…, name, note, guess,
- * unit, at: the place of the step the gear is on, steps }]; each of steps, from nothing to the most, is { label, text, raise: { [id]: more, or less below what
- * the gear has }, count: how many of `unit` that is, or null }. A gear above the most has its own amount as the last step.
- */
+/** now: by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade. → the rows of limits.js. */
 export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades, names, erg, own, enhanced }) {
-  const rows = [];
-  const has = (id) => now[id] ?? 0;
-  const push = (id, name, steps, at, { unit = '', note = '', guess = false } = {}) => rows.push({ id: `top:${id}`, name, note, guess, unit, at, steps });
-  /** One source; steps: [{ to, label, text, count }]. Nothing at all and what the gear has are steps too. */
-  const add = (id, name, steps, { unit = '%', ...more } = {}) => {
-    const shown = (v) => (v ? `+${round(v)}${unit === '%' ? '%' : ''}` : NONE);
-    const known = steps.filter((s) => Number.isFinite(s.to) && s.to > 0);
-    if (!known.length) return;
-    const mine = round(has(id), 4);
-    const all = [...known];
-    for (const to of [0, mine]) if (!all.some((s) => round(s.to, 4) === to)) all.push({ to });
-    all.sort((a, b) => a.to - b.to);
-    push(id, name, all.map(({ to, label = shown(to), text, count }) => {
-      const up = round(to - mine, 4);
-      return { label, text: up ? text ?? `${shown(mine)} → ${shown(to)}` : shown(mine), raise: up ? { [id]: up } : {}, count: up && count !== undefined ? count : up };
-    }), all.findIndex((s) => round(s.to, 4) === mine), { unit, ...more });
-  };
-  const oneByOne = (id, name, most, more) => add(id, name, range(1, most).map((to) => ({ to })), more);
+  const { rows, has, push, add, oneByOne, either, under } = limitRows(now);
 
+  under('稱號與才能');
+  add('healing:稱號', '稱號', [{ to: MOST.titles / 2 }, { to: MOST.titles }], { note: '兩個稱號各 20%' });
+
+  under('裝備');
   oneByOne('healing:聖水', '聖水', MOST.holy, { note: '8 個部位各 10%' });
+  under('圖騰與護身符');
   if (Array.isArray(gear.totems)) { // an old code tells nothing about them
     oneByOne('healing:治癒圖騰', '治癒圖騰', MOST.totem);
     oneByOne('healing:布里萊赫的硬幣', '布里萊赫的硬幣（支援）', MOST.coin);
     oneByOne('healing:護身符', '護身符', MOST.charm, { note: '10%，追加屬性石再 +2%' });
   }
-  add('healing:稱號', '稱號', [{ to: MOST.titles / 2 }, { to: MOST.titles }], { note: '兩個稱號各 20%' });
-
+  under('裝備');
   const body = worn.find((e) => e.pocket === BODY)?.item;
   const gracious = data.optionsets[GRACIOUS];
   if (body && gracious) {
@@ -61,13 +42,15 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
     const [id, note] = ['healing:魔力賦予', '需要組隊治癒 1 級以上'];
     if (body.enchantPrefix !== GRACIOUS) add('healing:慈悲的', name, [{ to: MOST.gracious }], { note: `${note}${body.enchantPrefix ? `；會換掉「${data.optionsets[body.enchantPrefix]?.local_name ?? `#${body.enchantPrefix}`}」` : ''}` });
     // Worn, it is a part of what the enchants give.
-    else if (has(id) >= MOST.gracious) push(id, name, [{ label: NONE, text: `+${MOST.gracious}% → ${NONE}`, raise: { [id]: -MOST.gracious }, count: -MOST.gracious }, { label: `+${MOST.gracious}%`, text: `+${MOST.gracious}%`, raise: {}, count: 0 }], 1, { unit: '%', note });
+    else if (has(id) >= MOST.gracious) either(id, name, true, { [id]: MOST.gracious }, { from: [NONE, percent(MOST.gracious)], note });
   }
 
+  under('秘法與歐甘');
   const awake = awakening(gear, data)?.level ?? 0;
   const { currentClassId } = gear.profile?.multiClass ?? {};
   add('healing:秘法覺醒', '秘法覺醒', range(1, data.awakeningMax ?? 0).map((level) => ({ to: (data.awakeningBonus(currentClassId, level)?.healing ?? 0) / 10, label: `${level} 級` })), { note: `現在 ${awake} 級，最高 ${data.awakeningMax} 級` });
 
+  under('武器');
   // The light erg raises both, so it is one thing with two amounts, and several levels give the same.
   const meta = parseMeta(mainEntry.item.metadata, ITEM_KEYS);
   const ofErg = (dark, level) => data.erg({ dark, type: S_TYPE, level, weaponSet: erg });
@@ -85,15 +68,15 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
       if (at < 0) at = steps.length;
       steps.splice(at, 0, { level, to: mine });
     }
-    push('erg', '聚能', steps.map((s, i) => {
+    push('erg', '聚能', both(mine), steps.map((s) => {
       const raise = Object.fromEntries(['healing:聚能', 'amount:erg'].map((id, k) => [id, round(s.to[k] - mine[k], 4)]).filter(([, up]) => up));
-      return { label: s.level ? `${s.level} 級` : NONE, text: i === at ? both(mine) : `${both(mine)} → ${both(s.to)}`, raise, count: null };
+      return { label: s.level ? `${s.level} 級` : NONE, goal: both(s.to), raise, count: null };
     }), at, { note: `S 型最高 ${ERG_TOP} 級` });
   }
   if (ofErg(true, ERG_TOP)) add('healing:黑暗聚能', '黑暗聚能', levels.map((level) => ({ to: parseFloat(ofErg(true, level)?.base_var1), label: `${level} 級` })), { note: `最高 ${ERG_TOP} 級` });
   if (own.rate) {
     add('healing:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { note: `最高 ${upgrades.length} 階`, guess: true });
-    if (has('healing:武器品質')) oneByOne('healing:武器品質', '武器品質', MOST.quality, { note: '最高稀有度', guess: true });
+    if (has('healing:武器品質')) oneByOne('healing:武器品質', '武器品質', MOST.quality[own.rate], { note: '最高稀有度', guess: own.rate !== 10 });
   }
 
   if (isEgo) {
@@ -106,6 +89,7 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
 
   // 20 levels on the one item that can have so many and 3 on each accessory; an echo stone and the reforges do not add up.
   for (const [id, skill, place, pocket] of [['heal', 30006, '衣服', BODY], ['party', 30008, '魔杖', mainEntry.pocket]]) {
+    under('裝備');
     const code = `SkillVar1:${skill}`;
     const row = data.step(code);
     const [most, small] = [row?.base_max_level, row?.base_max_level_acc];
@@ -130,16 +114,16 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
       const kind = (s) => (mine?.echo ? `${s.echo ? '回音石' : '細工'} ` : '');
       const value = round(has(`${id}:reforge`));
       add(`${id}:reforge`, `${names[id]}細工`, steps.map((s) => ({ to: round(s.value, 4), label: `${s.level} 級`, count: Number.isFinite(from) && s.level !== from ? s.level - from : null,
-        text: `${kind({ echo: true })}${from} 級 +${value} → ${kind(s)}${s.level} 級 +${round(s.value)}` })),
-      { unit: '級', note: `${mine?.echo ? '和回音石取大的；' : ''}${place} ${most}、飾品各 ${small} 級，不含突破` });
+        goal: `${kind(s)}${s.level} 級 +${round(s.value)}` })),
+      { from: value ? `${kind({ echo: true })}${from} 級 +${value}` : NONE, unit: '級', note: `${mine?.echo ? '和回音石取大的；' : ''}${place} ${most}、飾品各 ${small} 級，不含突破` });
     }
+    under('秘法與歐甘');
     oneByOne(`${id}:rune`, `${names[id]}歐甘`, MOST.rune, { unit: '點', note: '回復量，5 個符文各 +10' });
   }
 
   const relicMost = Number(/上限\s*(\d+)%/.exec(data.optionsets[ECHO_RELIC]?.description ?? '')?.[1]);
   if (relicMost) oneByOne('relic:echo', `${names.echo}遺物`, relicMost);
-  const [off, on] = ['沒有發動', '發動'];
-  push('amount:set', '強化治癒套裝', enhanced ? [{ label: NONE, text: `${on} → ${off}`, raise: { 'amount:set': -1 }, count: null }, { label: on, text: on, raise: {}, count: null }]
-    : [{ label: NONE, text: off, raise: {}, count: null }, { label: on, text: `${off} → ${on}`, raise: { 'amount:set': 1 }, count: null }], enhanced ? 1 : 0, { note: `${names.heal}的回復量 ×1.2` });
+  under('裝備');
+  either('amount:set', '強化治癒套裝', enhanced, { 'amount:set': 1 }, { note: `${names.heal}的回復量 ×1.2` });
   return rows;
 }

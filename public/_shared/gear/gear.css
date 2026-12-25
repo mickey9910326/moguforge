@@ -181,6 +181,10 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-gaintabs { display: flex; gap: 8px; }
 .g-gaintabs .btn[aria-pressed="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--accent); }
 .g-gainpart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; container-type: inline-size; }
+.g-gainviews { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.g-gainviews > label:not(.g-gainpick) { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+#gear-result .g-gainviews select { min-height: 34px; }
+#gear-result .g-gainmost input { width: 16px; height: 16px; min-height: 0; margin: 0; }
 .g-gainpick { display: none; }
 .g-gainsort { display: flex; gap: 10px; align-items: center; font-size: 14px; }
 .g-gainsort select { min-height: 34px; }
@@ -202,6 +206,7 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-gaintable .g-gainafter small.g-warn { color: var(--gear-title) !important; }
 .g-gaintable .g-gaingroup th:not(:has(.g-fold)) { padding-top: 10px; font-size: 14px; color: var(--gear-title); }
 #gear-result .g-gaingroup small { display: inline; margin-left: 8px; }
+.g-gaintable .g-gainkind th { padding-block: 4px; font-size: 12px; color: var(--muted); background: var(--surface-2); }
 .g-gaingroup .g-fold { color: var(--ink); }
 .g-thing { display: flex; gap: 10px; align-items: center; min-height: 28px; white-space: normal; }
 #gear-result .g-thing .g-now { display: inline; margin-left: 8px; }
@@ -216,6 +221,7 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-stepper button:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 #gear-result .g-stepper button[aria-disabled="true"] { color: var(--muted); opacity: .35; cursor: default; }
 .g-change { margin-left: 8px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; font-style: normal; white-space: nowrap; }
+.g-full { padding: 0 6px; border-color: var(--line); color: var(--muted); font-size: 11px; }
 .g-amount { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-family: var(--font-num); }
 .g-amount i { width: 1.2em; font-style: normal; color: var(--muted); }
 #gear-result .g-amount input { width: 84px; min-height: 34px; padding: 2px 8px; }
@@ -236,7 +242,9 @@ label.g-thing, .g-thing label { cursor: pointer; }
   .g-gaintable :is(.g-gainhead, .g-gainnow), .g-gaintable tbody td:not(.g-picked) { display: none; }
   .g-gaintable tr { display: grid; grid-template-columns: minmax(0, 1fr) 100px; align-items: center; border-bottom: 1px solid var(--line); }
   .g-gaintable tr > :is(th, td) { min-width: 0; border: 0; white-space: normal; }
-  .g-gaintable .g-gaingroup th { grid-column: 1 / -1; }
+  .g-gaintable :is(.g-gaingroup, .g-gainkind) th { grid-column: 1 / -1; }
+  .g-gainviews > label { flex-basis: 100%; }
+  .g-gainviews > label:not(.g-gainpick) select { flex: 1; min-width: 0; min-height: 40px; }
   .g-gaintable .g-gainafter { grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr)); padding: 6px 0; background: var(--surface-2); border-bottom-color: var(--accent); }
   .g-gaintable .g-gainafter > * { padding-block: 2px; border: 0; text-align: left; }
   .g-gaintable .g-gainafter th { grid-column: 1 / -1; }

@@ -6,6 +6,7 @@ import { farmList } from './farm.js';
 import { carriesAllNumbers, ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { buffParts } from './song-buffs.js';
+import { songLimits } from './song-limits.js';
 import { specialUpgrade } from './special.js';
 import { linesOf, merged, reforgePart, round, sum, titleSum } from './support-effects.js';
 
@@ -53,7 +54,9 @@ const idOf = (layer, label) => `${layer}:${['細工', '回音石'].includes(labe
 
 export function songPart({ gear, data, arcana, syncRow, circles, worn, main, reforges, rankRow, unreadOf, missing, only, buffs, trial }) {
   const off = trial.off ?? new Set(); // ids of `owned` below that are taken off
-  const reforge = (code, layer) => [reforgePart(reforges[code], off.has(`${layer}:reforge`))];
+  const raise = trial.raise ?? {}; // { [id]: more of it }, of song-limits.js
+  const reforge = (code, layer) => { const [label, value] = reforgePart(reforges[code], off.has(`${layer}:reforge`)); return [[label, value + (raise[`${layer}:reforge`] ?? 0)]]; };
+  const raised = (layer) => Object.entries(raise).flatMap(([id, more]) => (id.startsWith(`${layer}:`) && !id.endsWith(':reforge') ? [[id.slice(layer.length + 1), more]] : []));
   // A reforge is already the one behind it.
   const kept = (layer, parts) => parts.filter(([label]) => idOf(layer, label).endsWith(':reforge') || !off.has(idOf(layer, label)));
   const at = { gear, data, arcana };
@@ -81,7 +84,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
 
   const gearMusic = merged(kept('music', [['樂器演奏', rankRow(10003)?.var9 ?? 0], ['歌唱', rankRow(53200)?.var1 ?? 0], ...reforge('SkillVar7:10003', 'music'), ...lines(CODE.music), ['稱號', titleSum('music', at)],
     ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], ['套裝', setOf('music')],
-    ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + ticked.inCode]]));
+    ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + ticked.inCode]]).concat(raised('music')));
   const music = merged([...gearMusic, ...ticked.all, ['試算', trial.music ?? 0]]);
   if (totems.some((t) => t.id === MUSIC_CHARM && t.meta.IMITMBB === undefined)) missing.add('圖騰的音樂效果');
 
@@ -91,11 +94,11 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const upgrade = main && specialUpgrade(main);
   const on = relicList(gear, data).filter((r) => r.enabled).map((r) => r.pocket);
   const instrument = merged([...kept('instrument', [['特殊改造', UPGRADE[upgrade?.level - 1] ?? 0], ['樂器品質', Number(meta.IMRBT) === RARITY ? Number(meta.IMRBV) || 0 : 0],
-    ['遺物', linesOf(CODE.attack, worn.filter((e) => on.includes(e.pocket)), at).parts.reduce((n, [, v]) => n + v / 10, 0)], ['圖騰', totem('IMITMBD')]]), ['試算', trial.instrument ?? 0]]);
+    ['遺物', linesOf(CODE.attack, worn.filter((e) => on.includes(e.pocket)), at).parts.reduce((n, [, v]) => n + v / 10, 0)], ['圖騰', totem('IMITMBD')]]), ...raised('instrument'), ['試算', trial.instrument ?? 0]]);
 
   const songs = SONGS.filter((s) => !only || only.includes(s.skill)).map((song) => {
     const row = rankRow(song.skill);
-    const own = merged(kept('music', [['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]));
+    const own = merged(kept('music', [['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]).concat([['稱號', raise[`song:title:${song.set}`] ?? 0], ['套裝', raise[`song:set:${song.set}`] ?? 0]]));
     const parts = merged([...own, ...ticked.songs[song.set]]);
     const name = data.skills[song.skill]?.local_name ?? song.title;
     const exact = {};
@@ -135,8 +138,12 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
       ...Object.fromEntries([['music', merged([...gearMusic, ...song.own])], ['play', better[shownAs].parts], ...(raised ? [['instrument', instrument]] : [])]
         .flatMap(([layer, parts]) => parts.filter(([label]) => ![...SKILLS, '試算'].includes(label)).map(([label, v]) => [idOf(layer, label), v]))) };
   };
+  const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE, quality: Number(meta.IMRBT) === RARITY,
+    now: Object.fromEntries([['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))),
+    songs: songs.map((s) => ({ set: s.set, title: s.name, had: titleSum('music', at) + titleSum(s.title, at), setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
+    play: { code: `SkillVar${better[shownAs].name === '優秀' ? 5 : 6}:10006`, name: better[shownAs].name } });
   return {
-    certain, durations, play: better[shownAs].name,
+    certain, durations, limits, play: better[shownAs].name,
     owned: [['music', merged([...gearMusic, ...songs.flatMap((x) => x.own)])], ['play', better[shownAs].parts], ['instrument', instrument]]
       .flatMap(([layer, parts]) => parts.filter(([label]) => ![...SKILLS, '試算'].includes(label)).map(([label]) => ({ id: idOf(layer, label), layer, name: label }))),
     // What the tiles have, before it is rounded: for gains.js.
