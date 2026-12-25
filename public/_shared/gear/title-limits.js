@@ -14,7 +14,7 @@ function worthOf(part, id, data, arcana) {
   const [all, songs] = [of('music'), SONGS.map(of)];
   const same = songs.every((v) => v === songs[0]);
   const own = same ? (songs[0] ? [`每首 +${songs[0]}%`] : []) : songs.flatMap((v, i) => (v ? [`${SONGS[i]} +${v}%`] : []));
-  return { value: all * SONGS.length + songs.reduce((n, v) => n + v, 0), text: [...(all ? [`+${all}%`] : []), ...own].join('、') };
+  return { value: all * SONGS.length + songs.reduce((n, v) => n + v, 0), each: songs.map((v) => v + all), text: [...(all ? [`+${all}%`] : []), ...own].join('、') };
 }
 
 const lists = new WeakMap();
@@ -26,21 +26,37 @@ function titlesFor(part, data, arcana) {
     .filter((t) => t.value).reverse().map((t) => [`${t.second}:${t.name}:${t.all}`, t])).values()]);
 }
 
-/** part: debuff or music; gears: those the numbers are of. */
-export function titleRows(part, gears, data, arcana) {
+/** The first title for the songs: the one of a song gives it as much as the one of all songs, so what counts is how much and not which it is. songs: places in SONGS. */
+function songTitle(gear, songs, data, arcana) {
+  const { titleId = 0 } = gear.profile?.titles ?? {};
+  const worth = (id) => { const { each } = worthOf('music', id, data, arcana); return songs.map((i) => each[i]); };
+  const sum = (list) => list.reduce((n, v) => n + v, 0);
+  const text = (list) => (list.some(Boolean) ? (list.every((v) => v === list[0]) ? `+${list[0]}%` : list.flatMap((v, i) => (v ? [`${SONGS[songs[i]]} +${v}%`] : [])).join('、')) : '沒有');
+  const mine = worth(titleId);
+  const best = titlesFor('music', data, arcana).filter((t) => !t.second).map((t) => ({ id: t.id, each: worth(t.id) })).sort((a, b) => sum(b.each) - sum(a.each))[0];
+  const raises = [{}];
+  const step = (label, title) => ({ label, goal: label, title, raises });
+  const steps = [...(sum(mine) ? [step('沒有', { titleId: 0 })] : []), step(text(mine), {}), ...(best && sum(best.each) > sum(mine) ? [step(text(best.each), { titleId: best.id })] : [])];
+  if (steps.length < 2) return [];
+  const at = sum(mine) ? 1 : 0;
+  return [{ id: `${PARTS.music}:first`, kind: '稱號與才能', name: '第一稱號', note: '各首歌的大師和音樂家對那首歌一樣多，所以不分是哪一個', details: [[titleId ? data.titles[titleId]?.local_name ?? `#${titleId}` : '無', text(mine)]],
+    guess: false, unit: '', from: text(mine), at, atMost: at === steps.length - 1, steps }];
+}
+
+/** part: debuff or music; gear: the one the numbers are of; songs: for the music, the songs that are taken from the gear. */
+export function titleRows(part, gear, data, arcana, songs = [0, 1, 2]) {
   const id = PARTS[part];
-  return SLOTS.map(([field, name, slot]) => {
-    const worn = gears.map((gear) => gear.profile?.titles?.[field] || 0);
-    const same = worn.every((w) => w === worn[0]);
+  return SLOTS.flatMap(([field, name, slot]) => {
+    if (part === 'music' && slot === 'first') return songTitle(gear, songs, data, arcana);
+    const worn = gear.profile?.titles?.[field] || 0;
     const nameOf = (t) => (t ? data.titles[t]?.local_name ?? `#${t}` : '無');
     const listed = titlesFor(part, data, arcana).filter((t) => t.second === (slot === 'second'));
-    const all = [{ id: 0, value: 0, text: '' }, ...listed, ...[...new Set(worn)].filter((w) => w && !listed.some((t) => t.id === w)).map((w) => ({ id: w, ...worthOf(part, w, data, arcana) }))];
+    const all = [{ id: 0, value: 0, text: '' }, ...listed, ...(worn && !listed.some((t) => t.id === worn) ? [{ id: worn, ...worthOf(part, worn, data, arcana) }] : [])];
     // From the least to the most; of equal ones that of the gear is the last, so it is at the most with it.
-    all.sort((a, b) => a.value - b.value || (a.id !== 0) - (b.id !== 0) || worn.includes(a.id) - worn.includes(b.id) || b.id - a.id);
-    const none = { raises: gears.map(() => ({})) };
-    const steps = all.map((t) => ({ label: `${nameOf(t.id)}${t.text && `（${t.text}）`}`, goal: nameOf(t.id), short: t.text || '沒有', title: { [field]: t.id }, ...none }));
-    if (!same) steps.splice(worn.every((w) => all.find((t) => t.id === w).value === all.at(-1).value) ? steps.length : steps.length - 1, 0, { label: '現況', goal: '現況', title: {}, ...none });
-    const at = same ? all.findIndex((t) => t.id === worn[0]) : steps.findIndex((s) => s.label === '現況');
-    return { id: `${id}:${slot}`, kind: '稱號與才能', name, note: '', details: [...new Set(worn)].map((w) => [nameOf(w), all.find((t) => t.id === w).text || '沒有']), now: [...new Set(worn.map((w) => all.find((t) => t.id === w).text || '沒有'))].join('、'), guess: false, unit: '', choice: true, from: [...new Set(worn)].map(nameOf).join('、'), at, atMost: at === steps.length - 1, steps };
+    all.sort((a, b) => a.value - b.value || (a.id !== 0) - (b.id !== 0) || (a.id === worn) - (b.id === worn) || b.id - a.id);
+    const steps = all.map((t) => ({ label: `${nameOf(t.id)}${t.text && `（${t.text}）`}`, goal: nameOf(t.id), short: t.text || '沒有', title: { [field]: t.id }, raises: [{}] }));
+    const at = all.findIndex((t) => t.id === worn);
+    const now = all[at].text || '沒有';
+    return { id: `${id}:${slot}`, kind: '稱號與才能', name, note: '', details: [[nameOf(worn), now]], now, guess: false, unit: '', choice: true, from: nameOf(worn), at, atMost: at === steps.length - 1, steps };
   });
 }

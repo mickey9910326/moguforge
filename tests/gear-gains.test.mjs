@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAINS, START_GAINS, START_TRIAL, amountOf, pickBuff, pickStep, stepAmount, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
-import { titleRows } from '../public/_shared/gear/title-limits.js';
 import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { BUFFS } from '../public/_shared/gear/song-buffs.js';
@@ -32,12 +31,14 @@ const bishop = ({ int = 1000, limit = 950, bless = [], reforges = [], instrument
   Object.assign(gear.panel, { parts: { int: [0, 0, 0, 0, 0, 0], base: { mana: 0 } }, limits: limit === null ? {} : { int: limit } });
   return gear;
 };
-const modelOf = (gear, ui = {}) => buildModel(gear, data, { ...freshUi(), buffs: [], ...ui });
+/** Something to add, where the page starts with nothing. */
+const SOME = { healing: '1', heal: '5', party: '5', magic: '100', int: '100', music: '1', play: '1', instrument: '1' };
+const modelOf = (gear, ui = {}) => buildModel(gear, data, { ...freshUi(), gains: SOME, buffs: [], ...ui });
 const part = (model, key) => model.gains?.find((p) => p.key === key);
 const row = (model, id) => model.gains.flatMap((p) => p.rows).find((r) => r.id === id);
 const values = (list) => list.map((v) => Math.round(v * 1e4) / 1e4);
 const grown = (more, less, key) => values(part(more, key).now.map((v, i) => v - part(less, key).now[i]));
-const typed = (id, text) => ({ gains: { ...START_GAINS, [id]: text } });
+const typed = (id, text) => ({ gains: { ...SOME, [id]: text } });
 
 test('the numbers now are those of the overview, before they are rounded', () => {
   const model = modelOf(bishop());
@@ -88,7 +89,7 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   const of = (egoWeapons, on = []) => {
     const gear = bishop({ ranks: { ...RANKS, 59004: 15, 35130: 1 } });
     Object.assign(gear, { egoWeapons });
-    const ui = { ...freshUi(), buffs: [], trial: { ...START_TRIAL, on } };
+    const ui = { ...freshUi(), gains: SOME, buffs: [], trial: { ...START_TRIAL, on } };
     const model = buildModel(gear, all, ui);
     return { p: part(model, 'debuff'), rows: Object.fromEntries(model.party[1].groups[0].rows.map((r) => [r.key, r.values])), html: renderSections(model, ui).gains };
   };
@@ -189,8 +190,8 @@ test('only numbers above 0 and up to the most count, and the row says so', () =>
   assert.ok(row(model, 'heal').values, 'the others still have theirs');
   const html = renderSections(model, ui).gains;
   assert.match(html, /<input[^>]*data-gain="healing"[^>]*value="-1"[^>]*aria-invalid="true"/);
-  assert.ok(html.includes('大於 0'));
-  assert.ok(!renderSections(modelOf(bishop()), freshUi()).gains.includes('大於 0'));
+  assert.ok(html.includes('請填 0 到'));
+  assert.ok(!renderSections(modelOf(bishop()), freshUi()).gains.includes('請填 0 到'));
   const evil = { ...freshUi(), ...typed('healing', '"><img src=x>') };
   assert.ok(!renderSections(modelOf(bishop(), evil), evil).gains.includes('<img src=x>'));
 });
@@ -202,12 +203,26 @@ test('while an amount is typed, all that changes is in what the page puts in ane
     .replace(/(<(span|div)[^>]* data-live>).*?<\/\2>(?=<\/t[dh]>|<\/section>)/gs, '$1').replace(/ value="[^"]*"| aria-invalid="true"/g, '');
   for (const on of [[], Object.keys(START_GAINS)]) {
     trial = { ...START_TRIAL, on };
-    for (const id of Object.keys(START_GAINS)) for (const text of ['', '7', '999']) assert.equal(rest(typed(id, text)), rest({ gains: START_GAINS }), `${id} ${text}`);
+    for (const id of Object.keys(START_GAINS)) for (const text of ['', '7', '999']) assert.equal(rest(typed(id, text)), rest({ gains: SOME }), `${id} ${text}`);
   }
 });
 
-test('the page starts with the amounts of the player', () => {
-  assert.deepEqual(START_GAINS, { healing: '1', heal: '5', party: '5', magic: '100', int: '100', music: '1', play: '1', instrument: '1' });
+test('the page starts with nothing added, and tells what one click gives', () => {
+  assert.ok(Object.values(START_GAINS).every((text) => text === '0'));
+  const none = modelOf(bishop(), { gains: START_GAINS, trial: { ...START_TRIAL, on: Object.keys(START_GAINS) } });
+  const some = modelOf(bishop(), { gains: Object.fromEntries(GAINS.map((g) => [g.id, String(g.step)])) });
+  for (const p of none.gains) {
+    assert.deepEqual([p.changes, p.after], [0, p.now], 'a 0 is no change, ticked or not');
+    for (const r of p.rows) assert.deepEqual([r.on, r.values.every((v) => v === 0), r.click], [false, true, row(some, r.id).values], r.id);
+  }
+  const html = renderSections(none, freshUi()).gains;
+  assert.ok(!html.includes('aria-invalid') && !html.includes('請填'));
+  assert.match(html, /data-try="healing" disabled/);
+  // From what is typed on to the next, beside itself.
+  const on = modelOf(bishop(), { trial: tryOut(START_TRIAL, 'healing', true, []), ...typed('healing', '3') });
+  const next = modelOf(bishop(), { trial: tryOut(START_TRIAL, 'healing', true, []), ...typed('healing', '4') });
+  assert.deepEqual(values(row(on, 'healing').click), values(part(next, 'debuff').after.map((v, i) => v - part(on, 'debuff').after[i])));
+  assert.ok(row(modelOf(bishop(), typed('healing', '1000')), 'healing').click.every((v) => v === null), 'nothing after the most');
   assert.deepEqual(GAINS.map((g) => g.id), Object.keys(START_GAINS));
 });
 
@@ -259,7 +274,7 @@ test('the card is after the overview, and says what counts', () => {
 /** A thing the gear has is taken off by its row, on the first step. */
 const turn = (t, id, on, mine = []) => (id.includes(':') && !on && !/^(buff|top):/.test(id) ? { ...t, on: [...t.on, `top:${id}`], picks: { ...t.picks, [`top:${id}`]: 0 } } : tryOut(t, id, on, mine));
 const trying = (gear, ids, ui = {}) => { // ids: [id, ticked]
-  const u = { ...freshUi(), buffs: [], isOpen: () => true, ...ui };
+  const u = { ...freshUi(), gains: SOME, buffs: [], isOpen: () => true, ...ui };
   u.trial = ids.reduce((t, [id, on]) => turn(t, id, on, u.buffs), START_TRIAL);
   const model = buildModel(gear, data, u);
   return { model, u, html: (gainTab) => renderSections(model, { ...u, gainTab }).gains };
@@ -402,7 +417,7 @@ const short = ({ holy = 59, totems = [[TOTEM, 10]], erg = 40, body = {}, levels 
   return gear;
 };
 const limited = (gear, ids = [], ui = {}) => {
-  const u = { ...freshUi(), buffs: [], isOpen: () => true, trial: ids.reduce((t, [id, on]) => turn(t, id, on), START_TRIAL), ...ui };
+  const u = { ...freshUi(), gains: SOME, buffs: [], isOpen: () => true, trial: ids.reduce((t, [id, on]) => turn(t, id, on), START_TRIAL), ...ui };
   const model = buildModel(gear, limitTables, u);
   const p = part(model, 'debuff');
   assert.ok(!p.now.includes(null), `every number is there: ${p.missing}`);
@@ -591,7 +606,7 @@ test('the songs: ticked, the numbers are those of the same gear with the most of
     return songsOf(gear, { ...START_TRIAL, on: [id], picks: { [id]: place } });
   };
   for (const [id, label, more] of [
-    ['top:music:聖水', undefined, { holy: 8 }], ['top:music:聖水', '+3%', { holy: 3 }], ['top:music:魔力賦予', undefined, { music: 51 }], ['top:music:魔力賦予', '+20%', { music: 20 }],
+    ['top:music:聖水', undefined, { holy: 7 }], ['top:music:聖水', '+3%', { holy: 3 }], ['top:music:魔力賦予', undefined, { music: 51 }], ['top:music:魔力賦予', '+20%', { music: 20 }],
     ['top:music:圖騰', undefined, { totem: 5 }], ['top:music:圖騰', '+2%', { totem: 2 }],
   ]) {
     const made = at(id, label);
@@ -670,6 +685,31 @@ test('each row tells what one more click gives, whatever it is a step of', () =>
   assert.match(html, /<td role="cell" class="g-c0 g-picked"><span data-live><b class="g-zero">0<\/b><small>\+/);
 });
 
+test('songs of different gears are changed one gear at a time', () => {
+  const title = (title_id, local_name, song) => ({ title_id, type: 3, local_name, effect_description: `${song}技能效果增加 8`, effect: '' });
+  const all = tables({ ...RAW, title: [title(1, '戰場的序曲大師', '戰場的序曲'), title(2, '進行曲大師', '進行曲')] });
+  const gear = bishop({ extraSets: { active: -1, ownTitles: { titleId: 2, optionTitleId: 0 }, sets: [{ index: 0, items: [], titles: { titleId: 1, optionTitleId: 0 } }] } });
+  gear.profile.titles = { titleId: 2, optionTitleId: 0 };
+  const of = (trial, songSet) => { const u = { ...freshUi(), buffs: [], trial, songSet, gainTab: 'music', isOpen: () => true }; const model = buildModel(gear, all, u); return { p: part(model, 'music'), html: renderSections(model, u).gains }; };
+  const { p, html } = of(START_TRIAL);
+  assert.deepEqual(p.sets.map((s) => [s.name, s.from, s.on]), [['戰場的序曲', '第 1 組', true], ['活潑板、進行曲', '原裝備', false]]);
+  assert.equal(html.split('data-songset=').length, 3);
+  const [first, second] = p.sets.map((s) => s.id);
+  const title1 = thing(p, `${first}top:song:title:first`);
+  assert.deepEqual([title1.from, title1.atMost], ['+8%', true], 'the title of the song is as good as that of all');
+  const holy = (q, set) => thing(q, `${set}top:music:聖水`);
+  assert.deepEqual(holy(p, first).values.map((v) => v === null), p.columns.map((c) => !c.key.startsWith('battle')));
+  const tried = stepBy(START_TRIAL, holy(p, first), 1);
+  const after = of(tried, second).p;
+  assert.deepEqual([after.changes, after.sets.map((s) => s.changes), holy(after, second).on], [1, [1, 0], false]);
+  after.columns.forEach((c, i) => assert.equal(after.gained[i] > 0, c.key.startsWith('battle'), c.key));
+  const both = stepBy(tried, holy(after, second), 1);
+  assert.ok(of(both, first).p.gained.every((v) => v > 0));
+  assert.deepEqual(undoTrial(both, 'music').on, []);
+  assert.deepEqual(undoTrial(both, 'debuff').on, both.on);
+  assert.deepEqual(p.sources.filter((r) => r.group === 'top' && !r.id.includes('~') && r.values.includes(null)), [], 'what all gears share is told for all songs');
+});
+
 test('the titles are picked from a list, and count with all they give, like on the same gear', () => {
   const title = (title_id, type, local_name, effect_description, effect = '') => ({ title_id, type, local_name, effect_description, effect });
   const all = tables({ ...RAW, title: [title(1, 1, '別的', '力量 10 增加'), title(2, 3, '組隊治癒大師', '治癒效果增加 20%'), title(3, 3, '戰場的序曲大師', '戰場的序曲技能效果增加 8'), title(4, 3, '音樂家', '戰場的序曲技能效果增加 8\\n活潑板技能效果增加8\\n進行曲技能效果增加 8'),
@@ -684,14 +724,17 @@ test('the titles are picked from a list, and count with all they give, like on t
   const labels = (p, id) => thing(p, id).steps.map((s) => s.label);
   assert.deepEqual(labels(healing, 'top:title:first'), ['無', '別的', '組隊治癒大師（+20%）']);
   assert.deepEqual(labels(healing, 'top:title:second'), ['無', '菲莉絲（+10%）', '馬努斯（+20%）', '歐哈德（+20%）'], 'the same title once');
-  assert.deepEqual(labels(music, 'top:song:title:first'), ['無', '別的', '戰場的序曲大師（戰場的序曲 +8%）', '音樂家（每首 +8%）']);
+  assert.deepEqual(labels(music, 'top:song:title:first'), ['沒有', '+8%'], 'which title it is does not matter');
   assert.deepEqual(labels(music, 'top:song:title:second'), ['無', '菲莉絲', '歐哈德（+13%）']);
   assert.match(html, /<select class="g-choice" data-pick="top:title:second"[^>]*>.*?<option value="1" selected>菲莉絲（\+10%）・目前<\/option><option value="0">無<\/option><\/select>/);
   assert.ok(!html.includes('data-steps="top:title') && !healing.sources.some((r) => r.id === 'top:healing:稱號'));
   const pick = (p, id, place, trial) => pickStep(trial ?? START_TRIAL, thing(p, id), place);
   // 菲莉絲 has some intellect as well, which goes with it.
   for (const [place, id] of [[0, 0], [2, 6], [3, 5]]) assert.deepEqual(values(of(1, 7, pick(healing, 'top:title:second', place)).healing.after), values(of(1, id).healing.now), String(id));
-  for (const [place, id] of [[0, 0], [2, 3], [3, 4]]) assert.deepEqual(values(of(1, 7, pick(music, 'top:song:title:first', place)).music.after), values(of(id, 7).music.now), String(id));
+  assert.deepEqual(values(of(1, 7, pick(music, 'top:song:title:first', 1)).music.after), values(of(4, 7).music.now));
+  const one = of(3, 7).music;
+  assert.deepEqual([labels(one, 'top:song:title:first'), thing(one, 'top:song:title:first').at], [['沒有', '戰場的序曲 +8%', '+8%'], 1]);
+  for (const [place, id] of [[0, 0], [2, 4]]) assert.deepEqual(values(of(3, 7, pick(one, 'top:song:title:first', place)).music.after), values(of(id, 7).music.now), String(id));
   const both = pick(healing, 'top:title:second', 3, pick(healing, 'top:title:first', 2));
   const made = of(1, 7, both);
   assert.deepEqual(values(made.healing.after), values(of(2, 5).healing.now));
@@ -700,13 +743,6 @@ test('the titles are picked from a list, and count with all they give, like on t
   assert.ok(made.html.includes('原本 菲莉絲'));
   assert.deepEqual([thing(of(2, 6).healing, 'top:title:second').atMost, thing(of(2, 6).healing, 'top:title:second').at], [true, 3], 'as good as the best one');
   assert.equal(thing(of(99, 0).healing, 'top:title:first').from, '#99');
-});
-
-test('songs of gears with different titles: one is picked for all of them', () => {
-  const data_ = { titles: { 1: { title_id: 1, type: 7, local_name: '甲', effect_description: '音樂技能效果 9增加' }, 2: { title_id: 2, type: 7, local_name: '乙', effect_description: '音樂技能效果 5增加' } } };
-  const wears = (optionTitleId) => ({ profile: { titles: { titleId: 0, optionTitleId } } });
-  const [, second] = titleRows('music', [wears(1), wears(2)], data_, { name: '聖詠者' });
-  assert.deepEqual([second.from, second.steps[second.at].label, second.atMost, second.steps.at(-1).goal], ['甲、乙', '現況', false, '甲']);
 });
 
 test('the life barrier has a column of its own once the arcana has it', () => {
@@ -769,7 +805,7 @@ test('above the list: the numbers now, those after the changes and the differenc
 });
 
 test('an amount goes one step at a time', () => {
-  for (const [id, text, by, to] of [['heal', '5', 1, '6'], ['heal', '1', -1, '1'], ['heal', '', 1, '5'], ['heal', '1000', 1, '1000'], ['party', '2.5', 1, '3'], ['healing', '1.5', 1, '2'], ['healing', '1.5', -1, '1'], ['magic', '100', 1, '200'], ['magic', '150', -1, '100'], ['int', 'x', -1, '100']])
+  for (const [id, text, by, to] of [['heal', '5', 1, '6'], ['heal', '1', -1, '0'], ['heal', '0', -1, '0'], ['heal', '0', 1, '1'], ['int', '0', 1, '100'], ['heal', '', 1, '1'], ['heal', '1000', 1, '1000'], ['party', '2.5', 1, '3'], ['healing', '1.5', 1, '2'], ['healing', '1.5', -1, '1'], ['magic', '100', 1, '200'], ['magic', '150', -1, '100'], ['int', 'x', -1, '100']])
     assert.equal(stepAmount(id, text, by), to, `${id} ${text} ${by}`);
   assert.match(limited(short()).html, /data-gainstep="heal\|-1".*?<input type="number"[^>]*data-gain="heal"[^>]*><\/span><button[^>]*data-gainstep="heal\|1"/s);
 });

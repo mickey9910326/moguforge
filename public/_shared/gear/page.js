@@ -4,7 +4,7 @@ import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
-import { amountOf, pickBuff, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
+import { GAINS, START_GAINS, amountOf, isZero, pickBuff, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -84,7 +84,8 @@ function update(keep) {
   model = buildModel(gear, data, ui);
   const next = renderSections(model, ui);
   for (const [id, html] of Object.entries(next)) {
-    if (html === shown[id] || id === keep) continue;
+    if (id === keep) { shown[id] = null; continue; } // what is typed is in the page only, so it is drawn anew next time, whatever it was before
+    if (html === shown[id]) continue;
     const el = $(`[data-section="${id}"]`, result);
     const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
     const at = scrollAreas(el).map((a) => [a.dataset.keepScroll, a.scrollLeft, a.scrollTop]);
@@ -122,7 +123,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff', 'songset']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -169,7 +170,7 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gains: ui.gains, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs and typed amounts are the player's, not of the code
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -243,7 +244,12 @@ const ACTIONS = {
   edit: () => { reveal('procat'); $('#gear-procat')?.scrollIntoView({ block: 'start' }); },
   more: () => { ui.moreFields = !ui.moreFields; update(); },
   'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
-  'gain-undo': () => { ui.trial = undoTrial(ui.trial, shownPart(model.gains, ui).key); update(); },
+  'gain-undo': () => {
+    const { key } = shownPart(model.gains, ui);
+    ui.trial = undoTrial(ui.trial, key);
+    ui.gains = { ...ui.gains, ...Object.fromEntries(GAINS.filter((g) => g.part === key).map((g) => [g.id, START_GAINS[g.id]])) };
+    update();
+  },
   'gain-save': () => { ui.buffs = ui.trial.buffs ?? ui.buffs; ui.trial = { ...ui.trial, buffs: null }; update(); },
   'close-all': () => { ui.open = new Set(); update(); },
 };
@@ -253,17 +259,22 @@ for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.pro
 result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
-  const { act, select, set, open, fold, look, gaintab } = el.dataset;
+  const { act, select, set, open, fold, look, gaintab, songset } = el.dataset;
   if (el.dataset.gainstep) {
     const [id, by] = el.dataset.gainstep.split('|');
     const text = stepAmount(id, ui.gains[id], Number(by));
     if (text === ui.gains[id]) return;
     ui.gains = { ...ui.gains, [id]: text };
-    ui.trial = tryOut(ui.trial, id, true, ui.buffs);
+    ui.trial = tryOut(ui.trial, id, !isZero(text), ui.buffs);
     update();
   } else if (el.dataset.step) {
     const [id, by] = el.dataset.step.split('|');
     stepRow(id, Number(by));
+    return;
+  }
+  if (songset) {
+    ui.songSet = songset;
+    update();
     return;
   }
   if (gaintab) {
@@ -328,12 +339,13 @@ result.addEventListener('input', (e) => {
   } else if (gain) {
     ui.gains = { ...ui.gains, [gain]: e.target.value };
     const counts = amountOf(gain, e.target.value) !== null;
-    e.target.setAttribute('aria-invalid', String(!counts));
-    if (counts && !ui.trial.on.includes(gain)) { // what is typed counts, like a step; only the box and the mark of the row are not drawn anew
-      ui.trial = tryOut(ui.trial, gain, true, ui.buffs);
+    const zero = isZero(e.target.value);
+    e.target.setAttribute('aria-invalid', String(!counts && !zero));
+    if (zero || (counts && !ui.trial.on.includes(gain))) { // what is typed counts, like a step; only the box and the mark of the row are not drawn anew
+      ui.trial = tryOut(ui.trial, gain, counts, ui.buffs);
       const line = e.target.closest('tr');
-      line.classList.add('g-changed');
-      $('[data-try]', line).checked = true;
+      line.classList.toggle('g-changed', counts);
+      Object.assign($('[data-try]', line), { checked: counts, disabled: zero });
     }
     update('gains');
   } else if (met) {

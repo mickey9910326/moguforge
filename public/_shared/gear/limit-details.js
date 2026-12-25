@@ -90,7 +90,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
   const master = grandmaster(gear, data);
   const onRelics = new Set(relicList(gear, data).filter((r) => r.enabled).map((r) => r.pocket));
   return {
-    'music:聖水': ofLines(MUSIC, '聖水', [...ARMOUR, main, off, ...ACCESSORIES]), 'music:魔力賦予': enchants(MUSIC, [...ARMOUR, main, ...ACCESSORIES, ROBE]),
+    'music:聖水': ofLines(MUSIC, '聖水', [...ARMOUR, main, ...ACCESSORIES]), 'music:魔力賦予': enchants(MUSIC, [...ARMOUR, main, ...ACCESSORIES, ROBE]),
     ...Object.fromEntries(['工匠改造', '改造', '聖火', '遺物'].map((label) => [`music:${label}`, ofLines(MUSIC, label)])),
     'music:一代宗師': [[master?.name ?? '一代宗師', named(master?.unmapped) || NONE]], 'music:音樂才能': orNone(talentList(gear, data).map((t) => [t.name ?? '才能', named(t.unmapped)]).filter(([, v]) => v)),
     'music:秘法同步': [[arcana.name, null]], 'music:農場物品': farm, 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),

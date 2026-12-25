@@ -5,7 +5,7 @@ const every = (value) => Object.fromEntries(ALL.map((song) => [song, value]));
 
 /** short: beside the others of its kind, the best of which comes first. conditions: ids of character_condition that are the same thing, so what the code has of them does not count twice. */
 export const BUFFS = [
-  { id: 'fireDragon', kind: '精靈龍', name: '紅炎的精靈龍', short: '紅炎', text: '序曲 +5、其他 +3', gives: { ...every(3), battle: 5 } },
+  { id: 'fireDragon', kind: '精靈龍', name: '紅炎的精靈龍', short: '紅炎', text: '戰場 +5、其他 +3', gives: { ...every(3), battle: 5 } },
   { id: 'iceDragon', kind: '精靈龍', name: '蒼冰的精靈龍', short: '蒼冰', text: '活潑板 +5、其他 +3', gives: { ...every(3), vivace: 5 } },
   { id: 'firstDragon', kind: '精靈龍', name: '原初精靈龍', short: '原初', text: '全部 +3', gives: every(3) },
   { id: 'bigDoll', kind: '娃娃包', name: '很貴的娃娃包', short: '很貴 +2%', text: '全部 +2', gives: every(2) },
