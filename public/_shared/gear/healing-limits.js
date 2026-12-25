@@ -1,7 +1,7 @@
 // How far each source of the healing of 聖詠者 goes, for 提升效益: what the gear has now, each step up to the most there is, and what to add in the formulas to get there.
 import { awakening, metalwareList } from './bonuses.js';
 import { ITEM_KEYS } from './keys.js';
-import { brokenMost, limitRows, NONE, percent, range } from './limits.js';
+import { brokenMost, limitRows, NONE, percent, range, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { round } from './support-effects.js';
 
@@ -21,7 +21,7 @@ const MOST = { holy: 80, totem: 10, coin: 20, charm: 12, gracious: 10, rune: 50,
 
 /** now: by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade, up to the most of the wand. → the rows of limits.js. */
 export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades, names, erg, own, enhanced }) {
-  const { rows, has, push, add, oneByOne, either, under } = limitRows(now);
+  const { rows, has, push, add, oneByOne, either, relics, under } = limitRows(now);
 
   under('裝備');
   oneByOne('healing:聖水', '聖水', MOST.holy, { note: '8 個部位各 10%' });
@@ -121,6 +121,7 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
 
   const relicMost = Number(/上限\s*(\d+)%/.exec(data.optionsets[ECHO_RELIC]?.description ?? '')?.[1]);
   if (relicMost) oneByOne('relic:echo', `${names.echo}遺物`, relicMost);
+  relics('healing:遺物', data.optionsets[RELIC_ENCHANTS.present], 5, '每件 +5%');
   under('裝備');
   either('amount:set', '強化治癒套裝', enhanced, { 'amount:set': 1 }, { note: `${names.heal}的回復量 ×1.2` });
   return rows;

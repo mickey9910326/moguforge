@@ -13,6 +13,7 @@ import { linesOf, merged, reforgePart, round, sum, titleSum } from './support-ef
 const CODE = { music: 113, duration: 114, attack: 286 };
 /** % by level of the special upgrade of an instrument; the same in the Korean calculator and the Taiwanese ones. */
 const UPGRADE = [0.5, 1, 1.5, 2.3, 3, 3.8, 4.5, 5.5];
+const WINGS = 9; // the pocket of the robe
 const RARITY = 5; // IMRBT
 const MUSIC_CHARM = 5160468;
 
@@ -80,13 +81,15 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const ticked = buffParts(buffs, states);
   const [talents, master] = [talentList(gear, data).flatMap((t) => t.unmapped), grandmaster(gear, data)?.unmapped];
   const lines = (code) => unreadOf(linesOf(code, worn, at));
+  // Told apart, as the wings are the same for all songs and the rest need not be.
+  const [wings, others] = [true, false].map((mine) => unreadOf(linesOf(CODE.music, worn.filter((e) => (e.pocket === WINGS) === mine), at)));
 
   const meta = parseMeta(main?.metadata, ITEM_KEYS);
   // The sums of musicbuff_bonus and musicbuff_duration of the upgrades (ItemUpgradeDB.xml); upgradeEffects only has those of option sets.
   const [ownMusic, ownTime] = [Number(meta.MBB) || 0, Number(meta.MBD) || 0];
   if (meta.MBB === undefined && !carriesAllNumbers(gear)) missing.add('樂器改造的音樂效果');
 
-  const gearMusic = merged(kept('music', [['樂器演奏', rankRow(10003)?.var9 ?? 0], ['歌唱', rankRow(53200)?.var1 ?? 0], ...reforge('SkillVar7:10003', 'music'), ...lines(CODE.music), ['稱號', titleSum('music', at)],
+  const gearMusic = merged(kept('music', [['樂器演奏', rankRow(10003)?.var9 ?? 0], ['歌唱', rankRow(53200)?.var1 ?? 0], ...reforge('SkillVar7:10003', 'music'), ...others, ...wings.map(([label, v]) => [label === '魔力賦予' ? '翅膀賦予' : label, v]), ['稱號', titleSum('music', at)],
     ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], ['套裝', setOf('music')],
     ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + ticked.inCode]]).concat(raised('music')));
   const music = merged([...gearMusic, ...ticked.all, ['試算', trial.music ?? 0]]);

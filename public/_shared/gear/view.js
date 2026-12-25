@@ -34,7 +34,7 @@ import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: 'zones', gainMost: true, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
 
 /** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
 function songGears(party, candidates, options) {

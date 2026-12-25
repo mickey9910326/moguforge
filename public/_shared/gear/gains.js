@@ -2,7 +2,7 @@
 // without the addition is taken off, so caps and rounding are right. The gear is that of the overview and stays the same whatever is added.
 import { tryPart } from './candidates.js';
 import { detailsOf } from './limit-details.js';
-import { BUFF_KIND, LIMIT_KINDS, SONG_GEARS, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
+import { BUFF_KIND, LIMIT_KINDS, RELIC_KIND, SONG_GEARS, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
 import { bestOf, buffList, setKind } from './song-buffs.js';
 import { oghamFactor } from './rates.js';
 import { titleRows } from './title-limits.js';
@@ -266,10 +266,12 @@ function healingGains(candidate, options, typed, trial) {
 }
 
 const SONG_KEYS = Object.keys(SONG_GEARS);
-/** Rows about what stays when an extra equipment set is put on, so they are of all songs. The titles, the items and the echo stones change. */
-const stays = (r) => [BUFF_KIND, '秘法與歐甘', '圖騰與護身符', '農場'].includes(r.kind) || r.id === 'top:music:一代宗師';
+/** Rows about what stays when an extra equipment set is put on, so they are of all songs. The items and the echo stones change. */
+const stays = (r) => [BUFF_KIND, '秘法與歐甘', RELIC_KIND, '圖騰與護身符', '農場'].includes(r.kind) || r.id === 'top:music:一代宗師';
 /** Rows about the instrument alone. The reforge of the performance is on the accessories too, which are of the gear. */
 const ofInstrument = (r) => r.kind === '武器' && r.id !== 'top:play:reforge';
+/** Rows that a set can change but that nearly nobody has different ones of; each is of all songs while it is the same for them. */
+const SAME = ['top:song:title:first', 'top:song:title:second', 'top:music:翅膀賦予'];
 /** What counts of the instrument of a gear as it is, to tell whether two are the same. */
 const instrumentOf = ({ candidate, group }, data) => JSON.stringify([weaponChoice('music', [candidate], data, START_TRIAL).rows, group.limits.filter(ofInstrument)].map((rows) => rows.map((r) => [r.id, r.from, r.now, r.at])));
 /** The trial as one song has it: what is of all of them and, with the ids as they are without it, what has the mark of the song. */
@@ -278,11 +280,10 @@ function ofGear({ on, picks }, mark) {
   return { on: on.map(own).filter(Boolean), picks: Object.fromEntries(Object.entries(picks).flatMap(([id, place]) => (own(id) ? [[own(id), place]] : []))) };
 }
 
-/** Each song has a gear of its own to try things on, also when the player has the same one for them. The ids of its rows have its mark in front; what stays the same in all gears is without, and so is the instrument when it is the same one, as it nearly always is. */
+/** Each song has a gear of its own to try things on, also when the player has the same one for them. The ids of its rows have its mark in front; what stays the same in all gears is without, and so are the instrument, the titles and the wings when they are the same, as they nearly always are. */
 function musicGains(taken, options, typed, trial) {
   const tries = ofPart(trial, 'music');
   const oneInstrument = new Set(taken.map((t) => instrumentOf(t, options.data))).size === 1;
-  const shared = (r) => stays(r) || (oneInstrument && ofInstrument(r));
   const known = new Map(); // of all songs: with the same gear and the same tried on it they have the same numbers to take theirs from
   const gears = SONG_KEYS.flatMap((song, i) => taken.map(({ candidate, group }) => ({ song, i, candidate, group, columns: group.plain.filter((p) => p.key.startsWith(song)).map((p) => ({ ...p, song })) })))
     .filter((g) => g.columns.length).map(({ song, i, candidate, group, columns }) => {
@@ -301,6 +302,15 @@ function musicGains(taken, options, typed, trial) {
       return { song, mark, keys, columns, limits, at: taken.findIndex((t) => t.group === group), from: group.from.name, wearing: withTitles(weapons.wear, limits) };
     });
   const columns = gears.flatMap((g) => g.columns);
+  const found = (id) => gears.map((g) => g.limits.find((r) => r.id === id));
+  const alike = SAME.filter((id) => found(id).every(Boolean) && new Set(found(id).map((r) => JSON.stringify([r.from, r.at, r.steps.map((s) => s.label)]))).size === 1);
+  const shared = (r) => stays(r) || (oneInstrument && ofInstrument(r)) || alike.includes(r.id);
+  /** One row for all songs, with where each has it from when that is not the same. */
+  const forAll = (r) => {
+    const told = new Map();
+    gears.forEach((g) => { const key = JSON.stringify(g.limits.find((x) => x.id === r.id)?.details ?? []); told.set(key, [...(told.get(key) ?? []), SONG_GEARS[g.song].replace('裝備', '')]); });
+    return told.size < 2 ? r : { ...r, details: [...told].flatMap(([key, songs]) => JSON.parse(key).map(({ lines }) => ({ name: songs.join('、'), lines }))) };
+  };
   const amounts = amountRows('music', typed).map((g) => ({ ...g, levels: null, reforged: null, has: hasOf(columns, g.id) }));
   const missing = new Set();
   const valuesOf = (tried) => gears.flatMap(({ mark, keys, limits, at, wearing }) => {
@@ -318,7 +328,7 @@ function musicGains(taken, options, typed, trial) {
   const state = { ...tries, buffs: options.buffs };
   const place = (r) => LIMIT_KINDS.indexOf(r.kind);
   // What multiplies only by the instrument does nothing for the march.
-  const tops = gears.flatMap(({ song, mark, limits }, i) => [...limits].sort((a, b) => place(a) - place(b)).flatMap((r) => (shared(r) ? (i ? [] : [r]) : song === 'march' && r.id.startsWith('top:instrument:') ? [] : [{ ...r, id: `${mark}${r.id}`, kind: SONG_GEARS[song], song }])));
+  const tops = gears.flatMap(({ song, mark, limits }, i) => [...limits].sort((a, b) => place(a) - place(b)).flatMap((r) => (shared(r) ? (i ? [] : [forAll(r)]) : song === 'march' && r.id.startsWith('top:instrument:') ? [] : [{ ...r, id: `${mark}${r.id}`, kind: SONG_GEARS[song], song }])));
   const table = tableOf({ now: columns.map((c) => c.value), state, valuesOf, buffs, tops, amounts });
   // The other songs are not touched by it, which is not the same as 0.
   const ofSong = (r) => (r.song ? { ...r, ...Object.fromEntries(['values', 'click'].map((key) => [key, r[key].map((v, i) => (columns[i].song === r.song ? v : null))])) } : r);

@@ -275,9 +275,10 @@ test('the card is after the overview, and says what counts', () => {
   for (const text of ['沒有增益', '溫度 5 層', '天籟', '進位前', '沒有檢查遊戲裡能不能加到']) assert.ok(html.includes(text), text);
 });
 
+const inView = (view) => ({ debuff: view, music: view });
 /** Each song has its own rows about its gear. */
 const SONGS = ['battle', 'vivace', 'march'];
-const ofSongs = (id) => (/^top:(music|song|play|instrument)/.test(id) && !/圖騰|一代宗師|weapon|top:music:(reforge|樂器)|特殊改造|樂器品質/.test(id) ? SONGS.map((song) => `${song}~${id}`) : [id]);
+const ofSongs = (id) => (/^top:(music|song|play|instrument)/.test(id) && !/圖騰|一代宗師|weapon|top:music:(reforge|樂器)|特殊改造|樂器品質|翅膀|遺物|title/.test(id) ? SONGS.map((song) => `${song}~${id}`) : [id]);
 /** The same tried for all songs. */
 const forAll = ({ on, picks }) => ({ on: on.flatMap(ofSongs), picks: Object.fromEntries(Object.entries(picks).flatMap(([id, place]) => ofSongs(id).map((own) => [own, place]))) });
 /** A thing the gear has is taken off by its row, on the first step. */
@@ -370,13 +371,13 @@ test('all that counts is in one list by kind: no row of its own for what the gea
     assert.equal(new Set(ids).size, ids.length);
     assert.ok(p.sources.every((r) => LIMIT_KINDS.includes(r.kind)));
     for (const gainView of ['zones', 'kinds', 'amount']) {
-      const html = renderSections(model, { ...u, gainTab: p.key, gainView }).gains;
+      const html = renderSections(model, { ...u, gainTab: p.key, gainView: inView(gainView) }).gains;
       assert.deepEqual([...html.matchAll(/data-try="((?:\w+~)?top:[^"]*)"/g)].map((m) => m[1]).sort(), ids.filter((id) => id.includes('top:') && (p.key !== 'music' || gainView !== 'amount' || !/^(vivace|march)~/.test(id))).sort(), `${p.key} ${gainView}`);
       assert.deepEqual(BUFFS.filter((b) => [`data-try="buff:${b.id}"`, `<option value="${b.id}"`].some((x) => html.split(x).length === 2)).length, p.key === 'music' ? BUFFS.length : 0);
       assert.ok(!html.includes('已經有的') && !html.includes('還沒有的'));
     }
   }
-  const html = renderSections(model, { ...u, gainTab: 'music' }).gains;
+  const html = renderSections(model, { ...u, gainTab: 'music', gainView: inView('zones') }).gains;
   assert.ok(Math.max(...['data-try="buff:potion"', 'data-try="buff:bigHorn"'].map((x) => html.indexOf(x))) < html.indexOf('>可提升'), 'the buffs stay in one place, on or not');
 });
 
@@ -484,7 +485,7 @@ test('the prefix of the body armour is told with what it takes the place of', ()
 test('the list is by the number the player picks, and does not move while things are ticked or typed', () => {
   const order = (html) => [...html.matchAll(/data-try="(top:[^"]+)"/g)].map((m) => m[1]);
   const plain = limited(short());
-  const amount = { gainView: 'amount' };
+  const amount = { gainView: inView('amount') };
   const by = (column) => order(limited(short(), [], { ...amount, gainColumn: { debuff: column } }).html).filter((id) => !thing(plain.p, id).atMost);
   for (const column of [0, 3]) {
     const worth = by(column).map((id) => limited(short(), [[id, true]]).p.gained[column]);
@@ -575,7 +576,7 @@ test('the sources are in two zones, each by kind, or all by kind with those at t
   assert.equal(zones.filter(top).length, all.length);
   const inKinds = (list) => { let kind; for (const x of list) if (x.startsWith('## ')) kind = x.slice(3); else if (top(x)) assert.equal(thing(p, x).kind, kind, x); };
   inKinds(zones);
-  const kinds = (ui) => limited(gear, [], { gainView: 'kinds', ...ui }).html;
+  const kinds = (ui) => limited(gear, [], { gainView: inView('kinds'), ...ui }).html;
   const every = listOf(kinds());
   inKinds(every);
   const headings = every.filter((x) => x.startsWith('## ')).map((x) => x.slice(3));
@@ -611,7 +612,7 @@ test('the songs: ticked, the numbers are those of the same gear with the most of
     return songsOf(gear, forAll({ on: [id], picks: { [id]: place } }));
   };
   for (const [id, label, more] of [
-    ['top:music:聖水', undefined, { holy: 7 }], ['top:music:聖水', '+3%', { holy: 3 }], ['top:music:魔力賦予', undefined, { music: 51 }], ['top:music:魔力賦予', '+20%', { music: 20 }],
+    ['top:music:聖水', undefined, { holy: 7 }], ['top:music:聖水', '+3%', { holy: 3 }], ['top:music:魔力賦予', undefined, { music: 46 }], ['top:music:魔力賦予', '+20%', { music: 20 }],
     ['top:music:圖騰', undefined, { totem: 5 }], ['top:music:圖騰', '+2%', { totem: 2 }],
   ]) {
     const made = at(id, label);
@@ -653,7 +654,7 @@ test('the songs have the same ways to list and their own undo', () => {
   const model = modelOf(songGear({ totem: 0 }), { trial });
   assert.deepEqual([part(model, 'music').changes, part(model, 'debuff').changes], [2, 1], 'each part counts its own');
   const html = (ui) => renderSections(model, { ...freshUi(), gainTab: 'music', isOpen: () => true, ...ui }).gains;
-  assert.ok(listOf(html()).includes('# 可提升') && listOf(html({ gainView: 'kinds' })).includes('# 全部來源') && /data-step="vivace~top:music:聖水\|1"/.test(html()));
+  assert.ok(listOf(html({ gainView: inView('zones') })).includes('# 可提升') && listOf(html()).includes('# 全部來源') && /data-step="vivace~top:music:聖水\|1"/.test(html()));
 });
 
 test('rows of two gears become one that takes both to the same amount', () => {
@@ -728,14 +729,14 @@ test('each song has a gear of its own to change, also when they are the same', (
     assert.deepEqual(p.sources.filter((r) => r.group === 'top' && !r.song && r.values.includes(null)), [], 'what all gears share is told for all songs');
     assert.ok(!p.sources.some((r) => r.id.startsWith('march~top:instrument:')), 'the instrument does nothing for the march');
     // By how much: only what is for the song of the number.
-    const ids = listOf(of(START_TRIAL, { gainView: 'amount', gainColumn: { music: p.columns.findIndex((c) => c.song === 'march') } }).html).filter((x) => /^[a-z]+(~|:)/.test(x));
+    const ids = listOf(of(START_TRIAL, { gainView: inView('amount'), gainColumn: { music: p.columns.findIndex((c) => c.song === 'march') } }).html).filter((x) => /^[a-z]+(~|:)/.test(x));
     assert.ok(ids.some((x) => x.startsWith('march~')) && !ids.some((x) => /^(battle|vivace)~/.test(x)));
   }
 });
 
 test('the kinds are in order, the weapon before the rest of the gear', () => {
   assert.ok(LIMIT_KINDS.indexOf('武器') < Math.min(...['裝備', '戰場裝備', '稱號與才能'].map((k) => LIMIT_KINDS.indexOf(k))));
-  const { html } = trying(songGear({ totem: 0 }), [], { gainView: 'kinds' });
+  const { html } = trying(songGear({ totem: 0 }), [], { gainView: inView('kinds') });
   const list = listOf(html('music'));
   const at = ['武器', '戰場裝備', '活潑板裝備', '進行曲裝備', '圖騰與護身符'].map((k) => list.indexOf(`## ${k}`));
   assert.ok(at.every((n, i) => n >= 0 && (!i || n > at[i - 1])), String(at));
@@ -962,7 +963,7 @@ test('every group of the card can be folded, and then says what is in it', () =>
   const gear = short();
   const id = 'top:healing:聖水';
   const trial = stepBy(START_TRIAL, thing(limited(gear).p, id), 1);
-  const page = (gainView, closed = []) => limited(gear, [], { trial, gainView, isOpen: (x) => !closed.includes(x) }).html;
+  const page = (gainView, closed = []) => limited(gear, [], { trial, gainView: inView(gainView), isOpen: (x) => !closed.includes(x) }).html;
   const names = (html) => listOf(html).filter((x) => x.startsWith('# ')).map((x) => x.slice(2));
   for (const [view, groups] of [['zones', ['可提升', '已達上限', '自訂']], ['amount', ['可提升', '已達上限', '自訂']], ['kinds', ['全部來源', '自訂']]]) {
     assert.deepEqual(names(page(view)).filter((n) => n !== '情境'), groups, view);
@@ -997,4 +998,57 @@ test('the instrument is changed for all songs at once when it is the same one, a
   const picked = best('top:song:weapon');
   const [swapped, both] = [of(4, picked), of(4, tryOut(picked, holy, true))];
   assert.deepEqual(values(thing(swapped, holy).orderOf()), values(both.after.map((v, i) => v - swapped.after[i])));
+});
+
+test('the songs start with the list by kind and the healing with the zones, and each keeps its own', () => {
+  const model = modelOf(bishop());
+  const groups = (gainTab, gainView) => listOf(renderSections(model, { ...freshUi(), gainTab, gainView }).gains).filter((x) => /全部來源|可提升/.test(x));
+  assert.deepEqual([groups('music'), groups('debuff')], [['# 全部來源'], ['# 可提升']]);
+  assert.deepEqual([groups('music', { debuff: 'kinds' }), groups('debuff', { debuff: 'kinds' }), groups('music', { music: 'zones' })], [['# 全部來源'], ['# 全部來源'], ['# 可提升']]);
+});
+
+test('titles and wings are changed for all songs at once while they are the same, and else for each', () => {
+  const title = (title_id, local_name, songs, type = 3) => ({ title_id, type, local_name, effect_description: songs.map((s) => `${s}技能效果增加 8`).join('\\n'), effect: '' });
+  const all = tables({ ...RAW, title: [title(1, '戰場的序曲大師', ['戰場的序曲']), title(2, '音樂家', ['戰場的序曲', '活潑板', '進行曲']), title(3, '進行曲大師', ['進行曲'])] });
+  const wings = (value) => ({ id: 19839, metadata: '', prefixEffects: [{ code: MUSIC, value }] });
+  // The set has better gloves for the battle and the same wings, or others.
+  const gear = (own, other, ownTitle = 3, setTitle = 1) => {
+    const g = bishop({ extraSets: { active: -1, ownTitles: { titleId: ownTitle, optionTitleId: 0 }, sets: [{ index: 0, items: [{ slot: 4, item: wings(other) }, { slot: 1, item: { id: 8, metadata: '', blessEffects: [{ code: MUSIC, value: 2 }] } }], titles: { titleId: setTitle, optionTitleId: 0 } }] } });
+    g.items.push({ pocket: 9, item: wings(own) });
+    g.profile.titles = { titleId: ownTitle, optionTitleId: 0 };
+    return g;
+  };
+  const of = (g, trial = START_TRIAL) => part(buildModel(g, all, { ...freshUi(), buffs: [], trial }), 'music');
+  const ids = (p, name) => p.sources.filter((r) => r.name === name).map((r) => r.id);
+  // The battle and the march have titles that give each of them the same; 活潑板 has none.
+  const p = of(gear(3, 3));
+  assert.deepEqual([ids(p, '翅膀賦予'), thing(p, 'top:music:翅膀賦予').from, thing(p, 'top:music:翅膀賦予').steps.at(-1).label], [['top:music:翅膀賦予'], '+3%', '+5%']);
+  assert.equal(ids(p, '第一稱號').length, 3);
+  assert.deepEqual(ids(of(gear(3, 4)), '翅膀賦予').length, 3);
+  const more = tryOut(START_TRIAL, 'top:music:翅膀賦予', true);
+  assert.deepEqual(values(of(gear(3, 3), more).after), values(of(gear(5, 5)).now));
+  assert.deepEqual(values(thing(of(gear(3, 3), more), 'top:music:翅膀賦予').values), values(of(gear(3, 3), more).gained));
+  // Another title with the same for the songs is the same, and the icon tells which is whose.
+  const same = of(gear(3, 3, 2, 1));
+  assert.equal(new Set(Object.values(same.gears)).size, 2);
+  assert.deepEqual([ids(same, '第一稱號'), thing(same, 'top:song:title:first').details.length], [['top:song:title:first'], 2]);
+  const off = of(gear(3, 3, 2, 2), { on: ['top:song:title:first'], picks: { 'top:song:title:first': 0 } });
+  assert.deepEqual(values(off.after), values(of(gear(3, 3, 0, 0)).now));
+});
+
+test('the enchants of the relics count for each relic, for the songs and the healing', () => {
+  const all = tables({ ...RAW, optionset: [{ optionset_id: 21696, local_name: '純粹的' }, { optionset_id: 31792, local_name: '禮物' }, { optionset_id: 73004, description: '救贖的迴聲恢復量增加{0}%(上限10%)', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }] });
+  const relic = (pocket, prefix, suffix) => ({ pocket, item: { id: 3600007, metadata: 'IMROM:4:73004;', relicEffects: [{ code: 1, value: 3 }], ...(prefix && { enchantPrefix: 21696, prefixEffects: [{ code: MUSIC, value: 1 }] }), ...(suffix && { enchantSuffix: 31792, suffixEffects: [{ code: 286, value: 3 }, { code: HEALING, value: 5 }] }) } });
+  const of = (n, m, trial = START_TRIAL) => { const g = bishop(); for (let i = 0; i < 3; i++) g.items.push(relic(32 + i, i < n, i < m)); return buildModel(g, all, { ...freshUi(), buffs: [], trial }); };
+  const bare = of(0, 0);
+  for (const [key, id, made] of [['music', 'top:music:遺物', (n) => of(n, 0)], ['music', 'top:instrument:遺物', (n) => of(0, n)], ['debuff', 'top:healing:遺物', (n) => of(0, n)]]) {
+    const r = thing(part(bare, key), id);
+    assert.deepEqual([r.id, r.kind, r.steps.map((s) => s.label)], [id, '遺物賦予', ['沒有', '1 件', '2 件', '3 件']]);
+    for (const n of [1, 3]) {
+      assert.deepEqual(values(part(of(0, 0, pickStep(START_TRIAL, r, n)), key).after), values(part(made(n), key).now), `${id} ${n}`);
+      assert.equal(thing(part(made(n), key), id).at, n);
+    }
+    assert.deepEqual(values(part(of(3, 3, pickStep(START_TRIAL, thing(part(of(3, 3), key), id), 0)), key).after), values(part(id === 'top:music:遺物' ? of(0, 3) : of(3, 0), key).now), `${id} off`);
+  }
+  assert.ok(!part(modelOf(bishop()), 'music').sources.some((r) => r.kind === '遺物賦予'), 'not without the table');
 });

@@ -359,7 +359,7 @@ result.addEventListener('input', (e) => {
     ui.buffs = setKind(ui.buffs, e.target.dataset.buff, e.target.value ? [e.target.value] : []);
     update();
   } else if (gainview !== undefined || gainmost !== undefined) {
-    if (gainview !== undefined) ui.gainView = e.target.value; else ui.gainMost = e.target.checked;
+    if (gainview !== undefined) ui.gainView = { ...ui.gainView, [shownPart(model.gains, ui).key]: e.target.value }; else ui.gainMost = e.target.checked;
     update();
   } else if (gaincol) {
     ui.gainColumn = { ...ui.gainColumn, [gaincol]: Number(e.target.value) };

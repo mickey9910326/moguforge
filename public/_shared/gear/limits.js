@@ -5,7 +5,11 @@ import { round } from './support-effects.js';
 export const BUFF_KIND = '增益';
 /** What a gear has is listed for each song on its own. */
 export const SONG_GEARS = { battle: '戰場裝備', vivace: '活潑板裝備', march: '進行曲裝備' };
-export const LIMIT_KINDS = [BUFF_KIND, '武器', ...Object.values(SONG_GEARS), '稱號與才能', '裝備', '秘法與歐甘', '圖騰與護身符', '農場'];
+export const RELIC_KIND = '遺物賦予';
+/** Enchants of a relic, optionset_id: the music one for the prefix, the one of the healing and of two songs for the suffix. Three relics are worn, and nobody was seen with even one of them. */
+export const RELIC_ENCHANTS = { genuine: 21696, present: 31792 };
+export const RELIC_MOST = 3;
+export const LIMIT_KINDS = [BUFF_KIND, '武器', ...Object.values(SONG_GEARS), '稱號與才能', '裝備', '秘法與歐甘', RELIC_KIND, '圖騰與護身符', '農場'];
 export const NONE = '沒有';
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 /** The most levels of a reforge with a broken limit, by the most without (LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, tw171). */
@@ -42,12 +46,18 @@ export function limitRows(now) {
     }), all.findIndex((s) => round(s.to, 4) === mine), { unit, ...more });
   };
   const oneByOne = (id, name, most, more) => add(id, name, range(1, most).map((to) => ({ to })), more);
+  /** An enchant of the relics; each: % on one. */
+  const relics = (id, enchant, each, note) => {
+    if (!enchant) return;
+    kind = RELIC_KIND;
+    add(id, `遺物「${enchant.local_name}」`, range(1, RELIC_MOST).map((n) => ({ to: round(n * each, 4), label: `${n} 件` })), { guess: true, note: `${note}；啟用秘法專用選項的遺物才有效` });
+  };
   /** On or off; raise: what it gives, by id. */
   const either = (id, name, on, raise, { from = [NONE, '發動'], ...more } = {}) => {
     const turned = (by) => Object.fromEntries(Object.entries(raise).map(([k, v]) => [k, v * by]));
     push(id, name, from[on ? 1 : 0], [{ label: from[0], goal: from[0], raise: on ? turned(-1) : {} }, { label: from[1], goal: from[1], raise: on ? {} : turned(1) }], on ? 1 : 0, more);
   };
-  return { rows, has, push, add, oneByOne, either, under: (name) => { kind = name; } };
+  return { rows, has, push, add, oneByOne, either, relics, under: (name) => { kind = name; } };
 }
 
 /**

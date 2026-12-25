@@ -1,24 +1,25 @@
 // How far each source of the songs of 聖詠者 goes, for 提升效益 (limits.js).
 import { ACCESSORIES } from './healing-limits.js';
-import { brokenMost, limitRows, percent, range } from './limits.js';
+import { brokenMost, limitRows, percent, range, RELIC_ENCHANTS } from './limits.js';
 import { round } from './support-effects.js';
 
 /**
  * The most there is, in %. HOLY: 1 on one item (optionset 72088), on 7 items: the other hand has a score, which takes none. ENCHANT: the best prefix and suffix there are for each place in the tw tables: armour 8 + 3,
- * hands 6, feet 6, head 3, instrument 9 + 5, accessories 3 each, wings 5. ARTISAN: optionset 80099. TOTEM and COIN: the range of the
+ * hands 6, feet 6, head 3, instrument 9 + 5, accessories 3 each; WINGS: 5. ARTISAN: optionset 80099. TOTEM and COIN: the range of the
  * client's itemDB_ETC.xml; a coin holds a tenth of it (its text). QUALITY: ItemRarity.xml, of a lyre. FARM: 5 of an ordinary model, 4 of a special one and 1 of a pet.
  */
-const MOST = { holy: 7, enchant: 51, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
+const MOST = { holy: 7, enchant: 46, wings: 5, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
 
 /** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance; speeds: [{ key, code }] of the numbers a reforge adds to before all else; upgrades: % by level of the special upgrade, up to the most of the instrument. */
 export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play, speeds }) {
-  const { rows, has, add, oneByOne, under } = limitRows({ ...now, ...Object.fromEntries(songs.map((s) => [`song:set:${s.set}`, s.setNow])) });
+  const { rows, has, add, oneByOne, relics, under } = limitRows({ ...now, ...Object.fromEntries(songs.map((s) => [`song:set:${s.set}`, s.setNow])) });
 
   under('稱號與才能');
   add('music:一代宗師', '一代宗師（音樂）', [{ to: MOST.master }]);
 
   under('裝備');
-  oneByOne('music:魔力賦予', '魔力賦予', MOST.enchant, { note: '衣服 11、手腳各 6、頭 3、樂器 14、飾品各 3、翅膀 5' });
+  oneByOne('music:魔力賦予', '魔力賦予', MOST.enchant, { note: '衣服 11、手腳各 6、頭 3、樂器 14、飾品各 3' });
+  oneByOne('music:翅膀賦予', '翅膀賦予', MOST.wings);
   oneByOne('music:聖水', '聖水', MOST.holy, { note: '7 個部位各 1%，副手的樂譜不能上' });
   oneByOne('music:工匠改造', '工匠改造', MOST.artisan);
   for (const s of songs) add(`song:set:${s.set}`, `${s.title}套裝`, s.sets.map((to) => ({ to })));
@@ -41,6 +42,9 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
   reforge('play:reforge', play.code, `${play.name}演奏效果`, '樂器');
   add('instrument:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { guess: true });
   if (quality) add('instrument:樂器品質', '樂器品質', range(1, MOST.quality).map((to) => ({ to })), { note: '里拉' });
+
+  relics('music:遺物', data.optionsets[RELIC_ENCHANTS.genuine], 1, '每件 +1%');
+  relics('instrument:遺物', data.optionsets[RELIC_ENCHANTS.present], 0.3, '每件 +0.3%，只加戰場與活潑板的攻擊力');
 
   if (Array.isArray(gear.totems)) { // an old code tells nothing about them
     under('圖騰與護身符');

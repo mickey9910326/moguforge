@@ -110,6 +110,8 @@ function amountRow(r, columns, plays, picked) {
 }
 
 /** How the sources of limits.js are listed. */
+/** The songs have too many rows of their own for the zones. */
+const FIRST_VIEW = { debuff: 'zones', music: 'kinds' };
 const VIEWS = [['zones', 'A - 可提升／已達上限'], ['kinds', 'B - 全部依種類'], ['amount', 'C - 依提升量']];
 function table(p, ui, tabs) {
   const { key, title, columns, now, after, gained, scenes, sources, rows, steps, missing, plays, changes } = p;
@@ -131,9 +133,9 @@ function table(p, ui, tabs) {
   const own = new Set(Object.values(p.gears ?? {})).size > 1 ? p.gears : {}; // which gear it is only when they are not all the same
   const listed = sources.filter((r) => !buffs.includes(r));
   const [tops, most] = [listed.filter((r) => !r.atMost), listed.filter((r) => r.atMost)];
-  const view = VIEWS.some(([id]) => id === ui.gainView) ? ui.gainView : VIEWS[0][0];
+  const view = ui.gainView?.[key] ?? FIRST_VIEW[key];
   const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
-    .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 4}">${kind}${own[kind] ? `<small>${esc(own[kind])}</small>` : ''}</th></tr>${things(tag ? l.map((r) => (r.atMost && r.group === 'top' && !r.fixed ? { ...r, tag } : r)) : l)}`).join('');
+    .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 4}">${kind}${own[kind] || (p.gears && kind === '裝備') ? `<small>${esc(own[kind] ?? '三首共用')}</small>` : ''}</th></tr>${things(tag ? l.map((r) => (r.atMost && r.group === 'top' && !r.fixed ? { ...r, tag } : r)) : l)}`).join('');
   const hint = '箭頭從現況調整，勾選直接拉滿，紅色箭頭是細工突破；小字是再按一下的差';
   const full = (list, note = '') => group('full', '已達上限', note, list, () => byKind(list));
   const LISTS = {
@@ -160,7 +162,7 @@ function table(p, ui, tabs) {
 const limitText = (p) => `各來源的上限依遊戲資料${p.sources.some((r) => r.guess) ? '，說明裡寫「推定」的除外' : ''}。`;
 /** What the numbers of the card are of; the same cases as the tiles of the overview. */
 function caseText(p) {
-  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾，勾了就算進現況。三首歌的裝備各調各的，秘法、圖騰等換裝也不變的一起算；樂器是同一把時也一起調，不同把會分開列。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
+  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾，勾了就算進現況。三首歌的裝備各調各的，秘法、遺物、圖騰等換裝也不變的一起算；樂器、稱號、翅膀相同時也一起調，不同就分開列。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
   const all = p.columns.some((c) => c.stat?.endsWith('全開')) ? '「全開」是淨化的鼓動與精靈武器實體化都開著' : '';
   const on = p.scenes.filter((s) => s.on).map((s) => s.name).join('與');

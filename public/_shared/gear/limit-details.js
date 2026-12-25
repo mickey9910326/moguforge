@@ -4,7 +4,7 @@ import { awakening, conditionList, echoList, egoList, grandmaster, metalwareList
 import { farmList } from './farm.js';
 import { ACCESSORIES, COIN } from './healing-limits.js';
 import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
-import { NONE } from './limits.js';
+import { NONE, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { oghamFactor } from './rates.js';
 import { SONG_SETS } from './songs.js';
@@ -55,6 +55,9 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     return orNone([...pieces, ...(total && Number.isFinite(total.points) ? [['合計', `${total.points}${Number.isFinite(total.need) ? `／${total.need}` : ''} 點`]] : [])]);
   };
   const upgrade = item && specialUpgrade(item);
+  const relicNames = relicList(gear, data);
+  /** What the relics have of an enchant, a line for each relic. */
+  const onRelics = (id) => orNone(relicNames.map((r) => { const it = at(r.pocket); return [r.name ?? '遺物', [it?.enchantPrefix, it?.enchantSuffix].includes(id) ? (r.enabled ? data.optionsets[id]?.local_name : '沒有啟用') : NONE]; }));
 
   if (part === 'debuff') {
     const HEALING = 247;
@@ -69,7 +72,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     return {
       'healing:聖水': ofLines(HEALING, '聖水', [...ARMOUR, main, off, ...ACCESSORIES]),
       'healing:魔力賦予': enchants(HEALING, [BODY]), 'healing:慈悲的': [['衣服接頭', prefix ? data.optionsets[prefix]?.local_name ?? `#${prefix}` : NONE]],
-      ...Object.fromEntries(['工匠改造', '改造', '聖火', '遺物'].map((label) => [`healing:${label}`, ofLines(HEALING, label)])),
+      ...Object.fromEntries(['工匠改造', '改造', '聖火'].map((label) => [`healing:${label}`, ofLines(HEALING, label)])), 'healing:遺物': onRelics(RELIC_ENCHANTS.present),
       'healing:治癒圖騰': totems('IMITHE', (id) => id !== COIN), 'healing:布里萊赫的硬幣': totems('IMITHE', (id) => id === COIN),
       'healing:護身符': orNone(charms.map(([id, m]) => [nameOf(id), share(Number(m.MIETBV))])),
       'healing:秘法覺醒': [[arcana.name, awake?.level ? `${awake.level} 級` : NONE]],
@@ -79,7 +82,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
       'heal:rune': rune('SkillVar3:30006'), 'party:rune': rune('SkillVar9:30008'), 'relic:hand': relic(59000), 'relic:echo': relic(59001), 'amount:set': ofSet(ENHANCE_SET),
     };
   }
-  const [MUSIC, ATTACK] = [113, 286];
+  const MUSIC = 113;
   // Of the models only the highest of a kind counts.
   const KIND = { ordinary: '一般模型', special: '特別模型', pet: '寵物' };
   const models = farmList(gear, data).filter((r) => r.music);
@@ -88,16 +91,16 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
   const states = [...conditionList(gear, data).flatMap((r) => r.unmapped.filter((u) => u.startsWith('12:')).map((u) => [r.name ?? r.label, share(Number(u.slice(3)))])),
     ...(gear.conditions ?? []).flatMap((c) => { const row = data.conditions[c?.id]; const v = Number(/音樂增益技能效果\s*(?:增加)?\s*(\d+)/.exec(row?.description ?? '')?.[1]); return v ? [[row.local_name ?? `#${c.id}`, share(v)]] : []; })];
   const master = grandmaster(gear, data);
-  const onRelics = new Set(relicList(gear, data).filter((r) => r.enabled).map((r) => r.pocket));
   return {
-    'music:聖水': ofLines(MUSIC, '聖水', [...ARMOUR, main, ...ACCESSORIES]), 'music:魔力賦予': enchants(MUSIC, [...ARMOUR, main, ...ACCESSORIES, ROBE]),
-    ...Object.fromEntries(['工匠改造', '改造', '聖火', '遺物'].map((label) => [`music:${label}`, ofLines(MUSIC, label)])),
+    'music:聖水': ofLines(MUSIC, '聖水', [...ARMOUR, main, ...ACCESSORIES]), 'music:魔力賦予': enchants(MUSIC, [...ARMOUR, main, ...ACCESSORIES]).filter(([place]) => place !== where(ROBE)),
+    'music:翅膀賦予': enchants(MUSIC, [ROBE]).filter(([place]) => place === where(ROBE)).map(([, much]) => ['翅膀', much]),
+    ...Object.fromEntries(['工匠改造', '改造', '聖火'].map((label) => [`music:${label}`, ofLines(MUSIC, label)])), 'music:遺物': onRelics(RELIC_ENCHANTS.genuine),
     'music:一代宗師': [[master?.name ?? '一代宗師', named(master?.unmapped) || NONE]], 'music:音樂才能': orNone(talentList(gear, data).map((t) => [t.name ?? '才能', named(t.unmapped)]).filter(([, v]) => v)),
     'music:秘法同步': [[arcana.name, null]], 'music:農場物品': farm, 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),
     ...Object.fromEntries(Object.entries(SONG_SETS).map(([set, id]) => [`song:set:${set}`, ofSet(id)])),
     'song:reforge:vivaceCast': reforge('SkillVar5:53103', [SHOES, ...ACCESSORIES], '%'), 'song:reforge:marchMove': reforge('SkillVar5:53106', [SHOES, ...ACCESSORIES], '%'),
     'music:reforge': reforge('SkillVar7:10003', [main], '%'), 'play:reforge:5': reforge('SkillVar5:10006', [main, ...ACCESSORIES], '%'), 'play:reforge:6': reforge('SkillVar6:10006', [main, ...ACCESSORIES], '%'),
     'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'),
-    'instrument:遺物': orNone(worn.filter((e) => onRelics.has(e.pocket)).flatMap((e) => { const v = linesOf(ATTACK, [e], { gear, data }).parts.reduce((n, [, x]) => n + x / 10, 0); return v ? [[nameOf(e.item.id), share(v)]] : []; })),
+    'instrument:遺物': onRelics(RELIC_ENCHANTS.present),
   };
 }
