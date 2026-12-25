@@ -36,6 +36,17 @@ import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.j
 
 export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: 'zones', gainMost: true, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
 
+/** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
+function songGears(party, candidates, options) {
+  const groups = party?.find((p) => p.key === 'music')?.groups ?? [];
+  if (!groups.length) return null;
+  return Object.fromEntries(options.arcana.party.music.map((song) => {
+    const { from } = groups.find((g) => g.plain.some((p) => p.key.startsWith(song)));
+    const c = candidates.find((x) => x.index === from.index && x.weaponSet === from.weaponSet);
+    return [song, { gear: c.gear, weaponSet: c.weaponSet, name: from.name, part: numbersOf(c, options).part('music') }];
+  }));
+}
+
 /** Everything the sections need, computed once per change. */
 export function buildModel(gear, data, ui) {
   const { weaponSet, manualFarm, manual, ranks, blessing, unmet } = ui;
@@ -46,13 +57,13 @@ export function buildModel(gear, data, ui) {
   const table = { ...sources, groups: placeDerived(sources.groups, derived) };
   const procat = COMMANDS[arcana.command] ?? null;
   const circles = pickCircles(gear, data, arcana, ui.circles);
-  const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual }) : {};
-  const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   // The set of circles the page is on; without one of the arcana, the one about these skills.
   const weaken = { weaponSet, ranks, circles: circles?.chosen ?? ui.circles };
   const best = debuffSets(gear, data, weaken);
   const comparison = compareSets(gear, data, ui);
   const { candidates, options, rates, party, figures } = bestNumbers(gear, data, ui);
+  const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs: options.buffs, songs: songGears(party, candidates, options) }) : {};
+  const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   const wornPart = Object.keys(arcana.party ?? {}).map((key) => numbersOf(candidates.find((c) => c.from.worn && c.weaponSet === weaponSet), options).part(key)).find((p) => p?.column);
   const look = lookedAt({ gear, table, unmet, ui, candidates, options });
   return {

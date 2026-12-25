@@ -149,7 +149,8 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
     play: { code: `SkillVar${better[shownAs].name === '優秀' ? 5 : 6}:10006`, name: better[shownAs].name } });
   return {
-    certain, durations, limits, play: better[shownAs].name,
+    certain, durations, limits, setValues: Object.fromEntries(['music', ...SONGS.map((s) => s.set)].map((name) => [name, setOf(name)])), // what a set adds, 0 when it is off
+    play: better[shownAs].name,
     owned: [['music', merged([...gearMusic, ...songs.flatMap((x) => x.own)])], ['play', better[shownAs].parts], ['instrument', instrument]]
       .flatMap(([layer, parts]) => parts.filter(([label]) => ![...SKILLS, '試算'].includes(label)).map(([label]) => ({ id: idOf(layer, label), layer, name: label }))),
     // What the tiles have, before it is rounded: for gains.js.
