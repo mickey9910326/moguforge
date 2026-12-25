@@ -75,8 +75,9 @@ test('the choice is in the card of 提升效益 of 聖詠者 only, as boxes that
   const { s } = page(bard({ conditions: [{ id: 395, params: '' }] }));
   const boxes = Object.fromEntries([...s.gains.matchAll(/<input type="checkbox" data-try="buff:(\w+)"( checked)?/g)].map((m) => [m[1], Boolean(m[2])]));
   assert.deepEqual(boxes, Object.fromEntries(BUFFS.map((b) => [b.id, DEFAULT_BUFFS.includes(b.id)])));
-  assert.equal(s.gains.split('代碼已有').length, 2);
+  assert.equal([...s.gains.matchAll(/data-tip="[^"]*代碼已有/g)].length, 1);
   assert.ok(/data-try="buff:smallHorn"(?:(?!<label).)*代碼已有/s.test(s.gains));
+  assert.ok(!/data-try="buff:\w+"[^>]* disabled/.test(page(bard(), { gainTab: 'music', trial: { buffs: [], on: [], picks: {} } }).s.gains), 'what was taken off can be ticked again');
   assert.ok(!s.overview.includes('自訂增益') && !s.overview.includes('data-try'));
   for (const id of [1, 4, 7]) {
     const [none, some] = [[], DEFAULT_BUFFS].map((buffs) => page(bard({}, id), { buffs }).s);

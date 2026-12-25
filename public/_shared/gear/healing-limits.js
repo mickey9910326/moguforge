@@ -45,7 +45,7 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
   under('秘法與歐甘');
   const awake = awakening(gear, data)?.level ?? 0;
   const { currentClassId } = gear.profile?.multiClass ?? {};
-  add('healing:秘法覺醒', '秘法覺醒', range(1, data.awakeningMax ?? 0).map((level) => ({ to: (data.awakeningBonus(currentClassId, level)?.healing ?? 0) / 10, label: `${level} 級` })), { note: `現在 ${awake} 級，最高 ${data.awakeningMax} 級` });
+  add('healing:秘法覺醒', '秘法覺醒', range(1, data.awakeningMax ?? 0).map((level) => ({ to: (data.awakeningBonus(currentClassId, level)?.healing ?? 0) / 10, label: `${level} 級` })));
 
   under('武器');
   // The light erg raises both, so it is one thing with two amounts, and several levels give the same.
@@ -68,20 +68,20 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
     push('erg', '聚能', both(mine), steps.map((s) => {
       const raise = Object.fromEntries(['healing:聚能', 'amount:erg'].map((id, k) => [id, round(s.to[k] - mine[k], 4)]).filter(([, up]) => up));
       return { label: s.level ? `${s.level} 級` : NONE, goal: both(s.to), raise, count: same ? s.level - level : null };
-    }), at, { unit: '級', note: `S 型最高 ${ERG_TOP} 級` });
+    }), at, { unit: '級', note: 'S 型' });
   }
-  if (ofErg(true, ERG_TOP)) add('healing:黑暗聚能', '黑暗聚能', levels.map((level) => ({ to: parseFloat(ofErg(true, level)?.base_var1), label: `${level} 級` })), { note: `最高 ${ERG_TOP} 級` });
+  if (ofErg(true, ERG_TOP)) add('healing:黑暗聚能', '黑暗聚能', levels.map((level) => ({ to: parseFloat(ofErg(true, level)?.base_var1), label: `${level} 級` })));
   if (own.rate) {
-    add('healing:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { note: `最高 ${upgrades.length} 階`, guess: true });
-    if (has('healing:武器品質')) oneByOne('healing:武器品質', '武器品質', MOST.quality[own.rate], { note: '最高稀有度', guess: own.rate !== 10 });
+    add('healing:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { guess: true });
+    if (has('healing:武器品質')) oneByOne('healing:武器品質', '武器品質', MOST.quality[own.rate], { guess: own.rate !== 10 });
   }
 
   if (isEgo) {
     const steps = (n, most = Infinity) => { const a = data.ego(EGO_WAND, n); return a?.perLevel ? range(1, a.max).map((level) => ({ to: Math.min(most, level * a.perLevel), label: `${level} 級` })).filter((s, i, all) => s.to !== all[i - 1]?.to) : []; };
-    add('healing:精靈打磨', '精靈打磨', steps(102), { note: '最高 5 級' });
-    add('amount:growth', '精靈養成', steps(101), { unit: '點', note: '回復量，最高 5 級' });
-    if (Number.isFinite(mana)) add('amount:control', '精靈控制', steps(103, Math.floor(mana * 0.02)), { unit: '點', note: '回復量，最高 5 級，不超過基礎魔力的 2%' });
-    add('ego:boost', '實體化增益效果強化', steps(304), { note: '最高 5 級，只在實體化時有差' });
+    add('healing:精靈打磨', '精靈打磨', steps(102));
+    add('amount:growth', '精靈養成', steps(101), { unit: '點', note: '回復量' });
+    if (Number.isFinite(mana)) add('amount:control', '精靈控制', steps(103, Math.floor(mana * 0.02)), { unit: '點', note: '回復量，不超過基礎魔力的 2%' });
+    add('ego:boost', '實體化增益效果強化', steps(304), { note: '只在實體化時有差' });
   }
 
   // 20 levels on the one item that can have so many and 3 on each accessory; an echo stone and the reforges do not add up.

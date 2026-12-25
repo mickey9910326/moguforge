@@ -5,7 +5,7 @@ import { titleSum } from './support-effects.js';
 const SECOND = 7; // type of the titles that go beside another
 const SONGS = ['戰場的序曲', '活潑板', '進行曲'];
 const SLOTS = [['titleId', '第一稱號', 'first'], ['optionTitleId', '第二稱號', 'second']];
-const PARTS = { debuff: { id: 'top:title', what: '治癒效果' }, music: { id: 'top:song:title', what: '音樂效果' } };
+const PARTS = { debuff: 'top:title', music: 'top:song:title' };
 
 /** { value: to sort by, text } of a title for a part. */
 function worthOf(part, id, data, arcana) {
@@ -28,7 +28,7 @@ function titlesFor(part, data, arcana) {
 
 /** part: debuff or music; gears: those the numbers are of. */
 export function titleRows(part, gears, data, arcana) {
-  const { id, what } = PARTS[part];
+  const id = PARTS[part];
   return SLOTS.map(([field, name, slot]) => {
     const worn = gears.map((gear) => gear.profile?.titles?.[field] || 0);
     const same = worn.every((w) => w === worn[0]);
@@ -38,9 +38,9 @@ export function titleRows(part, gears, data, arcana) {
     // From the least to the most; of equal ones that of the gear is the last, so it is at the most with it.
     all.sort((a, b) => a.value - b.value || (a.id !== 0) - (b.id !== 0) || worn.includes(a.id) - worn.includes(b.id) || b.id - a.id);
     const none = { raises: gears.map(() => ({})), counts: gears.map(() => null) };
-    const steps = all.map((t) => ({ label: `${nameOf(t.id)}${t.text && `（${t.text}）`}`, goal: nameOf(t.id), title: { [field]: t.id }, ...none }));
+    const steps = all.map((t) => ({ label: `${nameOf(t.id)}${t.text && `（${t.text}）`}`, goal: nameOf(t.id), short: t.text || '沒有', title: { [field]: t.id }, ...none }));
     if (!same) steps.splice(worn.every((w) => all.find((t) => t.id === w).value === all.at(-1).value) ? steps.length : steps.length - 1, 0, { label: '現況', goal: '現況', title: {}, ...none });
     const at = same ? all.findIndex((t) => t.id === worn[0]) : steps.findIndex((s) => s.label === '現況');
-    return { id: `${id}:${slot}`, kind: '稱號與才能', name, note: `只列有${what}的，其他素質也會算`, guess: false, unit: '', choice: true, from: [...new Set(worn)].map(nameOf).join('、'), at, atMost: at === steps.length - 1, steps };
+    return { id: `${id}:${slot}`, kind: '稱號與才能', name, note: '', now: [...new Set(worn.map((w) => all.find((t) => t.id === w).text || '沒有'))].join('、'), guess: false, unit: '', choice: true, from: [...new Set(worn)].map(nameOf).join('、'), at, atMost: at === steps.length - 1, steps };
   });
 }

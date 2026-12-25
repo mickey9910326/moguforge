@@ -33,8 +33,8 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
     const stone = reforges[code]?.echo ? '回音石 ' : '';
     add(id, `${name}細工`, range(1, levels).map((level) => ({ to: round(level * each * (row.standard ?? 1), 4), label: `${level} 級` })), { note: `${small ? `樂器 ${most}、飾品各 ${small} 級` : `樂器 ${most} 級`}，不含突破`, from: stone && `${stone}${percent(has(id))}` || undefined });
   }
-  add('instrument:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { note: `最高 ${upgrades.length} 階`, guess: true });
-  if (quality) add('instrument:樂器品質', '樂器品質', range(1, MOST.quality).map((to) => ({ to })), { note: '里拉的最高稀有度' });
+  add('instrument:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { guess: true });
+  if (quality) add('instrument:樂器品質', '樂器品質', range(1, MOST.quality).map((to) => ({ to })), { note: '里拉' });
 
   if (Array.isArray(gear.totems)) { // an old code tells nothing about them
     under('圖騰與護身符');

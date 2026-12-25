@@ -438,7 +438,7 @@ test('the list is by the number the player picks, and does not move while things
   assert.deepEqual(rising(limited(short(), [['top:heal:rune', true], ['healing:聖水', false], ['heal', true]], { ...amount, ...typed('heal', '50') }).html), by(0));
   const listed = limited(short(), [], amount).html;
   assert.ok(listed.includes('依哪個數字排') && listed.includes('已達上限（'));
-  assert.match(listed, /特殊改造.*?8 階；推定/s);
+  assert.match(listed, /特殊改造.*?推定/s);
   const back = { ...START_TRIAL, on: ['top:healing:聖水', 'top:heal:rune'], picks: { 'top:healing:聖水': 0, 'top:heal:rune': 0 } };
   assert.deepEqual(rising(limited(short(), [], { ...amount, trial: back }).html), by(0), 'nor while a lower step is picked');
 });
@@ -687,4 +687,23 @@ test('the life barrier has a column of its own once the arcana has it', () => {
   const html = renderSections(model, freshUi()).gains;
   assert.match(html, /<th[^>]*>減傷率<button type="button" class="g-info" aria-label="生命的帳幕傷害減少率" data-tip="生命的帳幕傷害減少率">/);
   assert.match(html, /<td role="cell">[\d.]+%<\/td><\/tr>/);
+});
+
+test('what the gear has and the most there is have columns of their own', () => {
+  const { html } = limited(short());
+  const cells = (id) => [...html.split(`data-try="${id}"`)[1].split('</tr>')[0].matchAll(/class="g-lim">(.*?)<\/td>/g)].map((m) => m[1]);
+  assert.match(html, /class="g-lim">現在<\/th><th[^>]*>最高<\/th>/);
+  assert.deepEqual(cells('top:healing:聖水'), ['+59%', '+80%']);
+  assert.deepEqual(cells('top:healing:治癒圖騰'), ['+10%', '+10%']);
+  assert.deepEqual(cells('top:heal:reforge'), ['25 級<small>+97</small>', '26 級<small>+98</small>']);
+  assert.deepEqual(cells('top:healing:慈悲的'), ['沒有', '+10%']);
+  assert.deepEqual(cells('top:erg'), ['40 級<small>+12%、回復量 +15</small>', '50 級<small>+20%、回復量 +20</small>']);
+  const moved = limited(short(), [['top:healing:聖水', true]]).html;
+  assert.match(moved.split('data-try="top:healing:聖水"')[1], /class="g-lim">\+59%<\/td><td[^>]*>\+80%/, 'they stay while the row is moved');
+  const widths = [...html.matchAll(/<tr role="row"[^>]*>(.*?)<\/tr>/gs)].map((m) => [...m[1].matchAll(/<t[hd]\b([^>]*)>/g)].reduce((n, [, a]) => n + Number(/colspan="(\d+)"/.exec(a)?.[1] ?? 1), 0));
+  assert.equal(new Set(widths).size, 1, 'each row has a cell for each column');
+  assert.ok(html.indexOf('data-step="top:healing:聖水|-1"') > html.indexOf('class="g-lim">+80%'), 'the buttons come after both');
+  assert.match(html, /<small class="g-told">\+59%，最高 \+80%<\/small>/, 'told by the name on a narrow card only');
+  const typedRow = html.split('data-try="heal"')[1].split('</tr>')[0];
+  assert.match(typedRow, /class="g-lim">25 級<small>\+97<\/small><\/td><td role="cell" class="g-lim">—</);
 });

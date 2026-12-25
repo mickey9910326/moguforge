@@ -193,6 +193,11 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 /* fixed: a column does not move when a number in it gets longer */
 .g-gaintable { table-layout: fixed; }
 .g-gainhead th { width: 92px; }
+.g-gainhead .g-lim { width: 74px; }
+.g-gainhead .g-move { width: 162px; }
+.g-gaintable tr > .g-move { padding-inline: 8px; }
+.g-gaintable tr > .g-lim { padding-inline: 4px; white-space: normal; font-size: 13px; line-height: 1.35; }
+#gear-result .g-gaintable tr > .g-lim, #gear-result .g-gaintable tbody .g-lim small { color: var(--muted); white-space: normal; }
 .g-gaintable tbody > tr > * { padding-block: 3px; line-height: 1.35; }
 #gear-result .g-gaintable tbody small { line-height: 1.35; }
 .g-gaintable tr > * { padding-inline: 8px; }
@@ -208,14 +213,13 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-gaintable .g-gainkind th { padding-block: 4px; font-size: 12px; color: var(--muted); background: var(--surface-2); }
 .g-gaingroup .g-fold { color: var(--ink); }
 .g-thing { display: flex; gap: 10px; align-items: center; min-height: 28px; white-space: normal; }
-#gear-result .g-thing .g-now { display: inline; margin-left: 8px; }
+.g-named { display: flex; gap: 6px; align-items: center; }
+#gear-result .g-thing .g-told { display: none; }
 label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-thing input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; }
 .g-changed > th { box-shadow: inset 3px 0 var(--accent); }
-.g-gaintable th:has(> .g-stepper) { position: relative; padding-right: 136px; }
-.g-gaintable th:has(> .g-choice) { position: relative; padding-right: 238px; }
-#gear-result .g-choice { position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: 220px; min-height: 30px; padding-block: 2px; font-size: 13px; text-overflow: ellipsis; }
-.g-stepper { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
+#gear-result .g-choice { width: 100%; min-height: 30px; padding-block: 2px; font-size: 13px; text-overflow: ellipsis; }
+.g-stepper { display: inline-flex; align-items: center; vertical-align: middle; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
 .g-stepper output { width: 60px; text-align: center; font-size: 14px; font-family: var(--font-num); white-space: nowrap; }
 #gear-result .g-stepper button { display: grid; place-items: center; width: 28px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; touch-action: manipulation; }
 .g-stepper svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -235,6 +239,10 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-info svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .g-info::after { content: attr(data-tip); position: absolute; z-index: 3; top: calc(100% + 4px); right: 0; display: none; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 12px/1.4 var(--font-body); white-space: nowrap; }
 .g-info:is(:hover, :focus)::after { display: block; }
+/* in a row the tip starts at the name and lies over the rows below */
+#gear-result .g-named .g-info { position: static; flex: none; margin: 0; color: var(--muted); }
+.g-named .g-info::after { top: calc(100% - 2px); right: auto; left: 34px; width: max-content; max-width: min(420px, 100cqw - 50px); white-space: normal; text-align: left; }
+.g-gaintable tbody th:has(.g-info:is(:hover, :focus)) { z-index: 3; }
 .g-gainafter .g-info { display: none !important; }
 #gear-result .g-gaintable .g-gainhead th, #gear-result .g-gaintable tbody td b { color: var(--col); }
 #gear-result .g-gaintable tbody td small { font-size: 11px; color: color-mix(in srgb, var(--col) 70%, var(--muted)); }
@@ -244,12 +252,14 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-gainfoot .btn:disabled { opacity: .5; cursor: not-allowed; }
 .g-gainpart .g-lines { max-width: 520px; margin: 0; padding: 0 10px; list-style: none; }
 
-@container (max-width: 859px) {
+@container (max-width: 939px) {
+  .g-gaintable .g-lim { display: none; }
+  #gear-result .g-thing .g-told { display: block; }
   /* one line for each thing, with the number the player picks: there are too many columns for a narrow card */
   .g-gainpick { display: flex; gap: 10px; align-items: center; font-size: 14px; white-space: nowrap; }
   .g-gainpick select { flex: 1; min-width: 0; min-height: 40px; }
   .g-gaintable, .g-gaintable :is(thead, tbody) { display: block; min-width: 0; }
-  .g-gaintable :is(.g-gainhead, .g-gainnow), .g-gaintable tbody td:not(.g-picked) { display: none; }
+  .g-gaintable :is(.g-gainhead, .g-gainnow), .g-gaintable tbody td:not(.g-picked, .g-move), .g-gaintable .g-move:empty { display: none; }
   .g-gaintable tr { display: grid; grid-template-columns: minmax(0, 1fr) 100px; align-items: center; border-bottom: 1px solid var(--line); }
   .g-gaintable tr > :is(th, td) { min-width: 0; border: 0; white-space: normal; }
   .g-gaintable :is(.g-gaingroup, .g-gainkind) th { grid-column: 1 / -1; }
@@ -262,11 +272,10 @@ label.g-thing, .g-thing label { cursor: pointer; }
   .g-gaintable .g-gainafter td:has(.g-info)::before { display: inline; }
   .g-gaintable .g-gainafter td:has(.g-info) > span { display: block; }
   .g-gaintable .g-gainafter td::before { content: attr(data-name); display: block; font: 11px/1.4 var(--font-body); color: var(--col, var(--muted)); white-space: normal; }
-  .g-gaintable tbody > tr > th:has(> :is(.g-stepper, .g-choice)) { padding-right: 8px; }
-  /* the buttons take the place of the note, which most rows can do without */
-  #gear-result th:has(> :is(.g-stepper, .g-choice)) .g-thing small:not(.g-now) { display: none; }
-  .g-stepper { position: static; translate: none; margin: 2px 0 0 26px; }
-  #gear-result .g-choice { position: static; translate: none; width: calc(100% - 26px); min-height: 36px; margin: 2px 0 0 26px; }
+  /* the buttons go under the name, the number beside both */
+  .g-gaintable tbody .g-move { grid-column: 1; padding: 0 8px 4px 34px; text-align: left; }
+  .g-gaintable tbody .g-picked { grid-area: 1 / 2 / span 2; }
+  #gear-result .g-choice { min-height: 36px; }
   #gear-result .g-stepper button { width: 34px; height: 32px; }
   .g-gainfoot span { flex-basis: 100%; }
 }
