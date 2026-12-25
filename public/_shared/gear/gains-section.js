@@ -27,7 +27,6 @@ const eachText = (r, i) => (r.group === 'top' ? `<small${r.each[i] ? '' : ' clas
 const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b${v && (r.group === 'top' || r.on) ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, i)}</span></td>`; }).join('');
 /** What is at its most has nothing to tick until it is moved. */
 const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.group === 'top' && r.atMost && !r.on ? ' disabled' : ''} aria-label="${esc(label)}">`;
-const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿掉' : '試著加上'}</em>` : '');
 const opened = (r) => `<tr role="row"${r.steps?.length > 1 && !r.choice ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
 const CHEVRON = { '-1': 'M10 3.5 5.5 8l4.5 4.5', 1: 'M6 3.5 10.5 8 6 12.5' };
@@ -82,7 +81,7 @@ function hasText(r) {
 const moveCell = (inner = '') => `<td role="cell" class="g-move">${inner}</td>`;
 
 /** .g-told is for a narrow card, which has no room for the cells of the limits. */
-const thing = (r, columns, picked) => `${opened(r)}<div class="g-named"><label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${r.tag ? `<em class="g-change g-full">${r.tag}</em>` : ''}${r.group === 'top' && r.text ? `<small class="g-told">${esc(r.text)}</small>` : ''}</span></label>${r.details?.length ? sourceInfo(r) : info(noteOf(r))}</div></th>${limitCells(r)}${moveCell(r.choice ? choice(r) : r.steps?.length > 1 ? stepper(r) : r.group === 'top' ? '' : changeTag(r))}${worthCells(r, columns, picked)}</tr>`;
+const thing = (r, columns, picked) => `${opened(r)}<div class="g-named"><label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${r.tag ? `<em class="g-change g-full">${r.tag}</em>` : ''}${r.group === 'top' && r.text ? `<small class="g-told">${esc(r.text)}</small>` : ''}</span></label>${r.details?.length ? sourceInfo(r) : info(noteOf(r))}</div></th>${limitCells(r)}${moveCell(r.choice ? choice(r) : r.steps?.length > 1 ? stepper(r) : '')}${worthCells(r, columns, picked)}</tr>`;
 
 function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);

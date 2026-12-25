@@ -348,7 +348,7 @@ test('what is known only by what the gear has can be taken off, and nothing more
 test('the card tells what is tried, and shows one part at a time', () => {
   const { html } = trying(bishop({ bless: [{ code: MUSIC, value: 6 }] }), [['music:聖水', false], ['buff:potion', true]]);
   assert.ok(html('music').includes('<output>沒有</output>'));
-  assert.match(html('music'), /data-try="buff:potion" checked[^>]*>.*?試著加上/s);
+  assert.match(html('music'), /<tr role="row" class="g-changed"><th[^>]*><div class="g-named"><label class="g-thing"><input type="checkbox" data-try="buff:potion" checked/);
   assert.ok(html('music').includes('和現況不同：2 項') && !/data-act="gain-save" disabled/.test(html('music')));
   assert.ok(html('debuff').includes('和現況相同') && !html('debuff').includes('gain-save') && !html('debuff').includes('data-try="music'));
   assert.ok(!modelOf(bishop({ items: [held(10, WAND)] })).gains.some((p) => p.key === 'music'));
