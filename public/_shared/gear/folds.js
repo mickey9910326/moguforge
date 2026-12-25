@@ -3,7 +3,7 @@ export const CARDS = ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs',
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
-/** The groups of 提升效益, the same for both of its parts; open until they are folded. */
+/** The groups of 提升效益, the same for both of its parts; open until they are folded, and only for this visit. */
 export const GAIN_FOLDS = ['scenes', 'buffs', 'up', 'full', 'all', 'typed'].map((id) => `gains-${id}`);
 /** Parts inside a card that start folded at every width. */
 export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', ...GAIN_FOLDS, ...FOLDED_LISTS.map(listFold)];
@@ -15,7 +15,7 @@ const KEY = 'mw-gear-folds';
 function read(storage) {
   try {
     const saved = JSON.parse(storage.getItem(KEY));
-    return Object.fromEntries([...CARDS, ...INNER].filter((id) => typeof saved[id] === 'boolean').map((id) => [id, saved[id]]));
+    return Object.fromEntries([...CARDS, ...INNER].filter((id) => !GAIN_FOLDS.includes(id) && typeof saved[id] === 'boolean').map((id) => [id, saved[id]]));
   } catch { return {}; } // no storage, or not ours
 }
 
@@ -27,6 +27,7 @@ export function createFolds(storage) {
     isOpen: (id, narrow) => now[id] ?? (GAIN_FOLDS.includes(id) || ![...INNER, ...FOR_CHECKING].includes(id) && (!narrow || OPEN_WHEN_NARROW.includes(id))),
     set(id, open) {
       now[id] = open;
+      if (GAIN_FOLDS.includes(id)) return;
       chosen[id] = open;
       try { storage.setItem(KEY, JSON.stringify(chosen)); } catch { /* works for this visit only */ }
     },

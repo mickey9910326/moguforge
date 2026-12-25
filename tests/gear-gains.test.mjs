@@ -277,7 +277,7 @@ test('the card is after the overview, and says what counts', () => {
 
 /** Each song has its own rows about its gear. */
 const SONGS = ['battle', 'vivace', 'march'];
-const ofSongs = (id) => (/^top:(music|song|play|instrument)/.test(id) && !/圖騰|一代宗師/.test(id) ? SONGS.map((song) => `${song}~${id}`) : [id]);
+const ofSongs = (id) => (/^top:(music|song|play|instrument)/.test(id) && !/圖騰|一代宗師|weapon|top:music:(reforge|樂器)|特殊改造|樂器品質/.test(id) ? SONGS.map((song) => `${song}~${id}`) : [id]);
 /** The same tried for all songs. */
 const forAll = ({ on, picks }) => ({ on: on.flatMap(ofSongs), picks: Object.fromEntries(Object.entries(picks).flatMap(([id, place]) => ofSongs(id).map((own) => [own, place]))) });
 /** A thing the gear has is taken off by its row, on the first step. */
@@ -734,12 +734,12 @@ test('each song has a gear of its own to change, also when they are the same', (
 });
 
 test('the kinds are in order, the weapon before the rest of the gear', () => {
-  assert.ok(LIMIT_KINDS.indexOf('武器') < LIMIT_KINDS.indexOf('裝備'));
+  assert.ok(LIMIT_KINDS.indexOf('武器') < Math.min(...['裝備', '戰場裝備', '稱號與才能'].map((k) => LIMIT_KINDS.indexOf(k))));
   const { html } = trying(songGear({ totem: 0 }), [], { gainView: 'kinds' });
   const list = listOf(html('music'));
-  const at = ['戰場裝備', '活潑板裝備', '進行曲裝備', '圖騰與護身符'].map((k) => list.indexOf(`## ${k}`));
+  const at = ['武器', '戰場裝備', '活潑板裝備', '進行曲裝備', '圖騰與護身符'].map((k) => list.indexOf(`## ${k}`));
   assert.ok(at.every((n, i) => n >= 0 && (!i || n > at[i - 1])), String(at));
-  assert.ok(list.indexOf('battle~top:song:weapon') < list.indexOf('battle~top:music:聖水') && list.indexOf('battle~top:music:聖水') < at[1]);
+  assert.ok(at[0] < list.indexOf('top:song:weapon') && list.indexOf('top:song:weapon') < at[1]);
 });
 
 test('the titles are picked from a list, and count with all they give, like on the same gear', () => {
@@ -863,7 +863,7 @@ const armed = (wand, instrument = held(11, HARP), more = {}) => { const gear = b
 const chosen = (gear, key, picks, ui = {}) => {
   let trial = START_TRIAL;
   const made = () => modelOf(gear, { trial, isOpen: () => true, ...ui });
-  for (const [id, label] of picks) for (const song of key === 'music' ? SONGS : [SONGS[0]]) { const r = thing(part(made(), key), id, song); trial = pickStep(trial, r, r.steps.findIndex((s) => s.label === label)); }
+  for (const [id, label] of picks) for (const song of ofSongs(id).length > 1 ? SONGS : [SONGS[0]]) { const r = thing(part(made(), key), id, song); trial = pickStep(trial, r, r.steps.findIndex((s) => s.label === label)); }
   const model = made();
   return { p: part(model, key), trial, html: renderSections(model, { ...freshUi(), trial, isOpen: () => true, gainTab: key, ...ui }).gains };
 };
@@ -952,6 +952,11 @@ test('the quality goes to the same place in its tier', () => {
 test('every group of the card can be folded, and then says what is in it', () => {
   const folds = createFolds(null);
   for (const narrow of [true, false]) assert.ok(GAIN_FOLDS.every((id) => folds.isOpen(id, narrow)), 'open at first');
+  const saved = {};
+  const store = { getItem: (k) => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } };
+  createFolds(store).set('gains-full', false);
+  saved['mw-gear-folds'] = JSON.stringify({ ...JSON.parse(saved['mw-gear-folds'] ?? '{}'), 'gains-up': false });
+  assert.ok(createFolds(store).isOpen('gains-full', false) && createFolds(store).isOpen('gains-up', false), 'nothing of it is kept for the next visit');
   folds.set('gains-full', false);
   assert.ok(!folds.isOpen('gains-full', false) && folds.isOpen('gains-up', false));
   const gear = short();
@@ -970,4 +975,26 @@ test('every group of the card can be folded, and then says what is in it', () =>
   // What is at its most looks the same in both ways to list.
   const full = (html) => html.slice(html.indexOf('data-fold="gains-full"'), html.indexOf('data-fold="gains-typed"'));
   assert.equal(full(page('amount')), full(page('zones')));
+});
+
+test('the instrument is changed for all songs at once when it is the same one, and else for each', () => {
+  const instrument = (quality) => ({ id: 41072, metadata: `MBB:4:10;IMRBT:1:5;IMRBV:f:${quality};` });
+  const gear = (quality) => bishop({ items: [held(10, WAND), { pocket: 11, item: instrument(4) }],
+    extraSets: { active: -1, ownTitles: { titleId: 0, optionTitleId: 0 }, sets: [{ index: 0, titles: { titleId: 1, optionTitleId: 0 }, items: [{ slot: 5, item: instrument(quality) }] }] } });
+  const all = tables({ ...RAW, title: [{ title_id: 1, type: 3, local_name: '戰場的序曲大師', effect_description: '戰場的序曲技能效果增加 8', effect: '' }] });
+  const of = (quality, trial = START_TRIAL) => part(buildModel(gear(quality), all, { ...freshUi(), buffs: [], trial }), 'music');
+  const [same, other] = [of(4), of(5)];
+  for (const p of [same, other]) assert.equal(new Set(Object.values(p.gears)).size, 2, 'two gears');
+  const weapons = (p) => p.sources.filter((r) => r.id.endsWith('top:song:weapon')).map((r) => [r.id, r.kind]);
+  assert.deepEqual(weapons(same), [['top:song:weapon', '武器']]);
+  assert.deepEqual(weapons(other), [['battle~top:song:weapon', '戰場裝備'], ['vivace~top:song:weapon', '活潑板裝備'], ['march~top:song:weapon', '進行曲裝備']]);
+  const best = (id) => tryOut(START_TRIAL, id, true);
+  assert.ok(of(4, best('top:song:weapon')).gained.every((v) => v > 0));
+  const one = of(5, best('vivace~top:song:weapon'));
+  one.columns.forEach((c, i) => assert.equal(one.gained[i] > 0, c.song === 'vivace', c.key));
+  // The rows of the songs are of the instrument that is picked for all.
+  const holy = 'march~top:music:聖水';
+  const picked = best('top:song:weapon');
+  const [swapped, both] = [of(4, picked), of(4, tryOut(picked, holy, true))];
+  assert.deepEqual(values(thing(swapped, holy).orderOf()), values(both.after.map((v, i) => v - swapped.after[i])));
 });

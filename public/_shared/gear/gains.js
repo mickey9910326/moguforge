@@ -148,7 +148,7 @@ function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts 
   };
   /** With nothing else tried but another weapon, which the other rows are of. */
   const orderOf = ({ id }) => {
-    const weapon = tops.find((t) => t.weapon && markOf(t.id) === markOf(id));
+    const weapon = tops.find((t) => t.weapon && ['', markOf(id)].includes(markOf(t.id)));
     const other = weapon && id !== weapon.id && state.on.includes(weapon.id);
     const alone = { ...state, on: [...scenes, ...(other ? [weapon.id] : [])], picks: weapon && weapon.id in state.picks ? { [weapon.id]: state.picks[weapon.id] } : {} };
     const { [id]: _, ...picks } = alone.picks;
@@ -268,15 +268,21 @@ function healingGains(candidate, options, typed, trial) {
 const SONG_KEYS = Object.keys(SONG_GEARS);
 /** Rows about what stays when an extra equipment set is put on, so they are of all songs. The titles, the items and the echo stones change. */
 const stays = (r) => [BUFF_KIND, '秘法與歐甘', '圖騰與護身符', '農場'].includes(r.kind) || r.id === 'top:music:一代宗師';
+/** Rows about the instrument alone. The reforge of the performance is on the accessories too, which are of the gear. */
+const ofInstrument = (r) => r.kind === '武器' && r.id !== 'top:play:reforge';
+/** What counts of the instrument of a gear as it is, to tell whether two are the same. */
+const instrumentOf = ({ candidate, group }, data) => JSON.stringify([weaponChoice('music', [candidate], data, START_TRIAL).rows, group.limits.filter(ofInstrument)].map((rows) => rows.map((r) => [r.id, r.from, r.now, r.at])));
 /** The trial as one song has it: what is of all of them and, with the ids as they are without it, what has the mark of the song. */
 function ofGear({ on, picks }, mark) {
   const own = (id) => (id.startsWith(mark) ? id.slice(mark.length) : id.includes('~') ? null : id);
   return { on: on.map(own).filter(Boolean), picks: Object.fromEntries(Object.entries(picks).flatMap(([id, place]) => (own(id) ? [[own(id), place]] : []))) };
 }
 
-/** Each song has a gear of its own to try things on, also when the player has the same one for them. The ids of its rows have its mark in front; what stays the same in all gears is without. */
+/** Each song has a gear of its own to try things on, also when the player has the same one for them. The ids of its rows have its mark in front; what stays the same in all gears is without, and so is the instrument when it is the same one, as it nearly always is. */
 function musicGains(taken, options, typed, trial) {
   const tries = ofPart(trial, 'music');
+  const oneInstrument = new Set(taken.map((t) => instrumentOf(t, options.data))).size === 1;
+  const shared = (r) => stays(r) || (oneInstrument && ofInstrument(r));
   const known = new Map(); // of all songs: with the same gear and the same tried on it they have the same numbers to take theirs from
   const gears = SONG_KEYS.flatMap((song, i) => taken.map(({ candidate, group }) => ({ song, i, candidate, group, columns: group.plain.filter((p) => p.key.startsWith(song)).map((p) => ({ ...p, song })) })))
     .filter((g) => g.columns.length).map(({ song, i, candidate, group, columns }) => {
@@ -312,7 +318,7 @@ function musicGains(taken, options, typed, trial) {
   const state = { ...tries, buffs: options.buffs };
   const place = (r) => LIMIT_KINDS.indexOf(r.kind);
   // What multiplies only by the instrument does nothing for the march.
-  const tops = gears.flatMap(({ song, mark, limits }, i) => [...limits].sort((a, b) => place(a) - place(b)).flatMap((r) => (stays(r) ? (i ? [] : [r]) : song === 'march' && r.id.startsWith('top:instrument:') ? [] : [{ ...r, id: `${mark}${r.id}`, kind: SONG_GEARS[song], song }])));
+  const tops = gears.flatMap(({ song, mark, limits }, i) => [...limits].sort((a, b) => place(a) - place(b)).flatMap((r) => (shared(r) ? (i ? [] : [r]) : song === 'march' && r.id.startsWith('top:instrument:') ? [] : [{ ...r, id: `${mark}${r.id}`, kind: SONG_GEARS[song], song }])));
   const table = tableOf({ now: columns.map((c) => c.value), state, valuesOf, buffs, tops, amounts });
   // The other songs are not touched by it, which is not the same as 0.
   const ofSong = (r) => (r.song ? { ...r, ...Object.fromEntries(['values', 'click'].map((key) => [key, r[key].map((v, i) => (columns[i].song === r.song ? v : null))])) } : r);
