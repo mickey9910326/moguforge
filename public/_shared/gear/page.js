@@ -300,7 +300,7 @@ function stepRow(id, by) {
   update();
 }
 let stepped = 0;
-// The arrow keys do the same as ◀ and ▶, from anywhere in the row.
+// The arrow keys do the same as the two buttons, from anywhere in the row.
 result.addEventListener('keydown', (e) => {
   const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   const row = by && !e.altKey && !e.ctrlKey && !e.metaKey && e.target.closest('[data-steps]');

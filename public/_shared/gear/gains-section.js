@@ -34,10 +34,11 @@ const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on 
 const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿掉' : '試著加上'}</em>` : '');
 const opened = (r) => `<tr role="row"${r.steps?.length > 1 ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
-/** ◀ and ▶ to pick how far; not disabled at the ends, or the focus would be lost there. */
+const CHEVRON = { '-1': 'M10 3.5 5.5 8l4.5 4.5', 1: 'M6 3.5 10.5 8 6 12.5' };
+/** Two arrows to pick how far; not disabled at the ends, or the focus would be lost there. */
 function stepper({ id, name, steps, place }) {
-  const button = (by, text, label, end) => `<button type="button" data-step="${esc(id)}|${by}" aria-label="${esc(name)}${label}"${end ? ' aria-disabled="true"' : ''}>${text}</button>`;
-  return `<span class="g-stepper" role="group" aria-label="${esc(name)}要到多少">${button(-1, '◀', '少一級', place === 0)}<output>${esc(steps[place].label)}</output>${button(1, '▶', '多一級', place === steps.length - 1)}</span>`;
+  const button = (by, label, end) => `<button type="button" data-step="${esc(id)}|${by}" aria-label="${esc(name)}${label}"${end ? ' aria-disabled="true"' : ''}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${CHEVRON[by]}"/></svg></button>`;
+  return `<span class="g-stepper" role="group" aria-label="${esc(name)}要到多少">${button(-1, '少一級', place === 0)}<output>${esc(steps[place].label)}</output>${button(1, '多一級', place === steps.length - 1)}</span>`;
 }
 
 const note = (r) => [r.note, r.guess ? '推定' : ''].filter(Boolean).join('；');
@@ -83,7 +84,7 @@ function table(p, ui) {
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">勾選後</th>${columns.map((c, i) => `<td role="cell" data-name="${esc(nameOf(c))}"><span data-live>${number(after[i])}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr></thead>
     <tbody role="rowgroup">${owned.length ? head('已經有的', '取消勾選，看少了它會差多少') : ''}${things(of('buffs'))}${folded}
     ${without.length ? head('還沒有的', '勾選，看多了它會差多少') + things(without) : ''}
-    ${tops.length ? head('還沒有或還沒拉滿的', `用 ◀ ▶ 調整，可以比現在低；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things(tops) : ''}
+    ${tops.length ? head('還沒有或還沒拉滿的', `用左右箭頭調整，可以比現在低；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things(tops) : ''}
     ${foldOf('full', '已經拉滿的', most, most.map((r) => r.name).join('、'))}
     ${boosts.length ? head('維持中的增益', '現況沒有算進去') + things(boosts) : ''}
     ${head('自己填', '例如多一點細工或賦予，勾選才算進「勾選後」')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>

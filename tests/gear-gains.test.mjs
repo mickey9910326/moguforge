@@ -418,7 +418,7 @@ test('a row can stop at any step on the way, and gives what the same gear with t
   // A step ticks the row, so the numbers above follow at once.
   const { p, html } = at(short(), 'top:healing:聖水', 10, false);
   assert.deepEqual([p.changes, thing(p, 'top:healing:聖水').text, thing(p, 'top:healing:聖水').count], [1, '+59% → +70%', 11]);
-  assert.match(html, /data-step="top:healing:聖水\|-1"[^>]*>◀<\/button><output>\+70%<\/output><button[^>]*data-step="top:healing:聖水\|1"/);
+  assert.match(html, /data-step="top:healing:聖水\|-1"[^>]*>.*?<\/button><output>\+70%<\/output><button[^>]*data-step="top:healing:聖水\|1"/);
   const lowest = at(short(), 'top:healing:聖水', 99, false).html;
   assert.match(lowest, /data-step="top:healing:聖水\|-1"[^>]*aria-disabled="true"/);
 });

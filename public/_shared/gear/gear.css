@@ -209,10 +209,12 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-thing input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; }
 .g-changed > th { box-shadow: inset 3px 0 var(--accent); }
 .g-gaintable th:has(> .g-stepper) { position: relative; padding-right: 136px; }
-.g-stepper { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; }
+.g-stepper { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
 .g-stepper output { width: 60px; text-align: center; font-size: 14px; font-family: var(--font-num); white-space: nowrap; }
-#gear-result .g-stepper button { width: 28px; height: 28px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font-size: 12px; cursor: pointer; touch-action: manipulation; }
-#gear-result .g-stepper button[aria-disabled="true"] { opacity: .35; cursor: default; }
+#gear-result .g-stepper button { display: grid; place-items: center; width: 28px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; touch-action: manipulation; }
+.g-stepper svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#gear-result .g-stepper button:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#gear-result .g-stepper button[aria-disabled="true"] { color: var(--muted); opacity: .35; cursor: default; }
 .g-change { margin-left: 8px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; font-style: normal; white-space: nowrap; }
 .g-amount { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-family: var(--font-num); }
 .g-amount i { width: 1.2em; font-style: normal; color: var(--muted); }
