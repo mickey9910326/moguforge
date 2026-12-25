@@ -737,3 +737,10 @@ test('how far a reforge goes with a broken limit', () => {
   assert.deepEqual([3, 5, 10, 20].map((most) => brokenMost({ limit_break: 1 }, most)), [4, 7, 13, 25]);
   assert.equal(brokenMost({}, 20), 20, 'not one that cannot be broken');
 });
+
+test('above the list: the numbers now, those after the changes and the difference, each in a row', () => {
+  const rows = (ids) => { const { p, html } = limited(short(), ids); return { p, rows: [...html.split('</thead>')[0].matchAll(/rowheader">([^<]+)<\/th>(.*?)<\/tr>/gs)].map(([, name, cells]) => [name, cells.match(/<b[^>]*>([^<]*)/)?.[1]]) }; };
+  assert.deepEqual(rows([]).rows.map(([name]) => name), ['現況', '修改後', '增減']);
+  assert.equal(rows([]).rows[2][1], '0');
+  assert.match(rows([['top:healing:聖水', true]]).rows[2][1], /^\+\d/);
+});
