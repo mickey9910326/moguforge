@@ -41,7 +41,7 @@ export const SONG_SETS = Object.fromEntries(['battle', 'vivace', 'march'].map((n
 const SONGS = [
   { set: 'battle', title: '戰場的序曲', skill: 53101, circle: 'battleTime', rows: [
     { key: 'battleMax', stat: '最大傷害', var: 'var6', instrument: true }, { key: 'battleMin', stat: '最小傷害', var: 'var5', instrument: true },
-    { key: 'battleCrit', stat: '暴擊率', var: 'var7' }, { key: 'battleExtra', stat: '額外傷害', of: 'battleMax' }] },
+    { key: 'battleCrit', stat: '暴擊率', var: 'var7', noDragon: true }, { key: 'battleExtra', stat: '額外傷害', of: 'battleMax' }] },
   { set: 'vivace', title: '活潑板', skill: 53103, circle: 'vivaceTime', rows: [
     { key: 'vivaceMagic', stat: '魔法攻擊力', var: 'var8', instrument: true }, { key: 'vivaceAlchemy', stat: '鍊金術傷害', var: 'var9', instrument: true },
     { key: 'vivaceCast', stat: '魔法施展速度', var: 'var5', raised: true }, { key: 'vivaceAlchemyCast', stat: '鍊金術施展速度', var: 'var6', raised: true },
@@ -123,7 +123,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
       if (base === null && !r.of) missing.add(`技能 #${song.skill} 的數值`);
       exact[r.key] = better.map((q, i) => {
         if (r.of) return exact[r.of][i] === null ? null : exact[r.of][i] * (syncRow?.var20 ?? 0) / 100;
-        return base === null ? null : base * (1 + (sum(music) + sum(parts)) / 100) * (1 + sum(q.parts) / 100) * (r.instrument ? 1 + sum(instrument) / 100 : 1);
+        return base === null ? null : base * ((1 + (sum(music) + sum(parts)) / 100) * (1 + sum(q.parts) / 100) + (r.noDragon ? 0 : ticked.own[song.set] / 100)) * (r.instrument ? 1 + sum(instrument) / 100 : 1);
       });
       return { key: r.key, skill: song.skill, name, stat: r.stat, unit: '%', sign: '+', values: exact[r.key].map((v) => (v === null ? null : round(v))) };
     }).filter((r) => !r.key.endsWith('Extra') || syncRow?.var20);
@@ -171,6 +171,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     tiles: tiled.map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
     checked: `三首歌${buffs.length ? '沒有自訂增益時' : ''}的數值與持續時間已和遊戲核對，普通的演奏除外。`,
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
+      ...songs.filter((s) => ticked.own[s.set]).map((s) => ({ name: `${s.name}的精靈龍`, unit: '%', parts: [['精靈龍', ticked.own[s.set]]], note: '技能數值的 %，不乘演奏效果' })),
       ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '樂器與遺物', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },
       ...durations.map((d) => ({ name: `${d.name}持續時間`, unit: ' 秒', parts: d.parts }))].filter((m) => m.parts.length),
     formula: '技能數值 ×（1＋音樂技能效果）×（1＋演奏效果）×（1＋樂器與遺物）',

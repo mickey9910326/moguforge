@@ -14,9 +14,11 @@ const totals = (ticked, inCode = {}) => {
 };
 
 test('of the dragons each song takes the highest, and the rest adds up', () => {
-  assert.deepEqual(totals(DEFAULT_BUFFS), [9, 9, 7]);
-  assert.deepEqual(totals(['fireDragon', 'iceDragon', 'firstDragon']), [5, 5, 3]);
-  assert.deepEqual([totals(['fireDragon']), totals(['iceDragon']), totals(['firstDragon'])], [[5, 3, 3], [3, 5, 3], [3, 3, 3]]);
+  assert.deepEqual(totals(DEFAULT_BUFFS), [7, 7, 7]);
+  assert.deepEqual(totals(['fireDragon', 'iceDragon', 'firstDragon']), [3, 3, 3]);
+  assert.deepEqual([totals(['fireDragon']), totals(['iceDragon']), totals(['firstDragon'])], [3, 3, 3].map((v) => [v, v, v]));
+  const own = (ticked) => Object.values(buffParts(ticked, {}).own);
+  assert.deepEqual([own(DEFAULT_BUFFS), own(['fireDragon']), own(['iceDragon']), own(['firstDragon']), own([])], [[2, 2, 0], [2, 0, 0], [0, 2, 0], [0, 0, 0], [0, 0, 0]]);
   assert.deepEqual([totals(['flameDoll']), totals(['rowanDoll']), totals(['potion']), totals(['bigHorn']), totals(['smallHorn']), totals([])], [2, 1, 2, 5, 3, 0].map((v) => [v, v, v]));
 });
 
@@ -48,10 +50,10 @@ const plain = ({ model }) => ['battleMax', 'vivaceMagic', 'marchMove'].map((key)
 
 test('the ticks add to the effect of the music skills, and the page starts with the default ones', () => {
   assert.deepEqual(plain(page(bard(), { buffs: [] })), [20, 20, 10]);
-  assert.deepEqual(plain(page(bard())), [21.8, 21.8, 10.7]); // x 1.09, 1.09 and 1.07
+  assert.deepEqual(plain(page(bard())), [21.8, 21.8, 10.7]); // x 1.07, and 2% for the songs with a dragon of their own
   const conditions = [{ id: 435, params: '' }, { id: 395, params: '' }];
   assert.deepEqual(plain(page(bard({ conditions }), { buffs: [] })), [21, 21, 10.5]);
-  assert.deepEqual(plain(page(bard({ conditions }))), [22.4, 22.4, 11]); // 9 + 3 of the horn, the potion once
+  assert.deepEqual(plain(page(bard({ conditions }))), [22.4, 22.4, 11]); // 7 + 3 of the horn, the potion once, and the 2%
 });
 
 test('the tiles, the table, the ranking and what the numbers are made of follow the same ticks', () => {

@@ -1,5 +1,6 @@
-// What raises the songs and is ticked by the player, as a code does not tell it. The numbers are the player's (2026-12-24); some calculators have others for the dragons.
+// What raises the songs and is ticked by the player, as a code does not tell it. The numbers are the player's (2026-12-24).
 // Kinds: of the dragons each song takes the highest, of the others only one can be ticked.
+// own: what a dragon adds to its song beside that, in % of the number of the skill. The performance does not raise it, as in 普洛貓 (told by the player, 2026-12-26).
 const ALL = ['battle', 'vivace', 'march'];
 const every = (value) => Object.fromEntries(ALL.map((song) => [song, value]));
 
@@ -9,8 +10,8 @@ export const BUFFS = [
   { id: 'potion', kind: '音樂強化藥水', name: '音樂強化藥水', text: '全部 +2', gives: every(2), conditions: [435] },
   { id: 'bigHorn', kind: '喇叭', name: '大喇叭', short: '大喇叭(+5)', text: '全部 +5', items: ['充滿大祝福的柯勒斐雷喇叭', '甜蜜玫瑰柯勒斐雷的喇叭', '祝福的工藝品: 柯勒斐雷的喇叭'], gives: every(5), conditions: [605, 1040, 1160] },
   { id: 'smallHorn', kind: '喇叭', name: '小喇叭', short: '小喇叭(+3)', text: '全部 +3', items: ['柯勒斐雷的喇叭'], gives: every(3), conditions: [395] },
-  { id: 'fireDragon', kind: '精靈龍', name: '紅炎的精靈龍', short: '紅炎', text: '戰場 +5、其他 +3', gives: { ...every(3), battle: 5 } },
-  { id: 'iceDragon', kind: '精靈龍', name: '蒼冰的精靈龍', short: '蒼冰', text: '活潑板 +5、其他 +3', gives: { ...every(3), vivace: 5 } },
+  { id: 'fireDragon', kind: '精靈龍', name: '紅炎的精靈龍', short: '紅炎', text: '全部 +3，戰場另加 2%（不乘演奏效果）', gives: every(3), own: { battle: 2 } },
+  { id: 'iceDragon', kind: '精靈龍', name: '蒼冰的精靈龍', short: '蒼冰', text: '全部 +3，活潑板另加 2%（不乘演奏效果）', gives: every(3), own: { vivace: 2 } },
   { id: 'firstDragon', kind: '精靈龍', name: '原初精靈龍', short: '原初', text: '全部 +3', gives: every(3) },
   { id: 'flameDoll', kind: '娃娃包', name: '秘法火焰組合娃娃背包', short: '秘法火焰 +2%', text: '全部 +2、持續 +11 秒', gives: every(2), seconds: 11 },
   { id: 'dunbartonDoll', kind: '娃娃包', name: '杜巴頓名流組合娃娃背包', short: '杜巴頓名流 +1%', text: '全部 +1、持續 +8 秒', gives: every(1), seconds: 8 },
@@ -40,7 +41,7 @@ export const buffList = (gear, ticked) => KINDS.map((kind) => ({ kind, buffs: BU
 
 /**
  * What is ticked beside what the code has. inCode: { [condition id]: % } of its conditions.
- * → { all: [[kind, %]] for every song, songs: { [song]: [[kind, %]] }, inCode: % that still counts, without what a larger ticked one takes the place of }.
+ * → { all: [[kind, %]] for every song, songs: { [song]: [[kind, %]] }, own: { [song]: % of the number of the skill }, inCode: % that still counts, without what a larger ticked one takes the place of }.
  */
 export function buffParts(ticked, inCode) {
   const on = BUFFS.filter((b) => ticked.includes(b.id));
@@ -52,7 +53,7 @@ export function buffParts(ticked, inCode) {
     if (own > had) { all.push([kind, own]); left -= had; }
   }
   const dragons = on.filter((b) => b.kind === TOGETHER);
-  return { all, songs: Object.fromEntries(ALL.map((song) => [song, [[TOGETHER, Math.max(0, ...dragons.map((b) => b.gives[song]))]]])), inCode: left };
+  return { all, songs: Object.fromEntries(ALL.map((song) => [song, [[TOGETHER, Math.max(0, ...dragons.map((b) => b.gives[song]))]]])), own: Object.fromEntries(ALL.map((song) => [song, Math.max(0, ...dragons.map((b) => b.own?.[song] ?? 0))])), inCode: left };
 }
 
 /** How much longer the songs are with what is ticked, in seconds. */

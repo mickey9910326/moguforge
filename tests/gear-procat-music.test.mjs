@@ -30,7 +30,7 @@ const bard = (more = {}) => {
 };
 const modelOf = (gear, ui = {}) => buildModel(gear, data, { ...freshUi(), ...ui });
 
-/** As the bot works it out, checked with an answer of it (v20261009); but for the 2% that a dragon adds to its own song, which the bot leaves out of what the performance raises. */
+/** As the bot works it out, checked with an answer of it (v20261009): the 2% that a dragon adds to its own song is not raised by the performance. */
 function songsOf(values) {
   const n = (field) => Number(values[field]);
   const sum = (...fields) => fields.reduce((all, f) => all + n(f), 0);
@@ -40,8 +40,8 @@ function songsOf(values) {
   const wonder = (less) => 1 + (30 + n('wonderEffect') - less) / 100;
   const instrument = 1 + sum('specialUpgrade', 'quality', 'moreAttack') / 100;
   return [
-    20 * (1 + (all + n('titleBattle') + 3 * n('dress') + 5 * n('seraphHands') + (n('fireDragon') ? 5 : dragon)) / 100) * wonder(0) * instrument,
-    20 * (1 + (all - n('lessVivace') + n('titleVivace') + 3 * n('hat') + (n('iceDragon') ? 5 : dragon)) / 100) * wonder(n('lessVivaceWonder')) * instrument,
+    20 * ((1 + (all + n('titleBattle') + 3 * n('dress') + 5 * n('seraphHands') + dragon) / 100) * wonder(0) + 0.02 * n('fireDragon')) * instrument,
+    20 * ((1 + (all - n('lessVivace') + n('titleVivace') + 3 * n('hat') + dragon) / 100) * wonder(n('lessVivaceWonder')) + 0.02 * n('iceDragon')) * instrument,
     (12 + n('marchSpeed')) * (1 + (all - n('lessMarch') + n('titleMarch') + 3 * n('shoes') + dragon) / 100) * wonder(n('lessMarchWonder')),
   ];
 }
