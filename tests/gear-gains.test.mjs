@@ -7,7 +7,7 @@ import { titleRows } from '../public/_shared/gear/title-limits.js';
 import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
-import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
+import { character, held, rank, reforge, rune, tables } from './fixtures/gear/fake.mjs';
 
 const WAND = 1650001;
 const HARP = 45145;
@@ -56,7 +56,7 @@ test('a gain is what the same gear with that much more of it has', () => {
   const same = (id, text, more, key) => assert.deepEqual(values(row(modelOf(bishop(), typed(id, text)), id).values), grown(modelOf(bishop(more)), base, key), `${id} ${text}`);
   for (const n of [1, 10]) same('healing', String(n), { bless: [{ code: HEALING, value: n }] }, 'debuff');
   same('heal', '5', { reforges: [[1, 5]] }, 'debuff');
-  same('party', '2', { reforges: [[2, 2]] }, 'debuff'); // 2.5 each level
+  same('party', '5', { reforges: [[2, 2]] }, 'debuff'); // 2.5 each level
   same('magic', '100', { bless: [{ code: MAGIC, value: 100 }] }, 'debuff');
   same('int', '100', { bless: [{ code: INT, value: 100 }] }, 'debuff');
   same('music', '3', { bless: [{ code: MUSIC, value: 3 }] }, 'music');
@@ -107,32 +107,34 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   assert.equal(Math.ceil(plain.p.now[3]), plain.rows['discord:pulse'][1]);
 });
 
-test('levels of a reforge go on a line the gear has, or on a new one, whose first level gives more', () => {
-  // Levels 1, 2, 3 of the healing give 25, 26, 27 in the game.
+test('more of what a heal gives back is typed as it is, and the icon tells how many levels that is', () => {
+  // Levels 1, 2, 3 of the reforge of the healing give 25, 26, 27 in the game.
   const steps = tables({ skill_rank: [rank(30006, 15, { var1: 78, var2: 5, var3: 91 }), rank(30008, 15, { var1: 205, var9: 227 }), rank(59000, 15, { var1: 800, var2: 7 })], arcana: [{ class_id: 2, local_name: '聖詠者' }], arcana_level: [{ class_id: 2, arcana_level: 10, var1: 10, var5: 7, description: '' }],
-    metalware_ability: [{ ...reforge(1, 'SkillVar1:30006', 1), initial_value: 25 }, reforge(2, 'SkillVar1:30008', 2.5)] });
-  const glove = (metalware) => { const gear = bishop(); gear.items.at(-1).item.metalware = metalware; return gear; };
-  const at = (metalware, text = '5') => { const ui = { ...freshUi(), ...typed('heal', text) }; const m = buildModel(glove(metalware), steps, ui); return { row: row(m, 'heal'), now: part(m, 'debuff').now[0], html: renderSections(m, ui).gains }; };
-  for (const [had, more] of [[[{ id: 1, level: 3 }], [{ id: 1, level: 8 }]], [[], [{ id: 1, level: 5 }]]]) assert.equal(at(had).row.values[0], Math.round((at(more).now - at(had).now) * 1e6) / 1e6);
-  assert.deepEqual([at([{ id: 1, level: 3 }, { id: 1, level: 2 }]).row.reforged, at([]).row.reforged], [{ level: 5, value: 53, echo: false, behind: 0 }, { level: 0, value: 0, echo: false, behind: 0 }]);
-  assert.ok(at([{ id: 1, level: 3 }]).html.includes('目前 3 級，回復量 +27') && at([{ id: 1, level: 3 }]).html.includes('新的一條從 +25 起'));
-  assert.ok(at([]).html.includes('第 1 級 +25，之後每級 +1'));
-  assert.equal(at([], '1.5').row.values, null, 'whole levels only');
-  assert.ok(at([], '1.5').html.includes('請填 1 到 100 的整數'));
+    metalware_ability: [{ ...reforge(1, 'SkillVar1:30006', 1), initial_value: 25 }, reforge(2, 'SkillVar1:30008', 2.5)], ogham_ability: [rune(1, 'SkillVar3:30006', 9, 'x[*1]', 9), rune(2, 'SkillVar9:30008', 10, 'x[*1]', 10)] });
+  const at = (metalware, text = '5', ogham = []) => { const gear = Object.assign(bishop(), { ogham }); gear.items.at(-1).item.metalware = metalware; const ui = { ...freshUi(), ...typed('heal', text) }; const m = buildModel(gear, steps, ui); return { row: row(m, 'heal'), now: part(m, 'debuff').now[0], html: renderSections(m, ui).gains }; };
+  const three = [{ id: 1, level: 3 }];
+  assert.equal(at(three).row.values[0], Math.round((at([{ id: 1, level: 8 }]).now - at(three).now) * 1e6) / 1e6, 'five levels more');
+  const runes = [{ kind: 1, level: 9, slot: 1, options: [1] }];
+  assert.equal(at(three, '9').row.values[0], Math.round((at(three, '5', runes).now - at(three).now) * 1e6) / 1e6, 'or a rune of nine');
+  assert.equal(at([], '25').row.values[0], Math.round((at([{ id: 1, level: 1 }]).now - at([]).now) * 1e6) / 1e6, 'or the first level');
+  const { html } = at(three, '5', runes);
+  for (const text of ['治癒生命值回復</label>', '目前 +36', '<dt>細工</dt><dd>3 級 +27</dd>', '<dt>歐甘</dt><dd>+9</dd>', '細工每級 +1（第 1 級 +25）；歐甘每級 +1；細工 1 級＝歐甘 1 級', '組隊治癒生命值回復</label>', '細工每級 +2.5；歐甘每級 +1；細工 1 級＝歐甘 2.5 級']) assert.ok(html.includes(text), text);
+  assert.ok(at(three, '2.5').row.values[0] > 0, 'any amount');
+  assert.ok(!renderSections(modelOf(bishop()), freshUi()).gains.includes('歐甘每級'), 'without the table of the runes nothing is told of them');
 });
 
 test('each row says what the gear has now', () => {
   const model = modelOf(bishop());
   const has = (id) => row(model, id).has;
   assert.deepEqual([has('magic'), has('int')].map(([h]) => h.value), [698, 1000]);
-  assert.deepEqual([row(model, 'heal').reforged, row(model, 'party').reforged], [{ level: 20, value: 20, echo: false, behind: 0 }, { level: 20, value: 50, echo: false, behind: 0 }]);
+  assert.deepEqual([row(model, 'heal').reforged, row(model, 'party').reforged], [{ level: 20, value: 20, echo: false, behind: 0, rune: 0 }, { level: 20, value: 50, echo: false, behind: 0, rune: 0 }]);
   assert.deepEqual([has('play'), has('instrument')], [[{ name: null, value: 30 }], [{ name: null, value: 0 }]]);
   // It is the sum the page tells below its tables.
   const sums = Object.fromEntries(model.party.flatMap((p) => p.groups).flatMap((g) => g.makeup).map((m) => [m.name, m.parts.reduce((n, [, v]) => n + v, 0)]));
   assert.deepEqual(has('healing'), [{ name: null, value: sums['治癒效果'] }]);
   assert.equal(row(modelOf(bishop({ bless: [{ code: HEALING, value: 7 }] })), 'healing').has[0].value, sums['治癒效果'] + 7);
   const html = ['debuff', 'music'].map((gainTab) => renderSections(model, { ...freshUi(), gainTab }).gains).join('');
-  for (const text of ['目前 698', '目前 1000', '目前 20 級，回復量 +50', '目前 30%']) assert.ok(html.includes(text), text);
+  for (const text of ['目前 698', '目前 1000', '目前 +50', '目前 30%']) assert.ok(html.includes(text), text);
   // What is only for one of the two is told apart.
   const own = modelOf(bishop({ items: [held(10, WAND, '', { blessEffects: [{ code: HEALING, value: 100 }, { code: 281, value: 30 }] })] }));
   assert.deepEqual(row(own, 'healing').has.map((h) => h.value - row(own, 'healing').has[1].value), [30, 0]);
@@ -271,7 +273,7 @@ test('what is taken off leaves what the same gear without it has', () => {
   }
 });
 
-test('a reforge taken off leaves nothing, and its levels then start anew', () => {
+test('a reforge taken off leaves nothing, and what is typed goes on that', () => {
   const p = part(trying(bishop(), [['heal:reforge', false]]).model, 'debuff');
   about(p.gained, -42, 0); // 20 x 2.1
   const more = part(trying(bishop(), [['heal:reforge', false], ['heal', true]]).model, 'debuff');
@@ -716,7 +718,7 @@ test('what the gear has and the most there is have columns of their own', () => 
   assert.ok(html.indexOf('data-step="top:healing:聖水|-1"') > html.indexOf('class="g-lim">+80%'), 'the buttons come after both');
   assert.match(html, /<small class="g-told">\+59%，最高 \+80%<\/small>/, 'told by the name on a narrow card only');
   const typedRow = html.split('data-try="heal"')[1].split('</tr>')[0];
-  assert.match(typedRow, /class="g-lim">25 級<small>\+97<\/small><\/td><td role="cell" class="g-lim">—</);
+  assert.match(typedRow, /class="g-lim">\+97<\/td><td role="cell" class="g-lim">—</);
 });
 
 test('each source tells where it comes from, place by place, those without it too', () => {
@@ -744,10 +746,10 @@ test('above the list: the numbers now, those after the changes and the differenc
   assert.match(rows([['top:healing:聖水', true]]).rows[2][1], /^\+\d/);
 });
 
-test('an amount goes one step at a time: a level, or as much as it starts with', () => {
-  for (const [id, text, by, to] of [['heal', '5', 1, '6'], ['heal', '1', -1, '1'], ['heal', '', 1, '5'], ['heal', '100', 1, '100'], ['healing', '1.5', 1, '2'], ['healing', '1.5', -1, '1'], ['magic', '100', 1, '200'], ['magic', '150', -1, '100'], ['int', 'x', -1, '100']])
+test('an amount goes one step at a time', () => {
+  for (const [id, text, by, to] of [['heal', '5', 1, '6'], ['heal', '1', -1, '1'], ['heal', '', 1, '5'], ['heal', '1000', 1, '1000'], ['party', '2.5', 1, '3'], ['healing', '1.5', 1, '2'], ['healing', '1.5', -1, '1'], ['magic', '100', 1, '200'], ['magic', '150', -1, '100'], ['int', 'x', -1, '100']])
     assert.equal(stepAmount(id, text, by), to, `${id} ${text} ${by}`);
-  assert.match(limited(short()).html, /data-gainstep="heal\|-1".*?<input type="number"[^>]*data-gain="heal"[^>]*>級<\/span><button[^>]*data-gainstep="heal\|1"/s);
+  assert.match(limited(short()).html, /data-gainstep="heal\|-1".*?<input type="number"[^>]*data-gain="heal"[^>]*><\/span><button[^>]*data-gainstep="heal\|1"/s);
 });
 
 test('several values of what the gear has are one below the other, and the icon tells which is which', () => {

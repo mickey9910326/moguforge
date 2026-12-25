@@ -4,16 +4,17 @@ import { tryPart } from './candidates.js';
 import { detailsOf } from './limit-details.js';
 import { BUFF_KIND, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
 import { buffList, tickBuff, withoutBuff } from './song-buffs.js';
+import { oghamFactor } from './rates.js';
 import { titleRows } from './title-limits.js';
 import { weaponChoice } from './weapon-limits.js';
 
 export { mostOf };
 
-/** part: of party.js; start: the amount at first, most: the largest one that counts. Those with a stat go into the totals, the others are `trial` of partOf(). reforge: typed in levels, whole ones. */
+/** part: of party.js; start: the amount at first, most: the largest one that counts. Those with a stat go into the totals, the others are `trial` of partOf(). step: of the arrows, when it is not the start; reforge, rune: codes of what else gives the same, to tell what a level of them is worth. */
 export const GAINS = [
   { id: 'healing', part: 'debuff', label: '治癒效果', unit: '%', start: 1, most: 1000 },
-  { id: 'heal', part: 'debuff', label: '治癒細工', unit: '級', start: 5, most: 100, reforge: 'SkillVar1:30006' },
-  { id: 'party', part: 'debuff', label: '組隊治癒細工', unit: '級', start: 5, most: 100, reforge: 'SkillVar1:30008' },
+  { id: 'heal', part: 'debuff', label: '治癒生命值回復', unit: '', start: 5, step: 1, most: 1000, reforge: 'SkillVar1:30006', rune: 'SkillVar3:30006' },
+  { id: 'party', part: 'debuff', label: '組隊治癒生命值回復', unit: '', start: 5, step: 1, most: 1000, reforge: 'SkillVar1:30008', rune: 'SkillVar9:30008' },
   { id: 'magic', part: 'debuff', label: '魔法攻擊力', unit: '', start: 100, most: 10000, stat: 'magicAttack' },
   { id: 'int', part: 'debuff', label: '智力', unit: '', start: 100, most: 10000, stat: 'int' },
   { id: 'music', part: 'music', label: '音樂技能效果', unit: '%', start: 1, most: 1000 },
@@ -26,14 +27,12 @@ export const START_GAINS = Object.fromEntries(GAINS.map((g) => [g.id, String(g.s
 /** The number typed for one of GAINS, or null when it does not count. */
 export function amountOf(id, text) {
   const value = String(text ?? '').trim() === '' ? NaN : Number(text);
-  const { most, reforge } = GAINS.find((g) => g.id === id);
-  return value > 0 && value <= most && (!reforge || Number.isInteger(value)) ? value : null;
+  return value > 0 && value <= GAINS.find((g) => g.id === id).most ? value : null;
 }
 
-/** The text of an amount one step further (by 1) or back (-1): a level, or as much as it starts with; the same text at an end. */
+/** The text of an amount one step further (by 1) or back (-1); the same text at an end. */
 export function stepAmount(id, text, by) {
-  const { start, most, reforge } = GAINS.find((g) => g.id === id);
-  const size = reforge ? 1 : start;
+  const { start, most, step: size = start } = GAINS.find((g) => g.id === id);
   const now = amountOf(id, text);
   if (now === null) return String(start);
   const next = Math.round((by > 0 ? Math.floor(now / size + 1e-9) + 1 : Math.ceil(now / size - 1e-9) - 1) * size * 1e4) / 1e4;
@@ -52,8 +51,11 @@ function stepsOf(code, data) {
   const [first, perLevel] = [row?.initial_value, row?.value_per_level].map((v) => v * (row?.standard ?? 1));
   return Number.isFinite(first) && Number.isFinite(perLevel) ? { first, perLevel } : null;
 }
-/** What so many levels more give: on a line the gear has, or on a new one when it has none. */
-const levelsWorth = (levels, { first, perLevel }, has) => (has ? levels * perLevel : first + (levels - 1) * perLevel);
+/** What a level of a rune gives, or null without the tables. */
+function runeStep(code, data) {
+  const row = Object.values(data.oghamAbility).find((a) => a.ability_code === code && a.level > 0);
+  return row ? (row.value * oghamFactor(row)) / row.level : null;
+}
 const numbers = (part) => part.plain.map((p) => p.value);
 
 /** The least of 治癒效果, in tenths of a %, that raises a number by one once it is rounded up: { key, name, stat, add: null when the most is not enough, from, to }. */
@@ -208,7 +210,7 @@ function healingGains(candidate, options, typed, trial) {
   const amounts = amountRows('debuff', typed).map((g) => {
     const levels = g.reforge ? stepsOf(g.reforge, options.data) : null;
     const total = g.stat && base.totals[g.stat].value;
-    return { ...g, levels, ready: g.amount !== null && !(g.reforge && !levels), reforged: g.reforge ? base.part.reforged[g.id] : null, has: g.stat ? (Number.isFinite(total) ? [{ name: null, value: total }] : []) : hasOf(base.part.rates, g.id) };
+    return { ...g, levels, runeStep: g.rune ? runeStep(g.rune, options.data) : null, ready: g.amount !== null, reforged: g.reforge ? base.part.reforged[g.id] : null, has: g.stat ? (Number.isFinite(total) ? [{ name: null, value: total }] : []) : hasOf(base.part.rates, g.id) };
   });
   const tries = ofPart(trial, 'debuff');
   const weapons = weaponChoice('debuff', [candidate], options.data, tries);
@@ -218,13 +220,11 @@ function healingGains(candidate, options, typed, trial) {
   const wearing = withTitles(weapons.wear, limits);
   const run = (tried, extra = 0) => {
     const [off, on] = [offOf(limits, tried), new Set(tried.on)];
-    const bare = (id) => { const t = limits.find((r) => r.id === `${TOP}${id}:reforge`); return Boolean(t && on.has(t.id) && placeOf(t, tried) === 0); }; // nothing of the reforge is left
     const [stats, more] = [{}, { off, pulse: on.has('pulse'), ego: on.has('ego'), healing: extra, raise: raiseOf(limits, tried, 0) }];
     for (const g of amounts) {
       if (!g.ready || !on.has(g.id)) continue;
       if (g.stat) stats[g.stat] = g.amount;
-      else if (g.reforge) more[g.id] = levelsWorth(g.amount, g.levels, !bare(g.id) && g.reforged.value > 0);
-      else more[g.id] = g.amount + extra;
+      else more[g.id] = g.amount + (g.id === 'healing' ? extra : 0);
     }
     const made = tryPart(wearing(tried, 0), options, 'debuff', { ...(Object.keys(stats).length && { stats }), more });
     for (const m of made.part.missing) missing.add(m);
@@ -281,7 +281,7 @@ function musicGains(taken, options, typed, trial) {
  * [{ key, title, columns: [{ key, skill, name, stat, has: what the gear has of the stats that count for it }], now: the numbers of the overview, after: with
  * the trial, gained: the difference, sources: [{ id, name, text, kind: of LIMIT_KINDS, group: buffs, boost or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
  * atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
- * for the amounts [{ …of GAINS, amount, levels: of stepsOf(), has: of hasOf(), reforged, values: null for an amount that does not count, and for int: int and
+ * for the amounts [{ …of GAINS, amount, levels: of stepsOf() and runeStep: what a level gives, has: of hasOf(), reforged, values: null for an amount that does not count, and for int: int and
  * magic: what was added, capped }], changes: how many differ from what the player has, steps: of stepOf(), missing }].
  */
 export function gainsOf(party, candidates, options, typed = START_GAINS, trial = START_TRIAL) {
