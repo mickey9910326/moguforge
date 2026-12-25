@@ -107,6 +107,8 @@ export const { TEMPLATE, FIELDS } = readTemplate(TEXT, `
 
 const [MUSIC, TIME] = [113, 114];
 const COUPLE = 638; // CoupleLinkMusic
+/** Seconds the bot adds for 祕法聖詠者; the game adds 300 from 同步 3 on. Told by an answer of the bot (v20261009): each song of the example was 120 short. */
+const BOT_SYNC = 180;
 /** By the pocket: where the command has a line for the enchants. */
 const ENCHANTS = { 16: ['leftMusic'], 17: ['rightMusic'], 8: ['headMusic', 'headTime'], 5: ['bodyMusic', 'bodyTime'], 6: ['handMusic'], 7: ['footMusic'], 9: ['wingMusic', 'wingTime'] };
 /** Levels of reforges: { [field]: [song whose gear it is of, code] }. */
@@ -193,7 +195,8 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs }) {
   const ticked = Object.values(best).reduce((n, b) => n + (b && b.kind !== '精靈龍' ? b.gives.battle : 0), 0);
   const places = Object.values(ENCHANTS);
   put('moreMusic', total(music, (l) => !TOLD.music.includes(l)) - ticked - sumOf(['instrumentMusic', ...places.map(([f]) => f)]) - (Number(meta.MBB) || 0) - lineSum(MUSIC, [made], at), '聖水、圖騰、活動等');
-  put('moreTime', total(time, (l) => !TOLD.time.includes(l)) - sumOf(['instrumentTime', ...places.flatMap(([, f]) => f ?? [])]) - (Number(meta.MBD) || 0) - lineSum(TIME, [made], at), '聖水、圖騰、活動等');
+  put('moreTime', total(time, (l) => !TOLD.time.includes(l)) - sumOf(['instrumentTime', ...places.flatMap(([, f]) => f ?? [])]) - (Number(meta.MBD) || 0) - lineSum(TIME, [made], at)
+    + total(time, (l) => l === '秘法同步') - BOT_SYNC * out.sync.value, '圖騰、活動等，以及普洛貓少算的秘法同步');
   put('moreAttack', total(attack, (l) => !['特殊改造', '樂器品質'].includes(l)), '圖騰、遺物');
 
   const wonder = (s) => total(partsOf(s, '天籟演奏'), (l) => ['細工', '回音石'].includes(l));

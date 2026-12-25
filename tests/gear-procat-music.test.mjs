@@ -30,7 +30,7 @@ const bard = (more = {}) => {
 };
 const modelOf = (gear, ui = {}) => buildModel(gear, data, { ...freshUi(), ...ui });
 
-/** As the bot works it out. */
+/** As the bot works it out, checked with an answer of it (v20261009); but for the 2% that a dragon adds to its own song, which the bot leaves out of what the performance raises. */
 function songsOf(values) {
   const n = (field) => Number(values[field]);
   const sum = (...fields) => fields.reduce((all, f) => all + n(f), 0);
@@ -61,6 +61,15 @@ test('the lines add up to the numbers of the page, whatever gear each song is of
   assert.deepEqual(['lessVivace', 'lessVivaceWonder', 'lessMarch', 'lessMarchWonder'].map((f) => one.values[f]), [0, 0, 0, 0]);
 });
 
+test('the seconds are those of the page', () => {
+  const { values, party } = modelOf(bard());
+  const n = (field) => Number(values[field]);
+  // The bot has 30 for the talent, which this character has not.
+  const shared = 180 * n('sync') + 30 * n('master') + ['titleTime', 'upgradeTime', 'instrumentTime', 'headTime', 'bodyTime', 'wingTime', 'dollTime', 'moreTime'].reduce((all, f) => all + n(f), 0);
+  const seconds = party.find((p) => p.key === 'music').groups[0].makeup.find((m) => m.name === '戰場的序曲持續時間').parts.reduce((all, [, v]) => all + v, 0);
+  assert.equal(30 + 5 * n('battleHold') + shared, seconds);
+});
+
 test('each line has what it is about', () => {
   const { values } = modelOf(bard());
   const of = (...fields) => fields.map((f) => values[f]);
@@ -68,7 +77,7 @@ test('each line has what it is about', () => {
   assert.deepEqual(of('excellentEcho', 'excellentInstrument', 'excellentLeft', 'excellentRight'), [0, 5, 2, 0]);
   assert.deepEqual(of('titleBattle', 'titleVivace', 'titleMarch', 'titleMusic', 'titleTime'), [8, 0, 8, 13, 20]);
   assert.deepEqual(of('upgradeMusic', 'instrumentMusic', 'upgradeTime', 'instrumentTime', 'specialUpgrade', 'quality'), [25, 14, 5, 10, 4.5, 7]);
-  assert.deepEqual(of('leftMusic', 'bodyMusic', 'footMusic', 'bodyTime', 'moreMusic', 'moreTime'), [3, 8, 6, 15, 2, 0]);
+  assert.deepEqual(of('leftMusic', 'bodyMusic', 'footMusic', 'bodyTime', 'moreMusic', 'moreTime'), [3, 8, 6, 15, 2, 120]);
   assert.deepEqual(of('lessMarch', 'lessMarchWonder'), [3, 0], 'an enchant of 2 less and no holy water');
   assert.deepEqual(of('fireDragon', 'iceDragon', 'firstDragon', 'potion', 'dollMusic'), [1, 1, 0, 1, 2]);
 });
