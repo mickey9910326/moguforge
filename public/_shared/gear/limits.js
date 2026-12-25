@@ -30,10 +30,10 @@ export function limitRows(now) {
   const rows = [];
   let kind = '稱號與才能';
   const has = (id) => now[id] ?? 0;
-  const push = (id, name, from, steps, at, { unit = '', note = '', guess = false } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps });
+  const push = (id, name, from, steps, at, { unit = '', note = '', guess = false, metric } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps, ...(metric && { metric }) });
   /** One source; steps: [{ to, label, goal, over }]. Nothing at all and what the gear has are steps too. */
-  const add = (id, name, steps, { unit = '%', from, ...more } = {}) => {
-    const shown = (v) => (unit === '%' || !v ? percent(v) : `+${round(v)}`);
+  const add = (id, name, steps, { unit = '%', suffix = '', from, ...more } = {}) => {
+    const shown = (v) => (unit === '%' || !v ? percent(v) : `+${round(v)}${suffix}`);
     const known = steps.filter((s) => Number.isFinite(s.to) && s.to > 0);
     if (!known.length) return;
     const mine = round(has(id), 4);

@@ -10,8 +10,8 @@ import { round } from './support-effects.js';
  */
 const MOST = { holy: 7, enchant: 46, wings: 5, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
 
-/** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance; speeds: [{ key, code }] of the numbers a reforge adds to before all else; upgrades: % by level of the special upgrade, up to the most of the instrument. */
-export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play, speeds }) {
+/** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance; speeds: [{ key, code }] of the numbers a reforge adds to before all else; others: [{ key, code, name, where, metric, suffix }] of what is no effect of a song, told in its own unit (metric: wonder or seconds); upgrades: % by level of the special upgrade, up to the most of the instrument. */
+export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play, speeds, others }) {
   const { rows, has, add, oneByOne, relics, under } = limitRows({ ...now, ...Object.fromEntries(songs.map((s) => [`song:set:${s.set}`, s.setNow])) });
 
   under('稱號與才能');
@@ -25,7 +25,7 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
   for (const s of songs) add(`song:set:${s.set}`, `${s.title}套裝`, s.sets.map((to) => ({ to })));
 
   /** where: the place that takes the most levels; the accessories take some too. */
-  const reforge = (id, code, name, where) => {
+  const reforge = (id, code, name, where, more = {}) => {
     const row = data.step(code);
     if (!row?.base_max_level) return;
     const { initial_value: first, value_per_level: each, base_max_level: most, base_max_level_acc: small = 0 } = row;
@@ -33,9 +33,10 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
     const broken = brokenMost(row, most) + brokenMost(row, small) * ACCESSORIES.length;
     if (first !== each) return; // each level is worth the same, wherever it is
     const stone = reforges[code]?.echo ? '回音石 ' : '';
-    add(id, `${name}細工`, range(1, broken).map((level) => ({ over: level > levels, to: round(level * each * (row.standard ?? 1), 4), label: `${level} 級` })), { note: small ? `${where} ${most}、飾品各 ${small} 級；突破 ${brokenMost(row, most)}、各 ${brokenMost(row, small)} 級` : `${where} ${most} 級；突破 ${brokenMost(row, most)} 級`, from: stone && `${stone}${percent(has(id))}` || undefined });
+    add(id, `${name}細工`, range(1, broken).map((level) => ({ over: level > levels, to: round(level * each * (row.standard ?? 1), 4), label: `${level} 級` })), { note: small ? `${where} ${most}、飾品各 ${small} 級；突破 ${brokenMost(row, most)}、各 ${brokenMost(row, small)} 級` : `${where} ${most} 級；突破 ${brokenMost(row, most)} 級`, from: stone && `${stone}${percent(has(id))}` || undefined, ...more });
   };
   for (const { key, code } of speeds) reforge(`song:reforge:${key}`, code, data.step(code)?.name, '鞋子');
+  for (const { key, code, name, where, ...more } of others) reforge(`song:reforge:${key}`, code, name, where, { unit: '', ...more, ...(reforges[code]?.echo && { from: `回音石 +${round(has(`song:reforge:${key}`))}` }) });
 
   under('武器');
   reforge('music:reforge', 'SkillVar7:10003', '樂器演奏效果', '樂器');

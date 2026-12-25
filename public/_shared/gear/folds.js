@@ -4,7 +4,7 @@ export const CARDS = ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs',
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
 /** The groups of 提升效益, the same for both of its parts; open until they are folded, and only for this visit. */
-export const GAIN_FOLDS = ['scenes', 'up', 'full', 'all', 'typed'].map((id) => `gains-${id}`);
+export const GAIN_FOLDS = ['perform', 'scenes', 'up', 'full', 'all', 'typed'].map((id) => `gains-${id}`);
 /** Parts inside a card that start folded at every width. */
 export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', ...GAIN_FOLDS, ...FOLDED_LISTS.map(listFold)];
 const OPEN_WHEN_NARROW = ['overview', 'compare', 'unread'];

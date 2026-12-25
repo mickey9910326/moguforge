@@ -6,7 +6,7 @@ import { GAINS, START_GAINS, START_TRIAL, amountOf, mostOf, pickStep, stepAmount
 import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { BUFFS, setKind } from '../public/_shared/gear/song-buffs.js';
-import { SONG_SET_ITEMS, songSetValue } from '../public/_shared/gear/songs.js';
+import { SONG_SET_ITEMS, chancesOf, songSetValue } from '../public/_shared/gear/songs.js';
 import { buildModel, freshUi as closedUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, rune, tables } from './fixtures/gear/fake.mjs';
 import { GAIN_FOLDS, createFolds } from '../public/_shared/gear/folds.js';
@@ -636,6 +636,33 @@ test('the reforges of the speeds are of the shoes and the accessories, and count
   }
   const pick = (level) => of([[7, 2]], pickStep(START_TRIAL, thing(p, 'top:song:reforge:marchMove', 'march'), level)).after;
   for (const level of [0, 3, 9]) assert.deepEqual(values(pick(level)), values(of(level ? [[7, level]] : []).now), String(level));
+});
+
+test('how often a performance comes is as 普洛貓 has it, and sure from 120 or 350', () => {
+  assert.deepEqual(chancesOf(60, 0), [68.36, 8.45, 23.19]); // an answer of the bot, 2026-12-26
+  assert.deepEqual([chancesOf(120, 350), chancesOf(0, 350)], [[100, 0, 0], [0, 100, 0]]);
+  for (const sums of [[0, 0], [119, 0], [30, 200]]) assert.ok(Math.abs(chancesOf(...sums).reduce((n, v) => n + v, 0) - 100) < 1e-9);
+});
+
+test('how often 天籟 comes and how long a song lasts follow what is tried on the gear of the song', () => {
+  const row_ = (id, code, name, most, more = {}) => ({ ...reforge(id, code, 1), name, base_max_level: most, base_max_level_acc: 3, limit_break: 1, ...more });
+  const all = tables({ ...RAW, metalware_ability: [...RAW.metalware_ability, row_(7, 'SkillVar3:10006', '天籟之音演奏比例', 6), row_(8, 'SkillVar3:53101', '戰場的序曲持續時間', 5, { initial_value: 5000, value_per_level: 5000, standard: 0.001 })] });
+  const of = (reforges, trial = START_TRIAL) => part(buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], trial }), 'music');
+  const told = (p, metric, key = 'after') => p.perform.find((r) => r.metric === metric)[key];
+  const p = of([[7, 2], [8, 1]]);
+  assert.deepEqual(p.perform.map((r) => r.after.length), p.perform.map(() => p.columns.length));
+  assert.ok([p.now, p.after, p.gained, ...p.sources.flatMap((r) => [r.values, r.click])].filter(Boolean).every((list) => list.length === p.columns.length));
+  for (const [id, metric, reforges] of [['top:song:reforge:battleRatio', 'wonder', (n) => [[7, n], [8, 1]]], ['top:song:reforge:battleHold', 'seconds', (n) => [[7, 2], [8, n]]]]) {
+    const row = thing(p, id);
+    assert.deepEqual([row.kind, row.steps[row.at].label], ['戰場裝備', metric === 'wonder' ? '2 級' : '1 級']);
+    const made = of([[7, 2], [8, 1]], pickStep(START_TRIAL, row, 4));
+    const same = of(reforges(4));
+    assert.ok(Math.abs(told(made, metric)[0] - told(same, metric)[0]) < 1e-9, id);
+    assert.deepEqual(told(made, metric).slice(1), told(p, metric).slice(1), 'the other songs stay');
+    assert.ok(told(made, metric, 'gained')[0] > 0 && row.click[0] > 0);
+    assert.deepEqual(row.click.slice(1), row.click.slice(1).map(() => null));
+    assert.deepEqual(values(made.after), values(p.after), 'no effect is changed');
+  }
 });
 
 test('the sets of the songs count for their own songs', () => {

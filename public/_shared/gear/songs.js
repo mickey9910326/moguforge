@@ -49,8 +49,21 @@ const SONGS = [
   { set: 'march', title: '進行曲', skill: 53106, circle: 'marchTime', rows: [
     { key: 'marchMove', stat: '移動速度', var: 'var5', raised: true }, { key: 'marchPet', stat: '寵物移動速度', var: 'var6', raised: true }] },
 ];
+export const SONG_SKILLS = Object.fromEntries(SONGS.map((s) => [s.set, s.skill]));
 /** The reforge that adds to a number of a song. */
 const codeOf = (song, r) => `SkillVar${r.var.slice(3)}:${song.skill}`;
+/**
+ * How often each performance comes, in %: [天籟, 優秀, 普通]. wonder, excellent: the sums of 演奏比例, ten times as much with 同步 10, which also makes the one sure from 120 and the other from 350.
+ * The weights are of the Taiwanese calculators (mogugi/notes/2026-09-08-music-calc-ntnu-music2.md), the same as an answer of 普洛貓 (60 and 0: 68.36, 8.45, 23.19).
+ */
+export function chancesOf(wonder, excellent) {
+  if (wonder >= 120) return [100, 0, 0];
+  if (excellent >= 350) return [0, 100, 0];
+  const each = 296 / 30;
+  const all = 296 + (wonder + excellent) * each;
+  const [a, b] = [round(((15 + wonder * each) / all) * 100), round(((75 + excellent * each) / all) * 100)];
+  return [a, b, round(100 - a - b)]; // rounded first, so they add up to 100 as told
+}
 const TILES = ['battleMax', 'vivaceMagic', 'vivaceCast', 'marchMove'];
 
 /** As with the stats: the highest of each kind of model counts, and the kinds add up. */
@@ -135,13 +148,15 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   // Without any circles in the code the choice below the numbers says so.
   for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {
-    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['魔法陣', circles?.values[s.circle] ?? 0], ...shared]);
+    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['細工', raise[`song:reforge:${s.set}Hold`] ?? 0], ['魔法陣', circles?.values[s.circle] ?? 0], ...shared]);
     return { skill: s.skill, name: s.name, seconds: s.row?.var3 === undefined ? null : sum(parts), parts };
   });
 
   const tenfold = Boolean(syncRow?.var20); // the level that also makes the ratios count ten times
   const ratio = (n) => reforges[`SkillVar${n}:10006`]?.value ?? 0;
-  const certain = !tenfold ? null : (ratio(3) + setOf('ratio')) * 10 >= 120 ? 'wonder' : ratio(2) * 10 >= 350 ? 'excellent' : null;
+  const more = Object.entries(raise).reduce((n, [id, v]) => n + (id.endsWith('Ratio') ? v : 0), 0); // each song is tried on its own
+  const chances = chancesOf(...[ratio(3) + setOf('ratio') + more, ratio(2)].map((n) => n * (tenfold ? 10 : 1)));
+  const certain = chances[0] === 100 ? 'wonder' : chances[1] === 100 ? 'excellent' : null;
   const shownAs = certain === 'excellent' ? 1 : 2;
   const all = songs.flatMap((s) => s.rows);
   const tiled = TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean);
@@ -155,13 +170,16 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
         .flatMap(([layer, parts]) => parts.filter(([label]) => ![...SKILLS, '試算'].includes(label)).map(([label, v]) => [idOf(layer, label), v]))) };
   };
   const speeds = SONGS.flatMap((s) => s.rows.filter((r) => r.raised && TILES.includes(r.key)).map((r) => ({ key: r.key, code: codeOf(s, r) })));
+  const besides = SONGS.flatMap((s) => [
+    { key: `${s.set}Ratio`, code: 'SkillVar3:10006', name: '天籟演奏比例', where: '樂器', metric: 'wonder' },
+    { key: `${s.set}Hold`, code: `SkillVar3:${s.skill}`, name: `${s.title}持續時間`, where: '衣服', metric: 'seconds', suffix: ' 秒' }]);
   const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), quality: Number(meta.IMRBT) === RARITY,
-    speeds,
-    now: Object.fromEntries([...speeds.map(({ key, code }) => [`song:reforge:${key}`, reforges[code]?.value ?? 0]), ...[['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))]),
+    speeds, others: besides,
+    now: Object.fromEntries([...[...speeds, ...besides].map(({ key, code }) => [`song:reforge:${key}`, reforges[code]?.value ?? 0]), ...[['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))]),
     songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
     play: { code: `SkillVar${better[shownAs].name === '優秀' ? 5 : 6}:10006`, name: better[shownAs].name } });
   return {
-    certain, durations, limits, setValues: Object.fromEntries(['music', ...SONGS.map((s) => s.set)].map((name) => [name, setOf(name)])), // what a set adds, 0 when it is off
+    certain, chances, durations, limits, setValues: Object.fromEntries(['music', ...SONGS.map((s) => s.set)].map((name) => [name, setOf(name)])), // what a set adds, 0 when it is off
     play: better[shownAs].name,
     owned: [['music', merged([...gearMusic, ...songs.flatMap((x) => x.own)])], ['play', better[shownAs].parts], ['instrument', instrument]]
       .flatMap(([layer, parts]) => parts.filter(([label]) => ![...SKILLS, '試算'].includes(label)).map(([label]) => ({ id: idOf(layer, label), layer, name: label }))),
@@ -175,7 +193,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
       ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '樂器與遺物', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },
       ...durations.map((d) => ({ name: `${d.name}持續時間`, unit: ' 秒', parts: d.parts }))].filter((m) => m.parts.length),
     formula: '技能數值 ×（1＋音樂技能效果）×（1＋演奏效果）×（1＋樂器與遺物）',
-    notes: [certain === 'wonder' ? '天籟之音演奏比例足夠，每次都是天籟之音。' : certain === 'excellent' ? '優秀的演奏比例足夠，每次都是優秀的演奏。' : '演奏結果看運氣，機率沒有列出。'],
+    notes: [certain === 'wonder' ? '天籟之音演奏比例足夠，每次都是天籟之音。' : certain === 'excellent' ? '優秀的演奏比例足夠，每次都是優秀的演奏。' : '演奏結果看運氣，比例依普洛貓的算法。'],
     leftOut: ['寵物的音樂加成', '忍耐的音樂等其他歌曲'],
   };
 }

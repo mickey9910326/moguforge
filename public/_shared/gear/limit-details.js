@@ -7,7 +7,7 @@ import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { NONE, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { oghamFactor } from './rates.js';
-import { SONG_SET_ITEMS, SONG_SETS, songSetValue } from './songs.js';
+import { SONG_SET_ITEMS, SONG_SETS, SONG_SKILLS, songSetValue } from './songs.js';
 import { POCKET_LABEL, weaponPockets, wornItems } from './sources.js';
 import { specialUpgrade } from './special.js';
 import { linesOf, round } from './support-effects.js';
@@ -106,6 +106,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     'music:秘法同步': [[arcana.name, null]], 'music:農場物品': farm, 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),
     ...Object.fromEntries(Object.entries(SONG_SETS).map(([set, id]) => [`song:set:${set}`, ofSongSet(set, id)])),
     'song:reforge:vivaceCast': reforge('SkillVar5:53103', [SHOES, ...ACCESSORIES], '%'), 'song:reforge:marchMove': reforge('SkillVar5:53106', [SHOES, ...ACCESSORIES], '%'),
+    ...Object.fromEntries(Object.entries(SONG_SKILLS).flatMap(([song, skill]) => [[`song:reforge:${song}Hold`, reforge(`SkillVar3:${skill}`, [BODY, ...ACCESSORIES], ' 秒')], [`song:reforge:${song}Ratio`, reforge('SkillVar3:10006', [main, ...ACCESSORIES])]])),
     'music:reforge': reforge('SkillVar7:10003', [main], '%'), 'play:reforge:5': reforge('SkillVar5:10006', [main, ...ACCESSORIES], '%'), 'play:reforge:6': reforge('SkillVar6:10006', [main, ...ACCESSORIES], '%'),
     'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'),
     'instrument:遺物': onRelics(RELIC_ENCHANTS.present),

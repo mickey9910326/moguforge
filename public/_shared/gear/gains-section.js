@@ -3,6 +3,7 @@ import { shown } from './detail.js';
 import { amountOf, isZero, mostOf } from './gains.js';
 import { esc } from './html.js';
 import { BUFF_KIND, LIMIT_KINDS, NONE } from './limits.js';
+import { timeText } from './songs.js';
 
 /** Small gains have a digit more. */
 const gainText = (v) => (v === null ? '—' : v === 0 ? '0' : `${v < 0 ? '−' : '+'}${Math.abs(v) < 1 ? Math.round(Math.abs(v) * 1000) / 1000 : shown(Math.abs(v))}`);
@@ -24,8 +25,10 @@ function rowNote(r) {
 
 const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
 /** The columns are told apart by their colours too (.g-c0 and on). Those with arrows have a second line: what one more click gives. */
-const eachText = (r, i) => (r.click ? `<small${r.click[i] ? '' : ' class="g-zero"'}>${r.click[i] === null ? '&nbsp;' : gainText(r.click[i])}</small>` : '');
-const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b${v && (r.group === 'top' || r.on) ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, i)}</span></td>`; }).join('');
+const UNIT = { wonder: '%', seconds: ' 秒' };
+const withUnit = (v, r) => `${gainText(v)}${v ? UNIT[r.metric] ?? '' : ''}`;
+const eachText = (r, i) => (r.click ? `<small${r.click[i] ? '' : ' class="g-zero"'}>${r.click[i] === null ? '&nbsp;' : withUnit(r.click[i], r)}</small>` : '');
+const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b${v && (r.group === 'top' || r.on) ? '' : ' class="g-zero"'}>${withUnit(v, r)}</b>${eachText(r, i)}</span></td>`; }).join('');
 /** What is at its most has nothing to tick until it is moved. */
 const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.group === 'top' && r.at === mostOf(r) && !r.on || r.zero ? ' disabled' : ''} aria-label="${esc(label)}">`;
 const opened = (r) => `<tr role="row"${r.steps?.length > 1 && !r.choice ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
@@ -109,6 +112,12 @@ function amountRow(r, columns, plays, picked) {
     amountOf(r.id, r.text) === null && !isZero(r.text) ? ' aria-invalid="true"' : ''}>${r.unit}</span>${arrow(1, '多一點')}</span>`)}${worthCells(r, columns, picked)}</tr>`;
 }
 
+/** How often a performance comes, or how long a song lasts, with what is tried; the difference is below it. */
+function performRow({ name, metric, after, gained }, columns, picked) {
+  const seconds = metric === 'seconds';
+  return `<tr role="row"><th scope="row" role="rowheader">${name}</th><td role="cell" class="g-lim"></td><td role="cell" class="g-lim"></td>${moveCell()}${columns.map((c, i) => `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b>${after[i] === null ? '—' : seconds ? timeText(after[i]) : `${shown(after[i])}%`}</b>${gained[i] ? `<small>${gainText(gained[i])}${seconds ? ' 秒' : '%'}</small>` : ''}</span></td>`).join('')}</tr>`;
+}
+
 /** How the sources of limits.js are listed. */
 /** The songs have too many rows of their own for the zones. */
 const FIRST_VIEW = { debuff: 'zones', music: 'kinds' };
@@ -153,7 +162,7 @@ function table(p, ui, tabs) {
     <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">現況</th>${blank}${columns.map((c, i) => `<td role="cell">${number(now[i], c)}</td>`).join('')}</tr>
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">修改後</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}" data-name="${esc(nameOf(c))}">${info(c.full)}<span data-live>${number(after[i], c)}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr>
     <tr role="row" class="g-gainmore"><th scope="row" role="rowheader">增減</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}"><span data-live><b class="${gained[i] < 0 ? 'g-warn' : gained[i] ? '' : 'g-zero'}">${gainText(gained[i])}</b></span></td>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('scenes', '情境', '勾選就算進現況，綜合資訊也跟著變', buffs, () => things(buffs))}${listed.length ? LISTS[view]() : ''}
+    <tbody role="rowgroup">${group('perform', '演奏比例與持續時間', '以修改後的裝備計算', p.perform ?? [], () => p.perform.map((r) => performRow(r, columns, picked)).join(''))}${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('scenes', '情境', '勾選就算進現況，綜合資訊也跟著變', buffs, () => things(buffs))}${listed.length ? LISTS[view]() : ''}
     ${group('typed', '自訂', '例如多一點賦予或細工，用箭頭調整或直接輸入數字', rows, () => rows.map((r) => amountRow(r, columns, plays, picked)).join(''))}</tbody></table></div>
     <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button></div>
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;

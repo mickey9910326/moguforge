@@ -37,7 +37,7 @@ export function partOf(key, gear, data, { weaponSet = 'I', circles = null, total
     gear, data, arcana: arcanaOf(currentClassId), circles, totals, only, buffs, trial, worn, mainEntry, main: mainEntry.item, missing, rankRow, unreadOf, syncRow: data.arcanaSync(currentClassId, classes.find((c) => c.classId === currentClassId)?.arcanaLevel),
     reforges: reforgeTotals(gear, data, weaponSet), oghams: oghamTotals(gear, data), unread: unreadLines(gear, data, weaponSet),
   });
-  return { durations: [], column: null, ...made, key, title, rows: made.tables.flatMap((t) => t.rows), missing: [...missing], assumed: [...assumed] };
+  return { durations: [], chances: null, column: null, ...made, key, title, rows: made.tables.flatMap((t) => t.rows), missing: [...missing], assumed: [...assumed] };
 }
 
 export const partText = (key) => PARTS[key];
