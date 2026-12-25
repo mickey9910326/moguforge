@@ -57,9 +57,9 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
   /** The items that have the set of a song, the worn ones told; then the points when something else, such as holy water, gives some too. */
   const ofSongSet = (set, id) => {
     const items = SONG_SET_ITEMS[set];
-    const known = items.flatMap(([, , ids]) => ids);
+    const known = items.flatMap(([, ids]) => ids);
     const other = worn.some((e) => !known.includes(e.item.id) && setList([e.item], data).some((s) => s.id === id && s.points));
-    return [...items.map(([name, place, ids]) => [`${name}（${place}）`, `${share(songSetValue(set, ids[0]))}${worn.some((e) => ids.includes(e.item.id)) ? '・目前穿著' : ''}`]), ...(other ? ofSet(id) : [])];
+    return [...items.map(([name, ids]) => [name, `${share(songSetValue(set, ids[0]))}${worn.some((e) => ids.includes(e.item.id)) ? '・目前穿著' : ''}`]), ...(other ? ofSet(id) : [])];
   };
   const upgrade = item && specialUpgrade(item);
   const relicNames = relicList(gear, data);

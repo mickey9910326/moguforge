@@ -825,9 +825,9 @@ test('each source tells where it comes from, place by place, those without it to
   // The set of a song: the items that have it.
   const song = songsOf(songGear({ totem: 0 }));
   const setLines = (set) => thing(song, `top:song:set:${set}`, set).details[0].lines;
-  assert.deepEqual(setLines('battle').map(([name, much]) => [name, much.slice(0, 3)]), [['熾天使歌唱手部裝飾（手）', '+5%'], ['特別吟遊詩人浪漫長版服裝（衣服）', '+3%'], ['特別吟遊詩人浪漫短版服裝（衣服）', '+3%']]);
-  assert.deepEqual([setLines('vivace')[0][0], setLines('march').length], ['吟遊詩人浪漫假髮與帽子（頭）', 2]);
-  for (const [set, items] of Object.entries(SONG_SET_ITEMS)) for (const [name, , ids] of items) for (const id of ids) assert.ok(songSetValue(set, id), `${name} ${id}`);
+  assert.deepEqual(setLines('battle').map(([name, much]) => [name, much.slice(0, 3)]), [['熾天使歌唱手部裝飾', '+5%'], ['特別吟遊詩人浪漫長版服裝', '+3%'], ['特別吟遊詩人浪漫短版服裝', '+3%']]);
+  assert.deepEqual([setLines('vivace')[0][0], setLines('march').length], ['吟遊詩人浪漫假髮與帽子', 2]);
+  for (const [set, items] of Object.entries(SONG_SET_ITEMS)) for (const [name, ids] of items) for (const id of ids) assert.ok(songSetValue(set, id), `${name} ${id}`);
   // Songs of one gear are told once, by all of its places.
   const music = thing(songsOf(songGear({ totem: 0 })), 'top:music:聖水').details;
   assert.deepEqual([music.length, music[0].name, music[0].lines.find(([where]) => where === '手')], [1, '', ['手', '+5%']]);
