@@ -4,7 +4,7 @@ import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
-import { amountOf, pickStep, stepBy, tryOut, undoTrial } from './gains.js';
+import { amountOf, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -122,7 +122,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -254,7 +254,14 @@ result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
   const { act, select, set, open, fold, look, gaintab } = el.dataset;
-  if (el.dataset.step) {
+  if (el.dataset.gainstep) {
+    const [id, by] = el.dataset.gainstep.split('|');
+    const text = stepAmount(id, ui.gains[id], Number(by));
+    if (text === ui.gains[id]) return;
+    ui.gains = { ...ui.gains, [id]: text };
+    ui.trial = tryOut(ui.trial, id, true, ui.buffs);
+    update();
+  } else if (el.dataset.step) {
     const [id, by] = el.dataset.step.split('|');
     stepRow(id, Number(by));
     return;
@@ -320,7 +327,14 @@ result.addEventListener('input', (e) => {
     update(e.target.closest('[data-section]').dataset.section);
   } else if (gain) {
     ui.gains = { ...ui.gains, [gain]: e.target.value };
-    e.target.setAttribute('aria-invalid', String(amountOf(gain, e.target.value) === null));
+    const counts = amountOf(gain, e.target.value) !== null;
+    e.target.setAttribute('aria-invalid', String(!counts));
+    if (counts && !ui.trial.on.includes(gain)) { // what is typed counts, like a step; only the box and the mark of the row are not drawn anew
+      ui.trial = tryOut(ui.trial, gain, true, ui.buffs);
+      const line = e.target.closest('tr');
+      line.classList.add('g-changed');
+      $('[data-try]', line).checked = true;
+    }
     update('gains');
   } else if (met) {
     if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);

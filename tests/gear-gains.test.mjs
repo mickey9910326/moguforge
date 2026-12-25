@@ -2,7 +2,7 @@
 // a real line on an item and compare. Codes and tables are made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAINS, START_GAINS, START_TRIAL, amountOf, pickStep, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
+import { GAINS, START_GAINS, START_TRIAL, amountOf, pickStep, stepAmount, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
 import { titleRows } from '../public/_shared/gear/title-limits.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
@@ -114,7 +114,7 @@ test('levels of a reforge go on a line the gear has, or on a new one, whose firs
   const at = (metalware, text = '5') => { const ui = { ...freshUi(), ...typed('heal', text) }; const m = buildModel(glove(metalware), steps, ui); return { row: row(m, 'heal'), now: part(m, 'debuff').now[0], html: renderSections(m, ui).gains }; };
   for (const [had, more] of [[[{ id: 1, level: 3 }], [{ id: 1, level: 8 }]], [[], [{ id: 1, level: 5 }]]]) assert.equal(at(had).row.values[0], Math.round((at(more).now - at(had).now) * 1e6) / 1e6);
   assert.deepEqual([at([{ id: 1, level: 3 }, { id: 1, level: 2 }]).row.reforged, at([]).row.reforged], [{ level: 5, value: 53, echo: false, behind: 0 }, { level: 0, value: 0, echo: false, behind: 0 }]);
-  assert.ok(at([{ id: 1, level: 3 }]).html.includes('目前 3 級，回復量 +27') && at([{ id: 1, level: 3 }]).html.includes('另外多一條時，第 1 級是 +25'));
+  assert.ok(at([{ id: 1, level: 3 }]).html.includes('目前 3 級，回復量 +27') && at([{ id: 1, level: 3 }]).html.includes('新的一條從 +25 起'));
   assert.ok(at([]).html.includes('第 1 級 +25，之後每級 +1'));
   assert.equal(at([], '1.5').row.values, null, 'whole levels only');
   assert.ok(at([], '1.5').html.includes('請填 1 到 100 的整數'));
@@ -743,4 +743,19 @@ test('above the list: the numbers now, those after the changes and the differenc
   assert.deepEqual(rows([]).rows.map(([name]) => name), ['現況', '修改後', '增減']);
   assert.equal(rows([]).rows[2][1], '0');
   assert.match(rows([['top:healing:聖水', true]]).rows[2][1], /^\+\d/);
+});
+
+test('an amount goes one step at a time: a level, or as much as it starts with', () => {
+  for (const [id, text, by, to] of [['heal', '5', 1, '6'], ['heal', '1', -1, '1'], ['heal', '', 1, '5'], ['heal', '100', 1, '100'], ['healing', '1.5', 1, '2'], ['healing', '1.5', -1, '1'], ['magic', '100', 1, '200'], ['magic', '150', -1, '100'], ['int', 'x', -1, '100']])
+    assert.equal(stepAmount(id, text, by), to, `${id} ${text} ${by}`);
+  assert.match(limited(short()).html, /data-gainstep="heal\|-1".*?<input type="number"[^>]*data-gain="heal"[^>]*>級<\/span><button[^>]*data-gainstep="heal\|1"/s);
+});
+
+test('several values of what the gear has are one below the other, and the icon tells which is which', () => {
+  const own = bishop({ items: [held(10, WAND, '', { blessEffects: [{ code: HEALING, value: 100 }, { code: 281, value: 30 }] })] });
+  const u = { ...freshUi(), isOpen: () => true };
+  const line = renderSections(modelOf(own, u), u).gains.split('data-try="healing"')[1].split('</tr>')[0];
+  const [, first, second] = /class="g-lim">([\d.]+%)<small>([\d.]+%)<\/small><\/td>/.exec(line);
+  assert.equal(parseFloat(first) - parseFloat(second), 30);
+  assert.ok(line.includes(`<dd>${first}</dd>`) && line.includes(`<dd>${second}</dd>`));
 });

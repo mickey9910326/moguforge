@@ -9,7 +9,7 @@ const gainText = (v) => (v === null ? '—' : v === 0 ? '0' : `${v < 0 ? '−' :
 
 function levelText({ levels: { first, perLevel }, reforged }) {
   if (first === perLevel) return `每級 +${shown(perLevel)}`;
-  return reforged.value > 0 ? `算在已有的細工上，每級 +${shown(perLevel)}；另外多一條時，第 1 級是 +${shown(first)}` : `第 1 級 +${shown(first)}，之後每級 +${shown(perLevel)}`;
+  return reforged.value > 0 ? `每級 +${shown(perLevel)}；新的一條從 +${shown(first)} 起` : `第 1 級 +${shown(first)}，之後每級 +${shown(perLevel)}`;
 }
 
 function rowNote(r) {
@@ -31,11 +31,12 @@ const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿
 const opened = (r) => `<tr role="row"${r.steps?.length > 1 && !r.choice ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
 const CHEVRON = { '-1': 'M10 3.5 5.5 8l4.5 4.5', 1: 'M6 3.5 10.5 8 6 12.5' };
+const chevron = (by) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${CHEVRON[by]}"/></svg>`;
 /** Two arrows to pick how far; not disabled at the ends, or the focus would be lost there. */
 function stepper(r) {
   const { id, name, steps, place } = r;
   const over = place >= mostOf(r) && place < steps.length - 1; // what comes next needs a broken limit
-  const button = (by, label, end) => `<button type="button" data-step="${esc(id)}|${by}"${by > 0 && over ? ' class="g-over"' : ''} aria-label="${esc(name)}${label}"${end ? ' aria-disabled="true"' : ''}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${CHEVRON[by]}"/></svg></button>`;
+  const button = (by, label, end) => `<button type="button" data-step="${esc(id)}|${by}"${by > 0 && over ? ' class="g-over"' : ''} aria-label="${esc(name)}${label}"${end ? ' aria-disabled="true"' : ''}>${chevron(by)}</button>`;
   return `<span class="g-stepper" role="group" aria-label="${esc(name)}要到多少">${button(-1, '少一級', place === 0)}<output${steps[place].over ? ' class="g-over"' : ''}>${esc(steps[place].label)}</output>${button(1, over ? '多一級，要突破' : '多一級', place === steps.length - 1)}</span>`;
 }
 
@@ -53,12 +54,14 @@ function sourceInfo(r) {
   return `<button type="button" class="g-info" aria-label="${esc(r.name)}的來源" aria-describedby="${esc(id)}">${INFO}</button><div class="g-tip" role="tooltip" id="${esc(id)}">${lines}${noteOf(r) ? `<p>${esc(noteOf(r))}</p>` : ''}</div>`;
 }
 
-const limit = (big, small = '') => `<td role="cell" class="g-lim">${esc(big)}${small ? `<small>${esc(small)}</small>` : ''}</td>`;
+const limit = (big, small = '') => `<td role="cell" class="g-lim">${esc(big)}${[small].flat().filter(Boolean).map((s) => `<small>${esc(s)}</small>`).join('')}</td>`;
+/** Several values, such as those of two gears: the first one, and the others below it. */
+const limitOf = (values) => limit(values[0], values.slice(1));
 /** A step in a cell: a level has what it gives below it. */
 function stepCell(r, i) {
   const { label, goal, short } = r.steps[i];
-  if (r.choice) return limit(i === r.at ? r.now : short);
-  if (label === '現況') return limit(r.from);
+  if (r.choice) return limitOf((i === r.at ? r.now : short).split('、'));
+  if (label === '現況') return limitOf(r.from.split('、'));
   return limit(label, goal.replace(label, '').replace(/\s+/g, ' ').trim());
 }
 /** What the gear has of a source and the most there is. */
@@ -66,10 +69,10 @@ function limitCells(r) {
   if (r.group !== 'top') return limit(r.atMost ? '有' : '沒有') + limit('—');
   return stepCell(r, r.at) + (r.fixed ? limit('—') : stepCell(r, r.atMost ? r.at : mostOf(r)));
 }
-/** The same of what is typed, which has no most. */
+/** The same of what is typed, which has no most. Which value is of what is told by the icon. */
 function hasCells(r) {
   if (r.reforge) return (r.reforged.level === null ? limit(`+${shown(r.reforged.value)}`) : limit(`${r.reforged.level} 級`, `${r.reforged.echo ? '回音石 ' : ''}+${shown(r.reforged.value)}`)) + limit('—');
-  return limit(r.has.map(({ name, value }) => `${name ? `${name} ` : ''}${shown(value)}${r.unit}`).join('、') || '—') + limit('—');
+  return limitOf(r.has.length ? r.has.map(({ value }) => `${shown(value)}${r.unit}`) : ['—']) + limit('—');
 }
 /** hasCells() in words. */
 function hasText(r) {
@@ -85,8 +88,10 @@ function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);
   const id = `gear-gain-${r.id}`;
   const label = r.id === 'play' ? `${r.label}（${plays.join('、')}）` : r.label;
-  return `${opened(r)}<div class="g-thing">${box(r, `加上${label}`)}<span><label for="${id}">${esc(label)}</label>${changeTag(r)}<small class="g-told">${esc(hasText(r))}</small><span id="${id}-note" data-live>${note ? `<small${warn ? ' class="g-warn"' : ''}>${esc(note)}</small>` : ''}</span></span></div></th>${hasCells(r)}${moveCell(`<span class="g-amount">+<input type="number" inputmode="${r.reforge ? 'numeric' : 'decimal'}" step="${r.reforge ? 1 : 'any'}" min="${r.reforge ? 1 : 0}" max="${r.most}" id="${id}" data-gain="${r.id}" value="${esc(r.text)}" aria-describedby="${id}-note"${
-    amountOf(r.id, r.text) === null ? ' aria-invalid="true"' : ''}><i>${r.unit}</i></span>`)}${worthCells(r, columns, picked)}</tr>`;
+  const details = r.has.length > 1 ? [{ name: '', lines: r.has.map(({ name, value }) => [name, `${shown(value)}${r.unit}`]) }] : null;
+  const arrow = (by, text) => `<button type="button" data-gainstep="${r.id}|${by}" aria-label="${esc(label)}${text}">${chevron(by)}</button>`;
+  return `${opened(r)}<div class="g-named"><div class="g-thing">${box(r, `加上${label}`)}<span><label for="${id}">${esc(label)}</label><small class="g-told">${esc(hasText(r))}</small><span id="${id}-note" data-live>${note ? `<small${warn ? ' class="g-warn"' : ''}>${esc(note)}</small>` : ''}</span></span></div>${details ? sourceInfo({ id: r.id, name: label, group: 'top', details }) : ''}</div></th>${hasCells(r)}${moveCell(`<span class="g-stepper" role="group" aria-label="${esc(label)}要加多少">${arrow(-1, '少一點')}<span class="g-amount">+<input type="number" inputmode="${r.reforge ? 'numeric' : 'decimal'}" step="${r.reforge ? 1 : 'any'}" min="${r.reforge ? 1 : 0}" max="${r.most}" id="${id}" data-gain="${r.id}" value="${esc(r.text)}" aria-describedby="${id}-note"${
+    amountOf(r.id, r.text) === null ? ' aria-invalid="true"' : ''}>${r.unit}</span>${arrow(1, '多一點')}</span>`)}${worthCells(r, columns, picked)}</tr>`;
 }
 
 /** How the sources of limits.js are listed. */
@@ -124,8 +129,8 @@ function table(p, ui) {
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">修改後</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}" data-name="${esc(nameOf(c))}">${info(c.full)}<span data-live>${number(after[i], c)}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr>
     <tr role="row" class="g-gainmore"><th scope="row" role="rowheader">增減</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}"><span data-live><b class="${gained[i] < 0 ? 'g-warn' : gained[i] ? '' : 'g-zero'}">${gainText(gained[i])}</b></span></td>`).join('')}</tr></thead>
     <tbody role="rowgroup">${sources.length ? LISTS[view]() : ''}
-    ${head('自己填', '例如多一點細工或賦予，勾選才算進「修改後」')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
-    <div class="g-gainfoot"><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button>${key === 'music' ? `<button type="button" class="btn line" data-act="gain-save"${canSave ? '' : ' disabled'} title="精靈龍、娃娃包、藥水與喇叭的勾選會存成現況，綜合資訊跟著變">存成我的現況</button>` : ''}</div>
+    ${head('自己填', '例如多一點細工或賦予，用箭頭調整或直接輸入數字')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
+    <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button>${key === 'music' ? `<button type="button" class="btn line" data-act="gain-save"${canSave ? '' : ' disabled'} title="精靈龍、娃娃包、藥水與喇叭的勾選會存成現況，綜合資訊跟著變">存成我的現況</button>` : ''}</div>
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
 }
 
@@ -135,7 +140,7 @@ function caseText(p) {
   if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾；按「存成我的現況」後綜合資訊才會跟著變。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
   const all = p.columns.some((c) => c.stat?.endsWith('全開')) ? '「全開」是淨化的鼓動與精靈武器實體化都開著' : '';
-  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。音波破保是音波的洗禮 5 層合計減少的保護${all ? `，${all}` : ''}，是進位前的數值；遊戲會無條件進位，所以另外列出勾選後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
+  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。音波破保是音波的洗禮 5 層合計減少的保護${all ? `，${all}` : ''}，是進位前的數值；遊戲會無條件進位，所以另外列出修改後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
 }
 
 /** The part the card is on. */

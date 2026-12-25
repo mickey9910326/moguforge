@@ -27,6 +27,16 @@ export function amountOf(id, text) {
   return value > 0 && value <= most && (!reforge || Number.isInteger(value)) ? value : null;
 }
 
+/** The text of an amount one step further (by 1) or back (-1): a level, or as much as it starts with; the same text at an end. */
+export function stepAmount(id, text, by) {
+  const { start, most, reforge } = GAINS.find((g) => g.id === id);
+  const size = reforge ? 1 : start;
+  const now = amountOf(id, text);
+  if (now === null) return String(start);
+  const next = Math.round((by > 0 ? Math.floor(now / size + 1e-9) + 1 : Math.ceil(now / size - 1e-9) - 1) * size * 1e4) / 1e4;
+  return next <= 0 ? text : String(Math.min(next, most));
+}
+
 const less = (a, b) => (a === null || b === null ? null : Math.round((a - b) * 1e6) / 1e6);
 /** What the gear has of a stat, by the columns that have it: [{ name, value }], with only one, without a name, when it is the same for all. */
 function hasOf(columns, id) {

@@ -237,9 +237,12 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-stepper button[aria-disabled="true"] { color: var(--muted); opacity: .35; cursor: default; }
 .g-change { margin-left: 8px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; font-style: normal; white-space: nowrap; }
 .g-full { padding: 0 6px; border-color: var(--line); color: var(--muted); font-size: 11px; }
-.g-amount { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-family: var(--font-num); }
-.g-amount i { width: 1.2em; font-style: normal; color: var(--muted); }
-#gear-result .g-amount input { width: 84px; min-height: 34px; padding: 2px 8px; }
+/* the same as the output of a stepper, but typed */
+.g-amount { display: inline-flex; align-items: center; justify-content: center; width: 60px; font-size: 14px; font-family: var(--font-num); }
+#gear-result .g-amount input { flex: 0 1 auto; field-sizing: content; min-width: 14px; max-width: 46px; min-height: 0; padding: 0 1px; border: 0; border-bottom: 1px dashed var(--muted); border-radius: 0; background: none; font: inherit; text-align: center; appearance: textfield; }
+#gear-result .g-amount input:focus { border-bottom: 1px solid var(--accent); outline: none; }
+.g-stepper:has(input:focus) { border-color: var(--accent); }
+.g-amount input::-webkit-inner-spin-button, .g-amount input::-webkit-outer-spin-button { appearance: none; margin: 0; }
 #gear-result .g-amount input[aria-invalid="true"] { border-color: var(--cap); }
 /* a colour for each column of numbers */
 .g-gaintable { --c0: #4cc3a0; --c1: #6cb2f0; --c2: #c59cf0; --c3: #eda463; --c4: #f08cab; }
@@ -463,5 +466,4 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-effects th, .g-effects td { padding-inline: 3px; }
   /* the card is a .g-rates too, which keeps names whole */
   .g-effects tbody th .g-skill { word-break: normal; }
-  #gear-result .g-amount input { min-height: 40px; }
 }
