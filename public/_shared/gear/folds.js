@@ -3,8 +3,10 @@ export const CARDS = ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs',
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
+/** The groups of 提升效益, the same for both of its parts; open until they are folded. */
+export const GAIN_FOLDS = ['scenes', 'buffs', 'up', 'full', 'all', 'typed'].map((id) => `gains-${id}`);
 /** Parts inside a card that start folded at every width. */
-export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', 'gains-debuff-full', 'gains-music-full', ...FOLDED_LISTS.map(listFold)];
+export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', ...GAIN_FOLDS, ...FOLDED_LISTS.map(listFold)];
 const OPEN_WHEN_NARROW = ['overview', 'compare', 'unread'];
 /** The part for checking the page, with the comparison and the unread fields in it: out of sight at every width until its small switch at the bottom is pressed. */
 const FOR_CHECKING = ['debug'];
@@ -22,7 +24,7 @@ export function createFolds(storage) {
   const chosen = read(storage);
   const now = { ...chosen };
   return {
-    isOpen: (id, narrow) => now[id] ?? (![...INNER, ...FOR_CHECKING].includes(id) && (!narrow || OPEN_WHEN_NARROW.includes(id))),
+    isOpen: (id, narrow) => now[id] ?? (GAIN_FOLDS.includes(id) || ![...INNER, ...FOR_CHECKING].includes(id) && (!narrow || OPEN_WHEN_NARROW.includes(id))),
     set(id, open) {
       now[id] = open;
       chosen[id] = open;

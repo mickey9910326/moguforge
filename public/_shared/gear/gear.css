@@ -218,10 +218,17 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-gaintable .g-gainmore .g-warn { color: var(--cap); }
 /* told in a row of its own but on a narrow card */
 #gear-result .g-gaintable .g-gainafter small { display: none; }
-.g-gaintable .g-gaingroup th:not(:has(.g-fold)) { padding-top: 10px; font-size: 14px; color: var(--gear-title); }
+.g-gaintable .g-gaingroup th { position: relative; padding-top: 10px; font-size: 14px; color: var(--gear-title); }
+.g-gainfold, .g-gaingroup .g-gainfold + small { vertical-align: middle; }
+.g-gainfold { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.g-gainfold::after { content: ""; position: absolute; inset: 0; }
+.g-gainfold svg { width: 16px; height: 16px; margin-left: -2px; fill: none; stroke: var(--muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.g-gainfold[aria-expanded="true"] svg { transform: rotate(90deg); }
+.g-gaingroup:hover .g-gainfold svg { stroke: var(--gear-title); }
+.g-gainfold:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .g-gainfold svg { transition: none; } }
 #gear-result :is(.g-gaingroup, .g-gainkind) small { display: inline; margin-left: 8px; }
 .g-gaintable .g-gainkind th { padding-block: 4px; font-size: 12px; color: var(--muted); background: var(--surface-2); }
-.g-gaingroup .g-fold { color: var(--ink); }
 .g-thing { display: flex; gap: 10px; align-items: center; min-height: 28px; white-space: normal; }
 .g-named { display: flex; gap: 6px; align-items: center; }
 #gear-result .g-thing .g-told { display: none; }

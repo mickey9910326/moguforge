@@ -116,7 +116,15 @@ function table(p, ui, tabs) {
   const picked = Math.min(ui.gainColumn?.[key] ?? 0, columns.length - 1);
   const number = (v, c) => (v === null ? '—' : `${shown(v)}${c.unit ?? (key === 'music' ? '%' : '')}`);
   const blank = '<td role="cell" class="g-lim"></td>'.repeat(2) + moveCell();
-  const head = (text, note = '') => `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 4}">${text}${note && `<small>${note}</small>`}</th></tr>`;
+  // Folded, a group says how much is in it and whether something was changed.
+  const group = (id, heading, note, list, body) => {
+    if (!list.length) return '';
+    const fold = `gains-${id}`;
+    const open = ui.isOpen(fold);
+    const changed = list.filter((r) => r.changed).length;
+    const told = open ? note : `${list.length} 項${changed ? `，改了 ${changed} 項` : ''}`;
+    return `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 4}"><button type="button" class="g-gainfold" data-fold="${fold}" aria-expanded="${open}">${chevron(1)}<span>${heading}</span></button>${told && `<small>${esc(told)}</small>`}</th></tr>${open ? body() : ''}`;
+  };
   const things = (list) => list.map((r) => (r.options?.length > 1 ? buffRow : thing)({ ...r, ...(r.options && { text: `${r.options[0].text}${r.options[0].inCode ? '・代碼已有' : ''}` }) }, columns, picked)).join('');
   // The buffs of the songs are what the player has and not a thing to raise, so they stay in one place.
   const buffs = key === 'music' ? sources.filter((r) => r.kind === BUFF_KIND) : [];
@@ -127,18 +135,14 @@ function table(p, ui, tabs) {
   const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
     .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 4}">${kind}${own[kind] ? `<small>${esc(own[kind])}</small>` : ''}</th></tr>${things(tag ? l.map((r) => (r.atMost && r.group === 'top' && !r.fixed ? { ...r, tag } : r)) : l)}`).join('');
   const hint = '箭頭從現況調整，勾選直接拉滿，紅色箭頭是細工突破；小字是再按一下的差';
-  // A folded group says when something in it was changed.
-  const foldOf = (group, heading, list, names = '') => {
-    if (!list.length) return '';
-    const fold = `gains-${key}-${group}`;
-    const open = ui.isOpen(fold);
-    const changed = list.filter((r) => r.changed).length;
-    return `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 4}"><button type="button" class="g-fold" data-fold="${fold}" aria-expanded="${open}">${heading}（${list.length} 項${changed ? `，改了 ${changed} 項` : ''}）</button>${!open && names ? `<small>${esc(names)}</small>` : ''}</th></tr>${open ? things(list) : ''}`;
-  };
+  const full = (list, note = '') => group('full', '已達上限', note, list, () => byKind(list));
   const LISTS = {
-    zones: () => (tops.length ? head('可提升', hint) + byKind(tops) : '') + (most.length ? head('已達上限', tops.length ? '' : hint) + byKind(most) : ''),
-    kinds: () => head('全部來源', hint) + byKind(ui.gainMost === false ? listed.filter((r) => !r.atMost || r.changed) : listed, '已達上限'),
-    amount: () => { const [some, full] = [tops, most].map((l) => l.filter((r) => !r.song || r.song === columns[picked].song)); return (some.length ? head('可提升', `${hint}；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things(some.map((r) => [r, r.orderOf()?.[picked] ?? 0]).sort((a, b) => b[1] - a[1]).map(([r]) => r)) : '') + foldOf('full', '已達上限', full, full.map((r) => r.name).join('、')); },
+    zones: () => group('up', '可提升', hint, tops, () => byKind(tops)) + full(most, tops.length ? '' : hint),
+    kinds: () => { const all_ = ui.gainMost === false ? listed.filter((r) => !r.atMost || r.changed) : listed; return group('all', '全部來源', hint, all_, () => byKind(all_, '已達上限')); },
+    amount: () => {
+      const [some, done] = [tops, most].map((l) => l.filter((r) => !r.song || r.song === columns[picked].song));
+      return group('up', '可提升', `${hint}；依拉滿時的${nameOf(columns[picked])}由多到少`, some, () => things(some.map((r) => [r, r.orderOf()?.[picked] ?? 0]).sort((x, y) => y[1] - x[1]).map(([r]) => r))) + full(done, some.length ? '' : hint);
+    },
   };
   return `<section class="g-gainpart" aria-label="${title}">
     <div class="g-gainviews">${tabs}${sources.length ? `<label>顯示方式<select data-gainview>${VIEWS.map(([id, name]) => `<option value="${id}"${id === view ? ' selected' : ''}>${name}</option>`).join('')}</select></label>` : ''}${sources.length && view === 'kinds' ? `<label class="g-gainmost"><input type="checkbox" data-gainmost${ui.gainMost === false ? '' : ' checked'}>顯示已達上限的（${most.length} 項）</label>` : ''}
@@ -147,8 +151,8 @@ function table(p, ui, tabs) {
     <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">現況</th>${blank}${columns.map((c, i) => `<td role="cell">${number(now[i], c)}</td>`).join('')}</tr>
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">修改後</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}" data-name="${esc(nameOf(c))}">${info(c.full)}<span data-live>${number(after[i], c)}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr>
     <tr role="row" class="g-gainmore"><th scope="row" role="rowheader">增減</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}"><span data-live><b class="${gained[i] < 0 ? 'g-warn' : gained[i] ? '' : 'g-zero'}">${gainText(gained[i])}</b></span></td>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${scenes.length ? head('情境', '勾選後，現況與下面的數字都以這個狀態計算') + scenes.map((s) => scene(s, columns, picked)).join('') : ''}${buffs.length ? head(BUFF_KIND, '勾選就算進現況，綜合資訊也跟著變') + things(buffs) : ''}${listed.length ? LISTS[view]() : ''}
-    ${head('自己填', '例如多一點賦予或細工，用箭頭調整或直接輸入數字')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
+    <tbody role="rowgroup">${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('buffs', BUFF_KIND, '勾選就算進現況，綜合資訊也跟著變', buffs, () => things(buffs))}${listed.length ? LISTS[view]() : ''}
+    ${group('typed', '自訂', '例如多一點賦予或細工，用箭頭調整或直接輸入數字', rows, () => rows.map((r) => amountRow(r, columns, plays, picked)).join(''))}</tbody></table></div>
     <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button></div>
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
 }
@@ -169,5 +173,5 @@ export const shownPart = (parts, ui) => parts.find((p) => p.key === ui.gainTab) 
 export function gainsSection(parts, ui) {
   const now = shownPart(parts, ui);
   const tabs = parts.length > 1 ? `<div class="g-gaintabs" role="group" aria-label="看哪一類">${parts.map((p) => `<button type="button" class="btn line" data-gaintab="${p.key}" aria-pressed="${p === now}">${p.title}</button>`).join('')}</div>` : '';
-  return `${table(now, ui, tabs)}<p class="g-note">${esc(caseText(now))}每一項的數字是在目前勾選下，有它和沒有它的差。只是試算，「自己填」沒有檢查遊戲裡能不能加到這麼多。</p>`;
+  return `${table(now, ui, tabs)}<p class="g-note">${esc(caseText(now))}每一項的數字是在目前勾選下，有它和沒有它的差。只是試算，「自訂」沒有檢查遊戲裡能不能加到這麼多。</p>`;
 }

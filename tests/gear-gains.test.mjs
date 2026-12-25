@@ -6,8 +6,12 @@ import { GAINS, START_GAINS, START_TRIAL, amountOf, mostOf, pickStep, stepAmount
 import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { BUFFS, setKind } from '../public/_shared/gear/song-buffs.js';
-import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi as closedUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, rune, tables } from './fixtures/gear/fake.mjs';
+import { GAIN_FOLDS, createFolds } from '../public/_shared/gear/folds.js';
+
+/** With every group of the card open, as the page starts. */
+const freshUi = () => ({ ...closedUi(), isOpen: () => true });
 
 const WAND = 1650001;
 const HARP = 45145;
@@ -108,8 +112,8 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   assert.ok(gain(both) > gain(blessed));
   assert.deepEqual([values(both.gained), both.changes], [values(both.rows.find((r) => r.id === 'healing').values), 1]);
   assert.ok(!p.sources.some((r) => ['pulse', 'ego'].includes(r.id)));
-  const listed = html.indexOf('情境<small>');
-  assert.ok(listed > 0 && listed < html.indexOf('data-try="pulse"') && html.indexOf('data-try="ego"') < html.indexOf('可提升<small>'), 'above all others');
+  const listed = html.indexOf('情境</span>');
+  assert.ok(listed > 0 && listed < html.indexOf('data-try="pulse"') && html.indexOf('data-try="ego"') < html.indexOf('可提升</span>'), 'above all others');
   assert.ok(!/<b[ >]/.test(html.split('data-try="pulse"')[1].split('</tr>')[0]));
   assert.ok(of(ego, ['pulse']).html.includes('現況是開著#59004、沒有暴擊'));
   for (const name of ['A - 可提升／已達上限', 'B - 全部依種類', 'C - 依提升量']) assert.ok(html.includes(`>${name}</option>`), name);
@@ -491,7 +495,7 @@ test('the list is by the number the player picks, and does not move while things
   const rising = (html) => order(html).filter((id) => !thing(plain.p, id).atMost);
   assert.deepEqual(rising(limited(short(), [['top:heal:rune', true], ['healing:聖水', false], ['heal', true]], { ...amount, ...typed('heal', '50') }).html), by(0));
   const listed = limited(short(), [], amount).html;
-  assert.ok(listed.includes('依哪個數字排') && listed.includes('已達上限（'));
+  assert.ok(listed.includes('依哪個數字排') && listed.includes('已達上限</span>'));
   assert.match(listed, /特殊改造.*?推定/s);
   const back = { ...START_TRIAL, on: ['top:healing:聖水', 'top:heal:rune'], picks: { 'top:healing:聖水': 0, 'top:heal:rune': 0 } };
   assert.deepEqual(rising(limited(short(), [], { ...amount, trial: back }).html), by(0), 'nor while a lower step is picked');
@@ -557,7 +561,7 @@ test('a stone goes down until the reforges behind it count, and up until they ar
 });
 
 /** The headings and the rows of the sources of the card, in order. */
-const listOf = (html) => [...html.matchAll(/class="g-gaingroup"><th[^>]*>([^<（]+)|class="g-gainkind"><th[^>]*>([^<]+)|data-try="((?:\w+~)?top:[^"]+)"/g)].map(([, zone, kind, id]) => (zone ? `# ${zone}` : kind ? `## ${kind}` : id));
+const listOf = (html) => [...html.matchAll(/class="g-gaingroup"><th[^>]*><button[^>]*><svg.*?<\/svg><span>([^<]+)|class="g-gainkind"><th[^>]*>([^<]+)|data-try="((?:\w+~)?top:[^"]+)"/g)].map(([, zone, kind, id]) => (zone ? `# ${zone}` : kind ? `## ${kind}` : id));
 
 test('the sources are in two zones, each by kind, or all by kind with those at their most shown or not', () => {
   const gear = short();
@@ -943,4 +947,27 @@ test('another instrument: the upgrades take the place of all the old ones, the a
 test('the quality goes to the same place in its tier', () => {
   const quality = (from, value, to) => Number(/IMRBV:f:([\d.]+)/.exec(asWeapon('debuff', { id: from, metadata: `IMRBT:1:7;IMRBV:f:${value};` }, WEAPONS.debuff.find((w) => w.key === to)).metadata)?.[1]);
   assert.deepEqual([[1650001, 112, 'savior'], [1650001, 16, 'savior'], [1650001, 90.4, 'savior'], [1650001, 53.2, 'savior'], [1650002, 84, 'liberator'], [40090, 0, 'savior']].map((x) => quality(...x)), [84, 12, 67.8, 39.9, 112, 84]);
+});
+
+test('every group of the card can be folded, and then says what is in it', () => {
+  const folds = createFolds(null);
+  for (const narrow of [true, false]) assert.ok(GAIN_FOLDS.every((id) => folds.isOpen(id, narrow)), 'open at first');
+  folds.set('gains-full', false);
+  assert.ok(!folds.isOpen('gains-full', false) && folds.isOpen('gains-up', false));
+  const gear = short();
+  const id = 'top:healing:聖水';
+  const trial = stepBy(START_TRIAL, thing(limited(gear).p, id), 1);
+  const page = (gainView, closed = []) => limited(gear, [], { trial, gainView, isOpen: (x) => !closed.includes(x) }).html;
+  const names = (html) => listOf(html).filter((x) => x.startsWith('# ')).map((x) => x.slice(2));
+  for (const [view, groups] of [['zones', ['可提升', '已達上限', '自訂']], ['amount', ['可提升', '已達上限', '自訂']], ['kinds', ['全部來源', '自訂']]]) {
+    assert.deepEqual(names(page(view)).filter((n) => n !== '情境'), groups, view);
+    assert.deepEqual(names(page(view, GAIN_FOLDS)), names(page(view)), 'the headings stay');
+    assert.ok(!/data-try=|data-gain="/.test(page(view, GAIN_FOLDS)));
+  }
+  const shut = page('zones', ['gains-up']);
+  assert.match(shut, /data-fold="gains-up" aria-expanded="false">.*?可提升<\/span><\/button><small>\d+ 項，改了 1 項<\/small>/);
+  assert.ok(!shut.includes(`data-try="${id}"`));
+  // What is at its most looks the same in both ways to list.
+  const full = (html) => html.slice(html.indexOf('data-fold="gains-full"'), html.indexOf('data-fold="gains-typed"'));
+  assert.equal(full(page('amount')), full(page('zones')));
 });
