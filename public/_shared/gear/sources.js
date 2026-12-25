@@ -4,6 +4,11 @@ import { parseMeta } from './meta.js';
 
 export const ALCHEMY = ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
 
+/** The names of the places. */
+export const POCKET_LABEL = {
+  5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
+};
+
 /**
  * Main hand, then off hand pockets of a weapon set. Set I keeps shields in 12 and scores or puppets in 14:
  * inferred from the server sums of three characters, not tested by swapping gear.

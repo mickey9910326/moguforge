@@ -7,14 +7,11 @@ import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
-import { itemEffects, ownMagicAttack, sumEffects, weaponPockets, wornItems } from './sources.js';
+import { POCKET_LABEL, itemEffects, ownMagicAttack, sumEffects, weaponPockets, wornItems } from './sources.js';
 import { gradeDamage, supportList, SWITCHED } from './stardust.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, holyPoints, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
-const POCKET_LABEL = {
-  5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
-};
 const STARDUST = 54;
 export const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
 

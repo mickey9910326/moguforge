@@ -1,7 +1,7 @@
 // How far each source of the healing of 聖詠者 goes, for 提升效益: what the gear has now, each step up to the most there is, and what to add in the formulas to get there.
 import { awakening, metalwareList } from './bonuses.js';
 import { ITEM_KEYS } from './keys.js';
-import { limitRows, NONE, percent, range } from './limits.js';
+import { brokenMost, limitRows, NONE, percent, range } from './limits.js';
 import { parseMeta } from './meta.js';
 import { round } from './support-effects.js';
 
@@ -96,12 +96,13 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
     if (most && small) {
       const lines = worn.flatMap((e) => metalwareList(e.item, data).filter((l) => l.code === code && l.value !== null).map((l) => ({ pocket: e.pocket, level: l.level, value: l.value })));
       const sumOf = (list, key) => list.reduce((n, l) => n + l[key], 0);
-      const spots = [[pocket, most], ...ACCESSORIES.map((p) => [p, small])].map(([p, cap]) => ({ cap, level: sumOf(lines.filter((l) => l.pocket === p), 'level') }));
+      const spots = [[pocket, most], ...ACCESSORIES.map((p) => [p, small])].map(([p, cap]) => ({ cap, broken: brokenMost(row, cap), level: sumOf(lines.filter((l) => l.pocket === p), 'level') }));
       const start = { level: sumOf(lines, 'level'), value: sumOf(lines, 'value') };
-      // One level at a time, first the large item, then the accessories. A line above its cap goes down from there.
+      // One level at a time, first the large item, then the accessories, and with all at their caps those of a broken limit in the same order. A line above its cap goes down from there.
       const walk = (by) => {
         let { level, value } = start;
-        return spots.flatMap(({ cap, level: n }) => { const out = []; for (; by > 0 ? n < cap : n > 0; n += by) out.push({ level: level += by, value: value += line(n + by) - line(n) }); return out; });
+        const go = (n, to, over) => { const out = []; for (; by > 0 ? n < to : n > to; n += by) out.push({ level: level += by, value: value += line(n + by) - line(n), over }); return out; };
+        return by < 0 ? spots.flatMap((s) => go(s.level, 0)) : [...spots.flatMap((s) => go(s.level, s.cap)), ...spots.flatMap((s) => go(Math.max(s.level, s.cap), s.broken, true))];
       };
       const reforged = [...walk(-1).reverse(), ...(start.level ? [start] : []), ...walk(1)].filter((s) => s.level > 0);
       const behind = mine?.echo ? start.value : 0; // what counts once the stone gives less
@@ -110,9 +111,9 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
       const steps = [...(mine?.echo ? reforged.filter((s) => s.value === behind) : []), ...stone, ...reforged.filter((s) => s.value > best)];
       const kind = (s) => (mine?.echo ? `${s.echo ? '回音石' : '細工'} ` : '');
       const value = round(has(`${id}:reforge`));
-      add(`${id}:reforge`, `${names[id]}細工`, steps.map((s) => ({ to: round(s.value, 4), label: `${s.level} 級`, count: Number.isFinite(from) && s.level !== from ? s.level - from : null,
+      add(`${id}:reforge`, `${names[id]}細工`, steps.map((s) => ({ to: round(s.value, 4), label: `${s.level} 級`, over: s.over, count: Number.isFinite(from) && s.level !== from ? s.level - from : null,
         goal: `${kind(s)}${s.level} 級 +${round(s.value)}` })),
-      { from: value ? `${kind({ echo: true })}${from} 級 +${value}` : NONE, unit: '級', level: value ? from ?? null : 0, note: `${mine?.echo ? '和回音石取大的；' : ''}${place} ${most}、飾品各 ${small} 級，不含突破` });
+      { from: value ? `${kind({ echo: true })}${from} 級 +${value}` : NONE, unit: '級', level: value ? from ?? null : 0, note: `${mine?.echo ? '和回音石取大的；' : ''}${place} ${most}、飾品各 ${small} 級；突破 ${brokenMost(row, most)}、各 ${brokenMost(row, small)} 級` });
     }
     under('秘法與歐甘');
     oneByOne(`${id}:rune`, `${names[id]}歐甘`, MOST.rune, { unit: '點', note: '回復量，5 個符文各 +10' });

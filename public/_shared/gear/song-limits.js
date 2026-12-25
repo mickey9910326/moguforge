@@ -1,6 +1,6 @@
 // How far each source of the songs of 聖詠者 goes, for 提升效益 (limits.js).
 import { ACCESSORIES } from './healing-limits.js';
-import { limitRows, percent, range } from './limits.js';
+import { brokenMost, limitRows, percent, range } from './limits.js';
 import { round } from './support-effects.js';
 
 /**
@@ -29,9 +29,10 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
     if (!row?.base_max_level) continue;
     const { initial_value: first, value_per_level: each, base_max_level: most, base_max_level_acc: small = 0 } = row;
     const levels = most + small * ACCESSORIES.length;
+    const broken = brokenMost(row, most) + brokenMost(row, small) * ACCESSORIES.length;
     if (first !== each) continue; // each level is worth the same, wherever it is
     const stone = reforges[code]?.echo ? '回音石 ' : '';
-    add(id, `${name}細工`, range(1, levels).map((level) => ({ to: round(level * each * (row.standard ?? 1), 4), label: `${level} 級` })), { note: `${small ? `樂器 ${most}、飾品各 ${small} 級` : `樂器 ${most} 級`}，不含突破`, from: stone && `${stone}${percent(has(id))}` || undefined });
+    add(id, `${name}細工`, range(1, broken).map((level) => ({ over: level > levels, to: round(level * each * (row.standard ?? 1), 4), label: `${level} 級` })), { note: small ? `樂器 ${most}、飾品各 ${small} 級；突破 ${brokenMost(row, most)}、各 ${brokenMost(row, small)} 級` : `樂器 ${most} 級；突破 ${brokenMost(row, most)} 級`, from: stone && `${stone}${percent(has(id))}` || undefined });
   }
   add('instrument:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { guess: true });
   if (quality) add('instrument:樂器品質', '樂器品質', range(1, MOST.quality).map((to) => ({ to })), { note: '里拉' });

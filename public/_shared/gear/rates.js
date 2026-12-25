@@ -213,7 +213,7 @@ export function reforgeTotals(gear, data, weaponSet) {
 }
 
 /** "[*100]" in the text of a rune is the factor from the stored value to the shown one. */
-const oghamFactor = (a) => Number(/\[\*([\d.]+)\]/.exec(a.description)?.[1] ?? 1);
+export const oghamFactor = (a) => Number(/\[\*([\d.]+)\]/.exec(a.description)?.[1] ?? 1);
 /** The rank of a skill: { rank, assumed }. Without one in the code, the highest rank of the tables. */
 export function rankOf(gear, data, ranks, skill) {
   const known = ranks[skill] ?? gear.skillRanks?.[skill];

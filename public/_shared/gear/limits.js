@@ -6,19 +6,22 @@ export const BUFF_KIND = '增益';
 export const LIMIT_KINDS = [BUFF_KIND, '稱號與才能', '裝備', '武器', '秘法與歐甘', '圖騰與護身符', '農場'];
 export const NONE = '沒有';
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+/** The most levels of a reforge with a broken limit, by the most without (the player, 2026-12-26). */
+const BROKEN = { 3: 4, 5: 7, 10: 12, 20: 25 };
+export const brokenMost = (row, most) => (row.limit_break ? BROKEN[most] ?? most : most);
 export const percent = (v) => (v ? `+${round(v)}%` : NONE);
 
 /**
  * now: { [id]: amount } of what counts. rows: [{ id: top:…, kind, name, note, guess, unit, from: what the gear has, at: the place of the step the gear is on,
  * -1 when it is on none, steps }]; each of steps, from nothing to the most, is { label, goal, raise: { [id]: more, or less below what the gear has },
- * count: how many of `unit` that is, less than 0 below the gear, or null when it cannot be told }. A gear above the most has its own amount as the last step.
+ * count: how many of `unit` that is, less than 0 below the gear, or null when it cannot be told, over: only with a broken limit }. A gear above the most has its own amount as the last step.
  */
 export function limitRows(now) {
   const rows = [];
   let kind = LIMIT_KINDS[1];
   const has = (id) => now[id] ?? 0;
   const push = (id, name, from, steps, at, { unit = '', note = '', guess = false } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps });
-  /** One source; steps: [{ to, label, goal, count }]. Nothing at all and what the gear has are steps too; level: how many counts nothing at all is below the gear, when it is not the amount. */
+  /** One source; steps: [{ to, label, goal, count, over }]. Nothing at all and what the gear has are steps too; level: how many counts nothing at all is below the gear, when it is not the amount. */
   const add = (id, name, steps, { unit = '%', from, level, ...more } = {}) => {
     const shown = (v) => (unit === '%' || !v ? percent(v) : `+${round(v)}`);
     const known = steps.filter((s) => Number.isFinite(s.to) && s.to > 0);
@@ -27,9 +30,9 @@ export function limitRows(now) {
     const all = [...known];
     for (const to of [0, mine]) if (!all.some((s) => round(s.to, 4) === to)) all.push({ to, ...(!to && level !== undefined && { count: level === null ? null : -level }) });
     all.sort((a, b) => a.to - b.to);
-    push(id, name, from ?? shown(mine), all.map(({ to, label = shown(to), goal = shown(to), count }) => {
+    push(id, name, from ?? shown(mine), all.map(({ to, label = shown(to), goal = shown(to), count, over }) => {
       const up = round(to - mine, 4);
-      return { label, goal, raise: up ? { [id]: up } : {}, count: up && count !== undefined ? count : up };
+      return { label, goal, raise: up ? { [id]: up } : {}, count: up && count !== undefined ? count : up, ...(over && { over }) };
     }), all.findIndex((s) => round(s.to, 4) === mine), { unit, ...more });
   };
   const oneByOne = (id, name, most, more) => add(id, name, range(1, most).map((to) => ({ to })), more);
@@ -44,7 +47,7 @@ export function limitRows(now) {
 /**
  * The rows of several gears as one, a list for each. All go to the same amount, so only the steps that every one of them has are kept, told apart by their
  * labels; an amount that only one gear has is none of them. raises and counts: what a step adds on each gear; at: where the gears are, with a step of its own, 現況,
- * when they are not on the same one: below the first that takes nothing away from any of them.
+ * when they are not on the same one, cap: the place of the most without a broken limit; below the first that takes nothing away from any of them.
  */
 export function joinLimits(lists) {
   const ids = [...new Set(lists.flatMap((rows) => rows.map((r) => r.id)))];
@@ -54,7 +57,7 @@ export function joinLimits(lists) {
     const stepOf = (row, s) => (row === first ? s : row.steps.find((x) => x.label === s.label));
     const steps = first.steps.filter((s) => others.every((r) => stepOf(r, s))).map((s) => {
       const own = each.map((r) => r && stepOf(r, s));
-      return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), counts: own.map((x) => (x ? x.count : 0)) };
+      return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), counts: own.map((x) => (x ? x.count : 0)), ...(s.over && { over: true }) };
     });
     const from = [...new Set([first, ...others].map((r) => r.from))].join('、');
     let at = steps.findIndex((s) => s.raises.every((r) => !Object.keys(r).length));
@@ -63,7 +66,8 @@ export function joinLimits(lists) {
       at = above < 0 ? steps.length : above;
       steps.splice(at, 0, { label: '現況', goal: from, raises: each.map(() => ({})), counts: each.map(() => 0) });
     }
-    return { ...first, from, steps, at, atMost: at === steps.length - 1 };
+    const cap = steps.findLastIndex((s) => !s.over);
+    return { ...first, from, steps, at, cap, atMost: at >= cap };
   });
 }
 

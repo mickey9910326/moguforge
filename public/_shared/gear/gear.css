@@ -224,6 +224,8 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-stepper button { display: grid; place-items: center; width: 28px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; touch-action: manipulation; }
 .g-stepper svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #gear-result .g-stepper button:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#gear-result .g-stepper .g-over { color: #ff5555; }
+:root[data-theme="mist"] #gear-result .g-stepper .g-over { color: #d01f1f; }
 #gear-result .g-stepper button[aria-disabled="true"] { color: var(--muted); opacity: .35; cursor: default; }
 .g-change { margin-left: 8px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; font-style: normal; white-space: nowrap; }
 .g-full { padding: 0 6px; border-color: var(--line); color: var(--muted); font-size: 11px; }
@@ -243,6 +245,17 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-named .g-info { position: static; flex: none; margin: 0; color: var(--muted); }
 .g-named .g-info::after { top: calc(100% - 2px); right: auto; left: 34px; width: max-content; max-width: min(420px, 100cqw - 50px); white-space: normal; text-align: left; }
 .g-gaintable tbody th:has(.g-info:is(:hover, :focus)) { z-index: 3; }
+/* the places of a source, one below the other */
+.g-tip { position: absolute; z-index: 3; top: calc(100% - 2px); left: 34px; display: none; width: max-content; min-width: 150px; max-width: min(340px, 100cqw - 50px); padding: 7px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .18); color: var(--ink); font: 12px/1.5 var(--font-body); white-space: normal; pointer-events: none; }
+.g-info:is(:hover, :focus) + .g-tip { display: block; }
+.g-tip dl { margin: 0; }
+.g-tip dl > div { display: flex; justify-content: space-between; gap: 18px; }
+.g-tip dt { flex: none; max-width: 60%; }
+.g-tip dd { margin: 0; text-align: right; }
+.g-tip .g-none { color: var(--muted); }
+.g-tip strong { display: block; font-weight: 500; }
+.g-tip dl + strong { margin-top: 5px; }
+.g-tip p { margin: 5px 0 0; padding-top: 5px; border-top: 1px solid var(--line); color: var(--muted); }
 .g-gainafter .g-info { display: none !important; }
 #gear-result .g-gaintable .g-gainhead th, #gear-result .g-gaintable tbody td b { color: var(--col); }
 #gear-result .g-gaintable tbody td small { font-size: 11px; color: color-mix(in srgb, var(--col) 70%, var(--muted)); }

@@ -359,7 +359,7 @@ const limitTables = tables({
   arcana: [{ class_id: 2, local_name: '聖詠者' }], arcana_level: [{ class_id: 2, arcana_level: 10, var1: 10, var5: 7, description: '' }],
   arcana_awakening_level: [{ awakening_level: 1, exp: 100 }, { awakening_level: 2, exp: 0 }], arcana_awakening_bonus: [1, 2, 3].map((n) => ({ class_id: 2, awakening_level: n, healing: n * 40 })),
   skill_rank: [rank(30006, 15, { var1: 78, var2: 5, var3: 91 }), rank(30008, 15, { var1: 205, var9: 227 }), rank(59000, 15, { var1: 800, var2: 7 }), rank(59001, 15, { var1: 500, var2: 3 }), rank(59009, 15, { var6: 180000, var11: 0.005, var12: 0.001, var15: 500 })],
-  metalware_ability: [{ ...reforge(1, 'SkillVar1:30006', 1), initial_value: 25 }, reforge(2, 'SkillVar1:30008', 2.5)].map((r) => ({ ...r, base_max_level: 20, base_max_level_acc: 3 })),
+  metalware_ability: [{ ...reforge(1, 'SkillVar1:30006', 1), initial_value: 25 }, reforge(2, 'SkillVar1:30008', 2.5)].map((r) => ({ ...r, limit_break: 1, base_max_level: 20, base_max_level_acc: 3 })),
   erg_weapon_ability: [{ weapon_set_id: 20, is_dark: 0, erg_type_id: 1, erg_level: 50, base_var1: 20, add_var3: 20 }, { weapon_set_id: 20, is_dark: 0, erg_type_id: 1, erg_level: 40, base_var1: 15, add_var3: 12 }, { weapon_set_id: 20, is_dark: 1, erg_type_id: 1, erg_level: 50, base_var1: 25 }],
   optionset: [{ optionset_id: 21600, local_name: '慈悲的' }, { optionset_id: 7, local_name: '別的' }, { optionset_id: 73004, description: '救贖的迴聲恢復量增加{0}%(上限10%)', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }],
 });
@@ -401,10 +401,22 @@ test('the totem of the healing and the coin are told apart, each with its own mo
   assert.ok(!limited(old).tops.some((r) => /圖騰|硬幣|護身符/.test(r.id)));
 });
 
-test('the levels of the reforge go to 20, and a broken limit is only told', () => {
+test('the levels of the reforge go to 20, and past that with a broken limit', () => {
   const row20 = thing(limited(short(), [['top:heal:reforge', true]]).p, 'top:heal:reforge');
-  assert.deepEqual([row20.steps.at(-1).counts, row20.unit], [[1], '級']);
+  assert.deepEqual([row20.steps[row20.cap].counts, row20.steps[row20.place].label, row20.unit], [[1], '26 級', '級']);
   assert.ok(row20.text.includes('25 級 +97 → 26 級 +98') && row20.note.includes('突破'));
+  const id = 'top:heal:reforge';
+  const last = (levels) => { const r = thing(limited(short({ levels })).p, id); return [r.steps[r.cap].label, r.steps.at(-1).label, r.atMost]; };
+  assert.deepEqual([last([19, 3, 3]), last([20, 3, 3]), last([22, 3, 3]), last([25, 4, 4])], [['26 級', '33 級', false], ['26 級', '33 級', true], ['28 級', '33 級', true], ['33 級', '33 級', true]]);
+  // One level at a time to the end, each like a gear with those levels: the large item goes first past its cap too.
+  let trial = START_TRIAL;
+  for (const levels of [[20, 3, 3], [21, 3, 3], [22, 3, 3], [23, 3, 3], [24, 3, 3], [25, 3, 3], [25, 4, 3], [25, 4, 4]]) {
+    trial = stepBy(trial, thing(limited(short(), [], { trial }).p, id), 1);
+    assert.deepEqual(values(limited(short(), [], { trial }).p.after), values(limited(short({ levels })).p.now), String(levels));
+  }
+  assert.equal(stepBy(trial, thing(limited(short(), [], { trial }).p, id), 1), trial, 'and no further');
+  const arrow = (levels, t = START_TRIAL) => new RegExp(`data-step="${id}\\|1"[^>]*class="g-over"`).test(limited(short({ levels }), [], { trial: t }).html);
+  assert.deepEqual([arrow([19, 3, 3]), arrow([20, 3, 3]), arrow([22, 3, 3]), arrow([19, 3, 3], trial)], [false, true, true, false], 'the arrow is red when what comes next needs a broken limit');
   const past = limited(short({ levels: [25, 4, 4] }));
   assert.ok(!past.tops.some((r) => r.id === 'top:heal:reforge') && past.full.some((n) => n.includes('細工')));
 });
@@ -447,7 +459,7 @@ test('a row can stop at any step on the way, and gives what the same gear with t
   const at = (gear, id, back, ticked = true) => {
     const row = limited(gear).tops.find((r) => r.id === id);
     let trial = ticked ? tryOut(START_TRIAL, id, true, []) : START_TRIAL;
-    for (let i = 0, r = { ...row, place: ticked ? row.steps.length - 1 : row.at }; i < Math.abs(back); i++) { trial = stepBy(trial, r, Math.sign(-back)); r = { ...r, place: trial.on.includes(id) ? trial.picks[id] : r.at }; }
+    for (let i = 0, r = { ...row, place: ticked ? row.cap : row.at }; i < Math.abs(back); i++) { trial = stepBy(trial, r, Math.sign(-back)); r = { ...r, place: trial.on.includes(id) ? trial.picks[id] : r.at }; }
     return limited(gear, [], { trial });
   };
   const now = (more) => values(limited(short(more)).p.now);
@@ -706,4 +718,17 @@ test('what the gear has and the most there is have columns of their own', () => 
   assert.match(html, /<small class="g-told">\+59%，最高 \+80%<\/small>/, 'told by the name on a narrow card only');
   const typedRow = html.split('data-try="heal"')[1].split('</tr>')[0];
   assert.match(typedRow, /class="g-lim">25 級<small>\+97<\/small><\/td><td role="cell" class="g-lim">—</);
+});
+
+test('each source tells where it comes from, place by place, those without it too', () => {
+  const { p, html } = limited(short({ totems: [[TOTEM, 10]] }));
+  const lines = (id) => thing(p, id).details.map((d) => d.lines);
+  assert.deepEqual(lines('top:healing:聖水'), [[['頭', '沒有裝備'], ['衣服', '+59%'], ['手', '沒有裝備'], ['腳', '沒有裝備'], ['魔杖', '沒有'], ['副手', '沒有裝備'], ['左飾品', '沒有'], ['右飾品', '沒有']]]);
+  assert.deepEqual(lines('top:heal:reforge'), [[['衣服', '19 級 +43'], ['左飾品', '3 級 +27'], ['右飾品', '3 級 +27'], ['回音石', '沒有']]]);
+  assert.deepEqual([lines('top:relic:echo')[0][0][1], lines('top:healing:布里萊赫的硬幣')[0]], ['+3%', [['', '沒有']]]);
+  assert.match(html, /aria-describedby="gear-tip-top:healing:聖水">.*?<dt>衣服<\/dt><dd>\+59%<\/dd>/s);
+  for (const r of p.sources.filter((x) => x.group === 'top')) assert.ok(r.details.length, `${r.id} tells it`);
+  // Songs of one gear are told once, by all of its places.
+  const music = thing(songsOf(songGear({ totem: 0 })), 'top:music:聖水').details;
+  assert.deepEqual([music.length, music[0].name, music[0].lines.find(([where]) => where === '手')], [1, '', ['手', '+5%']]);
 });

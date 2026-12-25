@@ -41,6 +41,6 @@ export function titleRows(part, gears, data, arcana) {
     const steps = all.map((t) => ({ label: `${nameOf(t.id)}${t.text && `（${t.text}）`}`, goal: nameOf(t.id), short: t.text || '沒有', title: { [field]: t.id }, ...none }));
     if (!same) steps.splice(worn.every((w) => all.find((t) => t.id === w).value === all.at(-1).value) ? steps.length : steps.length - 1, 0, { label: '現況', goal: '現況', title: {}, ...none });
     const at = same ? all.findIndex((t) => t.id === worn[0]) : steps.findIndex((s) => s.label === '現況');
-    return { id: `${id}:${slot}`, kind: '稱號與才能', name, note: '', now: [...new Set(worn.map((w) => all.find((t) => t.id === w).text || '沒有'))].join('、'), guess: false, unit: '', choice: true, from: [...new Set(worn)].map(nameOf).join('、'), at, atMost: at === steps.length - 1, steps };
+    return { id: `${id}:${slot}`, kind: '稱號與才能', name, note: '', details: [...new Set(worn)].map((w) => [nameOf(w), all.find((t) => t.id === w).text || '沒有']), now: [...new Set(worn.map((w) => all.find((t) => t.id === w).text || '沒有'))].join('、'), guess: false, unit: '', choice: true, from: [...new Set(worn)].map(nameOf).join('、'), at, atMost: at === steps.length - 1, steps };
   });
 }

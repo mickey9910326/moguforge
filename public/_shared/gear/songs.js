@@ -26,6 +26,8 @@ const SETS = {
   music: [237, { 1: [3500879] }], timeToo: [238, { 30: [3500879] }], ratio: [236, { 2: [3500879] }],
 };
 
+export const SONG_SETS = Object.fromEntries(['battle', 'vivace', 'march'].map((name) => [name, SETS[name][0]]));
+
 const SONGS = [
   { set: 'battle', title: '戰場的序曲', skill: 53101, circle: 'battleTime', rows: [
     { key: 'battleMax', stat: '最大傷害', var: 'var6', instrument: true }, { key: 'battleMin', stat: '最小傷害', var: 'var5', instrument: true },
