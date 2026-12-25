@@ -79,7 +79,8 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-debug > button { display: block; margin: 0 0 0 auto; padding: 4px; border: 0; background: none; color: var(--muted); font-size: 11px; opacity: .45; cursor: pointer; }
 .g-debug > button:is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
 .g-todo ul { margin: 0; padding-left: 1.4em; line-height: 1.9; }
-.g-todo .g-unread { overflow-wrap: anywhere; line-height: 1.6; }
+.g-unread ul { margin: 0; padding-left: 1.4em; overflow-wrap: anywhere; line-height: 1.6; }
+#gear-debug-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .g-unread code { font: inherit; font-weight: 600; }
 .g-circles ul { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
 .g-circles li { display: flex; justify-content: space-between; gap: 10px; }

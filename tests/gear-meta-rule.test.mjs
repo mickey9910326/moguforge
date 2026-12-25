@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
+import { createFolds } from '../public/_shared/gear/folds.js';
 import { META_RULE, carriesAllNumbers, trimItemMeta, unreadKeys } from '../public/_shared/gear/keys.js';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { buildModel, freshUi, renderPage } from '../public/_shared/gear/view.js';
@@ -63,12 +64,14 @@ test('keys no calculation reads are listed, also those of the extra sets and tot
   assert.deepEqual(unreadKeys({}), []);
 });
 
-test('they stand folded in the last card, change nothing else, and an old code has no such list', () => {
+test('they stand behind the debug switch, change nothing else, and an old code has neither', () => {
   const plain = { v: 1, items: [entry(5, 'MDEF:f:7;')] };
   const more = { v: 1, metaRule: META_RULE, items: [entry(5, 'MDEF:f:7;QUAL:4:85;')] };
-  const cut = (html) => html.replace(/<div id="gear-todo-body"[\s\S]*$/, '');
-  assert.equal(cut(page(more)), cut(page(plain)));
+  const cut = (html) => html.replace(/<div class="g-debug">[\s\S]*$/, '');
+  assert.equal(cut(page(more)).trimEnd(), page(plain).trimEnd());
   assert.ok(page(more).includes('QUAL') && !page(plain).includes('還沒支援的欄位'));
   const ui = freshUi();
-  assert.ok(!renderPage(buildModel(normalizeGear(more), data, ui), ui).includes('QUAL'), 'folded at first');
+  const folds = createFolds(null);
+  const first = renderPage(buildModel(normalizeGear(more), data, ui), ui, (id) => folds.isOpen(id, true));
+  assert.match(first, /<div id="gear-debug-body" hidden><section class="card g-unread"[\s\S]*QUAL/, 'out of sight at first');
 });
