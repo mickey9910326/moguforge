@@ -4,7 +4,7 @@ export const CARDS = ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs',
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
 /** Parts inside a card that start folded at every width. */
-export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', 'gains-debuff-main', 'gains-debuff-more', 'gains-music-main', 'gains-music-more', ...FOLDED_LISTS.map(listFold)];
+export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', 'gains-debuff-main', 'gains-debuff-more', 'gains-debuff-full', 'gains-music-main', 'gains-music-more', ...FOLDED_LISTS.map(listFold)];
 const OPEN_WHEN_NARROW = ['overview', 'compare', 'unread'];
 /** The part for checking the page, with the comparison and the unread fields in it: out of sight at every width until its small switch at the bottom is pressed. */
 const FOR_CHECKING = ['debug'];

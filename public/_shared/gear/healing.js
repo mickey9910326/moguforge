@@ -60,7 +60,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const growth = kept('amount:growth', ['精靈養成', egoStep(101)]);
   const sets = setList(worn.map((e) => e.item), data).filter((s) => s.id === ENHANCE_SET);
   if (sets.some((s) => s.points === null)) missing.add(`套裝「${sets[0].name}」的點數`);
-  const enhanced = Boolean((sets.some((s) => s.active) && !off.has('amount:set')) || raise['amount:set']);
+  const enhanced = (sets.some((s) => s.active) && !off.has('amount:set') ? 1 : 0) + (raise['amount:set'] ?? 0) > 0;
   const awake = (awakening(gear, data)?.bonus.healing ?? 0) / 10;
   const upgrade = specialUpgrade(main);
   const { titleId, optionTitleId } = gear.profile?.titles ?? {};

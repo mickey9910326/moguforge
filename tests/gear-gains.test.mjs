@@ -315,7 +315,7 @@ const TOTEM = 5160467;
 const COIN = 5160412;
 const short = ({ holy = 59, totems = [[TOTEM, 10]], erg = 40, body = {}, levels = [19, 3, 3], relic = 3 } = {}) => {
   const gear = character(2, [held(10, WAND, erg ? `IMEET:1:1;IMEEL:2:${erg};IMEWSI:2:20;` : ''),
-    { pocket: 5, item: { id: 8, metadata: '', upgradeEffects: [{ code: MAGIC, value: 100 }], blessEffects: [{ code: HEALING, value: holy }], metalware: [{ id: 1, level: levels[0] }], ...body } },
+    { pocket: 5, item: { id: 8, metadata: '', upgradeEffects: [{ code: MAGIC, value: 100 }], blessEffects: [{ code: HEALING, value: holy }], ...(levels[0] && { metalware: [{ id: 1, level: levels[0] }] }), ...body } },
     ...levels.slice(1).map((level, i) => ({ pocket: 16 + i, item: { id: 9, metadata: '', ...(level && { metalware: [{ id: 1, level }] }) } })),
     ...(relic ? [{ pocket: 32, item: { id: 3600007, metadata: 'IMROM:4:73004;', relicEffects: [{ code: 1, value: relic }] } }] : [])], { ranks: RANKS, arcanaLevel: 10 });
   gear.profile.multiClass.classes[0].awakeningExp = 0;
@@ -328,7 +328,7 @@ const limited = (gear, ids = [], ui = {}) => {
   const model = buildModel(gear, limitTables, u);
   const p = part(model, 'debuff');
   assert.ok(!p.now.includes(null), `every number is there: ${p.missing}`);
-  return { p, u, tops: p.lacking.filter((r) => r.group === 'top'), html: renderSections(model, u).gains };
+  return { p, u, tops: p.lacking.filter((r) => r.group === 'top' && !r.atMost), full: p.lacking.filter((r) => r.atMost).map((r) => r.name), html: renderSections(model, u).gains };
 };
 
 test('what is not at its most: ticked, the numbers are those of the same gear with the most of it', () => {
@@ -340,10 +340,10 @@ test('what is not at its most: ticked, the numbers are those of the same gear wi
 });
 
 test('the totem of the healing and the coin are told apart, each with its own most', () => {
-  const { p, tops } = limited(short({ totems: [[TOTEM, 10], [COIN, 3]] }));
+  const { p, tops, full } = limited(short({ totems: [[TOTEM, 10], [COIN, 3]] }));
   assert.deepEqual(p.owned.filter((r) => /圖騰|硬幣/.test(r.id)).map((r) => [r.id, r.text]), [['healing:治癒圖騰', '+10%'], ['healing:布里萊赫的硬幣', '+3%']]);
   assert.equal(tops.find((r) => r.id === 'top:healing:布里萊赫的硬幣').text, '+3% → +20%');
-  assert.ok(p.full.includes('治癒圖騰') && !tops.some((r) => r.id === 'top:healing:治癒圖騰'));
+  assert.ok(full.includes('治癒圖騰') && !tops.some((r) => r.id === 'top:healing:治癒圖騰'));
   // A code from before the totems were read tells nothing about them.
   const old = short(); delete old.totems;
   assert.ok(!limited(old).tops.some((r) => /圖騰|硬幣|護身符/.test(r.id)));
@@ -352,9 +352,9 @@ test('the totem of the healing and the coin are told apart, each with its own mo
 test('the levels of the reforge go to 20, and a broken limit is only told', () => {
   const row20 = limited(short()).tops.find((r) => r.id === 'top:heal:reforge');
   assert.deepEqual([row20.count, row20.unit], [1, '級']);
-  assert.ok(row20.text.includes('25 級 +97 → 細工 26 級 +98') && row20.note.includes('突破'));
+  assert.ok(row20.text.includes('25 級 +97 → 26 級 +98') && row20.note.includes('突破'));
   const past = limited(short({ levels: [25, 4, 4] }));
-  assert.ok(!past.tops.some((r) => r.id === 'top:heal:reforge') && past.p.full.some((n) => n.includes('細工')));
+  assert.ok(!past.tops.some((r) => r.id === 'top:heal:reforge') && past.full.some((n) => n.includes('細工')));
 });
 
 test('the awakening goes as far as there are levels, not as far as the bonus table', () => {
@@ -364,8 +364,11 @@ test('the awakening goes as far as there are levels, not as far as the bonus tab
 test('the prefix of the body armour is told with what it takes the place of', () => {
   const of = (body) => limited(short({ body }));
   assert.ok(!of({}).tops.find((r) => r.id === 'top:healing:慈悲的').note.includes('換掉'));
-  assert.ok(of({ enchantPrefix: 7 }).tops.find((r) => r.id === 'top:healing:慈悲的').note.includes('會換掉現在的「別的」'));
-  assert.ok(of({ enchantPrefix: 21600 }).p.full.some((n) => n.includes('慈悲的')));
+  assert.ok(of({ enchantPrefix: 7 }).tops.find((r) => r.id === 'top:healing:慈悲的').note.includes('會換掉「別的」'));
+  const worn = { enchantPrefix: 21600, prefixEffects: [{ code: HEALING, value: 10 }] };
+  assert.ok(of(worn).full.some((n) => n.includes('慈悲的')));
+  const mine = thing(of(worn).p, 'top:healing:魔力賦予');
+  assert.deepEqual(values(limited(short({ body: worn }), [], { trial: stepBy(START_TRIAL, mine, -1) }).p.after), values(of({}).p.now), 'and can be taken off');
 });
 
 test('the most of a thing and the thing itself go together', () => {
@@ -386,14 +389,14 @@ test('the list is by the number the player picks, and does not move while things
   const plain = limited(short());
   const by = (column) => order(limited(short(), [], { gainColumn: { debuff: column } }).html);
   for (const column of [0, 3]) {
-    const worth = by(column).map((id) => plain.tops.find((r) => r.id === id).values[column]);
+    const worth = by(column).map((id) => thing(plain.p, id).values[column]);
     assert.deepEqual(worth, [...worth].sort((a, b) => b - a));
   }
   assert.equal(by(3)[0] === 'top:heal:rune', false);
   assert.notDeepEqual(by(0), by(3));
   assert.deepEqual(order(limited(short(), [['top:heal:rune', true], ['healing:聖水', false], ['heal', true]], typed('heal', '50')).html), by(0));
-  assert.ok(plain.html.includes('依哪個數字排') && plain.html.includes('每 1% ') && plain.html.includes('已經拉滿：'));
-  assert.match(plain.html, /特殊改造.*?8 階（推定）/s);
+  assert.ok(plain.html.includes('依哪個數字排') && plain.html.includes('每 1% ') && plain.html.includes('已經拉滿的（'));
+  assert.match(plain.html, /特殊改造.*?8 階；推定/s);
   const back = { ...START_TRIAL, picks: { 'top:healing:聖水': 0, 'top:heal:rune': 0 } };
   assert.deepEqual(order(limited(short(), [], { trial: back }).html), by(0), 'nor while a lower step is picked');
 });
@@ -407,16 +410,51 @@ test('a row can stop at any step on the way, and gives what the same gear with t
   };
   const now = (more) => values(limited(short(more)).p.now);
   for (const [id, back, more] of [
-    ['top:healing:聖水', 10, { holy: 70 }], ['top:healing:聖水', 20, { holy: 60 }], ['top:healing:聖水', 99, { holy: 60 }], ['top:healing:布里萊赫的硬幣', 5, { totems: [[TOTEM, 10], [COIN, 15]] }], ['top:relic:echo', 4, { relic: 6 }],
+    ['top:healing:聖水', 10, { holy: 70 }], ['top:healing:聖水', 20, { holy: 60 }], ['top:healing:聖水', 30, { holy: 50 }], ['top:healing:聖水', 99, { holy: 0 }], ['top:healing:布里萊赫的硬幣', 5, { totems: [[TOTEM, 10], [COIN, 15]] }], ['top:relic:echo', 4, { relic: 6 }],
   ]) assert.deepEqual(values(at(short(), id, back).p.after), now(more), `${id} ${back}`);
   // Reforges: the armour first, then one accessory after the other, whose new line starts high.
   const bare = short({ levels: [18, 0, 0] });
-  for (const [back, levels] of [[0, [20, 3, 3]], [3, [20, 3, 0]], [5, [20, 1, 0]], [6, [20, 0, 0]], [7, [19, 0, 0]]]) assert.deepEqual(values(at(bare, 'top:heal:reforge', back).p.after), now({ levels }), levels.join());
-  // Not ticked it only changes the row itself.
+  for (const [back, levels] of [[0, [20, 3, 3]], [3, [20, 3, 0]], [5, [20, 1, 0]], [6, [20, 0, 0]], [7, [19, 0, 0]], [9, [17, 0, 0]], [25, [1, 0, 0]], [99, [0, 0, 0]]]) assert.deepEqual(values(at(bare, 'top:heal:reforge', back).p.after), now({ levels }), levels.join());
+  // A step ticks the row, so the numbers above follow at once.
   const { p, html } = at(short(), 'top:healing:聖水', 10, false);
-  assert.deepEqual([p.changes, thing(p, 'top:healing:聖水').text, thing(p, 'top:healing:聖水').count], [0, '+59% → +70%', 11]);
+  assert.deepEqual([p.changes, thing(p, 'top:healing:聖水').text, thing(p, 'top:healing:聖水').count], [1, '+59% → +70%', 11]);
   assert.match(html, /data-step="top:healing:聖水\|-1"[^>]*>◀<\/button><output>\+70%<\/output><button[^>]*data-step="top:healing:聖水\|1"/);
-  assert.ok(!html.includes('data-step="top:healing:稱號'), 'one step only: nothing to pick');
   const lowest = at(short(), 'top:healing:聖水', 99, false).html;
   assert.match(lowest, /data-step="top:healing:聖水\|-1"[^>]*aria-disabled="true"/);
+});
+
+test('what is at its most can be taken down too, and up again', () => {
+  const gear = short({ totems: [[TOTEM, 10]] });
+  const first = thing(limited(gear).p, 'top:healing:治癒圖騰');
+  assert.deepEqual([first.atMost, first.place, first.values.every((v) => v === 0)], [true, 10, true]);
+  let trial = START_TRIAL;
+  const press = (by) => { trial = stepBy(trial, thing(limited(gear, [], { trial }).p, 'top:healing:治癒圖騰'), by); return limited(gear, [], { trial }); };
+  press(-1); press(-1);
+  const down = press(-1);
+  assert.deepEqual([down.p.changes, thing(down.p, 'top:healing:治癒圖騰').text], [1, '+10% → +7%']);
+  assert.deepEqual(values(down.p.after), values(limited(short({ totems: [[TOTEM, 7]] })).p.now));
+  assert.ok(thing(down.p, 'top:healing:治癒圖騰').values[0] < 0 && down.html.includes('g-down'));
+  press(1); press(1);
+  const back = press(1);
+  assert.deepEqual([back.p.changes, back.p.after, trial.on], [0, back.p.now, []], 'where the gear is nothing is tried');
+  // The erg is two things, and several of its levels give the same.
+  trial = START_TRIAL;
+  const erg = short({ erg: 50 });
+  const row50 = thing(limited(erg).p, 'top:erg');
+  assert.deepEqual([row50.atMost, row50.steps[row50.at].label], [true, '50 級']);
+  assert.deepEqual(values(limited(erg, [], { trial: stepBy(trial, row50, -1) }).p.after), values(limited(short({ erg: 40 })).p.now));
+});
+
+test('a stone goes down until the reforges behind it count, and up until they are more than it', () => {
+  const steps = (level, worn) => {
+    const gear = short();
+    gear.items[1].item.metalware = [{ id: 1, level: 19 }];
+    gear.items[0].item.metalware = worn ? [{ id: 2, level: worn }] : [];
+    gear.items.push({ pocket: 62, item: { id: 3610000, metadata: '', awakening: [{ code: 155, level, skill: 30008, var: 1 }] } });
+    return thing(limited(gear).p, 'top:party:reforge');
+  };
+  const found = steps(19, 4);
+  assert.ok(found.text.startsWith('回音石 19 級 +47.5 → 細工 26 級 +65'), found.text);
+  assert.deepEqual([found.steps[0].label, found.steps[1].label, found.steps[found.at].label], ['沒有', '4 級', '19 級']);
+  assert.ok(found.steps.every((s, i, all) => !i || (s.raise['party:reforge'] ?? 0) > (all[i - 1].raise['party:reforge'] ?? 0)), 'each step gives more');
 });
