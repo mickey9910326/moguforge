@@ -27,6 +27,15 @@ const SETS = {
   music: [237, { 1: [3500879] }], timeToo: [238, { 30: [3500879] }], ratio: [236, { 2: [3500879] }],
 };
 
+/** The items with the set of each song: [name in the tw client v171, place, ids]. One of them has all the points the set needs. */
+export const SONG_SET_ITEMS = {
+  battle: [['熾天使歌唱手部裝飾', '手', [2300281, 2300282, 2300684, 2300685]], ['特別吟遊詩人浪漫長版服裝', '衣服', [2200204, 2200205, 2201532, 2201533]], ['特別吟遊詩人浪漫短版服裝', '衣服', [2200208, 2200209, 2201534, 2201535]]],
+  vivace: [['吟遊詩人浪漫假髮與帽子', '頭', [2120155, 2120156, 2120636, 2120637]]],
+  march: [['吟遊詩人浪漫靴子', '腳，男性用', [2400079, 2400673]], ['吟遊詩人浪漫高跟鞋', '腳，女性用', [2400080, 2400674]]],
+};
+/** What the set adds with this item, in %. */
+export const songSetValue = (set, id) => Number(Object.entries(SETS[set][1]).find(([, ids]) => ids.includes(id))?.[0] ?? 0);
+
 export const SONG_SETS = Object.fromEntries(['battle', 'vivace', 'march'].map((name) => [name, SETS[name][0]]));
 
 const SONGS = [

@@ -6,9 +6,9 @@ export const BUFF_KIND = '增益';
 /** What a gear has is listed for each song on its own. */
 export const SONG_GEARS = { battle: '戰場裝備', vivace: '活潑板裝備', march: '進行曲裝備' };
 export const RELIC_KIND = '遺物賦予';
-/** Enchants of a relic, optionset_id: the music one for the prefix, the one of the healing and of two songs for the suffix. Three relics are worn, and nobody was seen with even one of them. */
+/** Enchants of a relic, optionset_id: the music one for the prefix, the one of the healing and of two songs for the suffix. Four relics can have them (told by the user, 2026-12-26). */
 export const RELIC_ENCHANTS = { genuine: 21696, present: 31792 };
-export const RELIC_MOST = 3;
+export const RELIC_MOST = 4;
 export const LIMIT_KINDS = [BUFF_KIND, '武器', ...Object.values(SONG_GEARS), '稱號與才能', '裝備', '秘法與歐甘', RELIC_KIND, '圖騰與護身符', '農場'];
 export const NONE = '沒有';
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
@@ -50,7 +50,7 @@ export function limitRows(now) {
   const relics = (id, enchant, each, note) => {
     if (!enchant) return;
     kind = RELIC_KIND;
-    add(id, `遺物「${enchant.local_name}」`, range(1, RELIC_MOST).map((n) => ({ to: round(n * each, 4), label: `${n} 件` })), { guess: true, note: `${note}；啟用秘法專用選項的遺物才有效` });
+    add(id, `遺物「${enchant.local_name}」`, range(1, RELIC_MOST).map((n) => ({ to: round(n * each, 4), label: `${n} 件` })), { note: `${note}，最多 ${RELIC_MOST} 件；啟用秘法專用選項的遺物才有效` });
   };
   /** On or off; raise: what it gives, by id. */
   const either = (id, name, on, raise, { from = [NONE, '發動'], ...more } = {}) => {

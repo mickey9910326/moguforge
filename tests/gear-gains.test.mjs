@@ -6,6 +6,7 @@ import { GAINS, START_GAINS, START_TRIAL, amountOf, mostOf, pickStep, stepAmount
 import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { BUFFS, setKind } from '../public/_shared/gear/song-buffs.js';
+import { SONG_SET_ITEMS, songSetValue } from '../public/_shared/gear/songs.js';
 import { buildModel, freshUi as closedUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, rune, tables } from './fixtures/gear/fake.mjs';
 import { GAIN_FOLDS, createFolds } from '../public/_shared/gear/folds.js';
@@ -821,6 +822,12 @@ test('each source tells where it comes from, place by place, those without it to
   assert.deepEqual([lines('top:relic:echo')[0][0][1], lines('top:healing:布里萊赫的硬幣')[0]], ['+3%', [['', '沒有']]]);
   assert.match(html, /aria-describedby="gear-tip-top:healing:聖水">.*?<dt>衣服<\/dt><dd>\+59%<\/dd>/s);
   for (const r of p.sources.filter((x) => x.group === 'top')) assert.ok(r.details.length, `${r.id} tells it`);
+  // The set of a song: the items that have it.
+  const song = songsOf(songGear({ totem: 0 }));
+  const setLines = (set) => thing(song, `top:song:set:${set}`, set).details[0].lines;
+  assert.deepEqual(setLines('battle').map(([name, much]) => [name, much.slice(0, 3)]), [['熾天使歌唱手部裝飾（手）', '+5%'], ['特別吟遊詩人浪漫長版服裝（衣服）', '+3%'], ['特別吟遊詩人浪漫短版服裝（衣服）', '+3%']]);
+  assert.deepEqual([setLines('vivace')[0][0], setLines('march').length], ['吟遊詩人浪漫假髮與帽子（頭）', 2]);
+  for (const [set, items] of Object.entries(SONG_SET_ITEMS)) for (const [name, , ids] of items) for (const id of ids) assert.ok(songSetValue(set, id), `${name} ${id}`);
   // Songs of one gear are told once, by all of its places.
   const music = thing(songsOf(songGear({ totem: 0 })), 'top:music:聖水').details;
   assert.deepEqual([music.length, music[0].name, music[0].lines.find(([where]) => where === '手')], [1, '', ['手', '+5%']]);
@@ -1039,16 +1046,16 @@ test('titles and wings are changed for all songs at once while they are the same
 test('the enchants of the relics count for each relic, for the songs and the healing', () => {
   const all = tables({ ...RAW, optionset: [{ optionset_id: 21696, local_name: '純粹的' }, { optionset_id: 31792, local_name: '禮物' }, { optionset_id: 73004, description: '救贖的迴聲恢復量增加{0}%(上限10%)', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }] });
   const relic = (pocket, prefix, suffix) => ({ pocket, item: { id: 3600007, metadata: 'IMROM:4:73004;', relicEffects: [{ code: 1, value: 3 }], ...(prefix && { enchantPrefix: 21696, prefixEffects: [{ code: MUSIC, value: 1 }] }), ...(suffix && { enchantSuffix: 31792, suffixEffects: [{ code: 286, value: 3 }, { code: HEALING, value: 5 }] }) } });
-  const of = (n, m, trial = START_TRIAL) => { const g = bishop(); for (let i = 0; i < 3; i++) g.items.push(relic(32 + i, i < n, i < m)); return buildModel(g, all, { ...freshUi(), buffs: [], trial }); };
+  const of = (n, m, trial = START_TRIAL) => { const g = bishop(); for (let i = 0; i < 4; i++) g.items.push(relic(32 + i, i < n, i < m)); return buildModel(g, all, { ...freshUi(), buffs: [], trial }); };
   const bare = of(0, 0);
   for (const [key, id, made] of [['music', 'top:music:遺物', (n) => of(n, 0)], ['music', 'top:instrument:遺物', (n) => of(0, n)], ['debuff', 'top:healing:遺物', (n) => of(0, n)]]) {
     const r = thing(part(bare, key), id);
-    assert.deepEqual([r.id, r.kind, r.steps.map((s) => s.label)], [id, '遺物賦予', ['沒有', '1 件', '2 件', '3 件']]);
-    for (const n of [1, 3]) {
+    assert.deepEqual([r.id, r.kind, r.steps.map((s) => s.label)], [id, '遺物賦予', ['沒有', '1 件', '2 件', '3 件', '4 件']]);
+    for (const n of [1, 4]) {
       assert.deepEqual(values(part(of(0, 0, pickStep(START_TRIAL, r, n)), key).after), values(part(made(n), key).now), `${id} ${n}`);
       assert.equal(thing(part(made(n), key), id).at, n);
     }
-    assert.deepEqual(values(part(of(3, 3, pickStep(START_TRIAL, thing(part(of(3, 3), key), id), 0)), key).after), values(part(id === 'top:music:遺物' ? of(0, 3) : of(3, 0), key).now), `${id} off`);
+    assert.deepEqual(values(part(of(4, 4, pickStep(START_TRIAL, thing(part(of(4, 4), key), id), 0)), key).after), values(part(id === 'top:music:遺物' ? of(0, 4) : of(4, 0), key).now), `${id} off`);
   }
   assert.ok(!part(modelOf(bishop()), 'music').sources.some((r) => r.kind === '遺物賦予'), 'not without the table');
 });

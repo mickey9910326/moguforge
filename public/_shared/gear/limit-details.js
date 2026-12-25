@@ -7,7 +7,7 @@ import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { NONE, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { oghamFactor } from './rates.js';
-import { SONG_SETS } from './songs.js';
+import { SONG_SET_ITEMS, SONG_SETS, songSetValue } from './songs.js';
 import { POCKET_LABEL, weaponPockets, wornItems } from './sources.js';
 import { specialUpgrade } from './special.js';
 import { linesOf, round } from './support-effects.js';
@@ -54,6 +54,13 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     const pieces = each([], (it) => { const points = setList([it], data).find((s) => s.id === id)?.points; return points ? `${points} 點` : ''; });
     return orNone([...pieces, ...(total && Number.isFinite(total.points) ? [['合計', `${total.points}${Number.isFinite(total.need) ? `／${total.need}` : ''} 點`]] : [])]);
   };
+  /** The items that have the set of a song, the worn ones told; then the points when something else, such as holy water, gives some too. */
+  const ofSongSet = (set, id) => {
+    const items = SONG_SET_ITEMS[set];
+    const known = items.flatMap(([, , ids]) => ids);
+    const other = worn.some((e) => !known.includes(e.item.id) && setList([e.item], data).some((s) => s.id === id && s.points));
+    return [...items.map(([name, place, ids]) => [`${name}（${place}）`, `${share(songSetValue(set, ids[0]))}${worn.some((e) => ids.includes(e.item.id)) ? '・目前穿著' : ''}`]), ...(other ? ofSet(id) : [])];
+  };
   const upgrade = item && specialUpgrade(item);
   const relicNames = relicList(gear, data);
   /** What the relics have of an enchant, a line for each relic. */
@@ -97,7 +104,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     ...Object.fromEntries(['工匠改造', '改造', '聖火'].map((label) => [`music:${label}`, ofLines(MUSIC, label)])), 'music:遺物': onRelics(RELIC_ENCHANTS.genuine),
     'music:一代宗師': [[master?.name ?? '一代宗師', named(master?.unmapped) || NONE]], 'music:音樂才能': orNone(talentList(gear, data).map((t) => [t.name ?? '才能', named(t.unmapped)]).filter(([, v]) => v)),
     'music:秘法同步': [[arcana.name, null]], 'music:農場物品': farm, 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),
-    ...Object.fromEntries(Object.entries(SONG_SETS).map(([set, id]) => [`song:set:${set}`, ofSet(id)])),
+    ...Object.fromEntries(Object.entries(SONG_SETS).map(([set, id]) => [`song:set:${set}`, ofSongSet(set, id)])),
     'song:reforge:vivaceCast': reforge('SkillVar5:53103', [SHOES, ...ACCESSORIES], '%'), 'song:reforge:marchMove': reforge('SkillVar5:53106', [SHOES, ...ACCESSORIES], '%'),
     'music:reforge': reforge('SkillVar7:10003', [main], '%'), 'play:reforge:5': reforge('SkillVar5:10006', [main, ...ACCESSORIES], '%'), 'play:reforge:6': reforge('SkillVar6:10006', [main, ...ACCESSORIES], '%'),
     'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'),
