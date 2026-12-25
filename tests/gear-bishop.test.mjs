@@ -28,7 +28,7 @@ const rows = () => ({
     rank(10003, 15, { var9: 15 }), rank(53200, 15, { var1: 15 }), rank(10006, 15, { var5: 10, var6: 30 }),
     rank(53101, 15, { var3: 30000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 30000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }),
     rank(53106, 15, { var3: 120000, var5: 12, var6: 9 }),
-    rank(59000, 15, { var1: 800, var4: 700 }), rank(59001, 15, { var1: 500, var11: 250 }), rank(59002, 15, { var1: 50, var4: 300000 }),
+    rank(59000, 15, { var1: 800, var2: 7, var4: 700 }), rank(59000, 4, { var1: 250, var2: 2 }), rank(59001, 15, { var1: 500, var2: 3, var11: 250 }), rank(59001, 1, { var1: 200, var2: 0.5 }), rank(59002, 15, { var1: 50, var4: 300000 }),
     rank(59005, 15, { var1: 75, var2: 25, var3: 75, var4: 25, var10: 10000 }), rank(59004, 15, { var6: 200, var10: 15000, var11: 0.2 }), rank(35130, 1, { var4: 75000, var5: 10 }), rank(59009, 15, { var5: 7, var6: 180000, var11: 0.005, var12: 0.001, var14: 200, var15: 500 }),
   ],
   skill: Object.keys(RANKS).map((id) => ({ skill_id: Number(id), local_name: `技能${id}` })),
@@ -187,13 +187,67 @@ test('dark erg, runes, awakening and a dropped material count in the healing', (
   assert.equal(healed(read(old, { tablesOf: awake }))[0][1], 1316.1); // 321 x 4.1
 });
 
-test('the healing of the arcana skills says what is not in it', () => {
+const strongHeals = (made) => ['none', 'pulse', 'ego', 'both'].map((k) => byKey(made.rows)[`arcana:${k}`].values);
+test('治癒之手 and 救贖的迴聲 in the four cases, from the healing with its magic attack and one share of the intellect', () => {
+  // 800 + 7 x 842.4 + 283.5 = 6980.3 and 800 + 7 x 1251.9 + 283.5 = 9846.8; 500 + 3 x 1000.8 + 283.5 = 3785.9 and 500 + 3 x 1220.4 + 283.5 = 4444.7
+  assert.deepEqual(strongHeals(read(healer())), [
+    [[6980, 9846], [3785, 4444]], [[7282, 10296], [3952, 4648]], [[8454, 12037], [4536, 5360]], [[8832, 12599], [4745, 5614]]]);
+});
+
+test('治癒之手 and 救贖的迴聲 at a lower rank, and with a relic', () => {
+  const low = healer();
+  low.skillRanks = { ...low.skillRanks, 59000: 4, 59001: 1 };
+  assert.deepEqual(strongHeals(read(low))[0], [[2218, 3037], [983, 1093]]); // 250 + 2 x 842.4 + 283.5, 200 + 0.5 x 1000.8 + 283.5
+  const gear = healer();
+  gear.items.push(relic(32, 73004, 6));
+  const made = read(gear);
+  assert.deepEqual(strongHeals(made)[0], [[6980, 9846], [4013, 4711]]); // all of 救贖的迴聲 x 1.06
+  assert.match(made.makeup.find((m) => m.name === '技能59001').note, /×1\.06（遺物）/);
+  assert.deepEqual(part(made, '技能59000'), [['技能', 800], ['技能30006 × 7', 8763.3], ['智力的 10%', 283.5]]);
+  delete gear.items.at(-1).item.relicEffects;
+  assert.deepEqual([read(gear).missing, strongHeals(read(gear))[0][1]], [['技能59001遺物的等級'], [3785, 4444]]);
+});
+
+test('without a number it needs a heal has none, and the page says which', () => {
+  const none = [[null, null], [null, null]];
+  for (const [key, name] of [['int', '智力'], ['magicAttack', '魔法攻擊力']]) {
+    const made = read(healer(), { totals: { ...TOTALS, [key]: { value: null } } });
+    assert.deepEqual([strongHeals(made), made.missing], [Array(4).fill(none), [name]]);
+    assert.equal(made.makeup.some((m) => m.name === '技能59000'), false);
+  }
+  const lacks = rows();
+  lacks.skill_rank = lacks.skill_rank.map((r) => (r.skill_id === 59000 ? { ...r, var2: null } : r));
+  const made = read(healer(), { tablesOf: tables(lacks) });
+  assert.deepEqual([strongHeals(made)[0], made.missing], [[[null, null], [3785, 4444]], ['技能59000的數值']]);
+  assert.deepEqual(Object.values(made.figures).map((f) => f.missing), [[], []], 'the two large numbers do not need it');
+  const unlearned = healer();
+  unlearned.skillRanks = { ...unlearned.skillRanks, 59001: 0 };
+  assert.deepEqual([strongHeals(read(unlearned))[0], read(unlearned).missing], [[[6980, 9846], [null, null]], []]);
+  const noEgo = healer();
+  noEgo.egoWeapons = [];
+  assert.deepEqual(strongHeals(read(noEgo)).slice(2), [none, none]);
+  const noSync = healer();
+  delete noSync.profile.multiClass.classes[0].arcanaLevel;
+  assert.ok(read(noSync).missing.includes('秘法同步等級的數值'));
+});
+
+test('that the two are not measured in the tw game is beside their numbers, in the tiles and in the table', () => {
+  const made = read(healer());
+  const untested = '未經台服實測';
+  assert.deepEqual(made.tiles.filter((t) => t.flag).map((t) => [t.skill, t.value, t.flag]), [[59000, 9846, untested], [59001, 4444, untested]]);
+  assert.deepEqual(made.tables.filter((t) => t.head.join().includes(untested)).map((t) => t.head), [[`技能59000\n${untested}`, `技能59001\n${untested}`]]);
+  assert.match(made.notes.join(''), /不含暴擊與生命的溫度.*韓國玩家的計算機/);
+  const { s } = page([held(10, WAND)]);
+  assert.equal(s.overview.split(`<small>${untested}</small>`).length, 3);
+  assert.equal(s.rates.split(`<br>${untested}</th>`).length, 3);
+  assert.ok(!/治癒的回復量增加，還算不出來/.test(s.rates));
+});
+
+test('the healing of the other skills', () => {
   const gear = healer();
   gear.items.push(relic(32, 73004, 6), relic(33, 73005, 1500));
   gear.ogham = [{ slot: 1, kind: 1, level: 5, options: [2] }];
-  const { hand, echo, voice, pulse, sonic } = byKey(read(gear).rows);
-  assert.deepEqual([hand.values, hand.note], [[800], '另依治癒的回復量增加，還算不出來']);
-  assert.deepEqual([echo.values, echo.note], [[500], '另依組隊治癒的回復量增加，還算不出來；遺物 +6%']);
+  const { voice, pulse, sonic } = byKey(read(gear).rows);
   assert.deepEqual([voice.values, voice.note], [[120], '每秒，持續 300 秒']); // (50 + 10 + 20) x 1.5
   assert.deepEqual([pulse.values, pulse.note], [[200], '每秒，持續 16.5 秒']);
   assert.deepEqual([sonic.values, sonic.note], [[500], '被擊中的敵人周圍，生命比例最低的隊友']);
@@ -331,11 +385,11 @@ test('崩壞的波動 has the numbers of its text, with the seconds of a relic',
 test('the healing and the discord come in the order the player asked for', () => {
   const made = read(healer());
   assert.deepEqual(made.tiles.map((t) => [t.name, ...t.marks]), [
-    ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '基本量'], ['技能59001', '基本量'],
+    ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '最大'], ['技能59001', '最大'],
     ['技能30006', '最大'], ['技能30008', '最大'], ['技能59004', '每秒'], ['技能59002', '每秒']]);
   assert.deepEqual(made.tiles.slice(0, 3).map((t) => t.value), [20, 16, 25]);
   assert.deepEqual(made.tables.map((t) => t.rows.map((r) => r.key)), [
-    ['discord:both', 'discord:none', 'discord:pulse', 'discord:ego'], ['wave'], ['hand', 'echo'], ['heal:both', 'heal:none', 'heal:pulse', 'heal:ego'], ['pulse', 'voice', 'sonic'],
+    ['discord:both', 'discord:none', 'discord:pulse', 'discord:ego'], ['wave'], ['arcana:both', 'arcana:none', 'arcana:pulse', 'arcana:ego'], ['heal:both', 'heal:none', 'heal:pulse', 'heal:ego'], ['pulse', 'voice', 'sonic'],
     ['barrier:both', 'barrier:none', 'barrier:pulse', 'barrier:ego']]);
   const plain = healer();
   plain.egoWeapons = [];
