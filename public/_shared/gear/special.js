@@ -65,6 +65,10 @@ const RANGES = Object.entries(GROUPS).flatMap(([group, ids]) => {
   return ids.split(' ').map((range) => { const [from, to = from] = range.split('-').map(Number); return { from, to, s, r }; });
 });
 
+/** The most special upgrades of the healing wands and instruments that can have any, by item id: 8 with enhance_max_lv, else 7 (enhance_type_r 305 and 306 of the client's item tables, tw171). */
+const SUPPORT_MOST = { __proto__: null, 1650001: 8, 1650002: 7, 1650003: 7, 1650005: 8, 1650006: 7, 45145: 7, 1080048: 8, 1080065: 8 };
+export const supportMost = (itemId) => SUPPORT_MOST[itemId] ?? 0;
+
 /**
  * The special upgrade of an item, or null: { type: 'R' | 'S' | null, level, label, effects, known }.
  * known is false when there is no figure for this weapon and level, or the type cannot be told; effects is empty then.

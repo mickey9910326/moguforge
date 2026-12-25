@@ -19,7 +19,7 @@ const EGO_WAND = 20;
  */
 const MOST = { holy: 80, totem: 10, coin: 20, charm: 12, gracious: 10, rune: 50, quality: { 5: 84, 10: 112 } };
 
-/** now: by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade. → the rows of limits.js. */
+/** now: by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade, up to the most of the wand. → the rows of limits.js. */
 export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades, names, erg, own, enhanced }) {
   const { rows, has, push, add, oneByOne, either, under } = limitRows(now);
 

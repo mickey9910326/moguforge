@@ -8,7 +8,7 @@ import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ergValue } from './rates.js';
 import { charmOption } from './sources.js';
-import { specialUpgrade } from './special.js';
+import { specialUpgrade, supportMost } from './special.js';
 import { linesOf, merged, reforgePart, round, sum, titleSum } from './support-effects.js';
 
 const HEAL = 30006;
@@ -196,7 +196,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const boosts = [...(pulseCase.why ? [] : [{ id: 'pulse', name: name(PULSE), text: `維持中，治癒效果 +${pulseCase.add}%` }]), ...(egoWhy ? [] : [{ id: 'ego', name: cases.find((c) => c.key === 'ego').name, text: `維持中，治癒量 ×${round(egoCase.times)}` }])];
   const reforgeNow = (skill) => { const { level = 0, value = 0, echo = false } = reforges[`SkillVar1:${skill}`] ?? {}; return { level: Number.isFinite(level) ? level : null, value, echo, behind: reforges[`SkillVar1:${skill}`]?.unused?.value ?? 0 }; };
   const now = { ...Object.fromEntries(owned.map((o) => [o.id, o.value])), 'ego:boost': egoStep(304) };
-  const limits = limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades: UPGRADE, own, erg: ERG, enhanced, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
+  const limits = limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades: UPGRADE.slice(0, supportMost(main.id)), own, erg: ERG, enhanced, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
     plain, rates, owned, boosts, limits, reforged: { heal: reforgeNow(HEAL), party: reforgeNow(PARTY) }, warm: warmth ? WARM : 0,

@@ -10,7 +10,7 @@ import { round } from './support-effects.js';
  */
 const MOST = { holy: 8, enchant: 51, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
 
-/** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance. */
+/** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance; upgrades: % by level of the special upgrade, up to the most of the instrument. */
 export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play }) {
   const { rows, has, add, oneByOne, under } = limitRows({ ...now, ...Object.fromEntries(songs.map((s) => [`song:set:${s.set}`, s.setNow])) });
 

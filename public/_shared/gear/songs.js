@@ -7,7 +7,7 @@ import { carriesAllNumbers, ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { buffParts } from './song-buffs.js';
 import { songLimits } from './song-limits.js';
-import { specialUpgrade } from './special.js';
+import { specialUpgrade, supportMost } from './special.js';
 import { linesOf, merged, reforgePart, round, sum, titleSum } from './support-effects.js';
 
 const CODE = { music: 113, duration: 114, attack: 286 };
@@ -140,7 +140,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
       ...Object.fromEntries([['music', merged([...gearMusic, ...song.own])], ['play', better[shownAs].parts], ...(raised ? [['instrument', instrument]] : [])]
         .flatMap(([layer, parts]) => parts.filter(([label]) => ![...SKILLS, '試算'].includes(label)).map(([label, v]) => [idOf(layer, label), v]))) };
   };
-  const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE, quality: Number(meta.IMRBT) === RARITY,
+  const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), quality: Number(meta.IMRBT) === RARITY,
     now: Object.fromEntries([['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))),
     songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
     play: { code: `SkillVar${better[shownAs].name === '優秀' ? 5 : 6}:10006`, name: better[shownAs].name } });

@@ -759,3 +759,9 @@ test('several values of what the gear has are one below the other, and the icon 
   assert.equal(parseFloat(first) - parseFloat(second), 30);
   assert.ok(line.includes(`<dd>${first}</dd>`) && line.includes(`<dd>${second}</dd>`));
 });
+
+test('the special upgrade goes as far as the weapon can, and is no row for one that has none', () => {
+  const most = (id, pocket) => { const m = modelOf(bishop({ items: [held(10, pocket === 10 ? id : WAND), held(11, pocket === 11 ? id : HARP)] })); return part(m, pocket === 10 ? 'debuff' : 'music').sources.find((r) => r.name === '特殊改造')?.steps.at(-1).label ?? null; };
+  assert.deepEqual([1650001, 1650005, 1650002, 1650003, 1650006, 40090, 1650004].map((id) => most(id, 10)), ['8 階', '8 階', '7 階', '7 階', '7 階', null, null]);
+  assert.deepEqual([1080048, 1080065, 45145, 40779, 41364, 41072].map((id) => most(id, 11)), ['8 階', '8 階', '7 階', null, null, null]);
+});
