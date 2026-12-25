@@ -295,7 +295,7 @@ function musicGains(taken, options, typed, trial, songSet) {
     // How much the gear has of it, as text too.
     const owned = made.owned.map(({ id, layer, name }) => ({ id, name, values: [Math.max(0, ...plain.map((c) => c.has?.[id] ?? 0))],
       text: `${{ music: '', play: '演奏效果 ', instrument: '樂器與遺物 ' }[layer]}${hasOf(plain, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` })).filter((o) => o.values[0]);
-    const mine = made.limits.filter((r) => !r.id.startsWith('top:song:set:') || songs.some((i) => r.id.endsWith(SONG_KEYS[i])));
+    const mine = made.limits.filter((r) => !/^top:song:(set|reforge):/.test(r.id) || songs.some((i) => r.id.split(':')[3].startsWith(SONG_KEYS[i])));
     const limits = rowsOf('music', weapons, joinLimits([mine]), owned, [{ candidate: worn, play: made.play }], options, songs);
     return { mark, keys, limits, wearing: withTitles(weapons.wear, limits), known: new Map(), columns: group.plain, set: { id: mark, name: [...new Set(group.plain.map((c) => c.name))].join('、'), from: group.from.name } };
   });

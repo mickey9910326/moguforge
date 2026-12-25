@@ -2,7 +2,7 @@
 // a real line on an item and compare. Codes and tables are made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAINS, START_GAINS, START_TRIAL, amountOf, pickBuff, pickStep, stepAmount, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
+import { GAINS, START_GAINS, START_TRIAL, amountOf, mostOf, pickBuff, pickStep, stepAmount, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
 import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { BUFFS } from '../public/_shared/gear/song-buffs.js';
@@ -615,6 +615,20 @@ test('the songs: ticked, the numbers are those of the same gear with the most of
     assert.equal(made.changes, 1);
   }
   assert.ok(!songsOf(songGear()).sources.some((r) => r.id === 'top:music:圖騰'), 'an old code tells nothing about the totems');
+});
+
+test('the reforges of the speeds are of the shoes and the accessories, and count before all else', () => {
+  const row_ = (id, code, name) => ({ ...reforge(id, code, 1), name, base_max_level: 3, base_max_level_acc: 3, limit_break: 1 });
+  const all = tables({ ...RAW, metalware_ability: [...RAW.metalware_ability, row_(7, 'SkillVar5:53106', '進行曲徒步移動速度'), row_(8, 'SkillVar5:53103', '活潑板魔法施展速度')] });
+  const of = (reforges, trial = START_TRIAL) => part(buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], trial }), 'music');
+  const p = of([[7, 2]]);
+  for (const [id, key, now] of [['top:song:reforge:marchMove', 'marchMove', '2 級'], ['top:song:reforge:vivaceCast', 'vivaceCast', '沒有']]) {
+    const r = thing(p, id);
+    assert.deepEqual([r.kind, r.steps[r.at].label, r.steps[mostOf(r)].label, r.steps.at(-1).label], ['裝備', now, '9 級', '12 級']);
+    assert.deepEqual(p.columns.filter((c, i) => r.click[i]).map((c) => c.key), [key]);
+  }
+  const pick = (level) => of([[7, 2]], pickStep(START_TRIAL, thing(p, 'top:song:reforge:marchMove'), level)).after;
+  for (const level of [0, 3, 9]) assert.deepEqual(values(pick(level)), values(of(level ? [[7, level]] : []).now), String(level));
 });
 
 test('the sets of the songs count for their own songs', () => {

@@ -13,7 +13,7 @@ import { specialUpgrade } from './special.js';
 import { linesOf, round } from './support-effects.js';
 
 const ARMOUR = [8, 5, 6, 7];
-const [BODY, ROBE] = [5, 9];
+const [BODY, SHOES, ROBE] = [5, 7, 9];
 const ERG_TYPE = { 1: 'S', 2: 'A', 3: 'B' };
 const [CHARM, ENHANCE_SET] = [49, 16];
 const share = (v) => (v ? `+${round(v)}%` : NONE);
@@ -95,6 +95,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     'music:一代宗師': [[master?.name ?? '一代宗師', named(master?.unmapped) || NONE]], 'music:音樂才能': orNone(talentList(gear, data).map((t) => [t.name ?? '才能', named(t.unmapped)]).filter(([, v]) => v)),
     'music:秘法同步': [[arcana.name, null]], 'music:農場物品': farm, 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),
     ...Object.fromEntries(Object.entries(SONG_SETS).map(([set, id]) => [`song:set:${set}`, ofSet(id)])),
+    'song:reforge:vivaceCast': reforge('SkillVar5:53103', [SHOES, ...ACCESSORIES], '%'), 'song:reforge:marchMove': reforge('SkillVar5:53106', [SHOES, ...ACCESSORIES], '%'),
     'music:reforge': reforge('SkillVar7:10003', [main], '%'), 'play:reforge:5': reforge('SkillVar5:10006', [main, ...ACCESSORIES], '%'), 'play:reforge:6': reforge('SkillVar6:10006', [main, ...ACCESSORIES], '%'),
     'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'),
     'instrument:遺物': orNone(worn.filter((e) => onRelics.has(e.pocket)).flatMap((e) => { const v = linesOf(ATTACK, [e], { gear, data }).parts.reduce((n, [, x]) => n + x / 10, 0); return v ? [[nameOf(e.item.id), share(v)]] : []; })),

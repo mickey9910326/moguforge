@@ -39,6 +39,8 @@ const SONGS = [
   { set: 'march', title: '進行曲', skill: 53106, circle: 'marchTime', rows: [
     { key: 'marchMove', stat: '移動速度', var: 'var5', raised: true }, { key: 'marchPet', stat: '寵物移動速度', var: 'var6', raised: true }] },
 ];
+/** The reforge that adds to a number of a song. */
+const codeOf = (song, r) => `SkillVar${r.var.slice(3)}:${song.skill}`;
 const TILES = ['battleMax', 'vivaceMagic', 'vivaceCast', 'marchMove'];
 
 /** As with the stats: the highest of each kind of model counts, and the kinds add up. */
@@ -105,7 +107,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     const name = data.skills[song.skill]?.local_name ?? song.title;
     const exact = {};
     const rows = song.rows.map((r) => {
-      const base = r.of ? null : row?.[r.var] === undefined ? null : row[r.var] + (r.raised ? reforges[`SkillVar${r.var.slice(3)}:${song.skill}`]?.value ?? 0 : 0);
+      const base = r.of ? null : row?.[r.var] === undefined ? null : row[r.var] + (r.raised ? (reforges[codeOf(song, r)]?.value ?? 0) + (raise[`song:reforge:${r.key}`] ?? 0) : 0);
       if (base === null && !r.of) missing.add(`技能 #${song.skill} 的數值`);
       exact[r.key] = better.map((q, i) => {
         if (r.of) return exact[r.of][i] === null ? null : exact[r.of][i] * (syncRow?.var20 ?? 0) / 100;
@@ -140,8 +142,10 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
       ...Object.fromEntries([['music', merged([...gearMusic, ...song.own])], ['play', better[shownAs].parts], ...(raised ? [['instrument', instrument]] : [])]
         .flatMap(([layer, parts]) => parts.filter(([label]) => ![...SKILLS, '試算'].includes(label)).map(([label, v]) => [idOf(layer, label), v]))) };
   };
+  const speeds = SONGS.flatMap((s) => s.rows.filter((r) => r.raised && TILES.includes(r.key)).map((r) => ({ key: r.key, code: codeOf(s, r) })));
   const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), quality: Number(meta.IMRBT) === RARITY,
-    now: Object.fromEntries([['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))),
+    speeds,
+    now: Object.fromEntries([...speeds.map(({ key, code }) => [`song:reforge:${key}`, reforges[code]?.value ?? 0]), ...[['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))]),
     songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
     play: { code: `SkillVar${better[shownAs].name === '優秀' ? 5 : 6}:10006`, name: better[shownAs].name } });
   return {
