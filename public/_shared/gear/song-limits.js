@@ -5,21 +5,16 @@ import { round } from './support-effects.js';
 
 /**
  * The most there is, in %. HOLY: 1 on one item (optionset 72088), on 7 items and, not seen yet, one in the other hand. ENCHANT: the best prefix and suffix there are for each place in the tw tables: armour 8 + 3,
- * hands 6, feet 6, head 3, instrument 9 + 5, accessories 3 each, wings 5. ARTISAN: optionset 80099. TITLES: 音樂家 and 歐哈德. TOTEM and COIN: the range of the
+ * hands 6, feet 6, head 3, instrument 9 + 5, accessories 3 each, wings 5. ARTISAN: optionset 80099. TOTEM and COIN: the range of the
  * client's itemDB_ETC.xml; a coin is taken to hold a tenth of it. QUALITY: ItemRarity.xml, of a lyre. FARM: 5 of an ordinary model, 4 of a special one and 1 of a pet.
  */
-const MOST = { holy: 8, enchant: 51, artisan: 6, titles: [13, 21], master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
+const MOST = { holy: 8, enchant: 51, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
 
-/** now: { [id]: amount }; songs: [{ set, title, had: % of the titles for it, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance. */
+/** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance. */
 export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play }) {
-  const { rows, has, push, add, oneByOne, under } = limitRows({ ...now, ...Object.fromEntries(songs.map((s) => [`song:set:${s.set}`, s.setNow])) });
+  const { rows, has, add, oneByOne, under } = limitRows({ ...now, ...Object.fromEntries(songs.map((s) => [`song:set:${s.set}`, s.setNow])) });
 
   under('稱號與才能');
-  const had = songs.map((s) => s.had);
-  const steps = [...new Set([0, ...MOST.titles, ...had])].sort((a, b) => a - b);
-  const raiseTo = (to) => Object.fromEntries(songs.map((s) => [`song:title:${s.set}`, to - s.had]).filter(([, up]) => up));
-  push('song:稱號', '稱號', [...new Set(had)].map(percent).join('、'), steps.map((to) => ({ label: percent(to), goal: percent(to), raise: raiseTo(to), count: had.every((h) => h === had[0]) ? to - had[0] : null })),
-    had.every((h) => h === had[0]) ? steps.indexOf(had[0]) : -1, { unit: '%', note: '第一稱號 8%、第二稱號 13%' });
   add('music:一代宗師', '一代宗師（音樂）', [{ to: MOST.master }]);
 
   under('裝備');

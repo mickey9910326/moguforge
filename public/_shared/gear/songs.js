@@ -98,7 +98,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
 
   const songs = SONGS.filter((s) => !only || only.includes(s.skill)).map((song) => {
     const row = rankRow(song.skill);
-    const own = merged(kept('music', [['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]).concat([['稱號', raise[`song:title:${song.set}`] ?? 0], ['套裝', raise[`song:set:${song.set}`] ?? 0]]));
+    const own = merged(kept('music', [['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]).concat([['套裝', raise[`song:set:${song.set}`] ?? 0]]));
     const parts = merged([...own, ...ticked.songs[song.set]]);
     const name = data.skills[song.skill]?.local_name ?? song.title;
     const exact = {};
@@ -140,7 +140,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   };
   const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE, quality: Number(meta.IMRBT) === RARITY,
     now: Object.fromEntries([['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))),
-    songs: songs.map((s) => ({ set: s.set, title: s.name, had: titleSum('music', at) + titleSum(s.title, at), setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
+    songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
     play: { code: `SkillVar${better[shownAs].name === '優秀' ? 5 : 6}:10006`, name: better[shownAs].name } });
   return {
     certain, durations, limits, play: better[shownAs].name,

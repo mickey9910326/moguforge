@@ -34,7 +34,7 @@ const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.v
 /** What is at its most has nothing to tick until it is moved. */
 const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.atMost && !r.on ? ' disabled' : ''} aria-label="${esc(label)}">`;
 const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿掉' : '試著加上'}</em>` : '');
-const opened = (r) => `<tr role="row"${r.steps?.length > 1 ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
+const opened = (r) => `<tr role="row"${r.steps?.length > 1 && !r.choice ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
 const CHEVRON = { '-1': 'M10 3.5 5.5 8l4.5 4.5', 1: 'M6 3.5 10.5 8 6 12.5' };
 /** Two arrows to pick how far; not disabled at the ends, or the focus would be lost there. */
@@ -43,8 +43,11 @@ function stepper({ id, name, steps, place }) {
   return `<span class="g-stepper" role="group" aria-label="${esc(name)}要到多少">${button(-1, '少一級', place === 0)}<output>${esc(steps[place].label)}</output>${button(1, '多一級', place === steps.length - 1)}</span>`;
 }
 
+/** A title is picked from a list, the most first. */
+const choice = ({ id, name, steps, place, at }) => `<select class="g-choice" data-pick="${esc(id)}" aria-label="${esc(name)}">${steps.map((s, i) => `<option value="${i}"${i === place ? ' selected' : ''}>${esc(s.label)}${i === at && s.label !== '現況' ? '・目前' : ''}</option>`).reverse().join('')}</select>`;
+
 const note = (r) => [r.note, r.guess ? '推定' : ''].filter(Boolean).join('；');
-const thing = (r, columns, picked) => `${opened(r)}<label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${r.group === 'top' ? '' : changeTag(r)}<small class="g-now">${esc(r.text)}</small>${r.tag ? `<em class="g-change g-full">${r.tag}</em>` : ''}${note(r) ? `<small>${esc(note(r))}</small>` : ''}</span></label>${r.steps?.length > 1 ? stepper(r) : ''}</th>${worthCells(r, columns, picked)}</tr>`;
+const thing = (r, columns, picked) => `${opened(r)}<label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${r.group === 'top' ? '' : changeTag(r)}${r.text ? `<small class="g-now">${esc(r.text)}</small>` : ''}${r.tag ? `<em class="g-change g-full">${r.tag}</em>` : ''}${note(r) ? `<small>${esc(note(r))}</small>` : ''}</span></label>${r.choice ? choice(r) : r.steps?.length > 1 ? stepper(r) : ''}</th>${worthCells(r, columns, picked)}</tr>`;
 
 function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);
@@ -73,7 +76,7 @@ function table(p, ui) {
   const view = VIEWS.some(([id]) => id === ui.gainView) ? ui.gainView : VIEWS[0][0];
   const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
     .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 1}">${kind}</th></tr>${things(tag ? l.map((r) => (r.atMost ? { ...r, tag } : r)) : l)}`).join('');
-  const hint = '左右箭頭從現況調整，勾選直接拉滿；小字是每 1% 或每級的差';
+  const hint = '左右箭頭從現況調整，稱號用選的，勾選直接拉滿；小字是每 1% 或每級的差';
   const boosts = lacking.filter((r) => r.group === 'boost');
   const without = lacking.filter((r) => r.group === 'buffs');
   // A folded group says when something in it was changed.

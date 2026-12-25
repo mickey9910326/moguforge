@@ -3,6 +3,7 @@
 import { tryPart } from './candidates.js';
 import { joinLimits } from './limits.js';
 import { buffList, tickBuff, withoutBuff } from './song-buffs.js';
+import { titleRows } from './title-limits.js';
 
 /** part: of party.js; start: the amount at first, most: the largest one that counts. Those with a stat go into the totals, the others are `trial` of partOf(). reforge: typed in levels, whole ones. */
 export const GAINS = [
@@ -60,7 +61,7 @@ const BUFF = 'buff:';
 const partOfId = (id) => (id.startsWith(BUFF) || /^(top:)?(music|play|instrument|song)(:|$)/.test(id) ? 'music' : 'debuff');
 const TOP = 'top:';
 /** What the gear has that a row of limits.js is about, when that is not the id of the row: the erg is two things, and a thing can be in several rows. */
-const SOURCES = { 'top:erg': ['healing:聚能', 'amount:erg'], 'top:song:稱號': ['music:稱號'], };
+const SOURCES = { 'top:erg': ['healing:聚能', 'amount:erg'], 'top:title:first': ['healing:稱號'], 'top:title:second': ['healing:稱號'], 'top:song:title:first': ['music:稱號'], 'top:song:title:second': ['music:稱號'] };
 const sourcesOf = (top) => SOURCES[top] ?? (top.startsWith('top:song:set:') ? ['music:套裝'] : [top.slice(TOP.length)]);
 const isOf = (top, id) => sourcesOf(top).includes(id);
 const flip = (list, id, there) => (there ? [...list.filter((x) => x !== id), id] : list.filter((x) => x !== id));
@@ -80,11 +81,14 @@ export function tryOut(trial, id, checked, mine) {
 /** The place of the step a row is on: where the gear is until it is ticked or moved. */
 const placeOf = ({ id, at, steps }, { on, picks }) => (on.includes(id) ? Math.min(picks[id] ?? steps.length - 1, steps.length - 1) : at);
 /** The trial with a row of limits.js one step further (by 1) or back (-1), which ticks it unless it is where the gear is; row: as gainsOf() gives it. The same trial at an end. */
-export function stepBy(trial, { id, at, place, steps }, by) {
-  const next = Math.max(0, Math.min(steps.length - 1, place + by));
-  if (next === place) return trial;
-  const moved = tryOut(trial, id, next !== at, []);
-  return next === at ? moved : { ...moved, picks: { ...moved.picks, [id]: next } };
+export function stepBy(trial, row, by) {
+  const next = Math.max(0, Math.min(row.steps.length - 1, row.place + by));
+  return next === row.place ? trial : pickStep(trial, row, next);
+}
+/** The trial with a row of limits.js on the step at a place, unticked when that is where the gear is. */
+export function pickStep(trial, { id, at }, place) {
+  const moved = tryOut(trial, id, place !== at, []);
+  return place === at ? moved : { ...moved, picks: { ...moved.picks, [id]: place } };
 }
 /** The trial without what was changed in one part. */
 export function undoTrial(trial, part) {
@@ -110,6 +114,7 @@ function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amount
   const eachOf = (t, place, base) => {
     const to = (x) => valuesOf(put({ ...state, picks: { ...state.picks, [t.id]: x } }, t.id, true));
     const cells = now.map(() => null);
+    if (t.choice) return { each: cells, up: null }; // a title is no more or less of one thing
     const todo = () => cells.some((v) => v === null);
     const fill = (at, values) => apart(values, base).forEach((v, i) => {
       const count = t.steps[at].counts[gearOf(i)];
@@ -143,7 +148,7 @@ function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amount
       const place = placeOf(t, state);
       const { goal } = t.steps[place];
       const { atMost } = t;
-      const r = { ...t, text: place !== t.at ? `${t.from} → ${goal}` : atMost ? t.from : `${t.from}，最高 ${t.steps.at(-1).goal}`, place, group: 'top' };
+      const r = { ...t, text: t.choice ? (place === t.at ? '' : `原本 ${t.from}`) : place !== t.at ? `${t.from} → ${goal}` : atMost ? t.from : `${t.from}，最高 ${t.steps.at(-1).goal}`, place, group: 'top' };
       const on = state.on.includes(t.id);
       const isOff = state.off.some((x) => isOf(t.id, x));
       const here = put({ ...state, picks: { ...state.picks, [t.id]: t.at } }, t.id, true); // where the gear is, with all else that is ticked
@@ -161,6 +166,19 @@ function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amount
 /** What the ticked rows of limits.js add on one of the gears. */
 const raiseOf = (limits, { on, picks }, gear) => Object.assign({}, ...limits.filter((r) => on.includes(r.id)).map((r) => r.steps[placeOf(r, { on, picks })].raises[gear]));
 
+/** (tried, gear) → the candidate with the titles that are picked: the same one when there are none, or one for each pair of them. */
+function withTitles(candidates, limits) {
+  const made = new Map();
+  return ({ on, picks }, i) => {
+    const titles = Object.assign({}, ...limits.filter((r) => r.choice && on.includes(r.id)).map((r) => r.steps[placeOf(r, { on, picks })].title));
+    if (!Object.keys(titles).length) return candidates[i];
+    const key = JSON.stringify([i, titles]);
+    const { gear } = candidates[i];
+    if (!made.has(key)) made.set(key, { ...candidates[i], numbers: undefined, gear: { ...gear, profile: { ...gear.profile, titles: { titleId: 0, optionTitleId: 0, ...gear.profile?.titles, ...titles } } } });
+    return made.get(key);
+  };
+}
+
 const amountRows = (part, typed) => GAINS.filter((g) => g.part === part).map((g) => ({ ...g, text: typed[g.id], amount: amountOf(g.id, typed[g.id]) }));
 
 function healingGains(candidate, options, typed, trial) {
@@ -172,7 +190,8 @@ function healingGains(candidate, options, typed, trial) {
     const total = g.stat && base.totals[g.stat].value;
     return { ...g, levels, ready: g.amount !== null && !(g.reforge && !levels), reforged: g.reforge ? base.part.reforged[g.id] : null, has: g.stat ? (Number.isFinite(total) ? [{ name: null, value: total }] : []) : hasOf(base.part.rates, g.id) };
   });
-  const limits = joinLimits([base.part.limits]);
+  const limits = [...titleRows('debuff', [candidate.gear], options.data, options.arcana), ...joinLimits([base.part.limits])];
+  const wearing = withTitles([candidate], limits);
   const run = (tried, extra = 0) => {
     const [off, on] = [new Set(tried.off), new Set(tried.on)];
     const [stats, more] = [{}, { off, pulse: on.has('pulse'), ego: on.has('ego'), healing: extra, raise: raiseOf(limits, tried, 0) }];
@@ -182,7 +201,7 @@ function healingGains(candidate, options, typed, trial) {
       else if (g.reforge) more[g.id] = levelsWorth(g.amount, g.levels, off.has(`${g.id}:reforge`) ? g.reforged.behind > 0 : g.reforged.value > 0);
       else more[g.id] = g.amount + extra;
     }
-    const made = tryPart(candidate, options, 'debuff', { ...(Object.keys(stats).length && { stats }), more });
+    const made = tryPart(wearing(tried, 0), options, 'debuff', { ...(Object.keys(stats).length && { stats }), more });
     for (const m of made.part.missing) missing.add(m);
     return made;
   };
@@ -207,12 +226,13 @@ function musicGains(taken, options, typed, trial) {
   const columns = bases.flatMap(({ group }) => group.plain);
   const amounts = amountRows('music', typed).map((g) => ({ ...g, ready: g.amount !== null, levels: null, reforged: null, has: hasOf(columns, g.id) }));
   const missing = new Set();
-  const limits = joinLimits(bases.map(({ group }) => group.limits));
+  const limits = [...titleRows('music', bases.map(({ candidate }) => candidate.gear), options.data, options.arcana), ...joinLimits(bases.map(({ group }) => group.limits))];
+  const wearing = withTitles(bases.map(({ candidate }) => candidate), limits);
   const valuesOf = (tried) => {
     const { buffs, off, on } = tried;
     const more = { off: new Set(off), ...Object.fromEntries(amounts.filter((g) => g.ready && on.includes(g.id)).map((g) => [g.id, g.amount])) };
-    return bases.flatMap(({ candidate, keys }, i) => {
-      const { plain, missing: lacks } = tryPart(candidate, { ...options, buffs }, 'music', { more: { ...more, raise: raiseOf(limits, tried, i) } }).part;
+    return bases.flatMap(({ keys }, i) => {
+      const { plain, missing: lacks } = tryPart(wearing(tried, i), { ...options, buffs }, 'music', { more: { ...more, raise: raiseOf(limits, tried, i) } }).part;
       for (const m of lacks) missing.add(m);
       return keys.map((key) => plain.find((p) => p.key === key).value);
     });

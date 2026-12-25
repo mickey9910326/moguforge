@@ -2,7 +2,8 @@
 // a real line on an item and compare. Codes and tables are made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAINS, START_GAINS, START_TRIAL, amountOf, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
+import { GAINS, START_GAINS, START_TRIAL, amountOf, pickStep, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
+import { titleRows } from '../public/_shared/gear/title-limits.js';
 import { LIMIT_KINDS, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
@@ -556,21 +557,20 @@ test('the songs: ticked, the numbers are those of the same gear with the most of
   assert.ok(!songsOf(songGear()).lacking.some((r) => r.id === 'top:music:圖騰'), 'an old code tells nothing about the totems');
 });
 
-test('the titles and the sets of the songs count for their own songs', () => {
+test('the sets of the songs count for their own songs', () => {
   const p = songsOf(songGear());
   const of = (id) => songsOf(songGear(), { ...START_TRIAL, on: [id] }).gained;
   const raised = (id) => p.columns.filter((c, i) => of(id)[i] > 0).map((c) => c.key);
-  assert.deepEqual(raised('top:song:稱號'), p.columns.map((c) => c.key));
   assert.deepEqual(raised('top:song:set:battle'), ['battleMax']);
   assert.deepEqual(raised('top:song:set:march'), ['marchMove']);
-  for (const r of p.lacking.filter((x) => x.group === 'top')) assert.ok(!r.each.includes(null), `${r.id} has a number in each column`);
+  for (const r of p.lacking.filter((x) => x.group === 'top' && !x.choice)) assert.ok(!r.each.includes(null), `${r.id} has a number in each column`);
   assert.deepEqual(thing(p, 'top:song:set:battle').steps.map((s) => s.label), ['沒有', '+3%', '+5%']);
 });
 
 test('the songs have the same ways to list and their own undo', () => {
-  const trial = ['top:song:稱號', 'top:music:聖水', 'top:healing:聖水'].reduce((t, id) => stepBy(t, { id, at: 3, place: 3, steps: Array(9) }, -1), START_TRIAL);
+  const trial = ['top:music:圖騰', 'top:music:聖水', 'top:healing:聖水'].reduce((t, id) => stepBy(t, { id, at: 3, place: 3, steps: Array(9) }, -1), START_TRIAL);
   assert.deepEqual(undoTrial(trial, 'music'), { buffs: null, off: [], on: ['top:healing:聖水'], picks: { 'top:healing:聖水': 2 } });
-  assert.deepEqual(Object.keys(undoTrial(trial, 'debuff').picks), ['top:song:稱號', 'top:music:聖水']);
+  assert.deepEqual(Object.keys(undoTrial(trial, 'debuff').picks), ['top:music:圖騰', 'top:music:聖水']);
   const model = modelOf(songGear({ totem: 0 }), { trial });
   assert.deepEqual([part(model, 'music').changes, part(model, 'debuff').changes], [2, 1], 'each part counts its own');
   const html = (ui) => renderSections(model, { ...freshUi(), gainTab: 'music', isOpen: () => true, ...ui }).gains;
@@ -628,4 +628,43 @@ test('each row tells what one % or level is worth: more on the way up, less on t
   const { html } = limited(gear);
   assert.ok(!/每 1% [+−]|每級 [+−]\d+(\.\d+)?<\/small><\/span><\/td>/.test(html));
   assert.match(html, /<td role="cell" class="g-c0 g-picked"><span data-live><b class="g-zero">0<\/b><small>\+/);
+});
+
+test('the titles are picked from a list, and count with all they give, like on the same gear', () => {
+  const title = (title_id, type, local_name, effect_description, effect = '') => ({ title_id, type, local_name, effect_description, effect });
+  const all = tables({ ...RAW, title: [title(1, 1, '別的', '力量 10 增加'), title(2, 3, '組隊治癒大師', '治癒效果增加 20%'), title(3, 3, '戰場的序曲大師', '戰場的序曲技能效果增加 8'), title(4, 3, '音樂家', '戰場的序曲技能效果增加 8\\n活潑板技能效果增加8\\n進行曲技能效果增加 8'),
+    title(5, 7, '歐哈德', '音樂增益技能效果增加11\\n聖詠者獎勵效果\\n音樂增益技能效果增加2\\n治癒效果增加20%'), title(6, 7, '馬努斯', '治癒效果增加20%'), title(7, 7, '菲莉絲', '治癒效果 10% 增加', ': : SetParamOnEquip(int, 15);'), title(8, 7, '菲莉絲', '治癒效果 10% 增加', ': : SetParamOnEquip(int, 15);')] });
+  const of = (titleId, optionTitleId, trial = START_TRIAL, ui = {}) => {
+    const gear = bishop(); gear.profile.titles = { titleId, optionTitleId };
+    const u = { ...freshUi(), buffs: [], trial, isOpen: () => true, ...ui };
+    const model = buildModel(gear, all, u);
+    return { model, healing: part(model, 'debuff'), music: part(model, 'music'), html: renderSections(model, u).gains };
+  };
+  const { healing, music, html } = of(1, 7);
+  const labels = (p, id) => thing(p, id).steps.map((s) => s.label);
+  assert.deepEqual(labels(healing, 'top:title:first'), ['無', '別的', '組隊治癒大師（+20%）']);
+  assert.deepEqual(labels(healing, 'top:title:second'), ['無', '菲莉絲（+10%）', '馬努斯（+20%）', '歐哈德（+20%）'], 'the same title once');
+  assert.deepEqual(labels(music, 'top:song:title:first'), ['無', '別的', '戰場的序曲大師（戰場的序曲 +8%）', '音樂家（每首 +8%）']);
+  assert.deepEqual(labels(music, 'top:song:title:second'), ['無', '菲莉絲', '歐哈德（+13%）']);
+  assert.match(html, /<select class="g-choice" data-pick="top:title:second"[^>]*>.*?<option value="1" selected>菲莉絲（\+10%）・目前<\/option><option value="0">無<\/option><\/select>/);
+  assert.ok(!html.includes('data-steps="top:title') && !healing.lacking.some((r) => r.id === 'top:healing:稱號'));
+  const pick = (p, id, place, trial) => pickStep(trial ?? START_TRIAL, thing(p, id), place);
+  // 菲莉絲 has some intellect as well, which goes with it.
+  for (const [place, id] of [[0, 0], [2, 6], [3, 5]]) assert.deepEqual(values(of(1, 7, pick(healing, 'top:title:second', place)).healing.after), values(of(1, id).healing.now), String(id));
+  for (const [place, id] of [[0, 0], [2, 3], [3, 4]]) assert.deepEqual(values(of(1, 7, pick(music, 'top:song:title:first', place)).music.after), values(of(id, 7).music.now), String(id));
+  const both = pick(healing, 'top:title:second', 3, pick(healing, 'top:title:first', 2));
+  const made = of(1, 7, both);
+  assert.deepEqual(values(made.healing.after), values(of(2, 5).healing.now));
+  assert.deepEqual([made.healing.changes, made.music.changes, made.music.after], [2, 0, music.now], 'each part has its own');
+  assert.deepEqual(pick(healing, 'top:title:second', 1, both).on, ['top:title:first'], 'that of the gear is nothing to try');
+  assert.ok(made.html.includes('原本 菲莉絲'));
+  assert.deepEqual([thing(of(2, 6).healing, 'top:title:second').atMost, thing(of(2, 6).healing, 'top:title:second').at], [true, 3], 'as good as the best one');
+  assert.equal(thing(of(99, 0).healing, 'top:title:first').from, '#99');
+});
+
+test('songs of gears with different titles: one is picked for all of them', () => {
+  const data_ = { titles: { 1: { title_id: 1, type: 7, local_name: '甲', effect_description: '音樂技能效果 9增加' }, 2: { title_id: 2, type: 7, local_name: '乙', effect_description: '音樂技能效果 5增加' } } };
+  const wears = (optionTitleId) => ({ profile: { titles: { titleId: 0, optionTitleId } } });
+  const [, second] = titleRows('music', [wears(1), wears(2)], data_, { name: '聖詠者' });
+  assert.deepEqual([second.from, second.steps[second.at].label, second.atMost, second.steps.at(-1).goal], ['甲、乙', '現況', false, '甲']);
 });

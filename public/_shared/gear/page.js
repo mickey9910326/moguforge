@@ -4,7 +4,7 @@ import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
-import { amountOf, stepBy, tryOut, undoTrial } from './gains.js';
+import { amountOf, pickStep, stepBy, tryOut, undoTrial } from './gains.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -122,7 +122,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -312,7 +312,7 @@ result.addEventListener('keydown', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met, circles, gearset, gain, gaincol, gainview, gainmost } = e.target.dataset;
+  const { field, rank, blessing, met, circles, gearset, gain, gaincol, gainview, gainmost, pick } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
@@ -327,6 +327,9 @@ result.addEventListener('input', (e) => {
     update();
   } else if (e.target.dataset.try) {
     ui.trial = tryOut(ui.trial, e.target.dataset.try, e.target.checked, ui.buffs);
+    update();
+  } else if (pick) {
+    ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).lacking.find((r) => r.id === pick), Number(e.target.value));
     update();
   } else if (gainview !== undefined || gainmost !== undefined) {
     if (gainview !== undefined) ui.gainView = e.target.value; else ui.gainMost = e.target.checked;

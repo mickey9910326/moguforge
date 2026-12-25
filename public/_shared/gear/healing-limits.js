@@ -15,16 +15,13 @@ const [ERG_TOP, S_TYPE] = [50, 1];
 const EGO_WAND = 20;
 /**
  * The most there is, in %. HOLY: 10 on one item (optionset 72022), on 8 items. TOTEM and COIN: the range of the client's itemDB_ETC.xml (iruneko itemrecord-totem.md).
- * CHARM: 10, and 2 of the stone. RUNE: 10 of one ability on each of 5 runes. TITLES: 20 for each of the two. QUALITY: ItemRarity.xml, by the % the wand has itself.
+ * CHARM: 10, and 2 of the stone. RUNE: 10 of one ability on each of 5 runes. QUALITY: ItemRarity.xml, by the % the wand has itself.
  */
-const MOST = { holy: 80, totem: 10, coin: 20, charm: 12, gracious: 10, titles: 40, rune: 50, quality: { 5: 84, 10: 112 } };
+const MOST = { holy: 80, totem: 10, coin: 20, charm: 12, gracious: 10, rune: 50, quality: { 5: 84, 10: 112 } };
 
 /** now: by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade. → the rows of limits.js. */
 export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades, names, erg, own, enhanced }) {
   const { rows, has, push, add, oneByOne, either, under } = limitRows(now);
-
-  under('稱號與才能');
-  add('healing:稱號', '稱號', [{ to: MOST.titles / 2 }, { to: MOST.titles }], { note: '兩個稱號各 20%' });
 
   under('裝備');
   oneByOne('healing:聖水', '聖水', MOST.holy, { note: '8 個部位各 10%' });

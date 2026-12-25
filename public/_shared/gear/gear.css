@@ -213,6 +213,8 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-thing input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; }
 .g-changed > th { box-shadow: inset 3px 0 var(--accent); }
 .g-gaintable th:has(> .g-stepper) { position: relative; padding-right: 136px; }
+.g-gaintable th:has(> .g-choice) { position: relative; padding-right: 238px; }
+#gear-result .g-choice { position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: 220px; min-height: 30px; padding-block: 2px; font-size: 13px; text-overflow: ellipsis; }
 .g-stepper { position: absolute; right: 8px; top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
 .g-stepper output { width: 60px; text-align: center; font-size: 14px; font-family: var(--font-num); white-space: nowrap; }
 #gear-result .g-stepper button { display: grid; place-items: center; width: 28px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; touch-action: manipulation; }
@@ -252,10 +254,11 @@ label.g-thing, .g-thing label { cursor: pointer; }
   .g-gaintable .g-gainafter > * { padding-block: 2px; border: 0; text-align: left; }
   .g-gaintable .g-gainafter th { grid-column: 1 / -1; }
   .g-gaintable .g-gainafter td::before { content: attr(data-name); display: block; font: 11px/1.4 var(--font-body); color: var(--col, var(--muted)); white-space: normal; }
-  .g-gaintable tbody > tr > th:has(> .g-stepper) { padding-right: 8px; }
+  .g-gaintable tbody > tr > th:has(> :is(.g-stepper, .g-choice)) { padding-right: 8px; }
   /* the buttons take the place of the note, which most rows can do without */
-  #gear-result th:has(> .g-stepper) .g-thing small:not(.g-now) { display: none; }
+  #gear-result th:has(> :is(.g-stepper, .g-choice)) .g-thing small:not(.g-now) { display: none; }
   .g-stepper { position: static; translate: none; margin: 2px 0 0 26px; }
+  #gear-result .g-choice { position: static; translate: none; width: calc(100% - 26px); min-height: 36px; margin: 2px 0 0 26px; }
   #gear-result .g-stepper button { width: 34px; height: 32px; }
   .g-gainfoot span { flex-basis: 100%; }
 }
