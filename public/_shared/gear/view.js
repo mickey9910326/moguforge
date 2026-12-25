@@ -333,27 +333,27 @@ const buffSection = (kinds) => `<div class="g-buffs">${kinds.map(({ kind, buffs 
 
 /** { [section id]: html }; page.js puts each into its own element. compare is only there for a code with extra equipment sets, buffs for one with the songs, gains for one with the songs or the healing. */
 export function renderSections(model, ui) {
-  const unread = unreadSection(model.gear, ui);
+  const unread = unreadSection(model.gear);
   return {
-    ...(unread && { todo: TODO + unread }),
+    ...(unread && { unread }),
     notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.buffs && { buffs: buffSection(model.buffs) }), ...(model.gains && { gains: gainsSection(model.gains) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { overview: '綜合資訊', buffs: '自訂增益', gains: '提升效益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
+const TITLES = { overview: '綜合資訊', buffs: '自訂增益', gains: '提升效益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo', unread: '代碼帶了但還沒支援的欄位' };
 /** Beside the title, in sight when the card is folded too. */
-const TAGS = { debuffs: '試算', procat: 'Made by ropkcat', compare: '除錯用' };
+const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
 const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
 
-/** Fields of a code no calculation reads yet, folded below the list; '' when it has none, as all codes from before v0.8.1. */
-function unreadSection(gear, ui) {
-  const keys = unreadKeys(gear);
-  if (!keys.length) return '';
-  const open = ui.isOpen('unreadKeys');
-  const rows = () => keys.map(({ key, items, values }) => `<li><code>${esc(key)}</code>（${items} 件）${esc(values.join('、'))}</li>`).join('');
-  return `<button type="button" class="g-fold" data-fold="unreadKeys" aria-expanded="${open}">代碼帶了但還沒支援的欄位（${keys.length}）</button>${open ? `<ul class="g-unread">${rows()}</ul>` : ''}`;
+/** Fields of a code no calculation reads yet; '' when it has none, as all codes from before v0.8.1. */
+function unreadSection(gear) {
+  const rows = unreadKeys(gear).map(({ key, items, values }) => `<li><code>${esc(key)}</code>（${items} 件）${esc(values.join('、'))}</li>`).join('');
+  return rows && `<ul>${rows}</ul>`;
 }
+
+/** For checking the page, not for players: a switch nothing else on the page points to, and its cards only once it is on. No cards, no switch. */
+const debugArea = (open, cards) => cards && `<div class="g-debug"><button type="button" data-fold="debug" aria-expanded="${open}" aria-controls="gear-debug-body">除錯</button><div id="gear-debug-body"${open ? '' : ' hidden'}>${cards}</div></div>`;
 
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
@@ -364,7 +364,7 @@ export function renderPage(model, ui, isOpen = () => true) {
     ${plain('overview')}${s.buffs === undefined ? '' : plain('buffs')}${s.gains === undefined ? '' : plain('gains')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
-    ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}${s.compare === undefined ? '' : plain('compare')}`;
+    ${card('todo', TODO, '')}${debugArea(isOpen('debug'), ['compare', 'unread'].filter((id) => s[id] !== undefined).map(plain).join(''))}`;
 }
 
 export { esc, signed };
