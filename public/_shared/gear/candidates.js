@@ -72,7 +72,7 @@ export function numbersOf(candidate, options) {
   const { gear, weaponSet, mainId } = candidate;
   const { data, arcana, ranks, manual, manualFarm, blessing, circles, buffs } = options;
   // The conditions switched off belong to the items that are worn, so another item in the pocket starts anew.
-  const unmet = new Set([...options.unmet].filter((key) => sameItem(key, options.gear, gear)));
+  const unmet = new Set([...options.unmet].filter((key) => sameItem(key, options.gear, candidate.worn ?? gear))); // worn: before another weapon was tried (weapon-limits.js)
   const sources = once(() => sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet }));
   const needsTotals = Object.values(arcana.factors ?? {}).some((f) => f.ratio);
   const parts = {};

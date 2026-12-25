@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAINS, START_GAINS, START_TRIAL, amountOf, pickStep, stepAmount, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
 import { titleRows } from '../public/_shared/gear/title-limits.js';
+import { asWeapon, WEAPONS } from '../public/_shared/gear/weapon-presets.js';
 import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
@@ -337,12 +338,12 @@ test('all that counts is in one list by kind: no row of its own for what the gea
 test('what is known only by what the gear has can be taken off, and nothing more', () => {
   const [row] = fixedRows([{ id: 'music:樂器', name: '樂器', text: '+14%', values: [14, 0] }]);
   assert.deepEqual([row.kind, row.at, row.atMost, row.steps.map((s) => s.label), row.steps[0].counts], ['武器', 1, true, ['沒有', '+14%'], [-14, 0]]);
-  const own = bishop({ instrument: { metadata: 'MBB:4:14;' } });
+  const own = bishop({ instrument: { fireEffects: [{ code: MUSIC, value: 14 }] } });
   const p = part(modelOf(own), 'music');
-  assert.equal(thing(p, 'top:music:樂器').steps[1].label, '+14%');
-  const off = part(trying(own, [['music:樂器', false]]).model, 'music');
-  assert.deepEqual(values(off.after), values(part(modelOf(bishop({ instrument: { metadata: 'MBB:4:0;' } })), 'music').now));
-  assert.deepEqual(values(thing(p, 'top:music:樂器').each), values(off.gained.map((v) => v / 14)));
+  assert.equal(thing(p, 'top:music:聖火').steps[1].label, '+14%');
+  const off = part(trying(own, [['music:聖火', false]]).model, 'music');
+  assert.deepEqual(values(off.after), values(part(modelOf(bishop()), 'music').now));
+  assert.deepEqual(values(thing(p, 'top:music:聖火').each), values(off.gained.map((v) => v / 14)));
 });
 
 test('the card tells what is tried, and shows one part at a time', () => {
@@ -764,4 +765,95 @@ test('the special upgrade goes as far as the weapon can, and is no row for one t
   const most = (id, pocket) => { const m = modelOf(bishop({ items: [held(10, pocket === 10 ? id : WAND), held(11, pocket === 11 ? id : HARP)] })); return part(m, pocket === 10 ? 'debuff' : 'music').sources.find((r) => r.name === '特殊改造')?.steps.at(-1).label ?? null; };
   assert.deepEqual([1650001, 1650005, 1650002, 1650003, 1650006, 40090, 1650004].map((id) => most(id, 10)), ['8 階', '8 階', '7 階', '7 階', '7 階', null, null]);
   assert.deepEqual([1080048, 1080065, 45145, 40779, 41364, 41072].map((id) => most(id, 11)), ['8 階', '8 階', '7 階', null, null, null]);
+});
+
+/** A gear with these in its hands, and the page after steps of its card were picked: [[id, label]]. */
+const armed = (wand, instrument = held(11, HARP), more = {}) => { const gear = bishop({ items: [wand, instrument, { pocket: 6, item: { id: 9, metadata: '', blessEffects: [{ code: INT, value: 1000 }, { code: MAGIC, value: 500 }] } }] }); return Object.assign(gear, more); };
+const chosen = (gear, key, picks, ui = {}) => {
+  let trial = START_TRIAL;
+  const made = () => modelOf(gear, { trial, isOpen: () => true, ...ui });
+  for (const [id, label] of picks) { const r = thing(part(made(), key), id); trial = pickStep(trial, r, r.steps.findIndex((s) => s.label === label)); }
+  const model = made();
+  return { p: part(model, key), trial, html: renderSections(model, { ...freshUi(), trial, isOpen: () => true, gainTab: key, ...ui }).gains };
+};
+const [HEAL_UP, PARTY_UP] = [(value) => ({ code: 281, value }), (value) => ({ code: 282, value })];
+const WU = (magic) => `WU:s:000000320000${magic};`;
+const LIBERATOR = held(10, WAND, `${WU('1c')}IMRBT:1:7;IMRBV:f:112;EHLV:4:8;EHTY:2:512;`, { special: { type: 512, level: 8 }, blessEffects: [{ code: HEALING, value: 9 }], metalware: [{ id: 2, level: 7 }], upgradeEffects: [HEAL_UP(20), PARTY_UP(10)] });
+
+test('another wand: the numbers are those of the same gear with it, what it cannot have left out', () => {
+  const kept = { blessEffects: LIBERATOR.item.blessEffects, metalware: LIBERATOR.item.metalware };
+  const savior = held(10, 1650002, `${WU('1c')}IMRBT:1:7;IMRBV:f:84;`, { ...kept, special: { type: 512, level: 7 }, upgradeEffects: [HEAL_UP(5), PARTY_UP(5)] });
+  const plain = held(10, 40090, '', kept);
+  for (const [name, wand] of [['暗夜使者救贖者', savior], ['一般治癒魔杖', plain]]) {
+    const { p } = chosen(armed(LIBERATOR), 'debuff', [['top:weapon', name]]);
+    const real = part(modelOf(armed(wand)), 'debuff').now;
+    assert.deepEqual([values(p.after), p.changes], [values(real), 1], name);
+    assert.deepEqual(values(thing(p, 'top:weapon').values), values(real.map((v, i) => v - p.now[i])), 'the row is worth the whole of it');
+    assert.ok(p.gained[0] < 0);
+    assert.ok(!p.sources.some((r) => name === '一般治癒魔杖' && /聚能|特殊改造|武器品質/.test(r.name)), 'nothing to raise that it cannot have');
+  }
+  // And up from a plain one: the most of what comes with the new wand, nothing of what the old one never had.
+  const up = held(10, WAND, `${WU('1e')}IMRBT:1:7;IMRBV:f:112;`, { ...kept, upgradeEffects: [HEAL_UP(30)] });
+  assert.deepEqual(values(chosen(armed(plain), 'debuff', [['top:weapon', '靈魂解放者']]).p.after), values(part(modelOf(armed(up)), 'debuff').now));
+});
+
+test('the upgrades of a wand are picked by themselves, those of the gear first', () => {
+  const other = (...upgradeEffects) => part(modelOf(armed(held(10, WAND, LIBERATOR.item.metadata, { ...LIBERATOR.item, metadata: LIBERATOR.item.metadata, upgradeEffects }))), 'debuff').now;
+  const { p, html } = chosen(armed(LIBERATOR), 'debuff', [['top:weapon:upgrade', '組隊 +30']]);
+  const r = thing(p, 'top:weapon:upgrade');
+  assert.deepEqual(r.steps.map((s) => s.label), ['組隊 +30', '治癒 +10、組隊 +20', '治癒 +30', '治癒 +20、組隊 +10'], 'that of the gear once');
+  assert.deepEqual([values(p.after), values(r.values)], [values(other(PARTY_UP(30))), values(p.gained)]);
+  assert.ok(p.gained[0] < 0 && p.gained[1] > 0);
+  assert.match(html, /data-pick="top:weapon:upgrade"[^>]*><option value="3">治癒 \+20、組隊 \+10・目前<\/option>/);
+  assert.match(html, /data-pick="top:weapon"[^>]*><option value="2" selected>靈魂解放者・目前<\/option>/);
+  // Of another wand the first one is no upgrade of the gear.
+  const swapped = chosen(armed(held(10, 1650002)), 'debuff', [['top:weapon', '靈魂解放者'], ['top:weapon:upgrade@liberator', '組隊 +30']]);
+  assert.match(swapped.html, /data-pick="top:weapon:upgrade@liberator"[^>]*><option value="3">治癒 \+30<\/option>/);
+  assert.equal(swapped.p.changes, 2);
+  assert.ok(!thing(chosen(armed(LIBERATOR), 'debuff', [['top:weapon', '暗夜使者救贖者']]).p, 'top:weapon:upgrade@savior'), 'only one kind of upgrades');
+  for (const id of ['healing:武器本身', 'healing:武器改造']) assert.ok(!thing(p, `top:${id}`), 'told by the two rows');
+});
+
+test('what is tried on a weapon stays with it, and the weapon of the gear is always as it is', () => {
+  const gear = armed(LIBERATOR);
+  const tuned = chosen(gear, 'debuff', [['top:healing:特殊改造', '3 階'], ['top:weapon', '暗夜使者救贖者']]);
+  assert.equal(thing(tuned.p, 'top:healing:特殊改造'), undefined);
+  assert.deepEqual([thing(tuned.p, 'top:healing:特殊改造@savior').on, tuned.p.changes], [false, 1]);
+  assert.deepEqual(values(tuned.p.after), values(chosen(gear, 'debuff', [['top:weapon', '暗夜使者救贖者']]).p.after));
+  const further = chosen(gear, 'debuff', [['top:weapon', '暗夜使者救贖者'], ['top:healing:特殊改造@savior', '沒有']]);
+  assert.ok(further.p.after[0] < tuned.p.after[0]);
+  assert.deepEqual(thing(further.p, 'top:weapon').values, thing(tuned.p, 'top:weapon').values, 'the weapon is worth the same whatever is tried on it');
+  const back = chosen(gear, 'debuff', [['top:weapon', '暗夜使者救贖者'], ['top:healing:特殊改造@savior', '沒有'], ['top:weapon', '靈魂解放者']]);
+  assert.deepEqual([back.p.after, back.p.changes], [back.p.now, 0]);
+  assert.deepEqual(undoTrial(further.trial, 'debuff'), START_TRIAL);
+});
+
+test('conditions the player switched off stay off on the new weapon', () => {
+  const enchanted = structuredClone(LIBERATOR);
+  Object.assign(enchanted.item, { enchantPrefix: 7, prefixEffects: [{ code: MAGIC, value: 200, cond: { func: 16, a: 5, b: 0 } }] }); // while in a state, which this code does not tell
+  const gear = armed(enchanted);
+  const pick = [['top:weapon', '暗夜使者救贖者']];
+  const [on, off] = [undefined, new Set(['10:p:0'])].map((unmet) => chosen(gear, 'debuff', pick, unmet && { unmet }).p);
+  assert.ok(off.now[0] < on.now[0] && off.after[0] < on.after[0]);
+});
+
+test('another instrument: the upgrades take the place of all the old ones, the artisan too', () => {
+  const lyre = held(11, 1080048, 'MBB:4:14;MBD:4:5;IMRBT:1:5;IMRBV:f:7;', { special: { type: 512, level: 8 }, upgradeEffects: [1, 2, 2].map((value) => ({ code: MUSIC, value })), artisanEffects: [{ code: MUSIC, value: 6 }], blessEffects: [{ code: MUSIC, value: 1 }] });
+  const songs = (picks, instrument = lyre) => chosen(armed(held(10, WAND), instrument), 'music', picks);
+  const real = (id, metadata, more) => part(modelOf(armed(held(10, WAND), held(11, id, metadata, { blessEffects: lyre.item.blessEffects, ...more }))), 'music').now;
+  const now = songs([]).p;
+  assert.deepEqual([thing(now, 'top:song:weapon').now, thing(now, 'top:song:weapon:upgrade').steps.map((s) => s.label)], ['+25%', ['+22%（不用工匠）', '+25%']]);
+  assert.ok(!thing(now, 'top:music:工匠改造') && !thing(now, 'top:music:樂器'));
+  assert.deepEqual(values(songs([['top:song:weapon:upgrade', '+22%（不用工匠）']]).p.after), values(real(1080048, 'MBB:4:22;IMRBT:1:5;IMRBV:f:7;', { special: { type: 512, level: 8 } })));
+  assert.deepEqual(values(songs([['top:song:weapon', '黑色星期天']]).p.after), values(real(45145, 'MBB:4:16;', { special: { type: 512, level: 7 } })));
+  assert.deepEqual(values(songs([['top:song:weapon', '一般里拉、提琴']]).p.after), values(real(41072, 'MBB:4:10;')));
+  const lute = songs([], held(11, 40004)).p;
+  assert.deepEqual([thing(lute, 'top:song:weapon').steps.map((s) => s.label), thing(lute, 'top:song:weapon').at], [['#40004', '一般里拉、提琴', '黑色星期天', '靈魂解放者里拉'], 0], 'any other one is there too');
+  const best = part(modelOf(armed(held(10, WAND), held(11, 40004)), { trial: tryOut(START_TRIAL, 'top:song:weapon', true, []) }), 'music');
+  assert.deepEqual(values(best.after), values(real(1080048, 'MBB:4:25;IMRBT:1:5;IMRBV:f:7;', { blessEffects: [] })), 'the box takes the best one');
+});
+
+test('the quality goes to the same place in its tier', () => {
+  const quality = (from, value, to) => Number(/IMRBV:f:([\d.]+)/.exec(asWeapon('debuff', { id: from, metadata: `IMRBT:1:7;IMRBV:f:${value};` }, WEAPONS.debuff.find((w) => w.key === to)).metadata)?.[1]);
+  assert.deepEqual([[1650001, 112, 'savior'], [1650001, 16, 'savior'], [1650001, 90.4, 'savior'], [1650001, 53.2, 'savior'], [1650002, 84, 'liberator'], [40090, 0, 'savior']].map((x) => quality(...x)), [84, 12, 67.8, 39.9, 112, 84]);
 });

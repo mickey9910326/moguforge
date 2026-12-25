@@ -26,7 +26,7 @@ const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
 const eachText = (r, i) => (r.group === 'top' ? `<small${r.each[i] ? '' : ' class="g-zero"'}>${r.each[i] === null ? '&nbsp;' : gainText(r.each[i])}</small>` : '');
 const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b${v && (r.group === 'top' || r.on) ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, i)}</span></td>`; }).join('');
 /** What is at its most has nothing to tick until it is moved. */
-const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.group === 'top' && r.atMost && !r.on ? ' disabled' : ''} aria-label="${esc(label)}">`;
+const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.group === 'top' && r.at === mostOf(r) && !r.on ? ' disabled' : ''} aria-label="${esc(label)}">`;
 const opened = (r) => `<tr role="row"${r.steps?.length > 1 && !r.choice ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
 const CHEVRON = { '-1': 'M10 3.5 5.5 8l4.5 4.5', 1: 'M6 3.5 10.5 8 6 12.5' };
@@ -39,13 +39,13 @@ function stepper(r) {
   return `<span class="g-stepper" role="group" aria-label="${esc(name)}要到多少">${button(-1, '少一級', place === 0)}<output${steps[place].over ? ' class="g-over"' : ''}>${esc(steps[place].label)}</output>${button(1, over ? '多一級，要突破' : '多一級', place === steps.length - 1)}</span>`;
 }
 
-/** A title is picked from a list, the most first. */
-const choice = ({ id, name, steps, place, at }) => `<select class="g-choice" data-pick="${esc(id)}" aria-label="${esc(name)}">${steps.map((s, i) => `<option value="${i}"${i === place ? ' selected' : ''}>${esc(s.label)}${i === at && s.label !== '現況' ? '・目前' : ''}</option>`).reverse().join('')}</select>`;
+/** A title or a weapon is picked from a list, the most first; swapped: a list of another weapon, so none is of the gear. */
+const choice = ({ id, name, steps, place, at, swapped }) => `<select class="g-choice" data-pick="${esc(id)}" aria-label="${esc(name)}">${steps.map((s, i) => `<option value="${i}"${i === place ? ' selected' : ''}>${esc(s.label)}${i === at && !swapped && s.label !== '現況' ? '・目前' : ''}</option>`).reverse().join('')}</select>`;
 
 const INFO = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.3v4M8 4.6v.1"/></svg>';
 /** What needs more words is told when the icon is pointed at or tapped. */
 const info = (text) => (text ? `<button type="button" class="g-info" aria-label="${esc(text)}" data-tip="${esc(text)}">${INFO}</button>` : '');
-const noteOf = (r) => [r.group === 'top' ? '' : r.text, r.note, r.steps?.at(-1).over ? `突破最高 ${r.steps.at(-1).goal}` : '', r.guess ? '上限是推定' : ''].filter(Boolean).join('；');
+const noteOf = (r) => [r.group === 'top' ? '' : r.text, r.note, !r.choice && r.steps?.at(-1).over ? `突破最高 ${r.steps.at(-1).goal}` : '', r.guess ? '上限是推定' : ''].filter(Boolean).join('；');
 /** Where the gear has a source from, place by place, below the same icon. */
 function sourceInfo(r) {
   const id = `gear-tip-${r.id}`;
@@ -66,7 +66,7 @@ function stepCell(r, i) {
 /** What the gear has of a source and the most there is. */
 function limitCells(r) {
   if (r.group !== 'top') return limit(r.atMost ? '有' : '沒有') + limit('—');
-  return stepCell(r, r.at) + (r.fixed ? limit('—') : stepCell(r, r.atMost ? r.at : mostOf(r)));
+  return stepCell(r, r.at) + (r.fixed || r.free ? limit('—') : stepCell(r, r.atMost ? r.at : mostOf(r)));
 }
 /** The same of what is typed, which has no most. Which value is of what is told by the icon. */
 function hasCells(r) {
@@ -106,7 +106,7 @@ function table(p, ui) {
   const view = VIEWS.some(([id]) => id === ui.gainView) ? ui.gainView : VIEWS[0][0];
   const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
     .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 4}">${kind}</th></tr>${things(tag ? l.map((r) => (r.atMost && r.group === 'top' && !r.fixed ? { ...r, tag } : r)) : l)}`).join('');
-  const hint = '左右箭頭從現況調整，稱號用選的、只列有相關效果的，勾選直接拉滿，紅色箭頭再往上是細工突破；小字是每 1% 或每級的差';
+  const hint = '左右箭頭從現況調整，武器與稱號用選的、稱號只列有相關效果的，勾選直接拉滿，紅色箭頭再往上是細工突破；小字是每 1% 或每級的差';
   // A folded group says when something in it was changed.
   const foldOf = (group, heading, list, names = '') => {
     if (!list.length) return '';

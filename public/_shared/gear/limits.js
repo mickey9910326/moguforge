@@ -9,6 +9,10 @@ export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 
 /** The most levels of a reforge with a broken limit, by the most without (LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, tw171). */
 const BROKEN = { 3: 4, 5: 7, 10: 13, 20: 25 };
 export const brokenMost = (row, most) => (row.limit_break ? BROKEN[most] ?? most : most);
+/** The place of the most without a broken limit, or of the gear when it is past that. */
+export const mostOf = ({ at, cap, steps }) => Math.max(at, cap ?? steps.length - 1);
+/** The place of the step a row is on: where the gear is until it is ticked or moved. */
+export const placeOf = (row, { on, picks }) => (on.includes(row.id) ? Math.min(picks[row.id] ?? mostOf(row), row.steps.length - 1) : row.at);
 export const percent = (v) => (v ? `+${round(v)}%` : NONE);
 
 /**
