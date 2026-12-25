@@ -373,7 +373,7 @@ test('what is not at its most: ticked, the numbers are those of the same gear wi
 test('the totem of the healing and the coin are told apart, each with its own most', () => {
   const { p, tops, full } = limited(short({ totems: [[TOTEM, 10], [COIN, 3]] }));
   assert.deepEqual(p.owned.filter((r) => /圖騰|硬幣/.test(r.id)).map((r) => [r.id, r.text]), [['healing:治癒圖騰', '+10%'], ['healing:布里萊赫的硬幣', '+3%']]);
-  assert.equal(tops.find((r) => r.id === 'top:healing:布里萊赫的硬幣').text, '+3% → +20%');
+  assert.equal(tops.find((r) => r.id === 'top:healing:布里萊赫的硬幣').text, '+3%，最高 +20%');
   assert.ok(full.includes('治癒圖騰') && !tops.some((r) => r.id === 'top:healing:治癒圖騰'));
   // A code from before the totems were read tells nothing about them.
   const old = short(); delete old.totems;
@@ -381,7 +381,7 @@ test('the totem of the healing and the coin are told apart, each with its own mo
 });
 
 test('the levels of the reforge go to 20, and a broken limit is only told', () => {
-  const row20 = limited(short()).tops.find((r) => r.id === 'top:heal:reforge');
+  const row20 = thing(limited(short(), [['top:heal:reforge', true]]).p, 'top:heal:reforge');
   assert.deepEqual([row20.count, row20.unit], [1, '級']);
   assert.ok(row20.text.includes('25 級 +97 → 26 級 +98') && row20.note.includes('突破'));
   const past = limited(short({ levels: [25, 4, 4] }));
@@ -409,10 +409,10 @@ test('the most of a thing and the thing itself go together', () => {
   assert.deepEqual(of(['top:erg', true], ['amount:erg', false]), [['amount:erg'], []]);
   assert.deepEqual(of(['healing:聚能', false], ['amount:erg', false], ['top:erg', true]), [[], ['top:erg']]);
   assert.deepEqual(undoTrial({ ...START_TRIAL, on: ['top:erg', 'music'] }, 'debuff').on, ['music']);
-  // Off, it is worth all of its most; the box then gives just that.
+  // Off, it is worth what the gear has of it.
   const { p } = limited(short(), [['healing:聖水', false]]);
   const top = thing(p, 'top:healing:聖水');
-  assert.deepEqual(values(top.values), values(limited(short(), [['healing:聖水', false], ['top:healing:聖水', true]]).p.after.map((v, i) => v - p.after[i])));
+  assert.deepEqual(values(top.values), values(p.now.map((v, i) => v - p.after[i])));
 });
 
 test('the list is by the number the player picks, and does not move while things are ticked or typed', () => {
@@ -421,7 +421,7 @@ test('the list is by the number the player picks, and does not move while things
   const amount = { gainView: 'amount' };
   const by = (column) => order(limited(short(), [], { ...amount, gainColumn: { debuff: column } }).html).filter((id) => !thing(plain.p, id).atMost);
   for (const column of [0, 3]) {
-    const worth = by(column).map((id) => thing(plain.p, id).values[column]);
+    const worth = by(column).map((id) => limited(short(), [[id, true]]).p.gained[column]);
     assert.deepEqual(worth, [...worth].sort((a, b) => b - a));
   }
   assert.equal(by(3)[0] === 'top:heal:rune', false);
@@ -429,9 +429,10 @@ test('the list is by the number the player picks, and does not move while things
   const rising = (html) => order(html).filter((id) => !thing(plain.p, id).atMost);
   assert.deepEqual(rising(limited(short(), [['top:heal:rune', true], ['healing:聖水', false], ['heal', true]], { ...amount, ...typed('heal', '50') }).html), by(0));
   const listed = limited(short(), [], amount).html;
-  assert.ok(listed.includes('依哪個數字排') && listed.includes('每 1% ') && listed.includes('已達上限（'));
+  assert.ok(listed.includes('依哪個數字排') && !listed.includes('每 1% ') && listed.includes('已達上限（'));
   assert.match(listed, /特殊改造.*?8 階；推定/s);
-  const back = { ...START_TRIAL, picks: { 'top:healing:聖水': 0, 'top:heal:rune': 0 } };
+  assert.ok(limited(short(), [['top:healing:聖水', true]], amount).html.includes('每 1% '));
+  const back = { ...START_TRIAL, on: ['top:healing:聖水', 'top:heal:rune'], picks: { 'top:healing:聖水': 0, 'top:heal:rune': 0 } };
   assert.deepEqual(rising(limited(short(), [], { ...amount, trial: back }).html), by(0), 'nor while a lower step is picked');
 });
 
@@ -439,7 +440,7 @@ test('a row can stop at any step on the way, and gives what the same gear with t
   const at = (gear, id, back, ticked = true) => {
     const row = limited(gear).tops.find((r) => r.id === id);
     let trial = ticked ? tryOut(START_TRIAL, id, true, []) : START_TRIAL;
-    for (let i = 0, r = row; i < back; i++) { trial = stepBy(trial, r, -1); r = { ...r, place: trial.picks[id] }; }
+    for (let i = 0, r = { ...row, place: ticked ? row.steps.length - 1 : row.at }; i < Math.abs(back); i++) { trial = stepBy(trial, r, Math.sign(-back)); r = { ...r, place: trial.on.includes(id) ? trial.picks[id] : r.at }; }
     return limited(gear, [], { trial });
   };
   const now = (more) => values(limited(short(more)).p.now);
@@ -450,7 +451,7 @@ test('a row can stop at any step on the way, and gives what the same gear with t
   const bare = short({ levels: [18, 0, 0] });
   for (const [back, levels] of [[0, [20, 3, 3]], [3, [20, 3, 0]], [5, [20, 1, 0]], [6, [20, 0, 0]], [7, [19, 0, 0]], [9, [17, 0, 0]], [25, [1, 0, 0]], [99, [0, 0, 0]]]) assert.deepEqual(values(at(bare, 'top:heal:reforge', back).p.after), now({ levels }), levels.join());
   // A step ticks the row, so the numbers above follow at once.
-  const { p, html } = at(short(), 'top:healing:聖水', 10, false);
+  const { p, html } = at(short(), 'top:healing:聖水', -11, false);
   assert.deepEqual([p.changes, thing(p, 'top:healing:聖水').text, thing(p, 'top:healing:聖水').count], [1, '+59% → +70%', 11]);
   assert.match(html, /data-step="top:healing:聖水\|-1"[^>]*>.*?<\/button><output>\+70%<\/output><button[^>]*data-step="top:healing:聖水\|1"/);
   const lowest = at(short(), 'top:healing:聖水', 99, false).html;
@@ -488,7 +489,7 @@ test('a stone goes down until the reforges behind it count, and up until they ar
     return thing(limited(gear).p, 'top:party:reforge');
   };
   const found = steps(19, 4);
-  assert.ok(found.text.startsWith('回音石 19 級 +47.5 → 細工 26 級 +65'), found.text);
+  assert.equal(found.text, '回音石 19 級 +47.5，最高 細工 26 級 +65');
   assert.deepEqual([found.steps[0].label, found.steps[1].label, found.steps[found.at].label], ['沒有', '4 級', '19 級']);
   assert.ok(found.steps.every((s, i, all) => !i || (s.raises[0]['party:reforge'] ?? 0) > (all[i - 1].raises[0]['party:reforge'] ?? 0)), 'each step gives more');
 });
@@ -566,7 +567,7 @@ test('the titles and the sets of the songs count for their own songs', () => {
 });
 
 test('the songs have the same ways to list and their own undo', () => {
-  const trial = ['top:song:稱號', 'top:music:聖水', 'top:healing:聖水'].reduce((t, id) => stepBy(t, { id, at: 0, place: 3, steps: Array(9) }, -1), START_TRIAL);
+  const trial = ['top:song:稱號', 'top:music:聖水', 'top:healing:聖水'].reduce((t, id) => stepBy(t, { id, at: 3, place: 3, steps: Array(9) }, -1), START_TRIAL);
   assert.deepEqual(undoTrial(trial, 'music'), { buffs: null, off: [], on: ['top:healing:聖水'], picks: { 'top:healing:聖水': 2 } });
   assert.deepEqual(Object.keys(undoTrial(trial, 'debuff').picks), ['top:song:稱號', 'top:music:聖水']);
   const model = modelOf(songGear({ totem: 0 }), { trial });
@@ -578,10 +579,30 @@ test('the songs have the same ways to list and their own undo', () => {
 test('rows of two gears become one that takes both to the same amount', () => {
   const rows = (has) => { const { rows: made, oneByOne } = limitRows({ a: has }); oneByOne('a', '甲', 4); return made; };
   const [two] = joinLimits([rows(4), rows(2)]);
-  assert.deepEqual([two.from, two.at, two.atMost, two.steps.at(-1).raises], ['+4%、+2%', -1, false, [{}, { a: 2 }]]);
+  assert.deepEqual([two.from, two.at, two.atMost, two.steps.at(-1).raises], ['+4%、+2%', 4, false, [{}, { a: 2 }]]);
+  assert.deepEqual(two.steps.map((s) => s.label), ['沒有', '+1%', '+2%', '+3%', '現況', '+4%'], 'where they are is below the first that lowers none');
   assert.deepEqual(two.steps[1].raises, [{ a: -3 }, { a: -1 }]);
   const [odd] = joinLimits([rows(1.5), rows(2)]);
-  assert.deepEqual(odd.steps.map((s) => s.label), ['沒有', '+1%', '+2%', '+3%', '+4%'], 'what only one has is no step for both');
+  assert.deepEqual(odd.steps.map((s) => s.label), ['沒有', '+1%', '現況', '+2%', '+3%', '+4%'], 'what only one has is no step for both');
   assert.deepEqual([joinLimits([rows(4), rows(4)])[0].atMost, joinLimits([rows(2), rows(2)])[0].at], [true, 2]);
   assert.deepEqual(joinLimits([rows(2), []])[0].steps.at(-1).raises, [{ a: 2 }, {}]);
+});
+
+test('a row starts where the gear is: the arrows go from there, the box takes it to the most and back', () => {
+  const id = 'top:healing:聖水';
+  const of = (trial) => thing(limited(short(), [], { trial }).p, id);
+  const first = of(START_TRIAL);
+  assert.deepEqual([first.steps[first.place].label, first.place, first.on, first.values.every((v) => v === 0), first.text], ['+59%', first.at, false, true, '+59%，最高 +80%']);
+  const up = stepBy(START_TRIAL, first, 1);
+  assert.deepEqual([of(up).text, of(up).on], ['+59% → +60%', true]);
+  assert.deepEqual(stepBy(up, of(up), -1), START_TRIAL, 'back where the gear is, nothing is left of it');
+  const most = tryOut(up, id, true, []);
+  assert.equal(of(most).text, '+59% → +80%');
+  assert.deepEqual(tryOut(most, id, false, []), START_TRIAL);
+  assert.equal(stepBy(most, of(most), 1), most, 'the same at an end');
+  // Taking the thing itself off takes the row back too.
+  assert.equal(of(tryOut(up, 'healing:聖水', false, [])).place, first.at);
+  const { html } = limited(short());
+  assert.match(html, /data-try="top:healing:治癒圖騰" disabled/);
+  assert.ok(!/data-try="top:healing:聖水" disabled/.test(html));
 });

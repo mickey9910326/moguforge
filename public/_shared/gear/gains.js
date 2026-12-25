@@ -54,7 +54,7 @@ function stepOf(place, now, { key, name, stat }, valuesWith) {
   return { key, name, stat, add: high / 10, from, to: Math.ceil(valuesWith(high)[place]) };
 }
 
-/** What is tried in the card: buffs: ids of song-buffs.js, null for those of the player; off: ids of what the gear has that are taken off; on: pulse, ego, ids of GAINS and those of limits.js that are added; picks: which step of a row of limits.js is looked at, { [id]: place }, the most when there is none. */
+/** What is tried in the card: buffs: ids of song-buffs.js, null for those of the player; off: ids of what the gear has that are taken off; on: pulse, ego, ids of GAINS and those of limits.js that are added; picks: which step a row of limits.js in `on` is taken to, { [id]: place }, the most when there is none; the others are where the gear is. */
 export const START_TRIAL = { buffs: null, off: [], on: [], picks: {} };
 const BUFF = 'buff:';
 const partOfId = (id) => (id.startsWith(BUFF) || /^(top:)?(music|play|instrument|song)(:|$)/.test(id) ? 'music' : 'debuff');
@@ -74,14 +74,17 @@ function put({ off, on, ...rest }, id, there) {
 /** The trial after a box of the card was ticked or not. mine: the ticked buffs of the player. */
 export function tryOut(trial, id, checked, mine) {
   if (id.startsWith(BUFF)) return { ...trial, buffs: tickBuff(trial.buffs ?? mine, id.slice(BUFF.length), checked) };
-  return put(trial, id, checked);
+  const { [id]: _, ...picks } = trial.picks; // ticked, it is the most
+  return put({ ...trial, picks }, id, checked);
 }
-/** Where a row stands: the place of the step it is on. */
-const placeOf = ({ id, steps }, picks) => Math.min(picks[id] ?? steps.length - 1, steps.length - 1);
-/** The trial with a row of limits.js one step further (by 1) or back (-1), which ticks it unless it is where the gear is; row: as gainsOf() gives it. */
+/** The place of the step a row is on: where the gear is until it is ticked or moved. */
+const placeOf = ({ id, at, steps }, { on, picks }) => (on.includes(id) ? Math.min(picks[id] ?? steps.length - 1, steps.length - 1) : at);
+/** The trial with a row of limits.js one step further (by 1) or back (-1), which ticks it unless it is where the gear is; row: as gainsOf() gives it. The same trial at an end. */
 export function stepBy(trial, { id, at, place, steps }, by) {
   const next = Math.max(0, Math.min(steps.length - 1, place + by));
-  return put({ ...trial, picks: { ...trial.picks, [id]: next } }, id, next !== at);
+  if (next === place) return trial;
+  const moved = tryOut(trial, id, next !== at, []);
+  return next === at ? moved : { ...moved, picks: { ...moved.picks, [id]: next } };
 }
 /** The trial without what was changed in one part. */
 export function undoTrial(trial, part) {
@@ -99,7 +102,6 @@ const ofPart = (trial, part) => undoTrial(trial, part === 'music' ? 'debuff' : '
 function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amounts }) {
   const after = valuesOf(state);
   const worth = (more, less_) => { const [a, b] = [more, less_].map((s) => (s === state ? after : valuesOf(s))); return a.map((v, i) => less(v, b[i])); };
-  const alone = !state.off.length && !state.on.length && !Object.keys(state.picks).length;
   const row = (r, own, on, more, less_) => ({ ...r, own, on, changed: on !== own, values: worth(on ? state : more, on || r.group === 'buffs' ? less_ : state) }); // a buff can take the place of another
   const either = (r, own, on) => row(r, own, on, put(state, r.id, true), put(state, r.id, false));
   const orderOf = ({ id }) => valuesOf({ ...state, off: [], on: [id], picks: {} }).map((v, i) => less(v, now[i]));
@@ -113,15 +115,14 @@ function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amount
     ...boosts.map((b) => either(b, false, state.on.includes(b.id))),
     // order: what its most is worth with nothing else tried, so a row stays where it is while others are ticked.
     ...tops.map((t) => {
-      const place = placeOf(t, state.picks);
+      const place = placeOf(t, state);
       const { goal, count } = t.steps[place];
       const { atMost } = t;
-      const r = { ...t, text: place === t.at ? t.from : `${t.from} → ${goal}`, count, place, group: 'top' };
+      const r = { ...t, text: place !== t.at ? `${t.from} → ${goal}` : atMost ? t.from : `${t.from}，最高 ${t.steps.at(-1).goal}`, count, place, group: 'top' };
       const on = state.on.includes(t.id);
       // Where the gear is there is nothing to work out, unless the thing itself was taken off.
       if (place === t.at && !state.off.some((x) => isOf(t.id, x))) return { ...r, own: false, on, changed: false, values: now.map((v) => (v === null ? null : 0)), order: atMost ? null : orderOf(t) };
-      const made = either(r, false, on);
-      return { ...made, order: atMost ? null : alone ? made.values : orderOf(t) };
+      return { ...row(r, false, on, put({ ...state, picks: { ...state.picks, [t.id]: place } }, t.id, true), put(state, t.id, false)), order: atMost ? null : orderOf(t) };
     }),
   ];
   const added = amounts.map((a) => (a.ready ? either(a, false, state.on.includes(a.id))
@@ -130,7 +131,7 @@ function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amount
 }
 
 /** What the ticked rows of limits.js add on one of the gears. */
-const raiseOf = (limits, { on, picks }, gear) => Object.assign({}, ...limits.filter((r) => on.includes(r.id)).map((r) => r.steps[placeOf(r, picks)].raises[gear]));
+const raiseOf = (limits, { on, picks }, gear) => Object.assign({}, ...limits.filter((r) => on.includes(r.id)).map((r) => r.steps[placeOf(r, { on, picks })].raises[gear]));
 
 const amountRows = (part, typed) => GAINS.filter((g) => g.part === part).map((g) => ({ ...g, text: typed[g.id], amount: amountOf(g.id, typed[g.id]) }));
 

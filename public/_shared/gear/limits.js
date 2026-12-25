@@ -42,7 +42,8 @@ export function limitRows(now) {
 
 /**
  * The rows of several gears as one, a list for each. All go to the same amount, so only the steps that every one of them has are kept, told apart by their
- * labels; an amount that only one gear has is none of them. raises: what a step adds on each gear; at: -1 when the gears are not on the same step.
+ * labels; an amount that only one gear has is none of them. raises: what a step adds on each gear; at: where the gears are, with a step of its own, 現況,
+ * when they are not on the same one: below the first that takes nothing away from any of them.
  */
 export function joinLimits(lists) {
   const ids = [...new Set(lists.flatMap((rows) => rows.map((r) => r.id)))];
@@ -55,7 +56,13 @@ export function joinLimits(lists) {
       const counts = [...new Set(own.filter(Boolean).map((x) => x.count))];
       return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), count: counts.length === 1 ? counts[0] : null };
     });
-    return { ...first, from: [...new Set([first, ...others].map((r) => r.from))].join('、'), steps, at: steps.findIndex((s) => s.raises.every((r) => !Object.keys(r).length)),
-      atMost: [first, ...others].every((r) => r.at === r.steps.length - 1) };
+    const from = [...new Set([first, ...others].map((r) => r.from))].join('、');
+    let at = steps.findIndex((s) => s.raises.every((r) => !Object.keys(r).length));
+    if (at < 0) {
+      const above = steps.findIndex((s) => s.raises.every((r) => Object.values(r).every((v) => v >= 0)));
+      at = above < 0 ? steps.length : above;
+      steps.splice(at, 0, { label: '現況', goal: from, raises: each.map(() => ({})), count: 0 });
+    }
+    return { ...first, from, steps, at, atMost: at === steps.length - 1 };
   });
 }

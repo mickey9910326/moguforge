@@ -31,7 +31,8 @@ const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
 /** For what is not at its most yet: how much each % or level of the way gives. */
 const eachText = (r, v) => (r.count && Math.abs(r.count) !== 1 && v ? `<small>每${{ '%': ' 1%', 級: '級', 點: ' 1 點' }[r.unit]} ${gainText(v / r.count)}</small>` : '');
 const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell"${i === picked ? ' class="g-picked"' : ''}><span data-live><b${v && r.group === 'top' ? (v < 0 ? ' class="g-down"' : '') : v && r.on ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, v)}</span></td>`; }).join('');
-const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="${esc(label)}">`;
+/** What is at its most has nothing to tick until it is moved. */
+const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.atMost && !r.on ? ' disabled' : ''} aria-label="${esc(label)}">`;
 const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿掉' : '試著加上'}</em>` : '');
 const opened = (r) => `<tr role="row"${r.steps?.length > 1 ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
@@ -72,7 +73,7 @@ function table(p, ui) {
   const view = VIEWS.some(([id]) => id === ui.gainView) ? ui.gainView : VIEWS[0][0];
   const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
     .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 1}">${kind}</th></tr>${things(tag ? l.map((r) => (r.atMost ? { ...r, tag } : r)) : l)}`).join('');
-  const hint = '用左右箭頭調整，可以比現在低';
+  const hint = '左右箭頭從現況調整，勾選直接拉滿';
   const boosts = lacking.filter((r) => r.group === 'boost');
   const without = lacking.filter((r) => r.group === 'buffs');
   // A folded group says when something in it was changed.

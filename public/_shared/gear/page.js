@@ -295,7 +295,7 @@ result.addEventListener('click', (e) => {
 function stepRow(id, by) {
   const row = shownPart(model.gains, ui).lacking.find((r) => r.id === id);
   const trial = row && stepBy(ui.trial, row, by);
-  if (!row || trial.picks[id] === row.place) return;
+  if (!row || trial === ui.trial) return;
   ui.trial = trial;
   update();
 }
