@@ -101,7 +101,7 @@ function table(p, ui) {
     ${boosts.length ? head('維持中的增益', '現況沒有算進去') + things(boosts) : ''}
     ${head('自己填', '例如多一點細工或賦予，勾選才算進「勾選後」')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
     <div class="g-gainfoot"><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button>${key === 'music' ? `<button type="button" class="btn line" data-act="gain-save"${canSave ? '' : ' disabled'} title="精靈龍、娃娃包、藥水與喇叭的勾選會存成現況，綜合資訊跟著變">存成我的現況</button>` : ''}</div>
-    <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(s.name)} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
+    <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
 }
 
 const limitText = (p) => `各來源的上限依遊戲資料${p.lacking.some((r) => r.guess) ? '，標「推定」的除外' : ''}。`;
@@ -109,7 +109,8 @@ const limitText = (p) => `各來源的上限依遊戲資料${p.lacking.some((r) 
 function caseText(p) {
   if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾；按「存成我的現況」後綜合資訊才會跟著變。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
-  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。破防禦與破保護是 5 層合計、進位前的數值；遊戲會無條件進位，所以另外列出勾選後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
+  const all = p.columns.some((c) => c.stat?.endsWith('全開')) ? '「全開」是淨化的鼓動與精靈武器實體化都開著' : '';
+  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。音波破保是音波的洗禮 5 層合計減少的保護${all ? `，${all}` : ''}，是進位前的數值；遊戲會無條件進位，所以另外列出勾選後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
 }
 
 /** The part the card is on. */

@@ -176,10 +176,12 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   // All that raises the healing, or what there is of it.
   const all = [['discord:both', '全開'], ['discord:pulse', `只有${name(PULSE)}`]].find(([key]) => row(discord, key)[1] !== null) ?? ['discord:both', '全開'];
   const heals = row(healed, 'heal:none');
-  // What the tiles have without a buff, before it is rounded: for gains.js.
-  const plain = [{ key: 'heal', skill: HEAL, name: name(HEAL), value: heal.exact(cases[1])[1], has: { healing: round(sum(heal.rate)) } }, { key: 'party', skill: PARTY, name: name(PARTY), value: party.exact(cases[1])[1], has: { healing: round(sum(party.rate)) } },
-    ...strong.map((s) => ({ key: s.key, skill: s.skill, name: name(s.skill), value: s.most })),
-    { key: 'defence', skill: SONIC, name: '破防禦', stat: `${LAYERS} 層`, value: allLayers(eachLayer(counted, 'var11', own.defence)) }, { key: 'protection', skill: SONIC, name: '破保護', stat: `${LAYERS} 層`, value: allLayers(eachLayer(counted, 'var12', own.protection)) }];
+  // The columns of gains.js, in the words of the player, before they are rounded: without a buff, and the discord with all of them too.
+  const broken = (key) => allLayers(eachLayer(countedIn(cases.find((c) => `discord:${c.key}` === key)), 'var12', own.protection));
+  const plain = [...strong.map((s) => ({ key: s.key, skill: s.skill, name: name(s.skill), value: s.most })),
+    { key: 'protection', skill: SONIC, name: '音波破保', stat: `${LAYERS} 層`, value: broken('discord:none') },
+    ...(pulseCase.why ? [] : [{ key: 'protectionAll', skill: SONIC, name: '音波破保', stat: `${LAYERS} 層＋${all[1]}`, value: broken(all[0]) }])];
+  const rates = [[HEAL, heal], [PARTY, party]].map(([skill, s]) => ({ name: name(skill), has: { healing: round(sum(s.rate)) } }));
   // What the gear has, each of which gains.js can take off (trial.off), and what it could have on for a while (trial.pulse and trial.ego).
   const amountText = (v) => `回復量 +${round(v)}`;
   const reforged = [['heal', HEAL], ['party', PARTY]].map(([id, skill]) => ({ id: `${id}:reforge`, name: `${name(skill)}${reforgePart(reforges[`SkillVar1:${skill}`])[0]}`, value: reforges[`SkillVar1:${skill}`]?.value, text: amountText(reforges[`SkillVar1:${skill}`]?.value ?? 0) }));
@@ -195,7 +197,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const limits = limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades: UPGRADE, own, erg: ERG, enhanced, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
-    plain, owned, boosts, limits, reforged: { heal: reforgeNow(HEAL), party: reforgeNow(PARTY) }, warm: warmth ? WARM : 0,
+    plain, rates, owned, boosts, limits, reforged: { heal: reforgeNow(HEAL), party: reforgeNow(PARTY) }, warm: warmth ? WARM : 0,
     tables: [{ id: 'discord', caption: '不協和音', head: ['保護\n每層', `保護\n${LAYERS} 層`, '防禦\n每層', `防禦\n${LAYERS} 層`], sums: [1, 3], rows: discord },
       { id: 'wave', caption: '其他減益', head: ['保護', '防禦'], sums: [0, 1], rows: waves }, ...strong.map((s) => ({ id: s.key, caption: name(s.skill), head: ['一般', '暴擊'], sums: [0, 1], rows: s.rows })),
       { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed },

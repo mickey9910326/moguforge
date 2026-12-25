@@ -10,7 +10,7 @@ import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs
 const WAND = 1650001;
 const HARP = 45145;
 const [INT, MAGIC, HEALING, MUSIC] = [12, 53, 247, 113]; // param codes of lines
-const data = tables({
+const RAW = {
   arcana: [{ class_id: 2, local_name: '聖詠者' }],
   arcana_level: [{ class_id: 2, arcana_level: 10, var1: 10, var5: 7, description: '' }],
   skill_rank: [
@@ -18,7 +18,8 @@ const data = tables({
     rank(59009, 15, { var6: 180000, var11: 0.005, var12: 0.001, var15: 500 }), rank(10006, 15, { var5: 10, var6: 30 }),
     rank(53101, 15, { var3: 300000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 300000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }), rank(53106, 15, { var3: 300000, var5: 10, var6: 9 })],
   metalware_ability: [reforge(1, 'SkillVar1:30006', 1), reforge(2, 'SkillVar1:30008', 2.5), reforge(3, 'SkillVar6:10006', 1), reforge(4, 'SkillVar3:10006', 1), reforge(5, 'SkillVar5:10006', 1), reforge(6, 'SkillVar2:10006', 1)],
-});
+};
+const data = tables(RAW);
 const RANKS = Object.fromEntries([30006, 30008, 59000, 59001, 59009, 10006, 53101, 53103, 53106].map((id) => [id, 15]));
 /** A healing wand in weapon set I and an instrument in II. bless and reforges: more on the gloves; instrument: more on the instrument. */
 const bishop = ({ int = 1000, limit = 950, bless = [], reforges = [], instrument = {}, items, ...more } = {}) => {
@@ -38,12 +39,11 @@ const typed = (id, text) => ({ gains: { ...START_GAINS, [id]: text } });
 test('the numbers now are those of the overview, before they are rounded', () => {
   const model = modelOf(bishop());
   const { now, columns } = part(model, 'debuff');
-  assert.deepEqual(columns.map((c) => c.key), ['heal', 'party', 'hand', 'echo', 'defence', 'protection']);
+  assert.deepEqual(columns.map((c) => c.key), ['hand', 'echo', 'protection'], 'without 淨化的鼓動 there is nothing more to turn on');
   const rows = Object.fromEntries(model.party[1].rows ?? model.party[1].groups[0].rows.map((r) => [r.key, r]));
-  assert.deepEqual([now[0], now[1]].map((v) => Math.round(v * 100) / 100), rows['heal:none'].values.map(([, most]) => most));
-  assert.deepEqual([now[2], now[3]], ['hand', 'echo'].map((k) => rows[`${k}:none:warm`].values[0][1]));
-  assert.deepEqual([Math.ceil(now[5]), Math.ceil(now[4])], [rows['discord:none'].values[1], rows['discord:none'].values[3]]);
-  assert.ok(now[4] % 1, 'before it is rounded up');
+  assert.deepEqual([now[0], now[1]], ['hand', 'echo'].map((k) => rows[`${k}:none:warm`].values[0][1]));
+  assert.equal(Math.ceil(now[2]), rows['discord:none'].values[1]);
+  assert.ok(now[2] % 1, 'before it is rounded up');
   const songs = part(model, 'music');
   const tiles = model.party[0].groups.flatMap((g) => g.tiles);
   assert.deepEqual(songs.now.map((v) => Math.round(v * 100) / 100), tiles.map((t) => t.value));
@@ -61,23 +61,53 @@ test('a gain is what the same gear with that much more of it has', () => {
   same('play', '4', { reforges: [[3, 4]] }, 'music');
 });
 
+/** 治癒之手 and 救贖的迴聲 have 7 and 3 times the healing below them, 35% more at 5 layers, and no fractions. */
+const about = (list, healing, party) => [healing * 7 * 1.35, party * 3 * 1.35].forEach((v, i) => assert.ok(Math.abs(list[i] - v) < 1, `${list[i]} is about ${v}`));
+
 test('worked out by hand', () => {
   const at = (id, text) => values(row(modelOf(bishop(), typed(id, text)), id).values);
   // 91 + 20 + 1.5% of the magic attack (500 + 198 of the intellect), + 5 of the wand: 126; 227 + 50 + 2%: 290. Per 1% these hundredths.
-  assert.deepEqual(at('healing', '1').slice(0, 2), [1.26, 2.9]);
+  about(at('healing', '1'), 1.26, 2.9);
   // 2.1 x 5; the healing of the party has none of it, and neither has 救贖的迴聲
-  assert.deepEqual(at('heal', '5').filter((_, i) => [0, 1, 3].includes(i)), [10.5, 0, 0]);
-  assert.deepEqual(at('magic', '100').slice(4), [0, 0]);
-  // 100 of the intellect: 10 more in the discord, x 0.005 and 0.001 x 5 layers
-  assert.deepEqual(at('int', '100').slice(4), [0.25, 0.05]);
+  about(at('heal', '5'), 10.5, 0);
+  assert.equal(at('heal', '5')[1], 0);
+  assert.equal(at('magic', '100')[2], 0);
+  // 100 of the intellect: 10 more in the discord, x 0.001 x 5 layers
+  assert.equal(at('int', '100')[2], 0.05);
   // 20 x 1.3; only the damage and the magic attack have the instrument in them
   assert.deepEqual(at('music', '1'), [0.26, 0.26, 0.143, 0.13]);
   assert.deepEqual(at('instrument', '1'), [0.26, 0.26, 0, 0]);
 });
 
+test('the discord has a column with all of its buffs on, whatever is ticked', () => {
+  const all = tables({ ...RAW, skill_rank: [...RAW.skill_rank, rank(59004, 15, { var6: 200, var10: 15000, var11: 0.2 }), rank(35130, 1, { var4: 75000, var5: 10 })],
+    ego_ability: [{ ego_ability_id: 200304, local_name: '實體化增益效果強化', description: '治癒額外獎勵 [*3%] 增加', max_level: 5 }] });
+  const of = (egoWeapons, on = []) => {
+    const gear = bishop({ ranks: { ...RANKS, 59004: 15, 35130: 1 } });
+    Object.assign(gear, { egoWeapons });
+    const ui = { ...freshUi(), buffs: [], trial: { ...START_TRIAL, on } };
+    const model = buildModel(gear, all, ui);
+    return { p: part(model, 'debuff'), rows: Object.fromEntries(model.party[1].groups[0].rows.map((r) => [r.key, r.values])), html: renderSections(model, ui).gains };
+  };
+  const ego = [{ pocket: 10, type: 20, options: '304:4' }];
+  const { p, rows, html } = of(ego);
+  assert.deepEqual(p.columns.map((c) => [c.name, c.stat ?? '']).slice(2), [['音波破保', '5 層'], ['音波破保', '5 層＋全開']]);
+  assert.deepEqual([Math.ceil(p.now[2]), Math.ceil(p.now[3])], [rows['discord:none'][1], rows['discord:both'][1]]);
+  const ticked = of(ego, ['pulse', 'ego']).p;
+  assert.deepEqual([ticked.after[2], ticked.after[3]], [p.now[3], p.now[3]], 'both ticked, the plain one is the same');
+  assert.deepEqual(p.steps.map((s) => s.stat), ['5 層', '5 層＋全開']);
+  assert.ok(html.includes('「全開」是淨化的鼓動與精靈武器實體化都開著'));
+  const more = of(ego, ['top:ego:boost']).p;
+  assert.ok(more.gained[3] > 0 && more.gained.slice(0, 3).every((v) => v === 0), 'what makes the ego weapon better counts there only');
+  const plain = of([]);
+  assert.equal(plain.p.columns[3].stat, '5 層＋只有#59004');
+  assert.ok(!plain.html.includes('「全開」'));
+  assert.equal(Math.ceil(plain.p.now[3]), plain.rows['discord:pulse'][1]);
+});
+
 test('levels of a reforge go on a line the gear has, or on a new one, whose first level gives more', () => {
   // Levels 1, 2, 3 of the healing give 25, 26, 27 in the game.
-  const steps = tables({ skill_rank: [rank(30006, 15, { var1: 78, var2: 5, var3: 91 }), rank(30008, 15, { var1: 205, var9: 227 })], arcana: [{ class_id: 2, local_name: '聖詠者' }],
+  const steps = tables({ skill_rank: [rank(30006, 15, { var1: 78, var2: 5, var3: 91 }), rank(30008, 15, { var1: 205, var9: 227 }), rank(59000, 15, { var1: 800, var2: 7 })], arcana: [{ class_id: 2, local_name: '聖詠者' }], arcana_level: [{ class_id: 2, arcana_level: 10, var1: 10, var5: 7, description: '' }],
     metalware_ability: [{ ...reforge(1, 'SkillVar1:30006', 1), initial_value: 25 }, reforge(2, 'SkillVar1:30008', 2.5)] });
   const glove = (metalware) => { const gear = bishop(); gear.items.at(-1).item.metalware = metalware; return gear; };
   const at = (metalware, text = '5') => { const ui = { ...freshUi(), ...typed('heal', text) }; const m = buildModel(glove(metalware), steps, ui); return { row: row(m, 'heal'), now: part(m, 'debuff').now[0], html: renderSections(m, ui).gains }; };
@@ -113,7 +143,7 @@ test('the intellect stops at its limit, and takes the magic attack it gives with
   const near = gain({ int: 2420 });
   assert.deepEqual([near.int, near.magic, near.capped], [30, 6, true]);
   const full = gain({ int: 3000 });
-  assert.deepEqual([full.int, full.capped, full.values], [0, true, [0, 0, 0, 0, 0, 0]]);
+  assert.deepEqual([full.int, full.capped, full.values], [0, true, [0, 0, 0]]);
   assert.ok(!gain({}).capped);
   const text = (more, ui) => renderSections(modelOf(bishop(more), ui), { ...freshUi(), ...ui }).gains;
   assert.ok(text({}).includes('連帶魔法攻擊力 +20'));
@@ -124,9 +154,9 @@ test('the intellect stops at its limit, and takes the magic attack it gives with
 
 test('the least of 治癒效果 that raises a number after it is rounded up', () => {
   const { steps } = part(modelOf(bishop()), 'debuff');
-  assert.deepEqual(steps.map((s) => s.key), ['defence', 'protection']);
+  assert.deepEqual(steps.map((s) => s.key), ['protection']);
   steps.forEach(({ add, from, to }, i) => {
-    const after = (value) => Math.ceil(part(modelOf(bishop({ bless: [{ code: HEALING, value }] })), 'debuff').now[4 + i]);
+    const after = (value) => Math.ceil(part(modelOf(bishop({ bless: [{ code: HEALING, value }] })), 'debuff').now[2 + i]);
     assert.deepEqual([after(0), after(add), after(Math.round((add - 0.1) * 10) / 10)], [from, to, from]);
     assert.equal(to, from + 1);
     assert.equal(Math.round(add * 10) / 10, add);
@@ -240,7 +270,7 @@ test('what is taken off leaves what the same gear without it has', () => {
 
 test('a reforge taken off leaves nothing, and its levels then start anew', () => {
   const p = part(trying(bishop(), [['heal:reforge', false]]).model, 'debuff');
-  assert.deepEqual(values(p.gained).slice(0, 2), [-42, 0]); // 20 x 2.1
+  about(p.gained, -42, 0); // 20 x 2.1
   assert.equal(thing(p, 'heal:reforge').text, '回復量 +20');
 });
 
@@ -263,12 +293,12 @@ test('buffs are tried without a change of the overview, and each says what it is
 
 test('a ticked amount counts in the numbers below what the player has, an invalid one does not', () => {
   const after = (text, ids) => part(trying(bishop(), ids, typed('healing', text)).model, 'debuff');
-  assert.deepEqual(values(after('10', [['healing', true]]).gained).slice(0, 2), [12.6, 29]);
+  about(after('10', [['healing', true]]).gained, 12.6, 29);
   assert.deepEqual(after('10', []).gained.filter(Boolean), []);
   assert.deepEqual(after('-1', [['healing', true]]).gained.filter(Boolean), []);
   const both = after('10', [['healing', true], ['heal', true]]);
-  assert.deepEqual(values(both.gained).slice(0, 1), [23.6]); // 131 x 2.2 - 126 x 2.1
-  assert.deepEqual(values(thing(both, 'heal').values).slice(0, 1), [11], 'beside all else that is ticked');
+  about(both.gained, 23.6, 29); // 131 x 2.2 - 126 x 2.1
+  about(thing(both, 'heal').values, 11, 0); // beside all else that is ticked
   assert.equal(both.changes, 2);
 });
 

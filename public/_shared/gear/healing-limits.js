@@ -84,7 +84,7 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
     add('healing:精靈打磨', '精靈打磨', steps(102), { note: '最高 5 級' });
     add('amount:growth', '精靈養成', steps(101), { unit: '點', note: '回復量，最高 5 級' });
     if (Number.isFinite(mana)) add('amount:control', '精靈控制', steps(103, Math.floor(mana * 0.02)), { unit: '點', note: '回復量，最高 5 級，不超過基礎魔力的 2%' });
-    add('ego:boost', '實體化增益效果強化', steps(304), { note: '最高 5 級，勾選實體化時才有差' });
+    add('ego:boost', '實體化增益效果強化', steps(304), { note: '最高 5 級，只在實體化時有差' });
   }
 
   // 20 levels on the one item that can have so many and 3 on each accessory; an echo stone and the reforges do not add up.

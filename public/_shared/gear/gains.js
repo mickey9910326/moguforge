@@ -41,17 +41,17 @@ function stepsOf(code, data) {
 const levelsWorth = (levels, { first, perLevel }, has) => (has ? levels * perLevel : first + (levels - 1) * perLevel);
 const numbers = (part) => part.plain.map((p) => p.value);
 
-/** The least of 治癒效果, in tenths of a %, that raises a number by one once it is rounded up: { key, name, add: null when the most is not enough, from, to }. */
-function stepOf(place, now, { key, name }, valuesWith) {
+/** The least of 治癒效果, in tenths of a %, that raises a number by one once it is rounded up: { key, name, stat, add: null when the most is not enough, from, to }. */
+function stepOf(place, now, { key, name, stat }, valuesWith) {
   const from = Math.ceil(now);
   const enough = (tenths) => Math.ceil(valuesWith(tenths)[place]) > from;
   let [low, high] = [0, GAINS[0].most * 10];
-  if (!enough(high)) return { key, name, add: null, from, to: from + 1 };
+  if (!enough(high)) return { key, name, stat, add: null, from, to: from + 1 };
   while (high - low > 1) {
     const middle = Math.floor((low + high) / 2);
     if (enough(middle)) high = middle; else low = middle;
   }
-  return { key, name, add: high / 10, from, to: Math.ceil(valuesWith(high)[place]) };
+  return { key, name, stat, add: high / 10, from, to: Math.ceil(valuesWith(high)[place]) };
 }
 
 /** What is tried in the card: buffs: ids of song-buffs.js, null for those of the player; off: ids of what the gear has that are taken off; on: pulse, ego, ids of GAINS and those of limits.js that are added; picks: which step of a row of limits.js is looked at, { [id]: place }, the most when there is none. */
@@ -141,7 +141,7 @@ function healingGains(candidate, options, typed, trial) {
   const amounts = amountRows('debuff', typed).map((g) => {
     const levels = g.reforge ? stepsOf(g.reforge, options.data) : null;
     const total = g.stat && base.totals[g.stat].value;
-    return { ...g, levels, ready: g.amount !== null && !(g.reforge && !levels), reforged: g.reforge ? base.part.reforged[g.id] : null, has: g.stat ? (Number.isFinite(total) ? [{ name: null, value: total }] : []) : hasOf(columns, g.id) };
+    return { ...g, levels, ready: g.amount !== null && !(g.reforge && !levels), reforged: g.reforge ? base.part.reforged[g.id] : null, has: g.stat ? (Number.isFinite(total) ? [{ name: null, value: total }] : []) : hasOf(base.part.rates, g.id) };
   });
   const limits = joinLimits([base.part.limits]);
   const run = (tried, extra = 0) => {
@@ -168,7 +168,7 @@ function healingGains(candidate, options, typed, trial) {
   }
   const tried = new Map();
   const valuesWith = (tenths) => { if (!tried.has(tenths)) tried.set(tenths, numbers(run(state, tenths / 10).part)); return tried.get(tenths); };
-  const steps = columns.flatMap((c, i) => (['defence', 'protection'].includes(c.key) && table.after[i] !== null ? [stepOf(i, table.after[i], c, valuesWith)] : []));
+  const steps = columns.flatMap((c, i) => (['protection', 'protectionAll'].includes(c.key) && table.after[i] !== null ? [stepOf(i, table.after[i], c, valuesWith)] : []));
   return { key: 'debuff', title: '治癒與破防', columns, ...table, steps, warm: base.part.warm, missing: [...missing] };
 }
 
