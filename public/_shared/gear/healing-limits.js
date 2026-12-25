@@ -70,8 +70,8 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
     }
     push('erg', '聚能', both(mine), steps.map((s) => {
       const raise = Object.fromEntries(['healing:聚能', 'amount:erg'].map((id, k) => [id, round(s.to[k] - mine[k], 4)]).filter(([, up]) => up));
-      return { label: s.level ? `${s.level} 級` : NONE, goal: both(s.to), raise, count: null };
-    }), at, { note: `S 型最高 ${ERG_TOP} 級` });
+      return { label: s.level ? `${s.level} 級` : NONE, goal: both(s.to), raise, count: same ? s.level - level : null };
+    }), at, { unit: '級', note: `S 型最高 ${ERG_TOP} 級` });
   }
   if (ofErg(true, ERG_TOP)) add('healing:黑暗聚能', '黑暗聚能', levels.map((level) => ({ to: parseFloat(ofErg(true, level)?.base_var1), label: `${level} 級` })), { note: `最高 ${ERG_TOP} 級` });
   if (own.rate) {
@@ -115,7 +115,7 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
       const value = round(has(`${id}:reforge`));
       add(`${id}:reforge`, `${names[id]}細工`, steps.map((s) => ({ to: round(s.value, 4), label: `${s.level} 級`, count: Number.isFinite(from) && s.level !== from ? s.level - from : null,
         goal: `${kind(s)}${s.level} 級 +${round(s.value)}` })),
-      { from: value ? `${kind({ echo: true })}${from} 級 +${value}` : NONE, unit: '級', note: `${mine?.echo ? '和回音石取大的；' : ''}${place} ${most}、飾品各 ${small} 級，不含突破` });
+      { from: value ? `${kind({ echo: true })}${from} 級 +${value}` : NONE, unit: '級', level: value ? from ?? null : 0, note: `${mine?.echo ? '和回音石取大的；' : ''}${place} ${most}、飾品各 ${small} 級，不含突破` });
     }
     under('秘法與歐甘');
     oneByOne(`${id}:rune`, `${names[id]}歐甘`, MOST.rune, { unit: '點', note: '回復量，5 個符文各 +10' });

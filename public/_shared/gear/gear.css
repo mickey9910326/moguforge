@@ -202,8 +202,7 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-gaintable tbody th { font-weight: 500; }
 .g-gaintable tbody td small { color: var(--muted); white-space: nowrap; }
 .g-gaintable .g-gainafter > * { font-weight: 500; border-bottom: 1px solid var(--accent); }
-.g-gaintable .g-gainafter small { min-height: 18px; color: var(--gear-value) !important; }
-.g-gaintable .g-gainafter small.g-warn { color: var(--gear-title) !important; }
+.g-gaintable .g-gainafter small { min-height: 18px; color: var(--col) !important; }
 .g-gaintable .g-gaingroup th:not(:has(.g-fold)) { padding-top: 10px; font-size: 14px; color: var(--gear-title); }
 #gear-result .g-gaingroup small { display: inline; margin-left: 8px; }
 .g-gaintable .g-gainkind th { padding-block: 4px; font-size: 12px; color: var(--muted); background: var(--surface-2); }
@@ -226,9 +225,13 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-amount i { width: 1.2em; font-style: normal; color: var(--muted); }
 #gear-result .g-amount input { width: 84px; min-height: 34px; padding: 2px 8px; }
 #gear-result .g-amount input[aria-invalid="true"] { border-color: var(--cap); }
-#gear-result .g-gaintable td b { color: var(--gear-value); }
-#gear-result .g-gaintable td .g-down { color: var(--gear-title); }
-#gear-result .g-gaintable .g-zero { color: var(--muted); }
+/* a colour for each column of numbers */
+.g-gaintable { --c0: #4cc3a0; --c1: #6cb2f0; --c2: #c59cf0; --c3: #eda463; }
+:root[data-theme="mist"] .g-gaintable { --c0: #0d7358; --c1: #1c639f; --c2: #7440ae; --c3: #9a4d0c; }
+.g-c0 { --col: var(--c0); } .g-c1 { --col: var(--c1); } .g-c2 { --col: var(--c2); } .g-c3 { --col: var(--c3); }
+#gear-result .g-gaintable .g-gainhead th, #gear-result .g-gaintable tbody td b { color: var(--col); }
+#gear-result .g-gaintable tbody td small { font-size: 11px; color: color-mix(in srgb, var(--col) 70%, var(--muted)); }
+#gear-result .g-gaintable tbody td .g-zero { color: var(--muted); }
 .g-gainfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .g-gainfoot span { margin-right: auto; color: var(--muted); font-size: 14px; }
 .g-gainfoot .btn:disabled { opacity: .5; cursor: not-allowed; }
@@ -248,7 +251,7 @@ label.g-thing, .g-thing label { cursor: pointer; }
   .g-gaintable .g-gainafter { grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr)); padding: 6px 0; background: var(--surface-2); border-bottom-color: var(--accent); }
   .g-gaintable .g-gainafter > * { padding-block: 2px; border: 0; text-align: left; }
   .g-gaintable .g-gainafter th { grid-column: 1 / -1; }
-  .g-gaintable .g-gainafter td::before { content: attr(data-name); display: block; font: 11px/1.4 var(--font-body); color: var(--muted); white-space: normal; }
+  .g-gaintable .g-gainafter td::before { content: attr(data-name); display: block; font: 11px/1.4 var(--font-body); color: var(--col, var(--muted)); white-space: normal; }
   .g-gaintable tbody > tr > th:has(> .g-stepper) { padding-right: 8px; }
   /* the buttons take the place of the note, which most rows can do without */
   #gear-result th:has(> .g-stepper) .g-thing small:not(.g-now) { display: none; }

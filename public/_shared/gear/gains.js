@@ -99,11 +99,36 @@ const ofPart = (trial, part) => undoTrial(trial, part === 'music' ? 'debuff' : '
  * A table: valuesOf(state) are its numbers with { buffs, off, on }, and each row tells what its thing is worth beside all else that is ticked: the
  * numbers with it without those without it.
  */
-function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amounts }) {
+function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amounts, gearOf = () => 0 }) {
   const after = valuesOf(state);
   const worth = (more, less_) => { const [a, b] = [more, less_].map((s) => (s === state ? after : valuesOf(s))); return a.map((v, i) => less(v, b[i])); };
   const row = (r, own, on, more, less_) => ({ ...r, own, on, changed: on !== own, values: worth(on ? state : more, on || r.group === 'buffs' ? less_ : state) }); // a buff can take the place of another
   const either = (r, own, on) => row(r, own, on, put(state, r.id, true), put(state, r.id, false));
+  const untouched = !state.off.length && !state.on.length;
+  const apart = (a, b) => a.map((v, i) => less(v, b[i]));
+  /** What one % or level is worth: on the way to the step the row is on; where the gear is, on the way to the most, or down from the most (less than 0). null when it cannot be told. */
+  const eachOf = (t, place, base) => {
+    const to = (x) => valuesOf(put({ ...state, picks: { ...state.picks, [t.id]: x } }, t.id, true));
+    const cells = now.map(() => null);
+    const todo = () => cells.some((v) => v === null);
+    const fill = (at, values) => apart(values, base).forEach((v, i) => {
+      const count = t.steps[at].counts[gearOf(i)];
+      if (cells[i] === null && v !== null && count) cells[i] = v / Math.abs(count);
+    });
+    if (place !== t.at) fill(place, after);
+    let up = null;
+    const last = t.steps.length - 1;
+    if (last !== t.at && todo()) fill(last, up = to(last));
+    // The first step down that takes something from every gear.
+    if (todo()) {
+      let down = t.at - 1;
+      while (down > 0 && !t.steps[down].raises.every((r) => Object.keys(r).length)) down--;
+      if (down >= 0) fill(down, to(down));
+    }
+    // Of a gear the row has nothing to do with, such as the set of another song.
+    cells.forEach((v, i) => { if (v === null && now[i] !== null && t.steps.every((s) => s.counts[gearOf(i)] === 0)) cells[i] = 0; });
+    return { each: cells, up: up && apart(up, base) };
+  };
   const orderOf = ({ id }) => valuesOf({ ...state, off: [], on: [id], picks: {} }).map((v, i) => less(v, now[i]));
   const rows = [
     ...buffs.map((b) => {
@@ -116,13 +141,16 @@ function tableOf({ now, state, valuesOf, buffs, owned, boosts, tops = [], amount
     // order: what its most is worth with nothing else tried, so a row stays where it is while others are ticked.
     ...tops.map((t) => {
       const place = placeOf(t, state);
-      const { goal, count } = t.steps[place];
+      const { goal } = t.steps[place];
       const { atMost } = t;
-      const r = { ...t, text: place !== t.at ? `${t.from} → ${goal}` : atMost ? t.from : `${t.from}，最高 ${t.steps.at(-1).goal}`, count, place, group: 'top' };
+      const r = { ...t, text: place !== t.at ? `${t.from} → ${goal}` : atMost ? t.from : `${t.from}，最高 ${t.steps.at(-1).goal}`, place, group: 'top' };
       const on = state.on.includes(t.id);
-      // Where the gear is there is nothing to work out, unless the thing itself was taken off.
-      if (place === t.at && !state.off.some((x) => isOf(t.id, x))) return { ...r, own: false, on, changed: false, values: now.map((v) => (v === null ? null : 0)), order: atMost ? null : orderOf(t) };
-      return { ...row(r, false, on, put({ ...state, picks: { ...state.picks, [t.id]: place } }, t.id, true), put(state, t.id, false)), order: atMost ? null : orderOf(t) };
+      const isOff = state.off.some((x) => isOf(t.id, x));
+      const here = put({ ...state, picks: { ...state.picks, [t.id]: t.at } }, t.id, true); // where the gear is, with all else that is ticked
+      const base = on || isOff ? valuesOf(here) : after;
+      const { each, up } = eachOf(t, place, base);
+      const values = on ? apart(after, base) : isOff ? apart(base, after) : now.map((v) => (v === null ? null : 0));
+      return { ...r, own: false, on, changed: on, values, each, order: atMost ? null : untouched && up ? up : orderOf(t) };
     }),
   ];
   const added = amounts.map((a) => (a.ready ? either(a, false, state.on.includes(a.id))
@@ -193,14 +221,14 @@ function musicGains(taken, options, typed, trial) {
     id, name, group: layer === 'music' ? 'main' : 'more', text: `${{ music: '', play: '演奏效果 ', instrument: '樂器與遺物 ' }[layer]}${hasOf(columns, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` }));
   const buffs = buffList(options.gear, options.buffs).flatMap((k) => k.buffs).map((b) => ({ ...b, mine: b.on }));
   const state = { ...ofPart(trial, 'music'), buffs: trial.buffs ?? options.buffs };
-  const table = tableOf({ now: columns.map((c) => c.value), state, valuesOf, buffs, owned, boosts: [], tops: limits, amounts });
+  const table = tableOf({ now: columns.map((c) => c.value), state, valuesOf, buffs, owned, boosts: [], tops: limits, amounts, gearOf: (column) => bases.findIndex(({ keys }) => keys.includes(columns[column].key)) });
   return { key: 'music', title: '音樂', columns, ...table, steps: [], plays: [...new Set(taken.map(({ group }) => group.play))], canSave: [...table.owned, ...table.lacking].some((r) => r.group === 'buffs' && r.changed), missing: [...missing] };
 }
 
 /**
  * party: of partyOf(); typed: like START_GAINS; trial: like START_TRIAL. → null when there is nothing to tell, or a table for each part:
  * [{ key, title, columns: [{ key, skill, name, stat, has: what the gear has of the stats that count for it }], now: the numbers of the overview, after: with
- * the trial, gained: the difference, owned and lacking: [{ id, name, text, group: buffs, main or more; boost or top (limits.js, with the place of the step it is on, atMost when the gear is at the most, and order), on, changed,
+ * the trial, gained: the difference, owned and lacking: [{ id, name, text, group: buffs, main or more; boost or top (limits.js, with the place of the step it is on, atMost when the gear is at the most, order, and each: what one % or level is worth), on, changed,
  * values: what it is worth }], rows: the same
  * for the amounts [{ …of GAINS, amount, levels: of stepsOf(), has: of hasOf(), reforged, values: null for an amount that does not count, and for int: int and
  * magic: what was added, capped }], changes: how many differ from what the player has, steps: of stepOf(), missing }].

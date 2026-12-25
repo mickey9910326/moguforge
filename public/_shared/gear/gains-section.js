@@ -28,9 +28,9 @@ function hasText(r) {
 }
 
 const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
-/** For what is not at its most yet: how much each % or level of the way gives. */
-const eachText = (r, v) => (r.count && Math.abs(r.count) !== 1 && v ? `<small>每${{ '%': ' 1%', 級: '級', 點: ' 1 點' }[r.unit]} ${gainText(v / r.count)}</small>` : '');
-const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell"${i === picked ? ' class="g-picked"' : ''}><span data-live><b${v && r.group === 'top' ? (v < 0 ? ' class="g-down"' : '') : v && r.on ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, v)}</span></td>`; }).join('');
+/** The columns are told apart by their colours too (.g-c0 and on). A row of limits.js has a second line: what each % or level is worth. */
+const eachText = (r, i) => (r.group === 'top' ? `<small${r.each[i] ? '' : ' class="g-zero"'}>${r.each[i] === null ? '&nbsp;' : gainText(r.each[i])}</small>` : '');
+const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b${v && (r.group === 'top' || r.on) ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, i)}</span></td>`; }).join('');
 /** What is at its most has nothing to tick until it is moved. */
 const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.atMost && !r.on ? ' disabled' : ''} aria-label="${esc(label)}">`;
 const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿掉' : '試著加上'}</em>` : '');
@@ -73,7 +73,7 @@ function table(p, ui) {
   const view = VIEWS.some(([id]) => id === ui.gainView) ? ui.gainView : VIEWS[0][0];
   const byKind = (list, tag) => LIMIT_KINDS.map((kind) => [kind, list.filter((r) => r.kind === kind)]).filter(([, l]) => l.length)
     .map(([kind, l]) => `<tr role="row" class="g-gainkind"><th role="rowheader" colspan="${columns.length + 1}">${kind}</th></tr>${things(tag ? l.map((r) => (r.atMost ? { ...r, tag } : r)) : l)}`).join('');
-  const hint = '左右箭頭從現況調整，勾選直接拉滿';
+  const hint = '左右箭頭從現況調整，勾選直接拉滿；小字是每 1% 或每級的差';
   const boosts = lacking.filter((r) => r.group === 'boost');
   const without = lacking.filter((r) => r.group === 'buffs');
   // A folded group says when something in it was changed.
@@ -93,9 +93,9 @@ function table(p, ui) {
   return `<section class="g-gainpart" aria-label="${title}">
     <div class="g-gainviews">${limits.length ? `<label>顯示方式<select data-gainview>${VIEWS.map(([id, name]) => `<option value="${id}"${id === view ? ' selected' : ''}>${name}</option>`).join('')}</select></label>` : ''}${limits.length && view === 'kinds' ? `<label class="g-gainmost"><input type="checkbox" data-gainmost${ui.gainMost === false ? '' : ' checked'}>顯示已達上限的（${most.length} 項）</label>` : ''}
     <label class="g-gainpick${view === 'amount' ? ' g-gainsort' : ''}">${view === 'amount' ? '依哪個數字排' : '每項看'}<select data-gaincol="${key}">${columns.map((c, i) => `<option value="${i}"${i === picked ? ' selected' : ''}>${esc(nameOf(c))}</option>`).join('')}</select></label></div>
-    <div class="g-gainbox"><table class="g-table g-gaintable" role="table" style="--phone-columns: ${columns.length > 4 ? 3 : 2}"><thead role="rowgroup"><tr role="row" class="g-gainhead"><td role="cell"></td>${columns.map((c) => `<th scope="col" role="columnheader">${esc(c.name)}${c.stat ? `<br>${esc(c.stat)}` : ''}</th>`).join('')}</tr>
+    <div class="g-gainbox"><table class="g-table g-gaintable" role="table" style="--phone-columns: ${columns.length > 4 ? 3 : 2}"><thead role="rowgroup"><tr role="row" class="g-gainhead"><td role="cell"></td>${columns.map((c, i) => `<th scope="col" role="columnheader" class="g-c${i}">${esc(c.name)}${c.stat ? `<br>${esc(c.stat)}` : ''}</th>`).join('')}</tr>
     <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">我的現況</th>${columns.map((c, i) => `<td role="cell">${number(now[i])}</td>`).join('')}</tr>
-    <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">勾選後</th>${columns.map((c, i) => `<td role="cell" data-name="${esc(nameOf(c))}"><span data-live>${number(after[i])}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr></thead>
+    <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">勾選後</th>${columns.map((c, i) => `<td role="cell" class="g-c${i}" data-name="${esc(nameOf(c))}"><span data-live>${number(after[i])}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr></thead>
     <tbody role="rowgroup">${owned.length ? head('已經有的', '取消勾選，看少了它會差多少') : ''}${things(of('buffs'))}${folded}
     ${without.length ? head(key === 'music' ? '還沒有的增益' : '還沒有的', '勾選，看多了它會差多少') + things(without) : ''}
     ${limits.length ? LISTS[view]() : ''}

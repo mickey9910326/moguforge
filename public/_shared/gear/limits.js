@@ -10,21 +10,21 @@ export const percent = (v) => (v ? `+${round(v)}%` : NONE);
 /**
  * now: { [id]: amount } of what counts. rows: [{ id: top:…, kind, name, note, guess, unit, from: what the gear has, at: the place of the step the gear is on,
  * -1 when it is on none, steps }]; each of steps, from nothing to the most, is { label, goal, raise: { [id]: more, or less below what the gear has },
- * count: how many of `unit` that is, or null }. A gear above the most has its own amount as the last step.
+ * count: how many of `unit` that is, less than 0 below the gear, or null when it cannot be told }. A gear above the most has its own amount as the last step.
  */
 export function limitRows(now) {
   const rows = [];
   let kind = LIMIT_KINDS[0];
   const has = (id) => now[id] ?? 0;
   const push = (id, name, from, steps, at, { unit = '', note = '', guess = false } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps });
-  /** One source; steps: [{ to, label, goal, count }]. Nothing at all and what the gear has are steps too. */
-  const add = (id, name, steps, { unit = '%', from, ...more } = {}) => {
+  /** One source; steps: [{ to, label, goal, count }]. Nothing at all and what the gear has are steps too; level: how many counts nothing at all is below the gear, when it is not the amount. */
+  const add = (id, name, steps, { unit = '%', from, level, ...more } = {}) => {
     const shown = (v) => (unit === '%' || !v ? percent(v) : `+${round(v)}`);
     const known = steps.filter((s) => Number.isFinite(s.to) && s.to > 0);
     if (!known.length) return;
     const mine = round(has(id), 4);
     const all = [...known];
-    for (const to of [0, mine]) if (!all.some((s) => round(s.to, 4) === to)) all.push({ to });
+    for (const to of [0, mine]) if (!all.some((s) => round(s.to, 4) === to)) all.push({ to, ...(!to && level !== undefined && { count: level === null ? null : -level }) });
     all.sort((a, b) => a.to - b.to);
     push(id, name, from ?? shown(mine), all.map(({ to, label = shown(to), goal = shown(to), count }) => {
       const up = round(to - mine, 4);
@@ -35,14 +35,14 @@ export function limitRows(now) {
   /** On or off; raise: what it gives, by id. */
   const either = (id, name, on, raise, { from = [NONE, '發動'], ...more } = {}) => {
     const turned = (by) => Object.fromEntries(Object.entries(raise).map(([k, v]) => [k, v * by]));
-    push(id, name, from[on ? 1 : 0], [{ label: from[0], goal: from[0], raise: on ? turned(-1) : {}, count: null }, { label: from[1], goal: from[1], raise: on ? {} : turned(1), count: null }], on ? 1 : 0, more);
+    push(id, name, from[on ? 1 : 0], [{ label: from[0], goal: from[0], raise: on ? turned(-1) : {}, count: on ? -1 : 0 }, { label: from[1], goal: from[1], raise: on ? {} : turned(1), count: on ? 0 : 1 }], on ? 1 : 0, more);
   };
   return { rows, has, push, add, oneByOne, either, under: (name) => { kind = name; } };
 }
 
 /**
  * The rows of several gears as one, a list for each. All go to the same amount, so only the steps that every one of them has are kept, told apart by their
- * labels; an amount that only one gear has is none of them. raises: what a step adds on each gear; at: where the gears are, with a step of its own, 現況,
+ * labels; an amount that only one gear has is none of them. raises and counts: what a step adds on each gear; at: where the gears are, with a step of its own, 現況,
  * when they are not on the same one: below the first that takes nothing away from any of them.
  */
 export function joinLimits(lists) {
@@ -53,15 +53,14 @@ export function joinLimits(lists) {
     const stepOf = (row, s) => (row === first ? s : row.steps.find((x) => x.label === s.label));
     const steps = first.steps.filter((s) => others.every((r) => stepOf(r, s))).map((s) => {
       const own = each.map((r) => r && stepOf(r, s));
-      const counts = [...new Set(own.filter(Boolean).map((x) => x.count))];
-      return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), count: counts.length === 1 ? counts[0] : null };
+      return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), counts: own.map((x) => (x ? x.count : 0)) };
     });
     const from = [...new Set([first, ...others].map((r) => r.from))].join('、');
     let at = steps.findIndex((s) => s.raises.every((r) => !Object.keys(r).length));
     if (at < 0) {
       const above = steps.findIndex((s) => s.raises.every((r) => Object.values(r).every((v) => v >= 0)));
       at = above < 0 ? steps.length : above;
-      steps.splice(at, 0, { label: '現況', goal: from, raises: each.map(() => ({})), count: 0 });
+      steps.splice(at, 0, { label: '現況', goal: from, raises: each.map(() => ({})), counts: each.map(() => 0) });
     }
     return { ...first, from, steps, at, atMost: at === steps.length - 1 };
   });
