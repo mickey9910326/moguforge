@@ -4,7 +4,7 @@ import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
-import { amountOf, tryOut, undoTrial } from './gains.js';
+import { amountOf, stepBy, tryOut, undoTrial } from './gains.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -122,7 +122,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'gain', 'gaintab', 'gaincol']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gain', 'gaintab', 'gaincol']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -254,6 +254,11 @@ result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
   const { act, select, set, open, fold, look, gaintab } = el.dataset;
+  if (el.dataset.step) {
+    const [id, by] = el.dataset.step.split('|');
+    stepRow(id, Number(by));
+    return;
+  }
   if (gaintab) {
     ui.gainTab = gaintab;
     update();
@@ -284,6 +289,26 @@ result.addEventListener('click', (e) => {
     const detail = $('#gear-detail', result);
     if (detail.getBoundingClientRect().top > innerHeight * 0.6) detail.scrollIntoView({ block: 'start' });
   }
+});
+
+/** One step of a row of 還沒有或還沒拉滿的. */
+function stepRow(id, by) {
+  const row = shownPart(model.gains, ui).lacking.find((r) => r.id === id);
+  const trial = row && stepBy(ui.trial, row, by);
+  if (!row || trial.picks[id] === row.place) return;
+  ui.trial = trial;
+  update();
+}
+let stepped = 0;
+// The arrow keys do the same as ◀ and ▶, from anywhere in the row.
+result.addEventListener('keydown', (e) => {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  const row = by && !e.altKey && !e.ctrlKey && !e.metaKey && e.target.closest('[data-steps]');
+  if (!row) return;
+  e.preventDefault();
+  if (e.repeat && e.timeStamp < stepped) return; // a key held down is faster than the page is drawn
+  stepRow(row.dataset.steps, by);
+  stepped = performance.now();
 });
 
 result.addEventListener('input', (e) => {

@@ -2,7 +2,7 @@
 // a real line on an item and compare. Codes and tables are made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAINS, START_GAINS, START_TRIAL, amountOf, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
+import { GAINS, START_GAINS, START_TRIAL, amountOf, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
 
@@ -280,9 +280,9 @@ test('the least that raises a number counts from what is ticked', () => {
 });
 
 test('undoing one part leaves the other', () => {
-  const trial = { buffs: ['potion'], off: ['music:聖水', 'instrument:遺物', 'healing:聖水', 'heal:reforge'], on: ['music', 'play', 'pulse', 'healing', 'party'] };
-  assert.deepEqual(undoTrial(trial, 'music'), { buffs: null, off: ['healing:聖水', 'heal:reforge'], on: ['pulse', 'healing', 'party'] });
-  assert.deepEqual(undoTrial(trial, 'debuff'), { buffs: ['potion'], off: ['music:聖水', 'instrument:遺物'], on: ['music', 'play'] });
+  const trial = { buffs: ['potion'], picks: { 'top:erg': 1 }, off: ['music:聖水', 'instrument:遺物', 'healing:聖水', 'heal:reforge'], on: ['music', 'play', 'pulse', 'healing', 'party'] };
+  assert.deepEqual(undoTrial(trial, 'music'), { buffs: null, picks: { 'top:erg': 1 }, off: ['healing:聖水', 'heal:reforge'], on: ['pulse', 'healing', 'party'] });
+  assert.deepEqual(undoTrial(trial, 'debuff'), { buffs: ['potion'], picks: {}, off: ['music:聖水', 'instrument:遺物'], on: ['music', 'play'] });
 });
 
 test('what the gear has is folded at first, and a folded group tells that something in it was changed', () => {
@@ -358,7 +358,7 @@ test('the levels of the reforge go to 20, and a broken limit is only told', () =
 });
 
 test('the awakening goes as far as there are levels, not as far as the bonus table', () => {
-  assert.equal(limited(short()).tops.find((r) => r.id === 'top:healing:秘法覺醒').raise['healing:秘法覺醒'], 8 - 4);
+  assert.equal(limited(short()).tops.find((r) => r.id === 'top:healing:秘法覺醒').steps.at(-1).raise['healing:秘法覺醒'], 8 - 4);
 });
 
 test('the prefix of the body armour is told with what it takes the place of', () => {
@@ -394,4 +394,29 @@ test('the list is by the number the player picks, and does not move while things
   assert.deepEqual(order(limited(short(), [['top:heal:rune', true], ['healing:聖水', false], ['heal', true]], typed('heal', '50')).html), by(0));
   assert.ok(plain.html.includes('依哪個數字排') && plain.html.includes('每 1% ') && plain.html.includes('已經拉滿：'));
   assert.match(plain.html, /特殊改造.*?8 階（推定）/s);
+  const back = { ...START_TRIAL, picks: { 'top:healing:聖水': 0, 'top:heal:rune': 0 } };
+  assert.deepEqual(order(limited(short(), [], { trial: back }).html), by(0), 'nor while a lower step is picked');
+});
+
+test('a row can stop at any step on the way, and gives what the same gear with that much has', () => {
+  const at = (gear, id, back, ticked = true) => {
+    const row = limited(gear).tops.find((r) => r.id === id);
+    let trial = ticked ? tryOut(START_TRIAL, id, true, []) : START_TRIAL;
+    for (let i = 0, r = row; i < back; i++) { trial = stepBy(trial, r, -1); r = { ...r, place: trial.picks[id] }; }
+    return limited(gear, [], { trial });
+  };
+  const now = (more) => values(limited(short(more)).p.now);
+  for (const [id, back, more] of [
+    ['top:healing:聖水', 10, { holy: 70 }], ['top:healing:聖水', 20, { holy: 60 }], ['top:healing:聖水', 99, { holy: 60 }], ['top:healing:布里萊赫的硬幣', 5, { totems: [[TOTEM, 10], [COIN, 15]] }], ['top:relic:echo', 4, { relic: 6 }],
+  ]) assert.deepEqual(values(at(short(), id, back).p.after), now(more), `${id} ${back}`);
+  // Reforges: the armour first, then one accessory after the other, whose new line starts high.
+  const bare = short({ levels: [18, 0, 0] });
+  for (const [back, levels] of [[0, [20, 3, 3]], [3, [20, 3, 0]], [5, [20, 1, 0]], [6, [20, 0, 0]], [7, [19, 0, 0]]]) assert.deepEqual(values(at(bare, 'top:heal:reforge', back).p.after), now({ levels }), levels.join());
+  // Not ticked it only changes the row itself.
+  const { p, html } = at(short(), 'top:healing:聖水', 10, false);
+  assert.deepEqual([p.changes, thing(p, 'top:healing:聖水').text, thing(p, 'top:healing:聖水').count], [0, '+59% → +70%', 11]);
+  assert.match(html, /data-step="top:healing:聖水\|-1"[^>]*>◀<\/button><output>\+70%<\/output><button[^>]*data-step="top:healing:聖水\|1"/);
+  assert.ok(!html.includes('data-step="top:healing:稱號'), 'one step only: nothing to pick');
+  const lowest = at(short(), 'top:healing:聖水', 99, false).html;
+  assert.match(lowest, /data-step="top:healing:聖水\|-1"[^>]*aria-disabled="true"/);
 });

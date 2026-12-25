@@ -32,9 +32,15 @@ const eachText = (r, v) => (r.count && r.count !== 1 && v ? `<small>每${{ '%': 
 const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell"${i === picked ? ' class="g-picked"' : ''}><span data-live><b${v && (r.on || r.group === 'top') ? '' : ' class="g-zero"'}>${gainText(v)}</b>${eachText(r, v)}</span></td>`; }).join('');
 const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="${esc(label)}">`;
 const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿掉' : '試著加上'}</em>` : '');
-const opened = (r) => `<tr role="row"${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
+const opened = (r) => `<tr role="row"${r.steps?.length > 1 ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
-const thing = (r, columns, picked) => `${opened(r)}<label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${changeTag(r)}<small>${esc(r.text)}</small>${r.note || r.guess ? `<small>${esc(r.note)}${r.guess ? '（推定）' : ''}</small>` : ''}</span></label></th>${worthCells(r, columns, picked)}</tr>`;
+/** ◀ and ▶ to pick how far; not disabled at the ends, or the focus would be lost there. */
+function stepper({ id, name, steps, place }) {
+  const button = (by, text, label, end) => `<button type="button" data-step="${esc(id)}|${by}" aria-label="${esc(name)}${label}"${end ? ' aria-disabled="true"' : ''}>${text}</button>`;
+  return `<span class="g-stepper" role="group" aria-label="${esc(name)}要到多少">${button(-1, '◀', '少一級', place === 0)}<output>${esc(steps[place].label)}</output>${button(1, '▶', '多一級', place === steps.length - 1)}</span>`;
+}
+
+const thing = (r, columns, picked) => `${opened(r)}<label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${changeTag(r)}<small>${esc(r.text)}</small>${r.note || r.guess ? `<small>${esc(r.note)}${r.guess ? '（推定）' : ''}</small>` : ''}</span></label>${r.steps?.length > 1 ? stepper(r) : ''}</th>${worthCells(r, columns, picked)}</tr>`;
 
 function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);
@@ -75,7 +81,7 @@ function table(p, ui) {
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">勾選後</th>${columns.map((c, i) => `<td role="cell" data-name="${esc(nameOf(c))}"><span data-live>${number(after[i])}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr></thead>
     <tbody role="rowgroup">${owned.length ? head('已經有的', '取消勾選，看少了它會差多少') : ''}${things(of('buffs'))}${folded}
     ${without.length ? head('還沒有的', '勾選，看多了它會差多少') + things(without) : ''}
-    ${tops.length || full.length ? head('還沒有或還沒拉滿的', `勾選，看拉滿會多多少；依${esc(nameOf(columns[picked]))}由多到少`) + things(tops) : ''}
+    ${tops.length || full.length ? head('還沒有或還沒拉滿的', `用 ◀ ▶ 選要到幾級，勾選才算進去；依拉滿時的${esc(nameOf(columns[picked]))}由多到少`) + things(tops) : ''}
     ${full.length ? `<tr role="row"><th role="rowheader" colspan="${columns.length + 1}"><small>已經拉滿：${esc(full.join('、'))}</small></th></tr>` : ''}
     ${boosts.length ? head('維持中的增益', '現況沒有算進去') + things(boosts) : ''}
     ${head('自己填', '例如多一點細工或賦予，勾選才算進「勾選後」')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
