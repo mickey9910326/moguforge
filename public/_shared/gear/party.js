@@ -13,7 +13,7 @@ const PARTS = {
 
 /**
  * One part with the weapon of this weapon set, or null when the main hand holds another one: { key, title, tables: [{ id, caption, head, sums: places of the
- * values that stand out, the last by default, rows }], rows: those of all tables, tiles: for the overview, with flag: a warning on the number, makeup: [{ name, unit, parts: [[label, value]], note }],
+ * values that stand out, the last by default, rows }], rows: those of all tables, tiles: for the overview, makeup: [{ name, unit, parts: [[label, value]], note }],
  * durations, checked: what was compared with the game, column: see withPartColumn(), missing, assumed: skills taken at the highest rank, … }.
  * totals: of sourceTable(); circles: of pickCircles(); only: the songs to leave in, by skill; buffs: ids of song-buffs.js the player ticked. A row is { key, skill, name, stat, unit, sign, values: one for each of head, null = unknown, a pair for the least and the most, note }; skill null for a row that is no skill.
  */
