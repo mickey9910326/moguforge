@@ -1,13 +1,13 @@
-// Which cards of the gear page are open; buffs and compare are not on every page. A choice of the player is stored; the page may also open a card for now.
-export const CARDS = ['overview', 'buffs', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo', 'compare'];
+// Which cards of the gear page are open; buffs, debug and compare are not on every page. A choice of the player is stored; the page may also open a card for now.
+export const CARDS = ['overview', 'buffs', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo', 'debug', 'compare'];
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
 /** Parts inside a card that start folded at every width. */
 export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', 'unreadKeys', ...FOLDED_LISTS.map(listFold)];
-const OPEN_WHEN_NARROW = ['overview'];
-/** Cards for checking the page, which start folded at every width. */
-const FOR_CHECKING = ['compare'];
+const OPEN_WHEN_NARROW = ['overview', 'compare'];
+/** The part for checking the page, with the comparison in it: out of sight at every width until its small switch at the bottom is pressed. */
+const FOR_CHECKING = ['debug'];
 const KEY = 'mw-gear-folds';
 
 function read(storage) {

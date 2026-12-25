@@ -76,6 +76,8 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-formulas b { color: var(--gear-value); }
 .g-formulas ul { margin: 0; padding-left: 1.2em; list-style: none; }
 .g-circles { margin-top: 10px; }
+.g-debug > button { display: block; margin: 0 0 0 auto; padding: 4px; border: 0; background: none; color: var(--muted); font-size: 11px; opacity: .45; cursor: pointer; }
+.g-debug > button:is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
 .g-todo ul { margin: 0; padding-left: 1.4em; line-height: 1.9; }
 .g-todo .g-unread { overflow-wrap: anywhere; line-height: 1.6; }
 .g-unread code { font: inherit; font-weight: 600; }

@@ -67,7 +67,7 @@ function renderAll() {
 function applyFolds() {
   for (const id of CARDS) {
     const head = $(`[data-fold="${id}"]`, result);
-    if (!head) continue; // buffs and compare are not on every page
+    if (!head) continue; // buffs, debug and compare are not on every page
     head.setAttribute('aria-expanded', String(isOpen(id)));
     $(`#gear-${id}-body`, result).hidden = !isOpen(id);
   }

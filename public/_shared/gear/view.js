@@ -340,7 +340,7 @@ export function renderSections(model, ui) {
 
 const TITLES = { overview: '綜合資訊', buffs: '自訂增益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
 /** Beside the title, in sight when the card is folded too. */
-const TAGS = { debuffs: '試算', procat: 'Made by ropkcat', compare: '除錯用' };
+const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
 const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
 
 /** Fields of a code no calculation reads yet, folded below the list; '' when it has none, as all codes from before v0.8.1. */
@@ -352,6 +352,9 @@ function unreadSection(gear, ui) {
   return `<button type="button" class="g-fold" data-fold="unreadKeys" aria-expanded="${open}">代碼帶了但還沒支援的欄位（${keys.length}）</button>${open ? `<ul class="g-unread">${rows()}</ul>` : ''}`;
 }
 
+/** For checking the page, not for players: a switch nothing else on the page points to, and the comparison only once it is on. */
+const debugArea = (open, card) => `<div class="g-debug"><button type="button" data-fold="debug" aria-expanded="${open}" aria-controls="gear-debug-body">除錯</button><div id="gear-debug-body"${open ? '' : ' hidden'}>${card}</div></div>`;
+
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
@@ -361,7 +364,7 @@ export function renderPage(model, ui, isOpen = () => true) {
     ${plain('overview')}${s.buffs === undefined ? '' : plain('buffs')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
-    ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}${s.compare === undefined ? '' : plain('compare')}`;
+    ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}${s.compare === undefined ? '' : debugArea(isOpen('debug'), plain('compare'))}`;
 }
 
 export { esc, signed };
