@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAINS, START_GAINS, START_TRIAL, amountOf, pickStep, stepBy, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
 import { titleRows } from '../public/_shared/gear/title-limits.js';
-import { LIMIT_KINDS, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
+import { LIMIT_KINDS, brokenMost, fixedRows, joinLimits, limitRows } from '../public/_shared/gear/limits.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
 
@@ -731,4 +731,9 @@ test('each source tells where it comes from, place by place, those without it to
   // Songs of one gear are told once, by all of its places.
   const music = thing(songsOf(songGear({ totem: 0 })), 'top:music:聖水').details;
   assert.deepEqual([music.length, music[0].name, music[0].lines.find(([where]) => where === '手')], [1, '', ['手', '+5%']]);
+});
+
+test('how far a reforge goes with a broken limit', () => {
+  assert.deepEqual([3, 5, 10, 20].map((most) => brokenMost({ limit_break: 1 }, most)), [4, 7, 13, 25]);
+  assert.equal(brokenMost({}, 20), 20, 'not one that cannot be broken');
 });

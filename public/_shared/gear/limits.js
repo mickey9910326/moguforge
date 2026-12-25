@@ -6,8 +6,8 @@ export const BUFF_KIND = '增益';
 export const LIMIT_KINDS = [BUFF_KIND, '稱號與才能', '裝備', '武器', '秘法與歐甘', '圖騰與護身符', '農場'];
 export const NONE = '沒有';
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
-/** The most levels of a reforge with a broken limit, by the most without (the player, 2026-12-26). */
-const BROKEN = { 3: 4, 5: 7, 10: 12, 20: 25 };
+/** The most levels of a reforge with a broken limit, by the most without (LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, tw171). */
+const BROKEN = { 3: 4, 5: 7, 10: 13, 20: 25 };
 export const brokenMost = (row, most) => (row.limit_break ? BROKEN[most] ?? most : most);
 export const percent = (v) => (v ? `+${round(v)}%` : NONE);
 
