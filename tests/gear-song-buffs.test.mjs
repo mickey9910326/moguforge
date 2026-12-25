@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decodeGear } from '../public/_shared/gear/codec.js';
 import { BUFFS, DEFAULT_BUFFS, buffParts, tickBuff } from '../public/_shared/gear/song-buffs.js';
-import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, tables } from './fixtures/gear/fake.mjs';
 
 const totals = (ticked, inCode = {}) => {
@@ -71,26 +71,18 @@ test('the tiles, the table, the ranking and what the numbers are made of follow 
   }
 });
 
-test('the choice is on the page of 聖詠者 only, as boxes that say what the code already has', () => {
+test('the choice is in the card of 提升效益 of 聖詠者 only, as boxes that say what the code already has', () => {
   const { s } = page(bard({ conditions: [{ id: 395, params: '' }] }));
-  const boxes = [...s.buffs.matchAll(/<input type="checkbox" data-buff="(\w+)"( checked)?>/g)].map((m) => [m[1], Boolean(m[2])]);
-  assert.deepEqual(boxes, BUFFS.map((b) => [b.id, DEFAULT_BUFFS.includes(b.id)]));
-  assert.equal(s.buffs.split('代碼已有').length, 2);
-  assert.ok(/data-buff="smallHorn"(?:(?!<label).)*代碼已有/s.test(s.buffs));
-  assert.ok(!s.overview.includes('自訂增益') && !s.overview.includes('data-buff'));
+  const boxes = Object.fromEntries([...s.gains.matchAll(/<input type="checkbox" data-try="buff:(\w+)"( checked)?/g)].map((m) => [m[1], Boolean(m[2])]));
+  assert.deepEqual(boxes, Object.fromEntries(BUFFS.map((b) => [b.id, DEFAULT_BUFFS.includes(b.id)])));
+  assert.equal(s.gains.split('代碼已有').length, 2);
+  assert.ok(/data-try="buff:smallHorn"(?:(?!<label).)*代碼已有/s.test(s.gains));
+  assert.ok(!s.overview.includes('自訂增益') && !s.overview.includes('data-try'));
   for (const id of [1, 4, 7]) {
     const [none, some] = [[], DEFAULT_BUFFS].map((buffs) => page(bard({}, id), { buffs }).s);
     assert.deepEqual(some, none, String(id));
-    assert.equal(some.buffs, undefined);
+    assert.equal(some.gains, undefined);
   }
-});
-
-test('the choice is a card of its own right after the overview, and no card without the songs', () => {
-  const cards = (gear) => { const ui = freshUi(); return [...renderPage(buildModel(gear, data, ui), ui).matchAll(/class="g-head" data-fold="(\w+)"/g)].map((m) => m[1]); };
-  const extraSets = { active: -1, sets: [{ index: 0, items: [{ slot: 5, item: { id: HARP, metadata: '' } }] }] };
-  assert.deepEqual(cards(bard()).slice(0, 4), ['overview', 'buffs', 'gains', 'basic']);
-  assert.deepEqual(cards(bard({ extraSets })).slice(0, 4), ['overview', 'buffs', 'gains', 'basic']);
-  assert.ok(!cards(bard({ items: [] })).includes('buffs') && !cards(bard({}, 4)).includes('buffs'));
 });
 
 test('without a tick the sample has the numbers from before the choice', async () => {

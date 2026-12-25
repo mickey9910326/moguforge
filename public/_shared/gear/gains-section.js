@@ -4,7 +4,7 @@ import { amountOf } from './gains.js';
 import { esc } from './html.js';
 
 /** Small gains have a digit more. */
-const gainText = (v) => (v === null ? '—' : v === 0 ? '0' : `+${Math.abs(v) < 1 ? Math.round(v * 1000) / 1000 : shown(v)}`);
+const gainText = (v) => (v === null ? '—' : v === 0 ? '0' : `${v < 0 ? '−' : '+'}${Math.abs(v) < 1 ? Math.round(Math.abs(v) * 1000) / 1000 : shown(Math.abs(v))}`);
 
 function levelText({ levels: { first, perLevel }, reforged }) {
   if (first === perLevel) return `每級 +${shown(perLevel)}`;
@@ -26,33 +26,67 @@ function hasText(r) {
   return r.has.length ? `目前 ${r.has.map(({ name, value }) => `${name ? `${name} ` : ''}${shown(value)}${r.unit}`).join('、')}` : '';
 }
 
-function row(r, columns, plays) {
+const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
+const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell"${i === picked ? ' class="g-picked"' : ''}><span data-live><b${v && r.on ? '' : ' class="g-zero"'}>${gainText(v)}</b></span></td>`; }).join('');
+const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''} aria-label="${esc(label)}">`;
+const changeTag = (r) => (r.changed ? `<em class="g-change">${r.own ? '試著拿掉' : '試著加上'}</em>` : '');
+const opened = (r) => `<tr role="row"${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
+
+const thing = (r, columns, picked) => `${opened(r)}<label class="g-thing"${r.full ? ` title="${esc(r.full)}"` : ''}>${box(r, r.name)}<span>${esc(r.name)}${changeTag(r)}<small>${esc(r.text)}</small></span></label></th>${worthCells(r, columns, picked)}</tr>`;
+
+function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);
   const id = `gear-gain-${r.id}`;
   const has = hasText(r);
   const label = r.id === 'play' ? `${r.label}（${plays.join('、')}）` : r.label;
-  return `<tr role="row"><th scope="row" role="rowheader"><label for="${id}">${esc(label)}</label><span class="g-amount">+<input type="number" inputmode="${r.reforge ? 'numeric' : 'decimal'}" step="${r.reforge ? 1 : 'any'}" min="${r.reforge ? 1 : 0}" max="${r.most}" id="${id}" data-gain="${r.id}" value="${esc(r.text)}" aria-describedby="${id}-has ${id}-note"${
-    amountOf(r.id, r.text) === null ? ' aria-invalid="true"' : ''}><i>${r.unit}</i></span><span class="g-gainnote" id="${id}-has">${has ? `<small>${esc(has)}</small>` : ''}</span><span class="g-gainnote" id="${id}-note" data-live>${note ? `<small${warn ? ' class="g-warn"' : ''}>${esc(note)}</small>` : ''}</span></th>${
-    columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" data-name="${esc(nameOf(c))}"><span data-live><b${v ? '' : ' class="g-zero"'}>${gainText(v)}</b></span></td>`; }).join('')}</tr>`;
+  return `${opened(r)}<div class="g-thing">${box(r, `加上${label}`)}<span><label for="${id}">${esc(label)}</label>${changeTag(r)}${has ? `<small id="${id}-has">${esc(has)}</small>` : ''}<span id="${id}-note" data-live>${note ? `<small${warn ? ' class="g-warn"' : ''}>${esc(note)}</small>` : ''}</span></span><span class="g-amount">+<input type="number" inputmode="${r.reforge ? 'numeric' : 'decimal'}" step="${r.reforge ? 1 : 'any'}" min="${r.reforge ? 1 : 0}" max="${r.most}" id="${id}" data-gain="${r.id}" value="${esc(r.text)}" aria-describedby="${has ? `${id}-has ` : ''}${id}-note"${
+    amountOf(r.id, r.text) === null ? ' aria-invalid="true"' : ''}><i>${r.unit}</i></span></div></th>${worthCells(r, columns, picked)}</tr>`;
 }
 
-const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
+/** The two groups of what the gear has, folded at first: there are many. */
+const GROUPS = { debuff: ['治癒效果', '回復量與遺物'], music: ['音樂技能效果', '演奏與樂器'] };
 
-function table({ key, title, columns, now, rows, steps, missing, plays }) {
+function table(p, ui) {
+  const { key, title, columns, now, after, gained, owned, lacking, rows, steps, missing, plays, changes, canSave } = p;
   const unit = key === 'music' ? '%' : '';
-  return `<section class="g-gainpart"><h3>${title}</h3><div class="g-scroll" data-keep-scroll="gains-${key}" tabindex="0" role="region" aria-label="${title}的提升效益">
-    <table class="g-table g-gaintable" role="table" style="--phone-columns: ${columns.length > 4 ? 3 : 2}"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">增加</th>${columns.map((c) => `<th scope="col" role="columnheader">${esc(c.name)}${c.stat ? `<br>${esc(c.stat)}` : ''}</th>`).join('')}</tr></thead>
-    <tbody role="rowgroup"><tr role="row" class="g-gainnow"><th scope="row" role="rowheader">目前</th>${columns.map((c, i) => `<td role="cell" data-name="${esc(nameOf(c))}">${now[i] === null ? '—' : `${shown(now[i])}${unit}`}</td>`).join('')}</tr>
-    ${rows.map((r) => row(r, columns, plays)).join('')}</tbody></table></div>
-    ${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(s.name)} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}
-    <div data-live>${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
+  const picked = Math.min(ui.gainColumn?.[key] ?? 0, columns.length - 1);
+  const number = (v) => (v === null ? '—' : `${shown(v)}${unit}`);
+  const head = (text, note = '') => `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 1}">${text}${note && `<small>${note}</small>`}</th></tr>`;
+  const things = (list) => list.map((r) => thing(r, columns, picked)).join('');
+  const of = (group) => owned.filter((r) => r.group === group);
+  // A folded group says when something in it was changed.
+  const folded = ['main', 'more'].map((group, i) => {
+    const list = of(group);
+    if (!list.length) return '';
+    const fold = `gains-${key}-${group}`;
+    const open = ui.isOpen(fold);
+    const changed = list.filter((r) => r.changed).length;
+    return `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 1}"><button type="button" class="g-fold" data-fold="${fold}" aria-expanded="${open}">${GROUPS[key][i]}（${list.length} 項${changed ? `，改了 ${changed} 項` : ''}）</button></th></tr>${open ? things(list) : ''}`;
+  }).join('');
+  return `<section class="g-gainpart" aria-label="${title}">
+    <label class="g-gainpick">每項看<select data-gaincol="${key}">${columns.map((c, i) => `<option value="${i}"${i === picked ? ' selected' : ''}>${esc(nameOf(c))}</option>`).join('')}</select></label>
+    <div class="g-gainbox"><table class="g-table g-gaintable" role="table" style="--phone-columns: ${columns.length > 4 ? 3 : 2}"><thead role="rowgroup"><tr role="row" class="g-gainhead"><td role="cell"></td>${columns.map((c) => `<th scope="col" role="columnheader">${esc(c.name)}${c.stat ? `<br>${esc(c.stat)}` : ''}</th>`).join('')}</tr>
+    <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">我的現況</th>${columns.map((c, i) => `<td role="cell">${number(now[i])}</td>`).join('')}</tr>
+    <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">勾選後</th>${columns.map((c, i) => `<td role="cell" data-name="${esc(nameOf(c))}"><span data-live>${number(after[i])}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr></thead>
+    <tbody role="rowgroup">${owned.length ? head('已經有的', '取消勾選，看少了它會差多少') : ''}${things(of('buffs'))}${folded}
+    ${lacking.length ? head('還沒有的', '勾選，看多了它會差多少') + things(lacking) : ''}
+    ${head('自己填', '例如多一點細工或賦予，勾選才算進「勾選後」')}${rows.map((r) => amountRow(r, columns, plays, picked)).join('')}</tbody></table></div>
+    <div class="g-gainfoot"><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button>${key === 'music' ? `<button type="button" class="btn line" data-act="gain-save"${canSave ? '' : ' disabled'} title="精靈龍、娃娃包、藥水與喇叭的勾選會存成現況，綜合資訊跟著變">存成我的現況</button>` : ''}</div>
+    <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(s.name)} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
 }
 
 /** What the numbers of the card are of; the same cases as the tiles of the overview. */
 function caseText(p) {
-  if (p.key === 'music') return `音樂是${p.plays.join('、')}${p.buffs ? '，含勾選的自訂增益' : ''}。`;
+  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾；按「存成我的現況」後綜合資訊才會跟著變。裝備與稱號等來源以代碼為準，只能試算。`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
-  return `治癒與破防是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。破防禦與破保護是 5 層合計、進位前的數值；遊戲會無條件進位，所以另外列出治癒效果再加多少才會多 1（以 0.1% 為單位）。`;
+  return `現況是沒有增益、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。破防禦與破保護是 5 層合計、進位前的數值；遊戲會無條件進位，所以另外列出勾選後治癒效果再加多少才會多 1（以 0.1% 為單位）。`;
 }
 
-export const gainsSection = (parts) => `${parts.map(table).join('')}<p class="g-note">${esc(parts.map(caseText).join(''))}只是試算，沒有檢查遊戲裡能不能加到這麼多。</p>`;
+/** The part the card is on. */
+export const shownPart = (parts, ui) => parts.find((p) => p.key === ui.gainTab) ?? parts[0];
+
+export function gainsSection(parts, ui) {
+  const now = shownPart(parts, ui);
+  const tabs = parts.length > 1 ? `<div class="g-gaintabs" role="group" aria-label="看哪一類">${parts.map((p) => `<button type="button" class="btn line" data-gaintab="${p.key}" aria-pressed="${p === now}">${p.title}</button>`).join('')}</div>` : '';
+  return `${tabs}${table(now, ui)}<p class="g-note">${esc(caseText(now))}每一項的數字是在目前勾選下，有它和沒有它的差。只是試算，沒有檢查遊戲裡能不能加到這麼多。</p>`;
+}

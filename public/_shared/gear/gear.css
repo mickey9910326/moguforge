@@ -176,24 +176,54 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-text { white-space: pre-line; font-size: 14px; }
 .g-ask { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 4px 0; cursor: pointer; }
 .g-ask small { display: block; }
-.g-buffs { display: grid; gap: 2px 20px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
-.g-buffs label { display: flex; gap: 8px; align-items: center; min-height: 32px; font-size: 14px; cursor: pointer; }
-#gear-result .g-buffs input { flex: none; margin: 0; width: 16px; height: 16px; min-height: 0; }
-.g-buffs small { margin-left: auto; color: var(--muted); text-align: right; }
-
-/* what a bit more of a stat is worth */
-.g-gains .g-body { gap: 16px; }
-.g-gainpart { display: grid; gap: 8px; min-width: 0; }
+/* what each thing is worth (gains-section.js) */
+.g-gains .g-body { gap: 14px; }
+.g-gaintabs { display: flex; gap: 8px; }
+.g-gaintabs .btn[aria-pressed="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--accent); }
+.g-gainpart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; container-type: inline-size; }
+.g-gainpick { display: none; }
+/* clip, not auto: the numbers above stay in sight while the page scrolls */
+.g-gainbox { overflow: clip; border: 1px solid var(--line); border-radius: 10px; }
+.g-gaintable thead { position: sticky; top: 0; z-index: 2; }
+.g-gaintable thead :is(th, td) { background: var(--surface-2); }
 .g-gaintable tbody th { font-weight: 500; }
-.g-gaintable tbody tr:not(.g-gainnow) > th { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
-.g-amount { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-num); }
+.g-gaintable .g-gainafter > * { font-weight: 500; border-bottom: 1px solid var(--accent); }
+.g-gaintable .g-gainafter small { min-height: 18px; color: var(--gear-value) !important; }
+.g-gaintable .g-gainafter small.g-warn { color: var(--gear-title) !important; }
+.g-gaingroup th:not(:has(.g-fold)) { padding-top: 14px; font-size: 14px; color: var(--gear-title); }
+#gear-result .g-gaingroup small { display: inline; margin-left: 8px; }
+.g-gaingroup .g-fold { color: var(--ink); }
+.g-thing { display: flex; gap: 10px; align-items: center; min-height: 34px; white-space: normal; }
+label.g-thing, .g-thing label { cursor: pointer; }
+#gear-result .g-thing input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; }
+.g-changed > th { box-shadow: inset 3px 0 var(--accent); }
+.g-change { margin-left: 8px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; font-style: normal; white-space: nowrap; }
+.g-amount { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-family: var(--font-num); }
 .g-amount i { width: 1.2em; font-style: normal; color: var(--muted); }
 #gear-result .g-amount input { width: 84px; min-height: 34px; padding: 2px 8px; }
 #gear-result .g-amount input[aria-invalid="true"] { border-color: var(--cap); }
-.g-gainnote { grid-column: 1 / -1; }
 #gear-result .g-gaintable td b { color: var(--gear-value); }
 #gear-result .g-gaintable .g-zero { color: var(--muted); }
+.g-gainfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.g-gainfoot span { margin-right: auto; color: var(--muted); font-size: 14px; }
+.g-gainfoot .btn:disabled { opacity: .5; cursor: not-allowed; }
 .g-gainpart .g-lines { max-width: 520px; margin: 0; padding: 0 10px; list-style: none; }
+
+@container (max-width: 719px) {
+  /* one line for each thing, with the number the player picks: there are too many columns for a narrow card */
+  .g-gainpick { display: flex; gap: 10px; align-items: center; font-size: 14px; white-space: nowrap; }
+  .g-gainpick select { flex: 1; min-width: 0; min-height: 40px; }
+  .g-gaintable, .g-gaintable :is(thead, tbody) { display: block; min-width: 0; }
+  .g-gaintable :is(.g-gainhead, .g-gainnow), .g-gaintable tbody td:not(.g-picked) { display: none; }
+  .g-gaintable tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line); }
+  .g-gaintable tr > :is(th, td) { min-width: 0; border: 0; white-space: normal; }
+  .g-gaintable .g-gaingroup th { grid-column: 1 / -1; }
+  .g-gaintable .g-gainafter { grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr)); padding: 6px 0; background: var(--surface-2); border-bottom-color: var(--accent); }
+  .g-gaintable .g-gainafter > * { padding-block: 2px; border: 0; text-align: left; }
+  .g-gaintable .g-gainafter th { grid-column: 1 / -1; }
+  .g-gaintable .g-gainafter td::before { content: attr(data-name); display: block; font: 11px/1.4 var(--font-body); color: var(--muted); white-space: normal; }
+  .g-gainfoot span { flex-basis: 100%; }
+}
 
 /* tables scroll inside their own box; the first column stays */
 .g-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
@@ -355,13 +385,5 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-effects th, .g-effects td { padding-inline: 3px; }
   /* the card is a .g-rates too, which keeps names whole */
   .g-effects tbody th .g-skill { word-break: normal; }
-  /* a block for each amount, with the name of a number above it: there are too many columns for a phone */
-  .g-gaintable, .g-gaintable tbody { display: block; }
-  .g-gaintable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .g-gaintable tbody tr { display: grid; grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr)); gap: 6px 8px; padding: 10px; }
-  .g-gaintable tbody tr + tr { border-top: 1px solid var(--line); }
-  .g-gaintable tbody :is(th, td) { padding: 0; border: 0; text-align: left; white-space: normal; }
-  .g-gaintable tbody th { grid-column: 1 / -1; }
-  .g-gaintable tbody td::before { content: attr(data-name); display: block; font: 12px/1.4 var(--font-body); color: var(--muted); word-break: keep-all; }
   #gear-result .g-amount input { min-height: 40px; }
 }

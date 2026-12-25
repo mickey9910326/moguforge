@@ -16,6 +16,12 @@ export function merged(parts) {
   return [...by];
 }
 
+/** One reforge of reforgeTotals() as a part; off: without the one that counts, so the smaller one behind it does. */
+export function reforgePart(total, off = false) {
+  const counts = off ? total?.unused : total;
+  return [counts?.echo ? '回音石' : '細工', counts?.value ?? 0];
+}
+
 /** The lines of a param code on the items (entries of wornItems): { parts: [[label, value]], assumed, unread }. Enchants on a relic that is off do not work. */
 export function linesOf(code, items, { gear, data }) {
   const out = { parts: [], assumed: false, unread: false };

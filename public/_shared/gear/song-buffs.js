@@ -25,6 +25,12 @@ export function tickBuff(ticked, id, on) {
   return on ? [...rest, id] : rest;
 }
 
+/** The ticked ones without what would keep this one from counting by itself: it, and those of its kind when only one can be on. */
+export function withoutBuff(ticked, id) {
+  const { kind } = BUFFS.find((b) => b.id === id);
+  return ticked.filter((t) => t !== id && (kind === TOGETHER || BUFFS.find((b) => b.id === t)?.kind !== kind));
+}
+
 const hasIt = (gear, buff) => (gear.conditions ?? []).some((c) => buff.conditions?.includes(c?.id));
 /** What the page lists: [{ kind, buffs: [{ …of BUFFS, on, inCode }] }]. */
 export const buffList = (gear, ticked) => KINDS.map((kind) => ({ kind, buffs: BUFFS.filter((b) => b.kind === kind).map((b) => ({ ...b, on: ticked.includes(b.id), inCode: hasIt(gear, b) })) }));

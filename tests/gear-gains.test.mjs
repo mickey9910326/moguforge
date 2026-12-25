@@ -2,7 +2,7 @@
 // a real line on an item and compare. Codes and tables are made up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAINS, START_GAINS, amountOf } from '../public/_shared/gear/gains.js';
+import { GAINS, START_GAINS, START_TRIAL, amountOf, tryOut, undoTrial } from '../public/_shared/gear/gains.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
 
@@ -81,7 +81,7 @@ test('levels of a reforge go on a line the gear has, or on a new one, whose firs
   const glove = (metalware) => { const gear = bishop(); gear.items.at(-1).item.metalware = metalware; return gear; };
   const at = (metalware, text = '5') => { const ui = { ...freshUi(), ...typed('heal', text) }; const m = buildModel(glove(metalware), steps, ui); return { row: row(m, 'heal'), now: part(m, 'debuff').now[0], html: renderSections(m, ui).gains }; };
   for (const [had, more] of [[[{ id: 1, level: 3 }], [{ id: 1, level: 8 }]], [[], [{ id: 1, level: 5 }]]]) assert.equal(at(had).row.values[0], Math.round((at(more).now - at(had).now) * 1e6) / 1e6);
-  assert.deepEqual([at([{ id: 1, level: 3 }, { id: 1, level: 2 }]).row.reforged, at([]).row.reforged], [{ level: 5, value: 53, echo: false }, { level: 0, value: 0, echo: false }]);
+  assert.deepEqual([at([{ id: 1, level: 3 }, { id: 1, level: 2 }]).row.reforged, at([]).row.reforged], [{ level: 5, value: 53, echo: false, behind: 0 }, { level: 0, value: 0, echo: false, behind: 0 }]);
   assert.ok(at([{ id: 1, level: 3 }]).html.includes('目前 3 級，回復量 +27') && at([{ id: 1, level: 3 }]).html.includes('另外多一條時，第 1 級是 +25'));
   assert.ok(at([]).html.includes('第 1 級 +25，之後每級 +1'));
   assert.equal(at([], '1.5').row.values, null, 'whole levels only');
@@ -92,13 +92,13 @@ test('each row says what the gear has now', () => {
   const model = modelOf(bishop());
   const has = (id) => row(model, id).has;
   assert.deepEqual([has('magic'), has('int')].map(([h]) => h.value), [698, 1000]);
-  assert.deepEqual([row(model, 'heal').reforged, row(model, 'party').reforged], [{ level: 20, value: 20, echo: false }, { level: 20, value: 50, echo: false }]);
+  assert.deepEqual([row(model, 'heal').reforged, row(model, 'party').reforged], [{ level: 20, value: 20, echo: false, behind: 0 }, { level: 20, value: 50, echo: false, behind: 0 }]);
   assert.deepEqual([has('play'), has('instrument')], [[{ name: null, value: 30 }], [{ name: null, value: 0 }]]);
   // It is the sum the page tells below its tables.
   const sums = Object.fromEntries(model.party.flatMap((p) => p.groups).flatMap((g) => g.makeup).map((m) => [m.name, m.parts.reduce((n, [, v]) => n + v, 0)]));
   assert.deepEqual(has('healing'), [{ name: null, value: sums['治癒效果'] }]);
   assert.equal(row(modelOf(bishop({ bless: [{ code: HEALING, value: 7 }] })), 'healing').has[0].value, sums['治癒效果'] + 7);
-  const html = renderSections(model, freshUi()).gains;
+  const html = ['debuff', 'music'].map((gainTab) => renderSections(model, { ...freshUi(), gainTab }).gains).join('');
   for (const text of ['目前 698', '目前 1000', '目前 20 級，回復量 +50', '目前 30%']) assert.ok(html.includes(text), text);
   // What is only for one of the two is told apart.
   const own = modelOf(bishop({ items: [held(10, WAND, '', { blessEffects: [{ code: HEALING, value: 100 }, { code: 281, value: 30 }] })] }));
@@ -148,10 +148,14 @@ test('only numbers above 0 and up to the most count, and the row says so', () =>
 });
 
 test('while an amount is typed, all that changes is in what the page puts in anew', () => {
+  let trial = START_TRIAL;
   // page.js replaces the content of [data-live] only, so the rest has to be the same but for the input itself.
-  const rest = (ui) => renderSections(modelOf(bishop({ int: 2420 }), ui), { ...freshUi(), ...ui }).gains
+  const rest = (ui) => ['debuff', 'music'].map((gainTab) => { const u = { ...freshUi(), isOpen: () => true, ...ui, trial, gainTab }; return renderSections(modelOf(bishop({ int: 2420 }), u), u).gains; }).join('')
     .replace(/(<(span|div)[^>]* data-live>).*?<\/\2>(?=<\/t[dh]>|<\/section>)/gs, '$1').replace(/ value="[^"]*"| aria-invalid="true"/g, '');
-  for (const id of Object.keys(START_GAINS)) for (const text of ['', '7', '999']) assert.equal(rest(typed(id, text)), rest({ gains: START_GAINS }), `${id} ${text}`);
+  for (const on of [[], Object.keys(START_GAINS)]) {
+    trial = { ...START_TRIAL, on };
+    for (const id of Object.keys(START_GAINS)) for (const text of ['', '7', '999']) assert.equal(rest(typed(id, text)), rest({ gains: START_GAINS }), `${id} ${text}`);
+  }
 });
 
 test('the page starts with the amounts of the player', () => {
@@ -194,11 +198,106 @@ test('each part has a table only with its weapon, and the card is there only for
   assert.equal(buildModel(bishop(), tables({}), freshUi()).gains, null);
 });
 
-test('the card is after the buffs, or after the overview without them, and says what counts', () => {
+test('the card is after the overview, and says what counts', () => {
   const cards = (gear) => [...renderPage(modelOf(gear), freshUi()).matchAll(/class="g-head" data-fold="(\w+)"/g)].map((m) => m[1]);
-  assert.deepEqual(cards(bishop()).slice(0, 4), ['overview', 'buffs', 'gains', 'basic']);
+  assert.deepEqual(cards(bishop()).slice(0, 3), ['overview', 'gains', 'basic']);
   assert.deepEqual(cards(bishop({ items: [held(10, WAND)] })).slice(0, 3), ['overview', 'gains', 'basic']);
   assert.ok(!cards(bishop({ items: [] })).includes('gains'));
-  const html = renderSections(modelOf(bishop()), freshUi()).gains;
+  const html = ['debuff', 'music'].map((gainTab) => renderSections(modelOf(bishop()), { ...freshUi(), gainTab }).gains).join('');
   for (const text of ['沒有增益', '溫度 5 層', '天籟', '進位前', '沒有檢查遊戲裡能不能加到']) assert.ok(html.includes(text), text);
+});
+
+const trying = (gear, ids, ui = {}) => { // ids: [id, ticked]
+  const u = { ...freshUi(), buffs: [], isOpen: () => true, ...ui };
+  u.trial = ids.reduce((t, [id, on]) => tryOut(t, id, on, u.buffs), START_TRIAL);
+  const model = buildModel(gear, data, u);
+  return { model, u, html: (gainTab) => renderSections(model, { ...u, gainTab }).gains };
+};
+const every = (p) => [...p.owned, ...p.lacking, ...p.rows];
+const thing = (p, id) => every(p).find((r) => r.id === id);
+
+test('with nothing tried the numbers are those of the player', () => {
+  for (const p of modelOf(bishop()).gains) assert.deepEqual([p.after, p.gained.every((v) => v === 0), p.changes], [p.now, true, 0]);
+});
+
+test('what is taken off leaves what the same gear without it has', () => {
+  const blessed = { bless: [{ code: MUSIC, value: 6 }, { code: HEALING, value: 9 }] };
+  for (const [key, id, gear, without] of [
+    ['debuff', 'healing:聖水', bishop({ items: [held(10, WAND), { pocket: 6, item: { id: 9, metadata: '', blessEffects: [{ code: HEALING, value: 9 }] } }] }), bishop({ items: [held(10, WAND), { pocket: 6, item: { id: 9, metadata: '' } }] })],
+    ['music', 'music:聖水', bishop(blessed), bishop({ bless: [{ code: HEALING, value: 9 }] })],
+    ['music', 'play:reforge', bishop({ reforges: [[3, 4]] }), bishop()],
+  ]) {
+    const { model } = trying(gear, [[id, false]]);
+    const p = part(model, key);
+    assert.deepEqual(values(p.after), values(part(modelOf(without), key).now), id);
+    assert.deepEqual([p.changes, thing(p, id).own, thing(p, id).on], [1, true, false]);
+    // What it is worth is the same before and after it is taken off.
+    assert.deepEqual(values(thing(part(modelOf(gear), key), id).values), values(thing(p, id).values));
+    assert.deepEqual(values(p.gained), values(thing(p, id).values).map((v) => -v || 0));
+  }
+});
+
+test('a reforge taken off leaves nothing, and its levels then start anew', () => {
+  const p = part(trying(bishop(), [['heal:reforge', false]]).model, 'debuff');
+  assert.deepEqual(values(p.gained).slice(0, 2), [-42, 0]); // 20 x 2.1
+  assert.equal(thing(p, 'heal:reforge').text, '回復量 +20');
+});
+
+test('buffs are tried without a change of the overview, and each says what it is worth', () => {
+  const mine = ['fireDragon', 'firstDragon', 'bigDoll'];
+  const plain = modelOf(bishop(), { buffs: mine });
+  const { model } = trying(bishop(), [['buff:bigHorn', true], ['buff:bigDoll', false]], { buffs: mine });
+  assert.deepEqual(model.party, plain.party);
+  const p = part(model, 'music');
+  assert.deepEqual([p.changes, p.canSave, part(plain, 'music').canSave], [2, true, false]);
+  assert.ok(Math.abs(p.gained[0] - 20 * 0.03 * 1.3) < 1e-6); // + 5 - 2
+  const id = (r) => r.id.replace('buff:', '');
+  const buffs = (rows) => rows.filter((r) => r.group === 'buffs').map(id);
+  assert.deepEqual([buffs(p.owned), buffs(p.lacking)], [['fireDragon', 'firstDragon', 'bigDoll'], ['iceDragon', 'smallDoll', 'potion', 'bigHorn', 'smallHorn']]);
+  const battle = (name) => Math.round(thing(p, `buff:${name}`).values[0] * 1e4) / 1e4;
+  // The first dragon is behind the fire one; a small doll alone is 1%, a small horn 3% even while the big one is ticked.
+  assert.deepEqual(['fireDragon', 'firstDragon', 'smallDoll', 'smallHorn', 'bigHorn'].map(battle), [0.52, 0, 0.26, 0.78, 1.3]);
+  assert.deepEqual(values(part(modelOf(bishop(), { buffs: ['fireDragon', 'firstDragon', 'bigHorn'] }), 'music').now), values(p.after), 'what the overview has once they are saved');
+});
+
+test('a ticked amount counts in the numbers below what the player has, an invalid one does not', () => {
+  const after = (text, ids) => part(trying(bishop(), ids, typed('healing', text)).model, 'debuff');
+  assert.deepEqual(values(after('10', [['healing', true]]).gained).slice(0, 2), [12.6, 29]);
+  assert.deepEqual(after('10', []).gained.filter(Boolean), []);
+  assert.deepEqual(after('-1', [['healing', true]]).gained.filter(Boolean), []);
+  const both = after('10', [['healing', true], ['heal', true]]);
+  assert.deepEqual(values(both.gained).slice(0, 1), [23.6]); // 131 x 2.2 - 126 x 2.1
+  assert.deepEqual(values(thing(both, 'heal').values).slice(0, 1), [11], 'beside all else that is ticked');
+  assert.equal(both.changes, 2);
+});
+
+test('the least that raises a number counts from what is ticked', () => {
+  const p = part(trying(bishop(), [['healing', true]], typed('healing', '10')).model, 'debuff');
+  const plain = part(modelOf(bishop()), 'debuff');
+  const all = (q) => q.steps[0].add + (q === p ? 10 : 0);
+  if (p.steps[0].from === plain.steps[0].from) assert.ok(Math.abs(all(p) - all(plain)) < 1e-9);
+  else assert.ok(all(p) > all(plain));
+});
+
+test('undoing one part leaves the other', () => {
+  const trial = { buffs: ['potion'], off: ['music:聖水', 'instrument:遺物', 'healing:聖水', 'heal:reforge'], on: ['music', 'play', 'pulse', 'healing', 'party'] };
+  assert.deepEqual(undoTrial(trial, 'music'), { buffs: null, off: ['healing:聖水', 'heal:reforge'], on: ['pulse', 'healing', 'party'] });
+  assert.deepEqual(undoTrial(trial, 'debuff'), { buffs: ['potion'], off: ['music:聖水', 'instrument:遺物'], on: ['music', 'play'] });
+});
+
+test('what the gear has is folded at first, and a folded group tells that something in it was changed', () => {
+  const { model, u } = trying(bishop({ bless: [{ code: MUSIC, value: 6 }] }), [['music:聖水', false]]);
+  const html = (more) => renderSections(model, { ...u, gainTab: 'music', isOpen: () => false, ...more }).gains;
+  assert.match(html(), /data-fold="gains-music-main" aria-expanded="false">音樂技能效果（\d+ 項，改了 1 項）/);
+  assert.ok(!html().includes('data-try="music:聖水"') && html().includes('data-try="buff:potion"'));
+  assert.ok(html({ isOpen: (id) => id === 'gains-music-main' }).includes('data-try="music:聖水"'));
+});
+
+test('the card tells what is tried, and shows one part at a time', () => {
+  const { html } = trying(bishop({ bless: [{ code: MUSIC, value: 6 }] }), [['music:聖水', false], ['buff:potion', true]]);
+  assert.match(html('music'), /data-try="music:聖水" aria-label[^>]*>.*?試著拿掉/s);
+  assert.match(html('music'), /data-try="buff:potion" checked[^>]*>.*?試著加上/s);
+  assert.ok(html('music').includes('和現況不同：2 項') && !/data-act="gain-save" disabled/.test(html('music')));
+  assert.ok(html('debuff').includes('和現況相同') && !html('debuff').includes('gain-save') && !html('debuff').includes('data-try="music'));
+  assert.ok(!modelOf(bishop({ items: [held(10, WAND)] })).gains.some((p) => p.key === 'music'));
 });

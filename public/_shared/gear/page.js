@@ -3,8 +3,8 @@ import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
-import { amountOf } from './gains.js';
-import { tickBuff } from './song-buffs.js';
+import { shownPart } from './gains-section.js';
+import { amountOf, tryOut, undoTrial } from './gains.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -68,7 +68,7 @@ function renderAll() {
 function applyFolds() {
   for (const id of CARDS) {
     const head = $(`[data-fold="${id}"]`, result);
-    if (!head) continue; // buffs, gains, debug, compare and unread are not on every page
+    if (!head) continue; // gains, debug, compare and unread are not on every page
     head.setAttribute('aria-expanded', String(isOpen(id)));
     $(`#gear-${id}-body`, result).hidden = !isOpen(id);
   }
@@ -122,7 +122,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'buff', 'gain']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'gain', 'gaintab', 'gaincol']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -169,7 +169,7 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gains: ui.gains }), img: imageUrl, isOpen }; // the ticked buffs and typed amounts are the player's, not of the code
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gains: ui.gains, gainTab: ui.gainTab, gainColumn: ui.gainColumn }), img: imageUrl, isOpen }; // the ticked buffs and typed amounts are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -243,6 +243,8 @@ const ACTIONS = {
   edit: () => { reveal('procat'); $('#gear-procat')?.scrollIntoView({ block: 'start' }); },
   more: () => { ui.moreFields = !ui.moreFields; update(); },
   'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
+  'gain-undo': () => { ui.trial = undoTrial(ui.trial, shownPart(model.gains, ui).key); update(); },
+  'gain-save': () => { ui.buffs = ui.trial.buffs ?? ui.buffs; ui.trial = { ...ui.trial, buffs: null }; update(); },
   'close-all': () => { ui.open = new Set(); update(); },
 };
 
@@ -251,8 +253,11 @@ for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.pro
 result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
-  const { act, select, set, open, fold, look } = el.dataset;
-  if (fold) {
+  const { act, select, set, open, fold, look, gaintab } = el.dataset;
+  if (gaintab) {
+    ui.gainTab = gaintab;
+    update();
+  } else if (fold) {
     folds.set(fold, !isOpen(fold));
     if (INNER.includes(fold)) update(); else applyFolds();
   } else if (act) ACTIONS[act]?.();
@@ -282,7 +287,7 @@ result.addEventListener('click', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met, circles, gearset, buff, gain } = e.target.dataset;
+  const { field, rank, blessing, met, circles, gearset, gain, gaincol } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
@@ -295,8 +300,11 @@ result.addEventListener('input', (e) => {
   } else if (met) {
     if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
     update();
-  } else if (buff) {
-    ui.buffs = tickBuff(ui.buffs, buff, e.target.checked);
+  } else if (e.target.dataset.try) {
+    ui.trial = tryOut(ui.trial, e.target.dataset.try, e.target.checked, ui.buffs);
+    update();
+  } else if (gaincol) {
+    ui.gainColumn = { ...ui.gainColumn, [gaincol]: Number(e.target.value) };
     update();
   } else if (gearset) {
     ui.detailSet = e.target.value === '' ? null : Number(e.target.value);
