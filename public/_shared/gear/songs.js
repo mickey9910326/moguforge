@@ -5,7 +5,7 @@ import { conditionList, grandmaster, relicList, setList, talentList } from './bo
 import { farmList } from './farm.js';
 import { carriesAllNumbers, ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
-import { buffParts } from './song-buffs.js';
+import { buffParts, buffSeconds } from './song-buffs.js';
 import { songLimits } from './song-limits.js';
 import { specialUpgrade, supportMost } from './special.js';
 import { linesOf, merged, reforgePart, round, sum, titleSum } from './support-effects.js';
@@ -122,7 +122,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   });
 
   const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration), ['樂器', ownTime],
-    ['稱號', titleSum('duration', at)], ['套裝', setOf('time') + setOf('timeToo')], ['圖騰', totem('IMITMBF')], ['活動與藥水', medal(13)]];
+    ['稱號', titleSum('duration', at)], ['套裝', setOf('time') + setOf('timeToo')], ['圖騰', totem('IMITMBF')], ['活動與藥水', medal(13)], ['娃娃包', buffSeconds(buffs)]];
   // Without any circles in the code the choice below the numbers says so.
   for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {

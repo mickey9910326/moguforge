@@ -83,9 +83,9 @@ function hasText(r) {
 }
 /** Of the buffs of a kind several can be ticked in one row; of the dolls, which have long names, one is picked. */
 const PICKED = '娃娃包';
-const BUFF_NOTE = { 精靈龍: '每首歌取最高的一隻', 娃娃包: '只能有一個', 喇叭: '只能有一個；大喇叭是充滿大祝福的柯勒斐雷喇叭或甜蜜玫瑰柯勒斐雷的喇叭，小喇叭是柯勒斐雷的喇叭' };
+const BUFF_NOTE = { 精靈龍: '每首歌取最高的一隻', 娃娃包: '只能有一個；優質組合娃娃背包的加成相同', 喇叭: '只能有一個' };
 function buffRow(r, columns, picked) {
-  const told = { ...r, note: BUFF_NOTE[r.name], text: '', details: [{ name: '', lines: r.options.map((b) => [b.name, `${b.text}${b.inCode ? '・代碼已有' : ''}`]) }] };
+  const told = { ...r, note: BUFF_NOTE[r.name], text: '', details: [{ name: '', lines: r.options.flatMap((b) => (b.items ?? [b.name]).map((item) => [item, `${b.items ? `${b.name}，` : ''}${b.text}${b.inCode ? '・代碼已有' : ''}`])) }] };
   const given = (b) => (b ? `+${b.gives.battle}%` : NONE);
   const ticks = () => `<td role="cell" class="g-move g-ticks" colspan="3">${r.options.map((b) => `<label><input type="checkbox" data-try="buff:${b.id}"${b.on ? ' checked' : ''}>${esc(b.short ?? b.name)}</label>`).join('')}</td>`;
   const list = () => `${limit(given(r.options.find((b) => b.on)))}${limit(given(r.options[0]))}${moveCell(`<select class="g-choice" data-buff="${esc(r.name)}" aria-label="${esc(r.name)}">${[...r.options, { id: '', short: NONE, on: !r.on }].map((b) => `<option value="${b.id}"${b.on ? ' selected' : ''}>${esc(b.short)}</option>`).join('')}</select>`)}`;
@@ -153,7 +153,7 @@ function table(p, ui, tabs) {
     <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">現況</th>${blank}${columns.map((c, i) => `<td role="cell">${number(now[i], c)}</td>`).join('')}</tr>
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">修改後</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}" data-name="${esc(nameOf(c))}">${info(c.full)}<span data-live>${number(after[i], c)}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr>
     <tr role="row" class="g-gainmore"><th scope="row" role="rowheader">增減</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}"><span data-live><b class="${gained[i] < 0 ? 'g-warn' : gained[i] ? '' : 'g-zero'}">${gainText(gained[i])}</b></span></td>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('buffs', BUFF_KIND, '勾選就算進現況，綜合資訊也跟著變', buffs, () => things(buffs))}${listed.length ? LISTS[view]() : ''}
+    <tbody role="rowgroup">${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('scenes', '情境', '勾選就算進現況，綜合資訊也跟著變', buffs, () => things(buffs))}${listed.length ? LISTS[view]() : ''}
     ${group('typed', '自訂', '例如多一點賦予或細工，用箭頭調整或直接輸入數字', rows, () => rows.map((r) => amountRow(r, columns, plays, picked)).join(''))}</tbody></table></div>
     <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button></div>
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;

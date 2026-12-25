@@ -118,7 +118,7 @@ const RATIO = 'SkillVar2:10006';
 /** The cells of a magic circle about the length of a song. */
 const CIRCLES = { circleBattle: ['battleTime', 266], circleVivace: ['vivaceTime', 268], circleMarch: ['marchTime', 271] };
 /** What the bot adds by itself, or has a line for, of the parts of songs.js. */
-const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '農場物品'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝'] };
+const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '農場物品'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝', '娃娃包'] };
 
 const total = (parts, of = () => true) => round(parts.reduce((n, [label, v]) => n + (of(label) ? v : 0), 0));
 const partsOf = (song, name) => song.part.makeup.find((m) => m.name === name)?.parts ?? [];
@@ -167,7 +167,7 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs }) {
   const dragon = (id) => buffs.includes(id) && (id !== 'firstDragon' || !['fireDragon', 'iceDragon'].some((d) => buffs.includes(d)));
   for (const { id, kind, name } of BUFFS) if (id in FIELDS) status(id, kind === '精靈龍' ? dragon(id) : best[kind]?.id === id, `自訂增益 ${name}`);
   put('dollMusic', best.娃娃包?.gives.battle ?? 0, `自訂增益 ${best.娃娃包?.name}`);
-  if (!best.娃娃包) put('dollTime', 0, NONE);
+  put('dollTime', best.娃娃包?.seconds ?? 0, `自訂增益 ${best.娃娃包?.name}`);
 
   for (const [field, [name, id]] of Object.entries(CIRCLES)) {
     if (circles?.values[name] !== undefined) put(field, (circles.sets[circles.chosen]?.cells ?? []).reduce((n, c) => n + (c?.id === id ? c.level : 0), 0), '魔法陣');

@@ -52,7 +52,7 @@ test('the lines add up to the numbers of the page, whatever gear each song is of
   const model = modelOf(bard());
   assert.equal(model.party.find((p) => p.key === 'music').groups.length, 2);
   same(model);
-  for (const buffs of [[], ['firstDragon'], ['iceDragon', 'smallDoll', 'smallHorn'], ['fireDragon', 'bigHorn', 'bigDoll', 'potion']]) same(modelOf(bard(), { buffs }));
+  for (const buffs of [[], ['firstDragon'], ['iceDragon', 'rowanDoll', 'smallHorn'], ['fireDragon', 'bigHorn', 'flameDoll', 'potion']]) same(modelOf(bard(), { buffs }));
   same(modelOf(bard({ conditions: [{ id: 395, params: '' }] })));
   const alone = bard();
   delete alone.extraSets;
