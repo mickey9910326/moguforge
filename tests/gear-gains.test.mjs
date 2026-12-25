@@ -53,7 +53,7 @@ test('a gain is what the same gear with that much more of it has', () => {
   const same = (id, text, more, key) => assert.deepEqual(values(row(modelOf(bishop(), typed(id, text)), id).values), grown(modelOf(bishop(more)), base, key), `${id} ${text}`);
   for (const n of [1, 10]) same('healing', String(n), { bless: [{ code: HEALING, value: n }] }, 'debuff');
   same('heal', '5', { reforges: [[1, 5]] }, 'debuff');
-  same('party', '5', { reforges: [[2, 2]] }, 'debuff'); // 2.5 each level
+  same('party', '2', { reforges: [[2, 2]] }, 'debuff'); // 2.5 each level
   same('magic', '100', { bless: [{ code: MAGIC, value: 100 }] }, 'debuff');
   same('int', '100', { bless: [{ code: INT, value: 100 }] }, 'debuff');
   same('music', '3', { bless: [{ code: MUSIC, value: 3 }] }, 'music');
@@ -72,6 +72,38 @@ test('worked out by hand', () => {
   // 20 x 1.3; only the damage and the magic attack have the instrument in them
   assert.deepEqual(at('music', '1'), [0.26, 0.26, 0.143, 0.13]);
   assert.deepEqual(at('instrument', '1'), [0.26, 0.26, 0, 0]);
+});
+
+test('levels of a reforge go on a line the gear has, or on a new one, whose first level gives more', () => {
+  // Levels 1, 2, 3 of the healing give 25, 26, 27 in the game.
+  const steps = tables({ skill_rank: [rank(30006, 15, { var1: 78, var2: 5, var3: 91 }), rank(30008, 15, { var1: 205, var9: 227 })], arcana: [{ class_id: 2, local_name: '聖詠者' }],
+    metalware_ability: [{ ...reforge(1, 'SkillVar1:30006', 1), initial_value: 25 }, reforge(2, 'SkillVar1:30008', 2.5)] });
+  const glove = (metalware) => { const gear = bishop(); gear.items.at(-1).item.metalware = metalware; return gear; };
+  const at = (metalware, text = '5') => { const ui = { ...freshUi(), ...typed('heal', text) }; const m = buildModel(glove(metalware), steps, ui); return { row: row(m, 'heal'), now: part(m, 'debuff').now[0], html: renderSections(m, ui).gains }; };
+  for (const [had, more] of [[[{ id: 1, level: 3 }], [{ id: 1, level: 8 }]], [[], [{ id: 1, level: 5 }]]]) assert.equal(at(had).row.values[0], Math.round((at(more).now - at(had).now) * 1e6) / 1e6);
+  assert.deepEqual([at([{ id: 1, level: 3 }, { id: 1, level: 2 }]).row.reforged, at([]).row.reforged], [{ level: 5, value: 53, echo: false }, { level: 0, value: 0, echo: false }]);
+  assert.ok(at([{ id: 1, level: 3 }]).html.includes('目前 3 級，回復量 +27') && at([{ id: 1, level: 3 }]).html.includes('另外多一條時，第 1 級是 +25'));
+  assert.ok(at([]).html.includes('第 1 級 +25，之後每級 +1'));
+  assert.equal(at([], '1.5').row.values, null, 'whole levels only');
+  assert.ok(at([], '1.5').html.includes('請填 1 到 100 的整數'));
+});
+
+test('each row says what the gear has now', () => {
+  const model = modelOf(bishop());
+  const has = (id) => row(model, id).has;
+  assert.deepEqual([has('magic'), has('int')].map(([h]) => h.value), [698, 1000]);
+  assert.deepEqual([row(model, 'heal').reforged, row(model, 'party').reforged], [{ level: 20, value: 20, echo: false }, { level: 20, value: 50, echo: false }]);
+  assert.deepEqual([has('play'), has('instrument')], [[{ name: null, value: 30 }], [{ name: null, value: 0 }]]);
+  // It is the sum the page tells below its tables.
+  const sums = Object.fromEntries(model.party.flatMap((p) => p.groups).flatMap((g) => g.makeup).map((m) => [m.name, m.parts.reduce((n, [, v]) => n + v, 0)]));
+  assert.deepEqual(has('healing'), [{ name: null, value: sums['治癒效果'] }]);
+  assert.equal(row(modelOf(bishop({ bless: [{ code: HEALING, value: 7 }] })), 'healing').has[0].value, sums['治癒效果'] + 7);
+  const html = renderSections(model, freshUi()).gains;
+  for (const text of ['目前 698', '目前 1000', '目前 20 級，回復量 +50', '目前 30%']) assert.ok(html.includes(text), text);
+  // What is only for one of the two is told apart.
+  const own = modelOf(bishop({ items: [held(10, WAND, '', { blessEffects: [{ code: HEALING, value: 100 }, { code: 281, value: 30 }] })] }));
+  assert.deepEqual(row(own, 'healing').has.map((h) => h.value - row(own, 'healing').has[1].value), [30, 0]);
+  assert.equal(row(own, 'healing').has.length, 2);
 });
 
 test('the intellect stops at its limit, and takes the magic attack it gives with it', () => {

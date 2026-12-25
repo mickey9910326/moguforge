@@ -118,10 +118,14 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const all = songs.flatMap((s) => s.rows);
   const tiled = TILES.map((key) => all.find((x) => x.key === key)).filter(Boolean);
   const exact = Object.assign({}, ...songs.map((s) => s.exact));
+  const hasOf = ({ key, skill }) => {
+    const song = songs.find((s) => s.skill === skill);
+    return { music: round(sum(music) + sum(song.parts)), play: round(sum(better[shownAs].parts)), ...(SONGS.find((s) => s.skill === skill).rows.find((r) => r.key === key).instrument && { instrument: round(sum(instrument)) }) };
+  };
   return {
     certain, durations, play: better[shownAs].name,
     // What the tiles have, before it is rounded: for gains.js.
-    plain: tiled.map(({ key, skill, name, stat }) => ({ key, skill, name, stat, value: exact[key][shownAs] })),
+    plain: tiled.map(({ key, skill, name, stat }) => ({ key, skill, name, stat, value: exact[key][shownAs], has: hasOf({ key, skill }) })),
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
     tiles: tiled.map((r) => ({ skill: r.skill, name: `${r.name} ${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
     checked: `三首歌${buffs.length ? '沒有自訂增益時' : ''}的數值與持續時間已和遊戲核對，普通的演奏除外。`,

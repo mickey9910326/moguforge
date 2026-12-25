@@ -169,12 +169,13 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const all = [['discord:both', '全開'], ['discord:pulse', `只有${name(PULSE)}`]].find(([key]) => row(discord, key)[1] !== null) ?? ['discord:both', '全開'];
   const heals = row(healed, 'heal:none');
   // What the tiles have without a buff, before it is rounded: for gains.js.
-  const plain = [{ key: 'heal', skill: HEAL, name: name(HEAL), value: heal.exact(cases[1])[1] }, { key: 'party', skill: PARTY, name: name(PARTY), value: party.exact(cases[1])[1] },
+  const plain = [{ key: 'heal', skill: HEAL, name: name(HEAL), value: heal.exact(cases[1])[1], has: { healing: round(sum(heal.rate)) } }, { key: 'party', skill: PARTY, name: name(PARTY), value: party.exact(cases[1])[1], has: { healing: round(sum(party.rate)) } },
     ...strong.map((s) => ({ key: s.key, skill: s.skill, name: name(s.skill), value: s.most })),
     { key: 'defence', skill: SONIC, name: '破防禦', stat: `${LAYERS} 層`, value: allLayers(eachLayer(counted, 'var11', own.defence)) }, { key: 'protection', skill: SONIC, name: '破保護', stat: `${LAYERS} 層`, value: allLayers(eachLayer(counted, 'var12', own.protection)) }];
+  const reforgeNow = (skill) => { const { level = 0, value = 0, echo = false } = reforges[`SkillVar1:${skill}`] ?? {}; return { level: Number.isFinite(level) ? level : null, value, echo }; };
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
-    plain, warm: warmth ? WARM : 0,
+    plain, reforged: { heal: reforgeNow(HEAL), party: reforgeNow(PARTY) }, warm: warmth ? WARM : 0,
     tables: [{ id: 'discord', caption: '不協和音', head: ['保護\n每層', `保護\n${LAYERS} 層`, '防禦\n每層', `防禦\n${LAYERS} 層`], sums: [1, 3], rows: discord },
       { id: 'wave', caption: '其他減益', head: ['保護', '防禦'], sums: [0, 1], rows: waves }, ...strong.map((s) => ({ id: s.key, caption: name(s.skill), head: ['一般', '暴擊'], sums: [0, 1], rows: s.rows })),
       { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed },

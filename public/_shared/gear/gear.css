@@ -187,7 +187,7 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-gaintable tbody th { font-weight: 500; }
 .g-gaintable tbody tr:not(.g-gainnow) > th { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
 .g-amount { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-num); }
-.g-amount i { width: 1em; font-style: normal; color: var(--muted); }
+.g-amount i { width: 1.2em; font-style: normal; color: var(--muted); }
 #gear-result .g-amount input { width: 84px; min-height: 34px; padding: 2px 8px; }
 #gear-result .g-amount input[aria-invalid="true"] { border-color: var(--cap); }
 .g-gainnote { grid-column: 1 / -1; }
