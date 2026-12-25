@@ -152,7 +152,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     const amount = (healing, critical, layers) => { const p = parts(healing === null ? null : healing * critical); return p && Math.floor(round(sum(p) * (1 + relic / 100) * (1 + warmth * layers / 100), 6)); };
     const values = (c, layers = 0) => [1, CRITICAL].map((critical) => from.exact(c, least).map((healing) => amount(healing, critical, layers)));
     const rows = cases.flatMap((c) => (warmth ? [0, WARM] : [0]).map((layers) => ({ key: `${key}:${c.key}${layers ? ':warm' : ''}`, skill: c.skill, name: c.name, unit: '', values: values(c, layers), ...(warmth && { stat: `溫度 ${layers} 層` }) })));
-    return { key, skill, lack, relic, parts: parts(from.exact(cases[1])[1]), most: values(cases[1])[0][1], rows };
+    return { key, skill, lack, relic, parts: parts(from.exact(cases[1])[1]), most: values(cases[1], warmth ? WARM : 0)[0][1], rows };
   });
   const others = [
     { key: 'pulse', skill: 59004, values: only(pulse?.var6), each: true, note: `每秒，持續 ${pulseTime} 秒` },
@@ -183,7 +183,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
       note: `治癒效果是${name(HEAL)}與${name(PARTY)}共同的加成，不含維持中的增益${upgrades.length ? `；武器改造另外加：${upgrades.join('、')}` : ''}。` },
     // In the order the player asked for; what they did not name comes last.
     tiles: [tile(SONIC, '不協和音 保護', row(discord, all[0])[1], [all[1], `${LAYERS} 層`], '−'), tile(SONIC, '不協和音 保護', row(discord, 'discord:none')[1], ['平常', `${LAYERS} 層`], '−'),
-      tile(WAVE, `${name(WAVE)} 保護`, waves[0].values[0], [waveTime], '−'), ...strong.map((s) => tile(s.skill, name(s.skill), s.most, ['最大'])),
+      tile(WAVE, `${name(WAVE)} 保護`, waves[0].values[0], [waveTime], '−'), ...strong.map((s) => tile(s.skill, name(s.skill), s.most, ['最大', ...(warmth ? [`溫度 ${WARM} 層`] : [])])),
       tile(HEAL, name(HEAL), heals[0][1], ['最大']), tile(PARTY, name(PARTY), heals[1][1], ['最大']), ...others.filter((r) => r.each).map((r) => tile(r.skill, r.name, r.values[0], ['每秒']))],
     checked: `沒有增益時的生命的帳幕傷害減少率、${name(HAND)}與${name(ECHO)}已和遊戲核對，${name(ECHO)}的最小值除外；其他還沒和遊戲核對。`,
     makeup: [{ name: '治癒的最大回復量', unit: '', parts: heal.amount, note: `未含魔法攻擊力${enhanced ? '，合計 ×1.2（強化治癒）' : ''}` }, { name: '治癒效果', unit: '%', parts: heal.rate },

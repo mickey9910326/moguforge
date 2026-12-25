@@ -225,8 +225,11 @@ test('a critical raises only the healing in the two, and 5 layers of 生命的�
 test('生命的溫度 has the share of the sync level, and no numbers at a level without it', () => {
   const at = (change) => read(healer(), { tablesOf: tables({ ...rows(), arcana_level: [{ ...SYNC, ...change }] }) });
   assert.deepEqual(byKey(at({ var5: 4 }).rows)['hand:none:warm'].values[0], [10767, 11816]); // x 1.2
+  const tileOf = (made) => made.tiles.filter((t) => t.skill === 59000).map((t) => [t.value, t.marks])[0];
+  assert.deepEqual(tileOf(at({ var5: 4 })), [11816, ['最大', '溫度 5 層']]);
   for (const var5 of [0, undefined, null]) {
     const made = at({ var5 });
+    assert.deepEqual(tileOf(made), [9846, ['最大']]);
     assert.deepEqual([made.rows.filter((r) => r.key.endsWith(':warm')).length, byKey(made.rows)['hand:none'].stat, byKey(made.rows)['hand:none'].values[1]], [0, undefined, [12918, 14228]]);
     assert.ok(!(made.notes.join('') + made.leftOut.join('') + made.makeup.map((m) => m.note).join('')).includes('溫度'));
   }
@@ -430,7 +433,7 @@ test('崩壞的波動 has the numbers of its text, with the seconds of a relic',
 test('the healing and the discord come in the order the player asked for', () => {
   const made = read(healer());
   assert.deepEqual(made.tiles.map((t) => [t.name, ...t.marks]), [
-    ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '最大'], ['技能59001', '最大'],
+    ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '最大', '溫度 5 層'], ['技能59001', '最大', '溫度 5 層'],
     ['技能30006', '最大'], ['技能30008', '最大'], ['技能59004', '每秒'], ['技能59002', '每秒']]);
   assert.deepEqual(made.tiles.slice(0, 3).map((t) => t.value), [20, 16, 25]);
   assert.deepEqual(made.tables.map((t) => t.rows.map((r) => r.key)), [
