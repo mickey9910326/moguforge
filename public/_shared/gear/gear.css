@@ -228,9 +228,14 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-amount input { width: 84px; min-height: 34px; padding: 2px 8px; }
 #gear-result .g-amount input[aria-invalid="true"] { border-color: var(--cap); }
 /* a colour for each column of numbers */
-.g-gaintable { --c0: #4cc3a0; --c1: #6cb2f0; --c2: #c59cf0; --c3: #eda463; }
-:root[data-theme="mist"] .g-gaintable { --c0: #0d7358; --c1: #1c639f; --c2: #7440ae; --c3: #9a4d0c; }
-.g-c0 { --col: var(--c0); } .g-c1 { --col: var(--c1); } .g-c2 { --col: var(--c2); } .g-c3 { --col: var(--c3); }
+.g-gaintable { --c0: #4cc3a0; --c1: #6cb2f0; --c2: #c59cf0; --c3: #eda463; --c4: #f08cab; }
+:root[data-theme="mist"] .g-gaintable { --c0: #0d7358; --c1: #1c639f; --c2: #7440ae; --c3: #9a4d0c; --c4: #ab2a55; }
+.g-c0 { --col: var(--c0); } .g-c1 { --col: var(--c1); } .g-c2 { --col: var(--c2); } .g-c3 { --col: var(--c3); } .g-c4 { --col: var(--c4); }
+#gear-result .g-info { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; min-height: 0; margin: -3px -4px -3px 2px; padding: 0; border: 0; background: none; color: inherit; vertical-align: middle; cursor: help; }
+.g-info svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.g-info::after { content: attr(data-tip); position: absolute; z-index: 3; top: calc(100% + 4px); right: 0; display: none; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 12px/1.4 var(--font-body); white-space: nowrap; }
+.g-info:is(:hover, :focus)::after { display: block; }
+.g-gainafter .g-info { display: none !important; }
 #gear-result .g-gaintable .g-gainhead th, #gear-result .g-gaintable tbody td b { color: var(--col); }
 #gear-result .g-gaintable tbody td small { font-size: 11px; color: color-mix(in srgb, var(--col) 70%, var(--muted)); }
 #gear-result .g-gaintable tbody td .g-zero { color: var(--muted); }
@@ -253,6 +258,9 @@ label.g-thing, .g-thing label { cursor: pointer; }
   .g-gaintable .g-gainafter { grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr)); padding: 6px 0; background: var(--surface-2); border-bottom-color: var(--accent); }
   .g-gaintable .g-gainafter > * { padding-block: 2px; border: 0; text-align: left; }
   .g-gaintable .g-gainafter th { grid-column: 1 / -1; }
+  #gear-result .g-gainafter .g-info { display: inline-grid !important; color: var(--col); }
+  .g-gaintable .g-gainafter td:has(.g-info)::before { display: inline; }
+  .g-gaintable .g-gainafter td:has(.g-info) > span { display: block; }
   .g-gaintable .g-gainafter td::before { content: attr(data-name); display: block; font: 11px/1.4 var(--font-body); color: var(--col, var(--muted)); white-space: normal; }
   .g-gaintable tbody > tr > th:has(> :is(.g-stepper, .g-choice)) { padding-right: 8px; }
   /* the buttons take the place of the note, which most rows can do without */

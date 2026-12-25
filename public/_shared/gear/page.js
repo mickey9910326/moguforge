@@ -293,7 +293,7 @@ result.addEventListener('click', (e) => {
 
 /** One step of a row of 還沒有或還沒拉滿的. */
 function stepRow(id, by) {
-  const row = shownPart(model.gains, ui).lacking.find((r) => r.id === id);
+  const row = shownPart(model.gains, ui).sources.find((r) => r.id === id);
   const trial = row && stepBy(ui.trial, row, by);
   if (!row || trial === ui.trial) return;
   ui.trial = trial;
@@ -329,7 +329,7 @@ result.addEventListener('input', (e) => {
     ui.trial = tryOut(ui.trial, e.target.dataset.try, e.target.checked, ui.buffs);
     update();
   } else if (pick) {
-    ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).lacking.find((r) => r.id === pick), Number(e.target.value));
+    ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).sources.find((r) => r.id === pick), Number(e.target.value));
     update();
   } else if (gainview !== undefined || gainmost !== undefined) {
     if (gainview !== undefined) ui.gainView = e.target.value; else ui.gainMost = e.target.checked;

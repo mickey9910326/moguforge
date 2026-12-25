@@ -142,7 +142,8 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
 
   // Told by the sync of the arcana from a level on. The accessories with sb_barrier_damage_reduce need a feature the tw client does not have on.
   const hasBarrier = /生命的帳幕傷害減少率/.test(syncRow?.description ?? '');
-  const barrier = (parts) => (parts && hasBarrier ? round(Math.min(BARRIER.most, BARRIER.base + Math.max(0, sum(parts)) * BARRIER.each + (own.barrier ?? 0))) : null);
+  const barrierOf = (parts) => (parts && hasBarrier ? Math.min(BARRIER.most, BARRIER.base + Math.max(0, sum(parts)) * BARRIER.each + (own.barrier ?? 0)) : null);
+  const barrier = (parts) => { const share = barrierOf(parts); return share === null ? null : round(share); };
 
   const only = (v) => [Number.isFinite(v) ? v : null];
   const waveTime = `${round(wave?.var10 / 1000 + relicOf(WAVE))} 秒`;
@@ -180,7 +181,8 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const broken = (key) => allLayers(eachLayer(countedIn(cases.find((c) => `discord:${c.key}` === key)), 'var12', own.protection));
   const plain = [...strong.map((s) => ({ key: s.key, skill: s.skill, name: name(s.skill), value: s.most })),
     { key: 'protection', skill: SONIC, name: '音波破保', stat: `${LAYERS} 層`, value: broken('discord:none') },
-    ...(pulseCase.why ? [] : [{ key: 'protectionAll', skill: SONIC, name: '音波破保', stat: `${LAYERS} 層＋${all[1]}`, value: broken(all[0]) }])];
+    ...(pulseCase.why ? [] : [{ key: 'protectionAll', skill: SONIC, name: '音波破保', stat: `${LAYERS} 層＋${all[1]}`, value: broken(all[0]) }]),
+    ...(hasBarrier ? [{ key: 'barrier', skill: null, name: '減傷率', full: '生命的帳幕傷害減少率', unit: '%', value: barrierOf(counted) }] : [])];
   const rates = [[HEAL, heal], [PARTY, party]].map(([skill, s]) => ({ name: name(skill), has: { healing: round(sum(s.rate)) } }));
   // What the gear has, each of which gains.js can take off (trial.off), and what it could have on for a while (trial.pulse and trial.ego).
   const amountText = (v) => `回復量 +${round(v)}`;

@@ -1,6 +1,5 @@
 // The two titles of 聖詠者 for 提升效益, to be picked from those that have something of the healing or of the songs. Rows like those of joinLimits() in limits.js,
 // but a step is a title, which gains.js puts on in place of the one of the gear: all it gives counts, not only what it is listed for.
-import { LIMIT_KINDS } from './limits.js';
 import { titleSum } from './support-effects.js';
 
 const SECOND = 7; // type of the titles that go beside another
@@ -42,6 +41,6 @@ export function titleRows(part, gears, data, arcana) {
     const steps = all.map((t) => ({ label: `${nameOf(t.id)}${t.text && `（${t.text}）`}`, goal: nameOf(t.id), title: { [field]: t.id }, ...none }));
     if (!same) steps.splice(worn.every((w) => all.find((t) => t.id === w).value === all.at(-1).value) ? steps.length : steps.length - 1, 0, { label: '現況', goal: '現況', title: {}, ...none });
     const at = same ? all.findIndex((t) => t.id === worn[0]) : steps.findIndex((s) => s.label === '現況');
-    return { id: `${id}:${slot}`, kind: LIMIT_KINDS[0], name, note: `只列有${what}的，其他素質也會算`, guess: false, unit: '', choice: true, from: [...new Set(worn)].map(nameOf).join('、'), at, atMost: at === steps.length - 1, steps };
+    return { id: `${id}:${slot}`, kind: '稱號與才能', name, note: `只列有${what}的，其他素質也會算`, guess: false, unit: '', choice: true, from: [...new Set(worn)].map(nameOf).join('、'), at, atMost: at === steps.length - 1, steps };
   });
 }

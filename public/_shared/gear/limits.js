@@ -2,7 +2,8 @@
 import { round } from './support-effects.js';
 
 /** The order of the kinds in the card. */
-export const LIMIT_KINDS = ['稱號與才能', '裝備', '武器', '秘法與歐甘', '圖騰與護身符', '農場'];
+export const BUFF_KIND = '增益';
+export const LIMIT_KINDS = [BUFF_KIND, '稱號與才能', '裝備', '武器', '秘法與歐甘', '圖騰與護身符', '農場'];
 export const NONE = '沒有';
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 export const percent = (v) => (v ? `+${round(v)}%` : NONE);
@@ -14,7 +15,7 @@ export const percent = (v) => (v ? `+${round(v)}%` : NONE);
  */
 export function limitRows(now) {
   const rows = [];
-  let kind = LIMIT_KINDS[0];
+  let kind = LIMIT_KINDS[1];
   const has = (id) => now[id] ?? 0;
   const push = (id, name, from, steps, at, { unit = '', note = '', guess = false } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps });
   /** One source; steps: [{ to, label, goal, count }]. Nothing at all and what the gear has are steps too; level: how many counts nothing at all is below the gear, when it is not the amount. */
@@ -65,3 +66,13 @@ export function joinLimits(lists) {
     return { ...first, from, steps, at, atMost: at === steps.length - 1 };
   });
 }
+
+const KIND_OF = [[/活動與藥水/, BUFF_KIND], [/稱號|才能|一代宗師/, '稱號與才能'], [/秘法|歐甘|遺物/, '秘法與歐甘'], [/圖騰|硬幣|護身符/, '圖騰與護身符'], [/農場/, '農場'], [/武器|精靈|特殊改造|聚能|樂器/, '武器']];
+/**
+ * What the gear has that no other row is about, as a row that can only be taken off: nobody knows how far it goes, so it is at its most.
+ * owned: [{ id, name, text, values: how much of it each gear has, whole: it is one thing, not so many % }].
+ */
+export const fixedRows = (owned) => owned.map(({ id, name, text, values, whole }) => ({
+  id: `top:${id}`, kind: KIND_OF.find(([of]) => of.test(name))?.[1] ?? '裝備', name, note: '沒有上限資料，只能拿掉', guess: false, unit: '%', from: text, at: 1, atMost: true, fixed: true, steps: [
+    { label: NONE, goal: NONE, off: id, raises: values.map(() => ({})), counts: values.map((v) => (whole && v ? -1 : -v || 0)) },
+    { label: /^\+[\d.]+%$/.test(text) ? text : '現況', goal: text, raises: values.map(() => ({})), counts: values.map(() => 0) }] }));
