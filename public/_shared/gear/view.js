@@ -340,7 +340,7 @@ export function renderSections(model, ui) {
 
 const TITLES = { overview: '綜合資訊', buffs: '自訂增益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo' };
 /** Beside the title, in sight when the card is folded too. */
-const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
+const TAGS = { debuffs: '試算', procat: 'Made by ropkcat', compare: '除錯用' };
 const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
 
 /** Fields of a code no calculation reads yet, folded below the list; '' when it has none, as all codes from before v0.8.1. */
@@ -358,10 +358,10 @@ export function renderPage(model, ui, isOpen = () => true) {
   const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.party ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
-    ${plain('overview')}${s.buffs === undefined ? '' : plain('buffs')}${s.compare === undefined ? '' : plain('compare')}
+    ${plain('overview')}${s.buffs === undefined ? '' : plain('buffs')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
-    ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}`;
+    ${s.todo ? card('todo', s.todo, 'data-section="todo"') : card('todo', TODO, '')}${s.compare === undefined ? '' : plain('compare')}`;
 }
 
 export { esc, signed };

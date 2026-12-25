@@ -301,8 +301,10 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'buffs', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo']);
+  assert.deepEqual(openOf(folds, false), ['overview', 'buffs', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'all but the comparison, which is for checking');
   assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
+  folds.set('compare', true);
+  assert.ok(folds.isOpen('compare', false) && folds.isOpen('compare', true), 'the player can open it');
 });
 
 test('the unimportant stats start folded at every width and are remembered like a card', () => {
@@ -321,7 +323,7 @@ test('what the player folds is remembered; what the page opens by itself is not'
   folds.show('detail');
   assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
   assert.deepEqual(openOf(createFolds(store), true), ['stats']);
-  assert.deepEqual(openOf(createFolds(store), false), ['buffs', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
+  assert.deepEqual(openOf(createFolds(store), false), ['buffs', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));

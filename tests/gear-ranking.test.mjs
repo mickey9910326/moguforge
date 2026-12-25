@@ -128,6 +128,8 @@ test('the page has the comparison only with the sets in the code', () => {
   const page = (g, more = {}) => { const ui = { ...freshUi(), ...more }; return renderPage(buildModel(g, data, ui), ui); };
   const html = page(gear);
   assert.match(html, /data-section="compare"/);
+  assert.deepEqual([...html.matchAll(/class="g-head" data-fold="(\w+)"/g)].map((m) => m[1]).slice(-2), ['todo', 'compare'], 'at the very end');
+  assert.ok(html.includes('額外裝備欄比較<span class="g-tag">除錯用</span>'));
   for (const text of ['額外裝備欄比較', '試算', '破陣突圍', '第 8 組', '使用中', '武器不符', '平均傷害']) assert.ok(html.includes(text), text);
   const compared = html.slice(html.indexOf('data-section="compare"'));
   assert.ok(compared.indexOf('第 8 組') < compared.indexOf('原裝備'), 'the best one first');
