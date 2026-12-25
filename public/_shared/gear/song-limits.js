@@ -6,7 +6,7 @@ import { round } from './support-effects.js';
 /**
  * The most there is, in %. HOLY: 1 on one item (optionset 72088), on 7 items and, not seen yet, one in the other hand. ENCHANT: the best prefix and suffix there are for each place in the tw tables: armour 8 + 3,
  * hands 6, feet 6, head 3, instrument 9 + 5, accessories 3 each, wings 5. ARTISAN: optionset 80099. TOTEM and COIN: the range of the
- * client's itemDB_ETC.xml; a coin is taken to hold a tenth of it. QUALITY: ItemRarity.xml, of a lyre. FARM: 5 of an ordinary model, 4 of a special one and 1 of a pet.
+ * client's itemDB_ETC.xml; a coin holds a tenth of it (its text). QUALITY: ItemRarity.xml, of a lyre. FARM: 5 of an ordinary model, 4 of a special one and 1 of a pet.
  */
 const MOST = { holy: 8, enchant: 51, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
 
@@ -40,11 +40,11 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
   if (Array.isArray(gear.totems)) { // an old code tells nothing about them
     under('圖騰與護身符');
     oneByOne('music:圖騰', '音樂效果圖騰', MOST.totem);
-    add('instrument:圖騰', '布里萊赫的硬幣（支援）', range(1, 10).map((n) => ({ to: (n * MOST.coin) / 10 })), { guess: true });
+    add('instrument:圖騰', '布里萊赫的硬幣（支援）', range(1, 10).map((n) => ({ to: (n * MOST.coin) / 10 })));
   }
   if (Array.isArray(gear.farm)) {
     under('農場');
-    oneByOne('music:農場物品', '農場物品', MOST.farm, { note: '一般模型 5、特別模型 4、寵物 1', guess: true });
+    oneByOne('music:農場物品', '農場物品', MOST.farm, { note: '一般模型 5、特別模型 4、寵物 1' });
   }
   return rows;
 }

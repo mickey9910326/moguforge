@@ -73,7 +73,7 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
   if (ofErg(true, ERG_TOP)) add('healing:黑暗聚能', '黑暗聚能', levels.map((level) => ({ to: parseFloat(ofErg(true, level)?.base_var1), label: `${level} 級` })));
   if (own.rate) {
     add('healing:特殊改造', '特殊改造', upgrades.map((to, i) => ({ to, label: `${i + 1} 階` })), { guess: true });
-    if (has('healing:武器品質')) oneByOne('healing:武器品質', '武器品質', MOST.quality[own.rate], { guess: own.rate !== 10 });
+    if (has('healing:武器品質')) oneByOne('healing:武器品質', '武器品質', MOST.quality[own.rate]);
   }
 
   if (isEgo) {
