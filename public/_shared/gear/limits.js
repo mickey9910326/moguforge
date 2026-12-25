@@ -3,7 +3,9 @@ import { round } from './support-effects.js';
 
 /** The order of the kinds in the card. */
 export const BUFF_KIND = '增益';
-export const LIMIT_KINDS = [BUFF_KIND, '稱號與才能', '裝備', '武器', '秘法與歐甘', '圖騰與護身符', '農場'];
+/** What a gear has is listed for each song on its own. */
+export const SONG_GEARS = { battle: '戰場裝備', vivace: '活潑板裝備', march: '進行曲裝備' };
+export const LIMIT_KINDS = [BUFF_KIND, ...Object.values(SONG_GEARS), '稱號與才能', '武器', '裝備', '秘法與歐甘', '圖騰與護身符', '農場'];
 export const NONE = '沒有';
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 /** The most levels of a reforge with a broken limit, by the most without (LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, tw171). */
@@ -22,7 +24,7 @@ export const percent = (v) => (v ? `+${round(v)}%` : NONE);
  */
 export function limitRows(now) {
   const rows = [];
-  let kind = LIMIT_KINDS[1];
+  let kind = '稱號與才能';
   const has = (id) => now[id] ?? 0;
   const push = (id, name, from, steps, at, { unit = '', note = '', guess = false } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps });
   /** One source; steps: [{ to, label, goal, over }]. Nothing at all and what the gear has are steps too. */

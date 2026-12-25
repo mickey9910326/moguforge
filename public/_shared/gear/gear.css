@@ -182,8 +182,6 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 #gear-result .g-gaintabs .btn { min-height: 34px; padding: 2px 12px; font-size: 14px; }
 #gear-result .g-gaintabs .btn[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
 #gear-result .g-gaintabs .btn[aria-pressed="true"] small { color: inherit; }
-.g-songsets { align-items: center; font-size: 14px; }
-.g-songsets small { margin-left: 6px; color: var(--muted); }
 .g-gainpart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; container-type: inline-size; }
 .g-gainviews { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
 .g-gainviews > label:not(.g-gainpick) { display: flex; gap: 10px; align-items: center; font-size: 14px; }
@@ -221,7 +219,7 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 /* told in a row of its own but on a narrow card */
 #gear-result .g-gaintable .g-gainafter small { display: none; }
 .g-gaintable .g-gaingroup th:not(:has(.g-fold)) { padding-top: 10px; font-size: 14px; color: var(--gear-title); }
-#gear-result .g-gaingroup small { display: inline; margin-left: 8px; }
+#gear-result :is(.g-gaingroup, .g-gainkind) small { display: inline; margin-left: 8px; }
 .g-gaintable .g-gainkind th { padding-block: 4px; font-size: 12px; color: var(--muted); background: var(--surface-2); }
 .g-gaingroup .g-fold { color: var(--ink); }
 .g-thing { display: flex; gap: 10px; align-items: center; min-height: 28px; white-space: normal; }

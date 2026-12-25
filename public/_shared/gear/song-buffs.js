@@ -30,9 +30,6 @@ const ofKind = (kind) => BUFFS.filter((b) => b.kind === kind);
 export const setKind = (ticked, kind, ids) => [...ticked.filter((t) => BUFFS.find((b) => b.id === t)?.kind !== kind), ...ids];
 /** The ids of a kind that give the most: all when they can be on together. */
 export const bestOf = (kind) => (kind === TOGETHER ? ofKind(kind) : ofKind(kind).slice(0, 1)).map((b) => b.id);
-const givenBy = (ids, song) => Math.max(0, ...BUFFS.filter((b) => ids.includes(b.id)).map((b) => b.gives[song]));
-/** Whether the ticked ones of a kind give each song as much as all of it would. */
-export const isBest = (ticked, kind) => ALL.every((song) => givenBy(ticked.filter((t) => ofKind(kind).some((b) => b.id === t)), song) >= givenBy(bestOf(kind), song));
 
 const hasIt = (gear, buff) => (gear.conditions ?? []).some((c) => buff.conditions?.includes(c?.id));
 /** What the page lists: [{ kind, buffs: [{ …of BUFFS, on, inCode }] }]. */

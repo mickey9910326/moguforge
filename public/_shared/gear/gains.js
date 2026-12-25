@@ -2,8 +2,8 @@
 // without the addition is taken off, so caps and rounding are right. The gear is that of the overview and stays the same whatever is added.
 import { tryPart } from './candidates.js';
 import { detailsOf } from './limit-details.js';
-import { BUFF_KIND, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
-import { bestOf, buffList, isBest, setKind, tickBuff } from './song-buffs.js';
+import { BUFF_KIND, LIMIT_KINDS, SONG_GEARS, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
+import { bestOf, buffList, setKind } from './song-buffs.js';
 import { oghamFactor } from './rates.js';
 import { titleRows } from './title-limits.js';
 import { weaponChoice } from './weapon-limits.js';
@@ -74,10 +74,9 @@ function stepOf(place, now, { key, name, stat }, valuesWith) {
   return { key, name, stat, add: high / 10, from, to: Math.ceil(valuesWith(high)[place]) };
 }
 
-/** What is tried in the card: buffs: ids of song-buffs.js, null for those of the player; on: pulse, ego, ids of GAINS and those of limits.js that are changed; picks: which step a row of limits.js in `on` is taken to, { [id]: place }, the most when there is none; the others are where the gear is. */
-export const START_TRIAL = { buffs: null, on: [], picks: {} };
-const BUFF = 'buff:';
-const partOfId = (id) => (id.startsWith(BUFF) || /^(-?\d+I+~)?(top:)?(music|play|instrument|song)(:|$)/.test(id) ? 'music' : 'debuff');
+/** What is tried in the card: on: pulse, ego, ids of GAINS and those of limits.js that are changed; picks: which step a row of limits.js in `on` is taken to, { [id]: place }, the most when there is none; the others are where the gear is. */
+export const START_TRIAL = { on: [], picks: {} };
+const partOfId = (id) => (/^((battle|vivace|march)~)?(top:)?(music|play|instrument|song)(:|$)/.test(id) ? 'music' : 'debuff');
 const TOP = 'top:';
 /** What the gear has that a row of limits.js is about, when that is not the id of the row: the erg is two things, and a thing can be in several rows. */
 const SOURCES = { 'top:erg': ['healing:聚能', 'amount:erg'], 'top:title:first': ['healing:稱號'], 'top:song:title:first': ['music:稱號'] };
@@ -103,14 +102,11 @@ const rowsOf = (part, weapons, joined, owned, bases, options, songs) => ofWeapon
   ...joined.filter((r) => !weapons.covers.includes(r.id.slice(TOP.length)))], owned, weapons.covers), part, bases, { ...options, data: { ...options.data, names: { ...options.data.names, ...weapons.names } } }), weapons.key);
 
 const put = (trial, id, there) => ({ ...trial, on: there ? [...trial.on.filter((x) => x !== id), id] : trial.on.filter((x) => x !== id) });
-/** The trial after a box of the card was ticked or not. mine: the ticked buffs of the player. */
-export function tryOut(trial, id, checked, mine) {
-  if (id.startsWith(BUFF)) return { ...trial, buffs: tickBuff(trial.buffs ?? mine, id.slice(BUFF.length), checked) };
+/** The trial after a box of the card was ticked or not. */
+export function tryOut(trial, id, checked) {
   const { [id]: _, ...picks } = trial.picks; // ticked, it is the most
   return put({ ...trial, picks }, id, checked);
 }
-/** The trial with one buff of a kind, or none without an id. */
-export const pickBuff = (trial, kind, id, mine) => ({ ...trial, buffs: setKind(trial.buffs ?? mine, kind, id ? [id] : []) });
 /** The trial with a row of limits.js one step further (by 1) or back (-1), which ticks it unless it is where the gear is; row: as gainsOf() gives it. The same trial at an end. */
 export function stepBy(trial, row, by) {
   const next = Math.max(0, Math.min(row.steps.length - 1, row.place + by));
@@ -118,7 +114,7 @@ export function stepBy(trial, row, by) {
 }
 /** The trial with a row of limits.js on the step at a place, unticked when that is where the gear is. */
 export function pickStep(trial, { id, at }, place) {
-  const moved = tryOut(trial, id, place !== at, []);
+  const moved = tryOut(trial, id, place !== at);
   return place === at ? moved : { ...moved, picks: { ...moved.picks, [id]: place } };
 }
 /** What is on for a while: no change of the gear, but all numbers are then those with it, the ones of the gear as it is too. */
@@ -126,23 +122,22 @@ const SCENES = ['pulse', 'ego'];
 /** The trial without what was changed in one part. */
 export function undoTrial(trial, part) {
   const rest = (list) => list.filter((id) => SCENES.includes(id) || partOfId(id) !== part);
-  return { buffs: part === 'music' ? null : trial.buffs, on: rest(trial.on), picks: Object.fromEntries(Object.entries(trial.picks).filter(([id]) => partOfId(id) !== part)) };
+  return { on: rest(trial.on), picks: Object.fromEntries(Object.entries(trial.picks).filter(([id]) => partOfId(id) !== part)) };
 }
 
 /** The trial with only what is in one part. */
 const ofPart = (trial, part) => { const { on, ...rest } = undoTrial(trial, part === 'music' ? 'debuff' : 'music'); return { ...rest, on: on.filter((id) => partOfId(id) === part) }; };
 
 /**
- * A table: valuesOf(state) are its numbers with { buffs, on, picks }, and each row tells what its thing is worth beside all else that is ticked: the
+ * A table: valuesOf(state) are its numbers with { buffs, on, picks }, buffs being ids of song-buffs.js, and each row tells what its thing is worth beside all else that is ticked: the
  * numbers with it without those without it. scenes: ids of SCENES that are on, also in `now`.
  */
 function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts }) {
   const after = valuesOf(state);
   const worth = (more, less_) => { const [a, b] = [more, less_].map((s) => (s === state ? after : valuesOf(s))); return a.map((v, i) => less(v, b[i])); };
-  const mine = buffs.filter((b) => b.mine).map((b) => b.id);
   const row = (r, own, on, more, less_) => ({ ...r, own, on, changed: on !== own, values: worth(on ? state : more, on ? less_ : state) });
   const either = (r, own, on) => row(r, own, on, put(state, r.id, true), put(state, r.id, false));
-  const weapon = tops.find((t) => t.weapon);
+  const markOf = (id) => id.slice(0, id.indexOf('~') + 1);
   const without = (drop) => ({ ...state, on: state.on.filter((id) => !drop(id)) });
   const apart = (a, b) => a.map((v, i) => less(v, b[i]));
   /** What one more click of the arrow gives, exactly as it will: on to the next step, or at the last one back (less than 0). */
@@ -153,6 +148,7 @@ function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts 
   };
   /** With nothing else tried but another weapon, which the other rows are of. */
   const orderOf = ({ id }) => {
+    const weapon = tops.find((t) => t.weapon && markOf(t.id) === markOf(id));
     const other = weapon && id !== weapon.id && state.on.includes(weapon.id);
     const alone = { ...state, on: [...scenes, ...(other ? [weapon.id] : [])], picks: weapon && weapon.id in state.picks ? { [weapon.id]: state.picks[weapon.id] } : {} };
     const { [id]: _, ...picks } = alone.picks;
@@ -164,16 +160,12 @@ function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts 
     return apart(valuesOf(without(further)), valuesOf(without((x) => x === id || x.includes('@'))));
   };
   const sources = [
-    // A row for each kind. With none ticked it tells what the best would give.
+    // A row for each kind. They are what the player has, so no change; with none ticked a row tells what the best would give.
     ...[...new Set(buffs.map((b) => b.kind))].map((kind) => {
-      const of = buffs.filter((b) => b.kind === kind);
-      const options = of.map((b) => ({ ...b, on: state.buffs.includes(b.id) }));
+      const options = buffs.filter((b) => b.kind === kind);
       const on = options.some((b) => b.on);
-      const best = (ticked) => setKind(ticked, kind, bestOf(kind));
-      const values = on ? apart(after, valuesOf({ ...state, buffs: setKind(state.buffs, kind, []) })) : apart(valuesOf({ ...state, buffs: best(state.buffs) }), after);
-      const atMost = isBest(mine, kind);
-      return { id: of.length > 1 ? `buffs:${kind}` : `${BUFF}${of[0].id}`, name: kind, group: 'buffs', kind: BUFF_KIND, options, on, atMost, changed: options.some((b) => b.on !== b.mine), values,
-        orderOf: () => (atMost ? null : apart(valuesOf({ on: [], picks: {}, buffs: best(mine) }), now)) };
+      const other = valuesOf({ ...state, buffs: setKind(state.buffs, kind, on ? [] : bestOf(kind)) });
+      return { id: options.length > 1 ? `buffs:${kind}` : `buff:${options[0].id}`, name: kind, group: 'buffs', kind: BUFF_KIND, options, on, changed: false, values: on ? apart(after, other) : apart(other, after) };
     }),
     // orderOf: only one way to list them asks for it. What its most is worth with nothing else tried, so a row stays where it is while others are ticked.
     ...tops.map((t) => {
@@ -201,11 +193,14 @@ function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts 
 const offOf = (limits, { on, picks }) => new Set(limits.filter((r) => on.includes(r.id)).map((r) => r.steps[placeOf(r, { on, picks })].off).filter(Boolean));
 const raiseOf = (limits, { on, picks }, gear) => Object.assign({}, ...limits.filter((r) => on.includes(r.id)).map((r) => r.steps[placeOf(r, { on, picks })].raises[gear]));
 
+/** The titles that are picked, by their fields. */
+const titlesOf = (limits, { on, picks }) => Object.assign({}, ...limits.filter((r) => on.includes(r.id)).map((r) => r.steps[placeOf(r, { on, picks })].title));
+
 /** (tried, gear) → the candidate with the weapon and the titles that are picked: the same one when there are none, or one for each choice of them. */
 function withTitles(wear, limits) {
   const made = new Map();
   return ({ on, picks }, i) => {
-    const titles = Object.assign({}, ...limits.filter((r) => on.includes(r.id)).map((r) => r.steps[placeOf(r, { on, picks })].title));
+    const titles = titlesOf(limits, { on, picks });
     const candidate = wear({ on, picks }, i);
     if (!Object.keys(titles).length) return candidate;
     const { gear } = candidate;
@@ -270,75 +265,72 @@ function healingGains(candidate, options, typed, trial) {
   return { key: 'debuff', title: '治癒與破防', columns, ...table, scenes, steps, warm: base.part.warm, missing: [...missing] };
 }
 
-const SONG_KEYS = ['battle', 'vivace', 'march'];
+const SONG_KEYS = Object.keys(SONG_GEARS);
 /** Rows about what stays when an extra equipment set is put on, so they are of all songs. The titles, the items and the echo stones change. */
 const stays = (r) => [BUFF_KIND, '秘法與歐甘', '圖騰與護身符', '農場'].includes(r.kind) || r.id === 'top:music:一代宗師';
-/** The trial as one gear has it: what is of all of them and, with the ids as they are without it, what has the mark of the gear. */
+/** The trial as one song has it: what is of all of them and, with the ids as they are without it, what has the mark of the song. */
 function ofGear({ on, picks }, mark) {
-  const own = (id) => (mark && id.startsWith(mark) ? id.slice(mark.length) : id.includes('~') ? null : id);
+  const own = (id) => (id.startsWith(mark) ? id.slice(mark.length) : id.includes('~') ? null : id);
   return { on: on.map(own).filter(Boolean), picks: Object.fromEntries(Object.entries(picks).flatMap(([id, place]) => (own(id) ? [[own(id), place]] : []))) };
 }
 
-/** Songs can be of different gears. The rows are then of one of them, picked by songSet (else the first), and their ids have a mark in front; what stays the same in all of them is without. */
-function musicGains(taken, options, typed, trial, songSet) {
-  const split = taken.length > 1;
+/** Each song has a gear of its own to try things on, also when the player has the same one for them. The ids of its rows have its mark in front; what stays the same in all gears is without. */
+function musicGains(taken, options, typed, trial) {
   const tries = ofPart(trial, 'music');
-  const gears = taken.map(({ candidate, group }) => {
-    const mark = split ? `${candidate.index}${candidate.weaponSet}~` : '';
-    const keys = group.plain.map((p) => p.key);
-    const songs = [0, 1, 2].filter((i) => keys.some((k) => k.startsWith(SONG_KEYS[i])));
-    const own = ofGear(tries, mark);
-    const weapons = weaponChoice('music', [candidate], options.data, own);
-    const worn = weapons.wear(own, 0);
-    const made = worn === candidate ? group : tryPart(worn, options, 'music').part;
-    const plain = made.plain.filter((p) => keys.includes(p.key));
-    // How much the gear has of it, as text too.
-    const owned = made.owned.map(({ id, layer, name }) => ({ id, name, values: [Math.max(0, ...plain.map((c) => c.has?.[id] ?? 0))],
-      text: `${{ music: '', play: '演奏效果 ', instrument: '樂器與遺物 ' }[layer]}${hasOf(plain, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` })).filter((o) => o.values[0]);
-    const mine = made.limits.filter((r) => !/^top:song:(set|reforge):/.test(r.id) || songs.some((i) => r.id.split(':')[3].startsWith(SONG_KEYS[i])));
-    const limits = rowsOf('music', weapons, joinLimits([mine]), owned, [{ candidate: worn, play: made.play }], options, songs);
-    return { mark, keys, limits, wearing: withTitles(weapons.wear, limits), known: new Map(), columns: group.plain, set: { id: mark, name: [...new Set(group.plain.map((c) => c.name))].join('、'), from: group.from.name } };
-  });
-  const shown = gears.find((g) => g.mark === songSet) ?? gears[0];
-  const columns = gears.flatMap((g) => g.columns.map((c) => ({ ...c, other: g !== shown })));
-  const amounts = amountRows('music', typed).map((g) => ({ ...g, levels: null, reforged: null, has: hasOf(shown.columns, g.id) }));
+  const known = new Map(); // of all songs: with the same gear and the same tried on it they have the same numbers to take theirs from
+  const gears = SONG_KEYS.flatMap((song, i) => taken.map(({ candidate, group }) => ({ song, i, candidate, group, columns: group.plain.filter((p) => p.key.startsWith(song)).map((p) => ({ ...p, song })) })))
+    .filter((g) => g.columns.length).map(({ song, i, candidate, group, columns }) => {
+      const mark = `${song}~`;
+      const keys = columns.map((p) => p.key);
+      const own = ofGear(tries, mark);
+      const weapons = weaponChoice('music', [candidate], options.data, own);
+      const worn = weapons.wear(own, 0);
+      const made = worn === candidate ? group : tryPart(worn, options, 'music').part;
+      const plain = made.plain.filter((p) => keys.includes(p.key));
+      // How much the gear has of it, as text too.
+      const owned = made.owned.map(({ id, layer, name }) => ({ id, name, values: [Math.max(0, ...plain.map((p) => p.has?.[id] ?? 0))],
+        text: `${{ music: '', play: '演奏效果 ', instrument: '樂器與遺物 ' }[layer]}${hasOf(plain, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` })).filter((o) => o.values[0]);
+      const mine = made.limits.filter((r) => !/^top:song:(set|reforge):/.test(r.id) || r.id.split(':')[3].startsWith(song));
+      const limits = rowsOf('music', weapons, joinLimits([mine]), owned, [{ candidate: worn, play: made.play }], options, [i]);
+      return { song, mark, keys, columns, limits, at: taken.findIndex((t) => t.group === group), from: group.from.name, wearing: withTitles(weapons.wear, limits) };
+    });
+  const columns = gears.flatMap((g) => g.columns);
+  const amounts = amountRows('music', typed).map((g) => ({ ...g, levels: null, reforged: null, has: hasOf(columns, g.id) }));
   const missing = new Set();
-  const valuesOf = (tried) => gears.flatMap(({ mark, keys, limits, wearing, known }) => {
+  const valuesOf = (tried) => gears.flatMap(({ mark, keys, limits, at, wearing }) => {
     const { buffs, typed: more_ } = tried;
     const own = { ...ofGear(tried, mark), typed: more_ };
-    const key = JSON.stringify([own, buffs]); // what is tried on one gear leaves the others as they are
-    if (!known.has(key)) {
-      const more = { off: offOf(limits, own), ...Object.fromEntries(amountsIn(amounts, own).map(([g, amount]) => [g.id, amount])), raise: raiseOf(limits, own, 0) };
-      const { plain, missing: lacks } = tryPart(wearing(own, 0), { ...options, buffs }, 'music', { more }).part;
-      for (const m of lacks) missing.add(m);
-      known.set(key, keys.map((k) => plain.find((p) => p.key === k).value));
-    }
-    return known.get(key);
+    const more = { off: offOf(limits, own), ...Object.fromEntries(amountsIn(amounts, own).map(([g, amount]) => [g.id, amount])), raise: raiseOf(limits, own, 0) };
+    const weapon = [own.on.filter((id) => id.startsWith('top:song:weapon')), Object.entries(own.picks).filter(([id]) => id.startsWith('top:song:weapon'))];
+    const key = JSON.stringify([at, buffs, { ...more, off: [...more.off] }, titlesOf(limits, own), weapon]);
+    if (!known.has(key)) known.set(key, tryPart(wearing(own, 0), { ...options, buffs }, 'music', { more }).part);
+    const { plain, missing: lacks } = known.get(key);
+    for (const m of lacks) missing.add(m);
+    return keys.map((k) => plain.find((p) => p.key === k).value);
   });
-  const buffs = buffList(options.gear, options.buffs).flatMap((k) => k.buffs).map((b) => ({ ...b, mine: b.on }));
-  const state = { ...tries, buffs: trial.buffs ?? options.buffs };
-  const tops = shown.limits.map((r) => (stays(r) ? r : { ...r, id: `${shown.mark}${r.id}` }));
+  const buffs = buffList(options.gear, options.buffs).flatMap((k) => k.buffs);
+  const state = { ...tries, buffs: options.buffs };
+  const place = (r) => LIMIT_KINDS.indexOf(r.kind);
+  // What multiplies only by the instrument does nothing for the march.
+  const tops = gears.flatMap(({ song, mark, limits }, i) => [...limits].sort((a, b) => place(a) - place(b)).flatMap((r) => (stays(r) ? (i ? [] : [r]) : song === 'march' && r.id.startsWith('top:instrument:') ? [] : [{ ...r, id: `${mark}${r.id}`, kind: SONG_GEARS[song], song }])));
   const table = tableOf({ now: columns.map((c) => c.value), state, valuesOf, buffs, tops, amounts });
-  // A row of one gear has nothing to tell about the songs of the others.
-  if (split) for (const r of table.sources) if (r.id.startsWith(shown.mark)) for (const list of [r.values, r.click]) columns.forEach((c, i) => { if (c.other) list[i] = null; });
-  const changesOf = (mark) => state.on.filter((id) => id.startsWith(mark)).length;
-  const sets = split ? gears.map((g) => ({ ...g.set, on: g === shown, changes: changesOf(g.mark) })) : [];
-  const changes = table.changes + sets.filter((s) => !s.on).reduce((n, s) => n + s.changes, 0);
-  return { key: 'music', title: '音樂', columns, ...table, changes, sets, scenes: [], steps: [], plays: [...new Set(taken.map(({ group }) => group.play))], canSave: table.sources.some((r) => r.group === 'buffs' && r.changed), missing: [...missing] };
+  // The other songs are not touched by it, which is not the same as 0.
+  const ofSong = (r) => (r.song ? { ...r, ...Object.fromEntries(['values', 'click'].map((key) => [key, r[key].map((v, i) => (columns[i].song === r.song ? v : null))])) } : r);
+  return { key: 'music', title: '音樂', columns, ...table, sources: table.sources.map(ofSong), gears: Object.fromEntries(gears.map((g) => [SONG_GEARS[g.song], g.from])), scenes: [], steps: [], plays: [...new Set(taken.map(({ group }) => group.play))], missing: [...missing] };
 }
 
 /**
- * party: of partyOf(); typed: like START_GAINS; trial: like START_TRIAL; songSet: id of `sets`, the gears of the songs when there are several: [{ id, name: the songs, from: the gear, on, changes }]. → null when there is nothing to tell, or a table for each part:
+ * party: of partyOf(); typed: like START_GAINS; trial: like START_TRIAL. gears: of the music, { [kind of the rows of a song]: name of the gear it is of }; such a row has `song`, and no numbers for the others. → null when there is nothing to tell, or a table for each part:
  * [{ key, title, columns: [{ key, skill, name, stat, has: what the gear has of the stats that count for it }], scenes: [{ id, name, text, on }] of SCENES, now: the numbers of the overview, with the scenes that are on, after: with
- * the trial, gained: the difference, sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on and mine, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
+ * the trial, gained: the difference, sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
  * atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
  * for the amounts [{ …of GAINS, amount, levels: of stepsOf() and runeStep: what a level gives, has: of hasOf(), reforged, click: like that of the sources, values: null for an amount that does not count, and for int: int and
  * magic: what was added, capped }], changes: how many differ from what the player has, steps: of stepOf(), missing }].
  */
-export function gainsOf(party, candidates, options, typed = START_GAINS, trial = START_TRIAL, songSet = null) {
+export function gainsOf(party, candidates, options, typed = START_GAINS, trial = START_TRIAL) {
   const takenOf = (key) => (party?.find((p) => p.key === key)?.groups ?? []).map((group) => ({ group, candidate: candidates.find((c) => c.index === group.from.index && c.weaponSet === group.from.weaponSet) }));
   const [healing, music] = ['debuff', 'music'].map(takenOf);
   const some = (taken) => taken.some(({ group }) => group.plain.some((p) => p.value !== null));
-  const made = [...(some(healing) ? [healingGains(healing[0].candidate, options, typed, trial)] : []), ...(some(music) ? [musicGains(music, options, typed, trial, songSet)] : [])];
+  const made = [...(some(healing) ? [healingGains(healing[0].candidate, options, typed, trial)] : []), ...(some(music) ? [musicGains(music, options, typed, trial)] : [])];
   return made.length ? made : null;
 }

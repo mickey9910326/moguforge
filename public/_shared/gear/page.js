@@ -4,7 +4,8 @@ import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
-import { GAINS, START_GAINS, amountOf, isZero, pickBuff, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
+import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
+import { setKind, tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -123,7 +124,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff', 'songset']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -250,7 +251,6 @@ const ACTIONS = {
     ui.gains = { ...ui.gains, ...Object.fromEntries(GAINS.filter((g) => g.part === key).map((g) => [g.id, START_GAINS[g.id]])) };
     update();
   },
-  'gain-save': () => { ui.buffs = ui.trial.buffs ?? ui.buffs; ui.trial = { ...ui.trial, buffs: null }; update(); },
   'close-all': () => { ui.open = new Set(); update(); },
 };
 
@@ -259,22 +259,17 @@ for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.pro
 result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
-  const { act, select, set, open, fold, look, gaintab, songset } = el.dataset;
+  const { act, select, set, open, fold, look, gaintab } = el.dataset;
   if (el.dataset.gainstep) {
     const [id, by] = el.dataset.gainstep.split('|');
     const text = stepAmount(id, ui.gains[id], Number(by));
     if (text === ui.gains[id]) return;
     ui.gains = { ...ui.gains, [id]: text };
-    ui.trial = tryOut(ui.trial, id, !isZero(text), ui.buffs);
+    ui.trial = tryOut(ui.trial, id, !isZero(text));
     update();
   } else if (el.dataset.step) {
     const [id, by] = el.dataset.step.split('|');
     stepRow(id, Number(by));
-    return;
-  }
-  if (songset) {
-    ui.songSet = songset;
-    update();
     return;
   }
   if (gaintab) {
@@ -342,7 +337,7 @@ result.addEventListener('input', (e) => {
     const zero = isZero(e.target.value);
     e.target.setAttribute('aria-invalid', String(!counts && !zero));
     if (zero || (counts && !ui.trial.on.includes(gain))) { // what is typed counts, like a step; only the box and the mark of the row are not drawn anew
-      ui.trial = tryOut(ui.trial, gain, counts, ui.buffs);
+      ui.trial = tryOut(ui.trial, gain, counts);
       const line = e.target.closest('tr');
       line.classList.toggle('g-changed', counts);
       Object.assign($('[data-try]', line), { checked: counts, disabled: zero });
@@ -351,14 +346,17 @@ result.addEventListener('input', (e) => {
   } else if (met) {
     if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
     update();
+  } else if (e.target.dataset.try?.startsWith('buff:')) {
+    ui.buffs = tickBuff(ui.buffs, e.target.dataset.try.slice('buff:'.length), e.target.checked);
+    update();
   } else if (e.target.dataset.try) {
-    ui.trial = tryOut(ui.trial, e.target.dataset.try, e.target.checked, ui.buffs);
+    ui.trial = tryOut(ui.trial, e.target.dataset.try, e.target.checked);
     update();
   } else if (pick) {
     ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).sources.find((r) => r.id === pick), Number(e.target.value));
     update();
   } else if (e.target.dataset.buff) {
-    ui.trial = pickBuff(ui.trial, e.target.dataset.buff, e.target.value, ui.buffs);
+    ui.buffs = setKind(ui.buffs, e.target.dataset.buff, e.target.value ? [e.target.value] : []);
     update();
   } else if (gainview !== undefined || gainmost !== undefined) {
     if (gainview !== undefined) ui.gainView = e.target.value; else ui.gainMost = e.target.checked;

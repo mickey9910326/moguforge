@@ -74,7 +74,7 @@ export function buildModel(gear, data, ui) {
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates, party, figures,
-    gains: gainsOf(party, candidates, options, ui.gains, ui.trial, ui.songSet),
+    gains: gainsOf(party, candidates, options, ui.gains, ui.trial),
     partColumn: wornPart?.column ?? null,
     debuffs: best?.rows ?? debuffRows(gear, data, weaken),
     debuffSets: best?.sets ?? 0,
