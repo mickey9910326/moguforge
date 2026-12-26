@@ -1,8 +1,10 @@
-// `mogugi-gear:1:<base64url(deflate-raw(JSON))>`; same rules as mogugi's overlayShareCodec.ts.
+// `mogugi-gear:<version>:<base64url(deflate-raw(JSON))>`; docs/gear-code.md describes the format for other programs.
+// The prefix is the name of the format, whichever program made the code. Version 1 can still be read; new codes are version 2.
 import { normalizeGear } from './normalize.js';
 
 export const PREFIX = 'mogugi-gear:';
-export const VERSION = 1;
+export const VERSION = 2;
+const READABLE = [1, 2];
 export const MAX_TEXT = 1_048_576;
 export const MAX_JSON = 2_097_152;
 const MAX_RETRIES = 8;
@@ -10,7 +12,7 @@ const MAX_RETRIES = 8;
 export const ERROR_TEXT = {
   notGear: '這不是裝備代碼，請確認有從 mogugi-gear: 開始整段複製',
   broken: '內容不完整，可能少複製了結尾',
-  newer: '這份代碼來自比較新的 mogugi，請重新整理頁面後再試',
+  newer: '這份代碼的格式比較新，請重新整理頁面後再試',
   tooBig: '內容太大，不像是裝備代碼',
 };
 // When several prefixes fail, report the most specific error.
@@ -27,8 +29,9 @@ function fromBase64Url(s) {
   return Uint8Array.from(atob(b + '='.repeat((4 - (b.length % 4)) % 4)), (c) => c.charCodeAt(0));
 }
 
-export async function encodeGear(payload) {
-  const stream = new Blob([JSON.stringify(payload)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+/** Writes the newest version, whichever one the gear was read from; the gear is one normalizeGear() made. */
+export async function encodeGear(gear) {
+  const stream = new Blob([JSON.stringify({ ...gear, v: VERSION })]).stream().pipeThrough(new CompressionStream('deflate-raw'));
   return `${PREFIX}${VERSION}:${toBase64Url(new Uint8Array(await new Response(stream).arrayBuffer()))}`;
 }
 
@@ -52,15 +55,14 @@ async function inflate(bytes) {
 
 const fail = (error) => ({ ok: false, error });
 
-async function decodeToken(token) {
+async function decodeToken(token, version) {
   let gear;
   try {
     gear = JSON.parse(await inflate(fromBase64Url(token)));
   } catch (e) {
     return fail(e.message === 'tooBig' ? 'tooBig' : 'broken');
   }
-  if (typeof gear !== 'object' || gear === null || typeof gear.v !== 'number') return fail('broken');
-  if (gear.v > VERSION) return fail('newer');
+  if (typeof gear !== 'object' || gear === null || gear.v !== version) return fail('broken');
   try {
     return { ok: true, gear: normalizeGear(gear) };
   } catch {
@@ -70,22 +72,23 @@ async function decodeToken(token) {
 
 // Whitespace may be a wrapped line or the end of the code, so on 'broken' retry cut at each gap.
 async function decodeAt(rest) {
-  const version = /^(\d+):/.exec(rest);
-  if (!version) return fail('notGear');
-  if (Number(version[1]) !== VERSION) return fail(Number(version[1]) > VERSION ? 'newer' : 'notGear');
-  const parts = /^[\w\s-]*/.exec(rest.slice(version[0].length))[0].split(/\s+/).filter(Boolean);
+  const front = /^(\d+):/.exec(rest);
+  if (!front) return fail('notGear');
+  const version = Number(front[1]);
+  if (!READABLE.includes(version)) return fail(version > VERSION ? 'newer' : 'notGear');
+  const parts = /^[\w\s-]*/.exec(rest.slice(front[0].length))[0].split(/\s+/).filter(Boolean);
   const cuts = parts.map((_, i) => i + 1);
   const tries = new Set([parts.length, ...cuts.slice(0, 4), ...cuts.slice(-5).reverse()]);
   let last = fail('broken');
   for (const n of tries) {
-    last = await decodeToken(parts.slice(0, n).join(''));
+    last = await decodeToken(parts.slice(0, n).join(''), version);
     if (last.ok || last.error !== 'broken') return last;
   }
   return last;
 }
 
 /**
- * The code in the # of a link, https://…/gear/#mogugi-gear:1:…, as text for decodeGear(); null when the # is something else.
+ * The code in the # of a link, https://…/gear/#mogugi-gear:2:…, as text for decodeGear(); null when the # is something else.
  * Some programs percent-encode what follows the #.
  */
 export function codeInHash(hash) {

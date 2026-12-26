@@ -35,6 +35,17 @@ test('the tool renames each character after its arcana and changes nothing else'
   assert.deepEqual(unpack(out.a), raw('幻變槍手Demo', 7, { capturedAt: '2026-01-01' }));
 });
 
+test('the tool takes codes of both versions and keeps the version', () => {
+  const second = raw('甲某', 7, { v: 2, source: { app: 'mogugi', version: '0.9.0' } });
+  const { a, b } = makeExamples({ a: pack(second), b: pack(raw('乙某', 4, { mogugi: '0.8.0' })) }, arcana);
+  assert.match(a, /^mogugi-gear:2:/);
+  assert.deepEqual(unpack(a), { ...second, name: '幻變槍手Demo' });
+  assert.match(b, /^mogugi-gear:1:/);
+  assert.equal(unpack(b).mogugi, '0.8.0');
+  assert.deepEqual(problemsOf({ ...second, mogugi: '0.9.0' }), ['有清單外的欄位'], 'only the first version has it');
+  assert.deepEqual(problemsOf({ ...second, source: { app: 'mogugi', version: '0.9.0', user: 'x' } }), ['有清單外的欄位']);
+});
+
 test('the tool refuses a real name in any other place, unlisted fields and an unknown arcana', () => {
   const both = (more) => () => makeExamples({ a: pack(raw('甲某', 7, more)), b: pack(raw('乙某', 4)) }, arcana);
   assert.throws(both({ mogugi: '乙某的版本' }), /名稱/);

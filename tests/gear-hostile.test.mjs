@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
 import { decodeGear, encodeGear } from '../public/_shared/gear/codec.js';
 import { buildGearData } from '../public/_shared/gear/data.js';
+import { ASTROLOGY, codeOf } from './fixtures/gear/code.mjs';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
 
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -24,6 +25,11 @@ const full = () => ({
   farm: [{ facility: 2, text: '' }], ogham: [{ kind: 1, level: 2, slot: 1, options: [5] }], totems: [{ pocket: 3, item: { id: 9, attackMax: 3 } }],
   skillRanks: { 54303: 15 }, egoWeapons: [{ pocket: 10, type: 1, options: '101:5' }],
 });
+/** The same in the second version of the format. */
+const newer = () => {
+  const { mogugi, ...rest } = full();
+  return { ...rest, v: 2, source: { app: 'mogugi', version: mogugi }, astrology: structuredClone(ASTROLOGY), pets: [{ race: 524, level: 3 }, { race: 169 }], livingTraits: [[101, 3]] };
+};
 const render = (gear) => {
   const g = normalizeGear(gear);
   return ['p:10', 'p:32', 'p:62', 'ogham:1', 'totem:0', 'group:talent'].map((selected) => {
@@ -36,15 +42,17 @@ function paths(value, at = []) {
   const below = value && typeof value === 'object' ? Object.keys(value).flatMap((k) => paths(value[k], [...at, k])) : [];
   return at.length ? [at, ...below] : below;
 }
-const replaced = (path, value) => {
-  const g = full();
+const replaced = (path, value, make = full) => {
+  const g = make();
   const parent = path.slice(0, -1).reduce((o, k) => o[k], g);
   parent[path.at(-1)] = value;
   return g;
 };
 
 test('a proper code passes through unchanged', () => {
-  assert.deepEqual(normalizeGear(full()), full());
+  const { mogugi, ...rest } = full();
+  assert.deepEqual(normalizeGear(full()), { ...rest, source: { app: 'mogugi', version: mogugi } });
+  assert.deepEqual(normalizeGear(newer()), newer());
 });
 
 test('any value replaced by the wrong type still renders, and nothing in it becomes HTML', () => {
@@ -59,6 +67,22 @@ test('any value replaced by the wrong type still renders, and nothing in it beco
       let html;
       try { html = render(replaced(path, value)); } catch (e) { assert.fail(`${path.join('.')} = ${JSON.stringify(value)}: ${e.message}`); }
       assert.ok(!html.includes('<img src=x'), `${path.join('.')} = ${JSON.stringify(value)}`);
+    }
+  }
+});
+
+test('a wrong source, star chart, pet or trait never costs the rest of the code, and nothing in it becomes HTML', async () => {
+  const wrong = [EVIL, null, {}, [], [null], 5, true, 'constructor', '__proto__', -1, 1.5, 1e300];
+  const { source, astrology, pets, livingTraits, ...rest } = newer();
+  const inside = paths({ source, astrology, pets, livingTraits }).filter((p) => p[0] !== 'astrology' || p.length < 4 || p[2] === '0');
+  for (const path of inside) {
+    for (const value of wrong) {
+      const g = replaced(path, value, newer);
+      const r = await decodeGear(codeOf(g));
+      assert.ok(r.ok, `${path.join('.')} = ${JSON.stringify(value)}`);
+      const { source: s, astrology: a, pets: p, livingTraits: l, ...others } = r.gear;
+      assert.deepEqual(others, rest);
+      assert.ok(!render(g).includes('<img src=x'), `${path.join('.')} = ${JSON.stringify(value)}`);
     }
   }
 });

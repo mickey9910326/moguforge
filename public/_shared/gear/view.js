@@ -101,7 +101,7 @@ function basicSection({ info, gear }, ui) {
     : pair('布蘿妮的祝福', gear.blessing ? `第 ${gear.blessing} 階` : '無');
   return `<div><div class="g-name">${esc(by['角色名稱'].value)}</div><div class="g-dim">${esc(by['種族'].value)}</div></div>
     ${rows('稱號', '第二稱號')}${rows('當前秘法', '當前秘法等級', '秘法同步等級', '秘法覺醒等級', '秘法綜合等級')}${rows('當前一代宗師', '一代宗師戰鬥才能')}${rows('角色等級', '累積等級')}
-    <div class="g-block">${blessing}</div>`;
+    <div class="g-block">${blessing}</div>${gear.source ? `<p class="g-note">由 ${esc(gear.source.app)} ${esc(gear.source.version)} 產生</p>` : ''}`;
 }
 
 /** Numbers of the current arcana below the stats: the value or what is missing. What they are made of is in the source table, never here. */

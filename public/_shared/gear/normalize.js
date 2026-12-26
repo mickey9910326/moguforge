@@ -1,7 +1,7 @@
 // A code is text pasted from anyone. Everything after this step may trust the types: ids, levels and values are
 // finite numbers, lists hold only objects of the expected shape. A field of the wrong type is dropped, which
 // the page shows as "not read".
-import { EFFECT_LISTS } from './keys.js';
+import { ASTROLOGY_CHARTS, ASTROLOGY_SLOTS, CARD_COUNT, DECK_SIZE, EFFECT_LISTS, PETS_MAX, SOURCE_APP, SOURCE_VERSION, TRAITS_MAX } from './keys.js';
 import { isPacked, unpackRanks } from './ranks.js';
 import { SWITCHED } from './stardust.js';
 
@@ -148,13 +148,40 @@ const stardust = object((v) => {
   return Object.keys(out).length ? out : undefined;
 });
 
+const source = object(({ app, version }) => (typeof app === 'string' && SOURCE_APP.test(app) && typeof version === 'string' && SOURCE_VERSION.test(version) ? { app, version } : undefined));
+
+const counts = (length) => (v) => (Array.isArray(v) && v.length === length && v.every(count) ? [...v] : undefined);
+/** One wrong slot drops all charts, as with the magic circles. */
+const charts = (v) => {
+  const chart = (c) => c === null || (Array.isArray(c) && c.length === ASTROLOGY_SLOTS.length && ASTROLOGY_SLOTS.every(([, slots], i) => counts(slots)(c[i])));
+  return Array.isArray(v) && v.length === ASTROLOGY_CHARTS && [...v].every(chart) ? v.map((c) => c && c.map((slots) => [...slots])) : undefined;
+};
+const astrology = object((v) => {
+  const out = {};
+  take(out, v, 'active', whole(ASTROLOGY_CHARTS - 1));
+  take(out, v, 'charts', charts);
+  take(out, v, 'deck', counts(DECK_SIZE));
+  take(out, v, 'cardLevels', counts(CARD_COUNT));
+  return Object.keys(out).length ? out : undefined;
+});
+
+const isId = (v) => count(v) && v > 0;
+const pets = (v) => (!Array.isArray(v) || v.length > PETS_MAX || !v.every((p) => isObject(p) && isId(p.race)) ? undefined : v.map((p) => {
+  const out = { race: p.race };
+  take(out, p, 'level', whole(65535));
+  return out;
+}));
+const traits = (v) => (Array.isArray(v) && v.length <= TRAITS_MAX && v.every((t) => Array.isArray(t) && t.length === 2 && isId(t[0]) && count(t[1]))
+  && new Set(v.map(([id]) => id)).size === v.length ? v.map(([id, level]) => [id, level]) : undefined);
+
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
-    v: (v) => (isNumber(v) ? v : undefined), metaRule: whole(99), capturedAt: text, mogugi: text, name: text,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets,
+    v: (v) => (isNumber(v) ? v : undefined), metaRule: whole(99), capturedAt: text, name: text, source,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets, astrology, pets, livingTraits: traits,
   };
-  for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);
+  const from = gear.v === 1 ? { ...gear, source: { app: 'mogugi', version: gear.mogugi } } : gear; // the first version could only be of mogugi
+  for (const [key, make] of Object.entries(fields)) take(out, from, key, make);
   return out;
 }
