@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { parseTag, dirName } from './tags.mjs';
 
-export const SUPPORTED_SCHEMAS = [14, 15, 16, 17];
+export const SUPPORTED_SCHEMAS = [14, 15, 16, 17, 18];
 export const TABLES = [
   'item', 'skill', 'race', 'race_skill', 'title', 'character_condition', 'optionset',
   'metalware_ability', 'item_upgrade', 'manual_form', 'magic_circle_ability',
@@ -26,6 +26,11 @@ export const GEAR_TABLES = [
   'farm_facility', 'farm_bonus', 'farm_set_bonus',
   'metalware_realview', // steps of old reforges and echo stone awakenings
 ];
+// Star charts and cards of the astrologist, added by schema 18.
+export const ASTROLOGIST_TABLES = [
+  'astrologist_effect', 'astrologist_effect_skill', 'astrologist_skill_type',
+  'astrologist_card', 'astrologist_card_grade', 'astrologist_card_type', 'astrologist_card_synergy',
+];
 // The item table is about 60 MB of JSON, too much for a phone; the gear page only needs these names,
 // plus the description of farm models, which states their stats.
 const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
@@ -43,6 +48,9 @@ export const IMAGE_SOURCES = {
   title: 'title',
   ogham: 'ogham_script', // schema 16
   arcana: 'arcana', // badges, schema 17
+  astrologisteffect: 'astrologist_effect', // schema 18, like the two below
+  astrologistcard: 'astrologist_card',
+  astrologistcardtype: 'astrologist_card_type',
 };
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -67,7 +75,7 @@ export function exportBuild(dbPath, tag) {
     const schema = Number(db.prepare('PRAGMA user_version').get().user_version);
     if (!SUPPORTED_SCHEMAS.includes(schema)) throw new Error(`unsupported schema ${schema}`);
     const have = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
-    const names = schema >= 16 ? [...TABLES, ...GEAR_TABLES] : TABLES;
+    const names = [...TABLES, ...(schema >= 16 ? GEAR_TABLES : []), ...(schema >= 18 ? ASTROLOGIST_TABLES : [])];
     for (const name of names) if (!have.has(name)) throw new Error(`missing table ${name}`);
 
     const meta = Object.fromEntries(db.prepare('SELECT key, value FROM meta').all().map((r) => [r.key, r.value]));
@@ -85,8 +93,10 @@ export function exportBuild(dbPath, tag) {
     }
 
     const tables = new Map();
-    const images = Object.fromEntries(Object.keys(IMAGE_SOURCES).map((k) => [k, new Map()]));
-    const kindOf = Object.fromEntries(Object.entries(IMAGE_SOURCES).map(([k, tbl]) => [tbl, k]));
+    // The index of an older schema keeps the kinds it always had.
+    const sources = Object.entries(IMAGE_SOURCES).filter(([, tbl]) => schema >= 18 || !ASTROLOGIST_TABLES.includes(tbl));
+    const images = Object.fromEntries(sources.map(([k]) => [k, new Map()]));
+    const kindOf = Object.fromEntries(sources.map(([k, tbl]) => [tbl, k]));
 
     for (const name of names) {
       const cols = db.prepare(`PRAGMA table_info(${name})`).all();
