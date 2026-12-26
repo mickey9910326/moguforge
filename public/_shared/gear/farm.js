@@ -117,6 +117,18 @@ export function farmList(gear, data, manual = []) {
   ];
 }
 
+/** All there are that raise the songs: [{ kind, name, value }]. The enhancement of a special model is not in it. */
+export function musicModels(data) {
+  const { items = {}, kinds = {}, sets = [], pets = {} } = data.farm;
+  const highest = (texts) => Math.max(0, ...musicOf(texts));
+  const raw = (effects) => effects.filter((e) => e.raw).map((e) => e.raw);
+  return [
+    ...Object.entries(items).map(([id, own]) => ({ kind: kinds[id] ?? guessKind(data.names[id], ''), name: data.names[id] ?? `#${id}`, value: musicOf(raw(own)).reduce((n, v) => n + v, 0) })),
+    ...sets.map(({ name, steps }) => ({ kind: 'ordinary', name: `${name}（組合效果）`, value: highest(steps.flatMap((s) => raw(s.effects))) })),
+    ...Object.entries(pets).map(([facility, { name, slots }]) => ({ kind: 'pet', name: name ?? `#${facility}`, value: highest(slots.flatMap((s) => raw(s.effects))) })),
+  ].filter((m) => m.value);
+}
+
 /** The rows hold only what counts, so they add up. */
 export function farmTotal(list) {
   return sumEffects(list.flatMap((row) => row.effects));

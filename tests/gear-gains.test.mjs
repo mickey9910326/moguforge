@@ -1160,3 +1160,24 @@ test('the tiles of the overview are below the table, as they were and as they ar
     assert.match(html(key).split('修改前後')[1], /原本 [^<]+<\/small><small class="g-diff">▲ /);
   }
 });
+
+test('the farm is a list to pick from for each kind of model, which add up', () => {
+  const model = (id, name, value, more = {}) => ({ facility_id: id, kit_item_id: 1000 + id, additional_bonus_raw: String(id), local_name: name, description: `[*音樂技能效果: +${value}]`, ...more });
+  const facilities = [model(1, '浪漫農場甲', 3), model(2, '乙', 5), model(3, '丙', 3), model(4, '丁', 2, { additional_bonus_raw: 'ex4' }), model(5, '戊', 0, { additional_bonus_raw: 'ex5' }),
+    { facility_id: 6, kit_item_id: 1006, local_name: '坐墊', description: '* 休息中效果\\n- 力量 +2, 音樂增益技能效果 +1' }];
+  const all = tables({ ...RAW, farm_facility: facilities, gear_item_name: facilities.map((f) => ({ item_id: f.kit_item_id, local_name: f.local_name, description: f.description })) });
+  const of = (farm, trial = START_TRIAL) => buildModel(bishop({ farm }), all, { ...freshUi(), gains: SOME, buffs: [], trial }).gains.find((p) => p.key === 'music');
+  const mine = [{ facility: 1, text: '' }, { facility: 5, text: 'EMU:1:4;ETL:1:4;' }];
+  const p = of(mine);
+  const rows = p.sources.filter((r) => r.kind === '農場');
+  assert.deepEqual(rows.map((r) => [r.name, r.now, r.steps.map((s) => s.label), r.steps[r.at].label, r.atMost]), [
+    ['一般模型', '+3%', ['沒有', '+3% 丙', '+3% 甲', '+5% 乙'], '+3% 甲', false],
+    ['特別模型', '+4%', ['沒有', '+1% 強化過的特別模型', '+2% 丁', '+2% 強化過的特別模型', '+3% 強化過的特別模型', '+4% 強化過的特別模型', '+4% 戊'], '+4% 戊', true],
+    ['寵物小屋', '沒有', ['沒有', '+1% 坐墊'], '沒有', false]]);
+  assert.ok(!p.sources.some((r) => r.name === '農場物品'), 'nothing is told twice');
+  const pick = (picks) => of(mine, { on: Object.keys(picks).map((k) => `top:music:農場:${k}`), picks: Object.fromEntries(Object.entries(picks).map(([k, v]) => [`top:music:農場:${k}`, v])) }).after;
+  assert.deepEqual(values(pick({ ordinary: 3, special: 0, pet: 1 })), values(of([{ facility: 2, text: '' }, { facility: 6, text: 'PHSLOT2:s:1;' }]).now), 'as with those on the farm');
+  assert.deepEqual(values(pick({ ordinary: 1 })), values(p.now), 'another one that gives the same');
+  assert.deepEqual(values(pick({ ordinary: 0, special: 0 })), values(of([]).now));
+  assert.ok(!of(undefined).sources.some((r) => r.kind === '農場'), 'a code without the farm tells nothing about it');
+});
