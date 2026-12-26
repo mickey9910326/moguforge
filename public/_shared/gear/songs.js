@@ -207,9 +207,9 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     checked: `三首歌${buffs.length ? '沒有自訂增益時' : ''}的數值與持續時間已和遊戲核對，普通的演奏除外。`,
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
       ...songs.filter((s) => ticked.own[s.set]).map((s) => ({ name: `${s.name}的精靈龍`, unit: '%', parts: [['精靈龍', ticked.own[s.set]]], note: '技能數值的 %，不乘演奏效果' })),
-      ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '樂器與遺物', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },
+      ...better.map((q) => ({ name: `${q.name}演奏`, unit: '%', parts: q.parts })), { name: '戰場、活潑板攻擊加成', unit: '%', parts: instrument, note: '只乘在傷害與魔法攻擊力' },
       ...durations.map((d) => ({ name: `${d.name}持續時間`, unit: ' 秒', parts: d.parts }))].filter((m) => m.parts.length),
-    formula: '技能數值 ×（1＋音樂技能效果）×（1＋演奏效果）×（1＋樂器與遺物）',
+    formula: '技能數值 ×（1＋音樂技能效果）×（1＋演奏效果）×（1＋戰場、活潑板攻擊加成）',
     notes: [certain === 'wonder' ? '天籟之音演奏比例足夠，每次都是天籟之音。' : certain === 'excellent' ? '優秀的演奏比例足夠，每次都是優秀的演奏。' : '演奏結果看運氣，比例依普洛貓的算法。'],
     leftOut: ['寵物的音樂加成', '忍耐的音樂等其他歌曲'],
   };

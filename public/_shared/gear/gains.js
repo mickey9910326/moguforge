@@ -11,7 +11,7 @@ import { weaponChoice } from './weapon-limits.js';
 
 export { mostOf };
 
-/** part: of party.js; step: of the arrows, most: the largest amount that counts. Those with a stat go into the totals, the others are `trial` of partOf(). reforge, rune: codes of what else gives the same, to tell what a level of them is worth. */
+/** part: of party.js; step: of the arrows, most: the largest amount that counts. Those with a stat go into the totals, the others are `trial` of partOf(). reforge, rune: codes of what else gives the same, to tell what a level of them is worth; same: what in the game it is the same as. */
 export const GAINS = [
   { id: 'healing', part: 'debuff', label: '治癒效果', unit: '%', step: 1, most: 1000 },
   { id: 'heal', part: 'debuff', label: '治癒生命值回復', unit: '', step: 1, most: 1000, reforge: 'SkillVar1:30006', rune: 'SkillVar3:30006' },
@@ -20,7 +20,7 @@ export const GAINS = [
   { id: 'int', part: 'debuff', label: '智力', unit: '', step: 100, most: 10000, stat: 'int' },
   { id: 'music', part: 'music', label: '音樂技能效果', unit: '%', step: 1, most: 1000 },
   { id: 'play', part: 'music', label: '演奏效果', unit: '%', step: 1, most: 1000 },
-  { id: 'instrument', part: 'music', label: '樂器與遺物', unit: '%', step: 1, most: 1000 },
+  { id: 'instrument', part: 'music', label: '戰場、活潑板攻擊加成', unit: '%', step: 0.1, most: 1000, same: '同樂器特殊改造、樂器品質、遺物「禮物」、布里萊赫的硬幣（支援）' },
 ];
 /** What is in the inputs, as text: { [id]: text }. */
 export const START_GAINS = Object.fromEntries(GAINS.map((g) => [g.id, '0']));
@@ -301,7 +301,7 @@ function musicGains(taken, options, typed, trial) {
       const plain = made.plain.filter((p) => keys.includes(p.key));
       // How much the gear has of it, as text too.
       const owned = made.owned.map(({ id, layer, name }) => ({ id, name, values: [Math.max(0, ...plain.map((p) => p.has?.[id] ?? 0))],
-        text: `${{ music: '', play: '演奏效果 ', instrument: '樂器與遺物 ' }[layer]}${hasOf(plain, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` })).filter((o) => o.values[0]);
+        text: `${{ music: '', play: '演奏效果 ', instrument: '戰場、活潑板攻擊加成 ' }[layer]}${hasOf(plain, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` })).filter((o) => o.values[0]);
       const mine = made.limits.filter((r) => !/^top:song:(set|reforge):/.test(r.id) || r.id.split(':')[3].startsWith(song));
       const limits = rowsOf('music', weapons, joinLimits([mine]), owned, [{ candidate: worn, play: made.play }], options, [i]);
       return { song, mark, keys, columns, limits, at: taken.findIndex((t) => t.group === group), perform: performOf(made, song), from: group.from.name, wearing: withTitles(weapons.wear, limits) };

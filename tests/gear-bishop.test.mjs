@@ -352,7 +352,7 @@ test('sets, farm, charms and relics of the songs', () => {
   // The larger of the two pieces for the overture: 5. 11 x (1 + 0.53 + 0.05)
   assert.equal(byKey(made.rows).battleCrit.values[0], 17.38);
   assert.equal(byKey(made.rows).marchMove.values[0], 18.72); // 12 x 1.56
-  assert.deepEqual(part(made, '樂器與遺物'), [['特殊改造', 5.5], ['樂器品質', 10], ['遺物', 0.3], ['圖騰', 0.5]]);
+  assert.deepEqual(part(made, '戰場、活潑板攻擊加成'), [['特殊改造', 5.5], ['樂器品質', 10], ['遺物', 0.3], ['圖騰', 0.5]]);
   assert.deepEqual(made.durations.map((d) => d.seconds), [367, 352, 442]); // + 10 of the boots + 12 of the coin
 });
 

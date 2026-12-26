@@ -149,7 +149,7 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs }) {
   const title = (kind, s) => titleSum(kind, { gear: s.gear, data, arcana });
   for (const [field, kind, s] of [['titleBattle', '戰場的序曲', battle], ['titleVivace', '活潑板', vivace], ['titleMarch', '進行曲', march], ['titleMusic', 'music', battle], ['titleTime', 'duration', battle]]) put(field, title(kind, s), `${s.name} 稱號`);
 
-  const [music, time, attack] = ['音樂技能效果', '戰場的序曲持續時間', '樂器與遺物'].map((name) => partsOf(battle, name));
+  const [music, time, attack] = ['音樂技能效果', '戰場的序曲持續時間', '戰場、活潑板攻擊加成'].map((name) => partsOf(battle, name));
   const set = (s, key) => s.part.setValues[key];
   const status = (field, on, detail) => put(field, Number(Boolean(on)), detail);
   status('wings', set(battle, 'music'), battle.name);

@@ -873,8 +873,9 @@ test('above the list: the numbers now, those after the changes and the differenc
 });
 
 test('an amount goes one step at a time', () => {
-  for (const [id, text, by, to] of [['heal', '5', 1, '6'], ['heal', '1', -1, '0'], ['heal', '0', -1, '0'], ['heal', '0', 1, '1'], ['int', '0', 1, '100'], ['heal', '', 1, '1'], ['heal', '1000', 1, '1000'], ['party', '2.5', 1, '3'], ['healing', '1.5', 1, '2'], ['healing', '1.5', -1, '1'], ['magic', '100', 1, '200'], ['magic', '150', -1, '100'], ['int', 'x', -1, '100']])
+  for (const [id, text, by, to] of [['heal', '5', 1, '6'], ['heal', '1', -1, '0'], ['heal', '0', -1, '0'], ['heal', '0', 1, '1'], ['int', '0', 1, '100'], ['heal', '', 1, '1'], ['heal', '1000', 1, '1000'], ['party', '2.5', 1, '3'], ['healing', '1.5', 1, '2'], ['healing', '1.5', -1, '1'], ['magic', '100', 1, '200'], ['magic', '150', -1, '100'], ['int', 'x', -1, '100'], ['instrument', '0', 1, '0.1'], ['instrument', '0.2', 1, '0.3'], ['instrument', '0.3', -1, '0.2'], ['instrument', '1.25', 1, '1.3'], ['instrument', '0.1', -1, '0']])
     assert.equal(stepAmount(id, text, by), to, `${id} ${text} ${by}`);
+  assert.match(renderSections(modelOf(bishop()), { ...freshUi(), gainTab: 'music' }).gains, /戰場、活潑板攻擊加成<\/label>.*?同樂器特殊改造、樂器品質/s);
   assert.match(limited(short()).html, /data-gainstep="heal\|-1".*?<input type="number"[^>]*data-gain="heal"[^>]*><\/span><button[^>]*data-gainstep="heal\|1"/s);
 });
 
