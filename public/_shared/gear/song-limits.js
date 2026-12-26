@@ -10,8 +10,8 @@ import { round } from './support-effects.js';
  */
 const MOST = { holy: 7, enchant: 46, wings: 5, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7, farm: 10 };
 
-/** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance; speeds: [{ key, code }] of the numbers a reforge adds to before all else; others: [{ key, code, name, where, metric, suffix }] of what is no effect of a song, told in its own unit (metric: wonder or seconds); upgrades: % by level of the special upgrade, up to the most of the instrument; silk: SILK_WINGS of songs.js. */
-export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play, speeds, others, silk }) {
+/** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance; speeds: [{ key, code }] of the numbers a reforge adds to before all else; others: [{ key, code, name, where, metric, suffix }] of what is no effect of a song, told in its own unit (metric: wonder or seconds); upgrades: % by level of the special upgrade, up to the most of the instrument; silk, crown: SILK_WINGS and CROWN of songs.js. */
+export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play, speeds, others, silk, crown }) {
   const { rows, has, add, oneByOne, either, relics, under } = limitRows({ ...now, ...Object.fromEntries(songs.map((s) => [`song:set:${s.set}`, s.setNow])) });
 
   under('稱號與才能');
@@ -23,6 +23,7 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
   either(`music:${silk.label}`, '特別的優雅絲緞翅膀', has(`music:${silk.label}`) > 0, { [`music:${silk.label}`]: silk.music }, { from: [NONE, percent(silk.music)], unit: '%', note: `持續時間另 +${silk.seconds} 秒、天籟演奏比例 +${silk.ratio}；可以魔力賦予，翅膀賦予照算` });
   oneByOne('music:聖水', '聖水', MOST.holy, { note: '7 個部位各 1%，副手的樂譜不能上' });
   oneByOne('music:工匠改造', '工匠改造', MOST.artisan);
+  add(`music:${crown.label}`, '芙露亞的草葉頭冠', crown.music.map((to) => ({ to })), { note: `每頂 ${crown.music[0]}～${crown.music.at(-1)}%，持續時間另 +5～10 秒，沒戴時以 ${crown.seconds} 秒計算；和活潑板套裝的帽子只能戴一頂，取較高的` });
   for (const s of songs) add(`song:set:${s.set}`, `${s.title}套裝`, s.sets.map((to) => ({ to })));
 
   /** where: the place that takes the most levels; the accessories take some too. */

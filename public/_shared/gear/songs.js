@@ -40,6 +40,9 @@ export const songSetValue = (set, id) => Number(Object.entries(SETS[set][1]).fin
 const silk = (set) => Number(Object.keys(SETS[set][1])[0]);
 export const SILK_WINGS = { id: 3500879, label: '絲緞翅膀', music: silk('music'), seconds: silk('timeToo'), ratio: silk('ratio') };
 
+/** 芙露亞的草葉頭冠: made, of an event and of a dungeon (random_product of tw171 ItemDB.xml and ItemDB_MainEquip.xml). Each has its own numbers, in MBB and MBD as those of an instrument; no code with one was seen yet. */
+export const CROWN = { ids: [29322, 2110270, 2110274], label: '草葉頭冠', music: [2, 3, 4], seconds: 10 };
+
 export const SONG_SETS = Object.fromEntries(['battle', 'vivace', 'march'].map((name) => [name, SETS[name][0]]));
 
 const SONGS = [
@@ -115,10 +118,15 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const [ownMusic, ownTime] = [Number(meta.MBB) || 0, Number(meta.MBD) || 0];
   if (meta.MBB === undefined && !carriesAllNumbers(gear)) missing.add('樂器改造的音樂效果');
 
+  const crownMeta = parseMeta(worn.find((e) => CROWN.ids.includes(e.item.id))?.item.metadata, ITEM_KEYS);
+  if (worn.some((e) => CROWN.ids.includes(e.item.id)) && crownMeta.MBB === undefined) missing.add('芙露亞的草葉頭冠的音樂效果');
+  const crownWorn = Number(crownMeta.MBB) || 0;
+  const crown = crownWorn + (raise[`music:${CROWN.label}`] ?? 0);
+  const crownTime = crown > 0 ? (crownWorn ? Number(crownMeta.MBD) || 0 : CROWN.seconds) : 0;
   const silkWings = raise[`music:${SILK_WINGS.label}`] ?? 0; // 1% more or less is the whole set
   const silkMore = (what) => (silkWings / SILK_WINGS.music) * SILK_WINGS[what];
   const gearMusic = merged(kept('music', [['樂器演奏', rankRow(10003)?.var9 ?? 0], ['歌唱', rankRow(53200)?.var1 ?? 0], ...reforge('SkillVar7:10003', 'music'), ...others, ...wings.map(([label, v]) => [label === '魔力賦予' ? '翅膀賦予' : label, v]), ['稱號', titleSum('music', at)],
-    ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], [SILK_WINGS.label, setOf('music')],
+    ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], [SILK_WINGS.label, setOf('music')], [CROWN.label, crownWorn],
     ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + ticked.inCode]]).concat(raised('music')));
   const music = merged([...gearMusic, ...ticked.all, ['試算', trial.music ?? 0]]);
   if (totems.some((t) => t.id === MUSIC_CHARM && t.meta.IMITMBB === undefined)) missing.add('圖騰的音樂效果');
@@ -133,7 +141,10 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
 
   const songs = SONGS.filter((s) => !only || only.includes(s.skill)).map((song) => {
     const row = rankRow(song.skill);
-    const own = merged(kept('music', [['稱號', titleSum(song.title, at)], ['套裝', setOf(song.set)]]).concat([['套裝', raise[`song:set:${song.set}`] ?? 0]]));
+    const setWorth = (off.has('music:套裝') ? 0 : setOf(song.set)) + (raise[`song:set:${song.set}`] ?? 0);
+    // The hat of its set and the crown go on the same head: the larger counts, and the crown is in what all songs have.
+    const hatFirst = song.set === 'vivace' && setWorth > crown;
+    const own = merged(kept('music', [['稱號', titleSum(song.title, at)]]).concat([['套裝', song.set === 'vivace' ? Math.max(0, setWorth - crown) : setWorth]]));
     const parts = merged([...own, ...ticked.songs[song.set]]);
     const name = data.skills[song.skill]?.local_name ?? song.title;
     const exact = {};
@@ -146,7 +157,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
       });
       return { key: r.key, skill: song.skill, name, stat: r.stat, unit: '%', sign: '+', values: exact[r.key].map((v) => (v === null ? null : round(v))) };
     }).filter((r) => !r.key.endsWith('Extra') || syncRow?.var20);
-    return { ...song, name, row, own, parts, rows, exact };
+    return { ...song, name, row, own, parts, rows, exact, crownTime: hatFirst ? 0 : crownTime };
   });
 
   const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration), ['樂器', ownTime],
@@ -154,7 +165,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   // Without any circles in the code the choice below the numbers says so.
   for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {
-    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['細工', raise[`song:reforge:${s.set}Hold`] ?? 0], ['魔法陣', circles?.values[s.circle] ?? 0], ...shared]);
+    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['細工', raise[`song:reforge:${s.set}Hold`] ?? 0], ['魔法陣', circles?.values[s.circle] ?? 0], [CROWN.label, s.crownTime], ...shared]);
     return { skill: s.skill, name: s.name, seconds: s.row?.var3 === undefined ? null : sum(parts), parts };
   });
 
@@ -179,7 +190,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const besides = SONGS.flatMap((s) => [
     { key: `${s.set}Ratio`, code: 'SkillVar3:10006', name: '天籟演奏比例', where: '樂器', metric: 'wonder' },
     { key: `${s.set}Hold`, code: `SkillVar3:${s.skill}`, name: `${s.title}持續時間`, where: '衣服', metric: 'seconds', suffix: ' 秒' }]);
-  const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), silk: SILK_WINGS, quality: Number(meta.IMRBT) === RARITY,
+  const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), silk: SILK_WINGS, crown: CROWN, quality: Number(meta.IMRBT) === RARITY,
     speeds, others: besides,
     now: Object.fromEntries([...[...speeds, ...besides].map(({ key, code }) => [`song:reforge:${key}`, reforges[code]?.value ?? 0]), ...[['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))]),
     songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),

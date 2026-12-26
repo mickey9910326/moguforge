@@ -1086,6 +1086,37 @@ test('特別的優雅絲緞翅膀 can be put on for all songs, with their time a
   assert.ok(more('wonder') > 0 && silk.after[0] > plain.after[0]);
 });
 
+test('芙露亞的草葉頭冠 counts for all songs, and instead of the hat of 活潑板 when it gives as much', () => {
+  const HAT = 2120636;
+  const all = tables({ ...RAW, set_element: [{ set_element_id: 114, name: '', local_name: '', threshold_points: 10, condition_id: 660 }], item_set_element: [{ item_id: HAT, set_element_id: 114, element_name: '', points_min: 10, points_max: 10 }] });
+  const model = (item, trial = START_TRIAL) => { const g = bishop(); g.items.push({ pocket: 8, item: { metadata: '', ...item } }); return buildModel(g, all, { ...freshUi(), buffs: [], trial }); };
+  const of = (item, trial) => part(model(item, trial), 'music');
+  const crown = (music, seconds) => ({ id: 2110274, metadata: `MBB:4:${music};MBD:4:${seconds};` });
+  const told = (p) => [values(p.after), p.perform.map((r) => values(r.after))];
+  const at = (p, song, id = 'top:music:草葉頭冠') => thing(p, id, song);
+  const to = (p, song, label) => { const row = at(p, song); return pickStep(START_TRIAL, row, row.steps.findIndex((s) => s.label === label)); };
+  const place = (p, song) => p.columns.findIndex((c) => c.song === song);
+  const [bare, hat] = [of({ id: 1 }), of({ id: HAT })];
+  assert.deepEqual(at(bare, 'battle').steps.map((s) => s.label), ['沒有', '+2%', '+3%', '+4%']);
+  assert.equal(at(of(crown(3, 7)), 'march').from, '+3%');
+  for (const song of ['battle', 'vivace', 'march']) {
+    const i = place(bare, song);
+    for (const from of [bare, hat]) {
+      const made = of({ id: from === hat ? HAT : 1 }, to(from, song, '+4%'));
+      assert.ok(Math.abs(made.after[i] - of(crown(4, 10)).after[i]) < 1e-9, song);
+      assert.equal(made.perform.at(-1).after[i], of(crown(4, 10)).perform.at(-1).after[i]);
+    }
+  }
+  // Less than the hat, so the hat stays with the time it has.
+  const lesser = of({ id: HAT }, to(hat, 'vivace', '+2%'));
+  assert.deepEqual(told(lesser), told(hat));
+  const v = place(bare, 'vivace');
+  const better = pickStep(START_TRIAL, at(bare, 'vivace', 'top:song:set:vivace'), 1);
+  assert.ok(Math.abs(of(crown(2, 5), better).after[v] - hat.after[v]) < 1e-9);
+  assert.equal(of(crown(2, 5), better).perform.at(-1).after[v], hat.perform.at(-1).after[v]);
+  assert.ok(of({ id: 2110274 }).missing.some((m) => m.includes('草葉頭冠')));
+});
+
 test('the enchants of the relics count for each relic, for the songs and the healing', () => {
   const all = tables({ ...RAW, optionset: [{ optionset_id: 21696, local_name: '純粹的' }, { optionset_id: 31792, local_name: '禮物' }, { optionset_id: 73004, description: '救贖的迴聲恢復量增加{0}%(上限10%)', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }] });
   const relic = (pocket, prefix, suffix) => ({ pocket, item: { id: 3600007, metadata: 'IMROM:4:73004;', relicEffects: [{ code: 1, value: 3 }], ...(prefix && { enchantPrefix: 21696, prefixEffects: [{ code: MUSIC, value: 1 }] }), ...(suffix && { enchantSuffix: 31792, suffixEffects: [{ code: 286, value: 3 }, { code: HEALING, value: 5 }] }) } });
