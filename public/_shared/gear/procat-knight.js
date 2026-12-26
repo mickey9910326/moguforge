@@ -143,14 +143,14 @@ const leftOf = (field) => `left${field[0].toUpperCase()}${field.slice(1)}`;
 
 export const { TEMPLATE, FIELDS } = readTemplate(TEXT, `
   arcana:f elf:a giant:a human:a rightTwo:a rightOne:a leftOne:a
-  useBash:m* useSmash:m* useWindmill:m* useRush:m* useFlame:m* useIce:m* useLightning:m* useGuard:m*
+  useBash:m useSmash:m useWindmill:m useRush:m useFlame:m useIce:m useLightning:m useGuard:m
   infusion:m water:m overture:m roar:m support:m unity:m chain:m vitalPierce:m stardust:m
-  attackMax:a* attackMin:a* balance:a* armorPierce:a* sharpness:a*
+  attackMax:a attackMin:a balance:a armorPierce:a sharpness:a
   setCrit:a dollBag:m farmCrit:a totemCrit:a titleCrit:a holyCrit:a
   farmBonus:a totemBonus:a titleBonus:a arcanaBonus:a
   egoSweep:a egoAttack:a egoCrit:a egoFinalCrit:a egoWeakness:a egoSummon:a
-  weaponBonus:a specialR:a* specialS:a ergSmash:a ergWindmill:a catSmash:a soulSmash:a soulLeap:a soulBash:a
-  leftMax:a* leftMin:a* leftAddMax:a* leftAddMin:a* leftWeaponBonus:a leftSpecialR:a leftSpecialS:a leftErgSmash:a leftSoulBash:a
+  weaponBonus:a specialR:a specialS:a ergSmash:a ergWindmill:a catSmash:a soulSmash:a soulLeap:a soulBash:a
+  leftMax:a leftMin:a leftAddMax:a leftAddMin:a leftWeaponBonus:a leftSpecialR:a leftSpecialS:a leftErgSmash:a leftSoulBash:a
   reforgeSmash:a reforgeLeap:a reforgeWindmill:a setSmash:a setLeap:a setBash:a setBashBrute:a setBashExecutor:a setWindmill:a setWindmillFierce:a setWindmillSoul:a setRage:a
   shopService:a auraDakoda:a stardustShape:a farmBarrier:a outfitSun:a outfitAcademy:a setGaius:a setFinalGaius:a egoActive:m radeka:m radekaGiant:m
   chainBash:m? chainSmash:m? rageCover:m tarot:m circleBash:a circleSmash:a circleRage:a relicFlame:a relicIce:a relicLightning:a

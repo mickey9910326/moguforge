@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildModel, freshUi } from '../public/_shared/gear/view.js';
+import { isOwn } from '../public/_shared/gear/procat-section.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
 
 const [WAND, LYRE] = [1650001, 1080048];
@@ -36,7 +37,7 @@ function songsOf(values) {
   const sum = (...fields) => fields.reduce((all, f) => all + n(f), 0);
   const dragon = n('fireDragon') || n('iceDragon') || n('firstDragon') ? 3 : 0;
   const all = 30 + sum('playEffect', 'titleMusic', 'upgradeMusic', 'instrumentMusic', 'leftMusic', 'rightMusic', 'headMusic', 'bodyMusic', 'handMusic', 'footMusic', 'wingMusic', 'farmMusic', 'dollMusic', 'moreMusic', 'wings')
-    + 5 * n('master') + 3 * n('sync') + 2 * n('potion') + 3 * n('smallHorn') + 5 * n('bigHorn');
+    + 2 * n('cardLovers') + 5 * n('master') + 3 * n('sync') + 2 * n('potion') + 3 * n('smallHorn') + 5 * n('bigHorn');
   const wonder = (less) => 1 + (30 + n('wonderEffect') - less) / 100;
   const instrument = 1 + sum('specialUpgrade', 'quality', 'moreAttack') / 100;
   return [
@@ -68,6 +69,30 @@ test('the seconds are those of the page', () => {
   const shared = 180 * n('sync') + 30 * n('master') + ['titleTime', 'upgradeTime', 'instrumentTime', 'headTime', 'bodyTime', 'wingTime', 'dollTime', 'moreTime'].reduce((all, f) => all + n(f), 0);
   const seconds = party.find((p) => p.key === 'music').groups[0].makeup.find((m) => m.name === '戰場的序曲持續時間').parts.reduce((all, [, v]) => all + v, 0);
   assert.equal(30 + 5 * n('battleHold') + shared, seconds);
+});
+
+test('the cards of 卡片神諭 are told to the bot, and nothing of them is told twice', () => {
+  const cards = ['cardLovers', 'cardChariot', 'cardSun'];
+  const base = modelOf(bard());
+  assert.deepEqual(cards.map((f) => base.values[f]), [0, 0, 0]);
+  const buffs = [...freshUi().buffs, ...cards];
+  const model = modelOf(bard(), { buffs });
+  same(model);
+  assert.deepEqual(cards.map((f) => model.values[f]), [1, 1, 1]);
+  assert.deepEqual([...cards, 'moreMusic', 'moreTime'].map((f) => modelOf(bard(), { buffs: ['cardChariot'] }).values[f]), [0, 1, 0, base.values.moreMusic, base.values.moreTime]);
+  assert.deepEqual([model.values.moreMusic, model.values.moreTime, model.values.dollTime], [base.values.moreMusic, base.values.moreTime, 11]);
+  const changed = (a, b) => a.split('\n').filter((line, i) => line !== b.split('\n')[i]);
+  assert.equal(changed(model.command, base.command).length, 3);
+});
+
+test('the doll bag and what is picked in the situation are automatic, so nothing is left to fill in', () => {
+  const model = modelOf(bard(), { curiosity: 5 });
+  assert.equal(model.values.curiosity, 5);
+  assert.match(model.command, /好奇心的和聲　０～７　：5\n/);
+  assert.equal(modelOf(bard()).values.curiosity, 0);
+  for (const f of ['dollTime', 'curiosity', 'cardLovers', 'cardChariot', 'cardSun']) assert.ok(!isOwn(f, model), f);
+  assert.equal(modelOf(bard(), { buffs: ['potion'] }).values.dollTime, 0);
+  assert.equal(modelOf(bard(), { curiosity: 5, manual: { curiosity: 2 } }).values.curiosity, 2);
 });
 
 test('each line has what it is about', () => {

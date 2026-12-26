@@ -7,6 +7,7 @@ import { decodeGear } from '../public/_shared/gear/codec.js';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 import { buildModel, freshUi, renderPage } from '../public/_shared/gear/view.js';
+import { ALL_OPEN } from './fixtures/gear/fake.mjs';
 
 const REMOVED = ['推定', '待驗', '由代碼帶入', '輸出代碼當下的狀態', '依目前算出的五維', '未計入</small>', '未對面板', 'Wiki', '獨立乘區', '假設已裝填', '點來源可展開', '自動：', '最大～最小', '最大、最小傷害', '依玩家實測', '沒有實測資料'];
 const data = buildGearData({});
@@ -16,7 +17,7 @@ const sample = async (name) => (await decodeGear(readFileSync(new URL(`./fixture
 for (const id of [1, 3, 6, 8, 10]) {
   test(`no notes about sources and certainty on the page of arcana ${id}`, () => {
     const gear = { v: 1, items: [{ pocket: 10, item: { id: 1230039, metadata: '' } }], profile: { titles: {}, multiClass: { currentClassId: id, classes: [{ classId: id, arcanaLevel: 10 }] } } };
-    const ui = { ...freshUi(), img: () => null, isOpen: () => true, moreFields: true };
+    const ui = { ...freshUi(), img: () => null, isOpen: () => true, fieldFolds: ALL_OPEN };
     const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');
     assert.deepEqual([...REMOVED, '範本', '參考', '驗證過'].filter((word) => html.includes(word)), []);
     assert.ok(html.includes('未計入：'));
@@ -31,7 +32,7 @@ for (const id of [1, 3, 6, 8, 10]) {
 for (const name of ['gunslinger', 'puppeteer', 'archer']) {
   test(`no notes about sources and certainty on the page of ${name}`, async () => {
     const gear = await sample(name);
-    const ui = { ...freshUi(), img: () => null, isOpen: () => true, moreFields: true };
+    const ui = { ...freshUi(), img: () => null, isOpen: () => true, fieldFolds: ALL_OPEN };
     ui.open = new Set(buildModel(gear, data, ui).table.groups.map((g) => g.id));
     // A title is only seen on hovering.
     const html = renderPage(buildModel(gear, data, ui), ui).replace(/ title="[^"]*"/g, '');

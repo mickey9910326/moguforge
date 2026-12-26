@@ -5,7 +5,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { NONE, readTemplate } from './procat-shared.js';
 import { reforgeTotals } from './rates.js';
-import { BUFFS, buffList } from './song-buffs.js';
+import { BUFFS, CARDS, DRAGONS, buffList, givenBy } from './song-buffs.js';
 import { linesOf, round, titleSum } from './support-effects.js';
 import { weaponPockets, wornItems } from './sources.js';
 
@@ -94,11 +94,11 @@ export const { TEMPLATE, FIELDS } = readTemplate(TEXT, `
   titleBattle:a titleVivace:a titleMarch:a titleMusic:a titleTime:a
   wings:a hat:a dress:a shoes:a seraphHands:a sync:a master:a couple:a
   fireDragon:a iceDragon:a firstDragon:a potion:a smallHorn:a bigHorn:a
-  cardLovers:m* cardChariot:m* cardSun:m*
-  curiosity:m* circleBattle:a circleVivace:a circleMarch:a
+  cardLovers:a cardChariot:a cardSun:a
+  curiosity:a circleBattle:a circleVivace:a circleMarch:a
   upgradeMusic:a instrumentMusic:a upgradeTime:a instrumentTime:a specialUpgrade:a quality:a
   leftMusic:a rightMusic:a headMusic:a bodyMusic:a handMusic:a footMusic:a wingMusic:a farmMusic:a dollMusic:a
-  headTime:a bodyTime:a wingTime:a dollTime:m*
+  headTime:a bodyTime:a wingTime:a dollTime:a
   moreMusic:a moreTime:a moreAttack:a
   lessVivace:a lessVivaceWonder:a lessMarch:a lessMarchWonder:a`, {
   moreMusic: '調整 音樂技能效果（聖水、圖騰等）', moreTime: '調整 音樂增益持續時間', moreAttack: '調整 戰場活潑攻擊力％',
@@ -120,15 +120,15 @@ const RATIO = 'SkillVar2:10006';
 /** The cells of a magic circle about the length of a song. */
 const CIRCLES = { circleBattle: ['battleTime', 266], circleVivace: ['vivaceTime', 268], circleMarch: ['marchTime', 271] };
 /** What the bot adds by itself, or has a line for, of the parts of songs.js. */
-const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '絲緞翅膀', '農場物品'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝', '絲緞翅膀', '娃娃包'] };
+const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '絲緞翅膀', '農場物品'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝', '絲緞翅膀', '娃娃包', CARDS] };
 
 const total = (parts, of = () => true) => round(parts.reduce((n, [label, v]) => n + (of(label) ? v : 0), 0));
 const partsOf = (song, name) => song.part.makeup.find((m) => m.name === name)?.parts ?? [];
 const lineSum = (code, entries, at) => total(linesOf(code, entries, at).parts);
 const enchantOnly = ({ pocket, item }) => ({ pocket, item: { metadata: item.metadata, enchantPrefix: item.enchantPrefix, enchantSuffix: item.enchantSuffix, prefixEffects: item.prefixEffects, suffixEffects: item.suffixEffects } });
 
-/** songs: { battle, vivace, march }: { gear, weaponSet, name, part: of partOf() }, or null without an instrument; buffs: the ticked ids of song-buffs.js. → { [field]: { value, detail } } */
-export function autoFields({ gear, data, arcana, circles, songs, buffs }) {
+/** songs: { battle, vivace, march }: { gear, weaponSet, name, part: of partOf() }, or null without an instrument; buffs: the ticked ids of song-buffs.js, curiosity: the level picked for 好奇心的和聲. → { [field]: { value, detail } } */
+export function autoFields({ gear, data, arcana, circles, songs, buffs, curiosity }) {
   if (!songs) return {};
   const { battle, vivace, march } = songs;
   const out = {};
@@ -167,7 +167,8 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs }) {
   const best = Object.fromEntries(kinds.map(({ kind, list }) => [kind, list.sort((a, b) => b.gives.battle - a.gives.battle)[0]]));
   // The third dragon gives no more than the others, so it is told only when it is alone.
   const dragon = (id) => buffs.includes(id) && (id !== 'firstDragon' || !['fireDragon', 'iceDragon'].some((d) => buffs.includes(d)));
-  for (const { id, kind, name } of BUFFS) if (id in FIELDS) status(id, kind === '精靈龍' ? dragon(id) : best[kind]?.id === id, `自訂增益 ${name}`);
+  for (const { id, kind, name } of BUFFS) if (id in FIELDS) status(id, kind === DRAGONS ? dragon(id) : kind === CARDS ? buffs.includes(id) : best[kind]?.id === id, `自訂增益 ${name}`);
+  put('curiosity', curiosity, '情境');
   put('dollMusic', best.娃娃包?.gives.battle ?? 0, `自訂增益 ${best.娃娃包?.name}`);
   put('dollTime', best.娃娃包?.seconds ?? 0, `自訂增益 ${best.娃娃包?.name}`);
 
@@ -192,7 +193,7 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs }) {
 
   // All else that the page counts: holy water, totems, relics, events, enchants on other items.
   const sumOf = (fields) => fields.reduce((n, f) => n + (out[f]?.value ?? 0), 0);
-  const ticked = Object.values(best).reduce((n, b) => n + (b && b.kind !== '精靈龍' ? b.gives.battle : 0), 0);
+  const ticked = kinds.reduce((n, { kind, list }) => n + (kind === DRAGONS ? 0 : givenBy(kind, list)), 0);
   const places = Object.values(ENCHANTS);
   put('moreMusic', total(music, (l) => !TOLD.music.includes(l)) - ticked - sumOf(['instrumentMusic', ...places.map(([f]) => f)]) - (Number(meta.MBB) || 0) - lineSum(MUSIC, [made], at), '聖水、圖騰、活動等');
   put('moreTime', total(time, (l) => !TOLD.time.includes(l)) - sumOf(['instrumentTime', ...places.flatMap(([, f]) => f ?? [])]) - (Number(meta.MBD) || 0) - lineSum(TIME, [made], at)

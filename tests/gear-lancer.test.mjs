@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { rateFormula, rateRows } from '../public/_shared/gear/rates.js';
 import { mergeFormulas, buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { byKey, character, circle, circlesOf, erg, ergs, glove, held, rank, reforge, relic, relicOption, rune, set, setItem, tables } from './fixtures/gear/fake.mjs';
+import { ALL_OPEN } from './fixtures/gear/fake.mjs';
 
 // tw v176 numbers, texts shortened.
 const rows = {
@@ -62,7 +63,7 @@ test('a missing number of a factor leaves the rate open and is named', () => {
 });
 
 test('the page tells what the numbers take for granted, and the command gets what the code tells', () => {
-  const ui = { ...freshUi(), img: () => '', moreFields: true };
+  const ui = { ...freshUi(), img: () => '', fieldFolds: ALL_OPEN };
   const items = [held(10, 1250005, 'IMRBT:1:6;IMRBV:f:84;LP:1:2;', { special: { type: 1024, level: 7 }, metalware: [{ id: 1, level: 12 }, { id: 4, level: 5 }] }), relic(32, 73018, 3), glove()];
   const m = buildModel(lancer(items, { magicCircles: circlesOf([295, 10], [208, 10]), ogham: [] }), data, ui);
   const v = m.values;

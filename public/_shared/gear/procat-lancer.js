@@ -106,13 +106,13 @@ const TEXT = `!burstlancer_dmg_calc
 【電腦版DC右鍵/手機版DC長按訊息 複製文字，修改數值後貼上並輸出，這行不要刪，會報錯】`;
 
 export const { TEMPLATE, FIELDS } = readTemplate(TEXT, `
-  arcana:f useCharge:m* useBlade:m* useCrush:m* useStorm:m* useRush:m* useOverload:m* useAnnihilate:m*
+  arcana:f useCharge:m useBlade:m useCrush:m useStorm:m useRush:m useOverload:m useAnnihilate:m
   water:m overture:m roar:m support:m unity:m chain:m vitalPierce:m stardust:m
-  attackMax:a* attackMin:a* bulletAttack:a balance:a* armorPierce:a* sharpness:a*
+  attackMax:a attackMin:a bulletAttack:a balance:a armorPierce:a sharpness:a
   setCrit:a dollBag:m farmCrit:a totemCrit:a titleCrit:a holyCrit:a
   farmBonus:a totemBonus:a titleBonus:a arcanaBonus:a
   egoSweep:a egoAttack:a egoCrit:a egoFinalCrit:a egoWeakness:a egoSummon:a
-  weaponBonus:a specialR:a* specialS:a weaponCharge:a
+  weaponBonus:a specialR:a specialS:a weaponCharge:a
   reforgeCooldown:a reforgeCharge:a reforgeTarget:a reforgeMount:a reforgeDistance:a reforgeCross:a reforgePull:a setRage:a
   shopService:a auraDakoda:a stardustShape:a farmBarrier:a outfitSun:a outfitAcademy:a setGaius:a setFinalGaius:a egoActive:m radeka:m
   chainCard:m? rageCover:m shieldRatio:m heatRatio:m tarot:m circleCross:a circlePull:a circleRage:a relicCrush:a relicOverload:a relicHeat:a

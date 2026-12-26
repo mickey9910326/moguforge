@@ -329,11 +329,11 @@ test('buffs are what the player has: no change to undo, and each kind says what 
   const mine = ['fireDragon', 'firstDragon', 'flameDoll'];
   const p = part(modelOf(bishop(), { buffs: mine }), 'music');
   assert.deepEqual([p.changes, p.after], [0, p.now]);
-  assert.deepEqual(p.sources.filter((r) => r.group === 'buffs').map((r) => [r.id, r.on, r.changed]), [['buff:potion', false, false], ['buffs:喇叭', false, false], ['buffs:精靈龍', true, false], ['buffs:娃娃包', true, false]]);
+  assert.deepEqual(p.sources.filter((r) => r.group === 'buffs').map((r) => [r.id, r.on, r.changed]), [['buff:potion', false, false], ['buffs:喇叭', false, false], ['buffs:精靈龍', true, false], ['buffs:卡片神諭', false, false], ['buffs:娃娃包', true, false]]);
   // What is on: with it and without. What is not: what the best of the kind would give more.
   const now = (buffs) => part(modelOf(bishop(), { buffs }), 'music').now;
   const apart = (a, b) => values(now(a).map((v, i) => v - now(b)[i]));
-  for (const [id, more, less] of [['buffs:精靈龍', mine, ['flameDoll']], ['buffs:娃娃包', mine, mine.slice(0, 2)], ['buff:potion', [...mine, 'potion'], mine], ['buffs:喇叭', [...mine, 'bigHorn'], mine]]) assert.deepEqual(values(thing(p, id).values), apart(more, less), id);
+  for (const [id, more, less] of [['buffs:精靈龍', mine, ['flameDoll']], ['buffs:娃娃包', mine, mine.slice(0, 2)], ['buff:potion', [...mine, 'potion'], mine], ['buffs:喇叭', [...mine, 'bigHorn'], mine], ['buffs:卡片神諭', [...mine, 'cardLovers', 'cardChariot', 'cardSun'], mine]]) assert.deepEqual(values(thing(p, id).values), apart(more, less), id);
 });
 
 test('one of a kind is picked in place of the other, and none by an empty choice', () => {

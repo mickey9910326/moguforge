@@ -148,16 +148,16 @@ const DUST = { Punch: '突拳', Uppercut: '螺旋勾拳', Dropkick: '飛踢', Ch
 const COVER = { overRoar: '戰場狂吼', overUnity: '力量團聚', overVital: '要害貫通', overSummon: '精武實體化', overHuman: '人類拉狄卡', overWill: '狂怒意志', overAbsolute: '絕對狂怒' };
 
 export const { TEMPLATE, FIELDS } = readTemplate(TEXT, `
-  seconds:m* changed:a*
+  seconds:m changed:a
   dustPunch:m dustUppercut:m dustDropkick:m dustCharging:m dustChain:m dustWhirl:m dustCrush:m dustGale:m dustSplit:m dustFinal:m
-  usePunch:m* useUppercut:m* useDropkick:m* useCharging:m* useChain:m* useWhirl:m* useCrush:m* useGale:m* useSplit:m* useFinal:m* useDrive:m*
+  usePunch:m useUppercut:m useDropkick:m useCharging:m useChain:m useWhirl:m useCrush:m useGale:m useSplit:m useFinal:m useDrive:m
   overRoar:m overUnity:m overVital:m overSummon:m overHuman:m overWill:m overAbsolute:m
   shopService:a auraDakoda:a abrasive:a water:m songField:m chain:m overture:m roar:m support:m
-  attackMax:a* attackMin:a* balance:a* armorPierce:a* sharpness:a*
+  attackMax:a attackMin:a balance:a armorPierce:a sharpness:a
   farmRate:a farmCrit:a totemCrit:a titleCrit:a holyCrit:a setCrit:a dollBag:m
   farmBonus:a totemBonus:a titleBonus:a setBonus:a robeBonus:a tarotBonus:m accessoryArcana:a totemArcana:a
   dustShape:a starRaise:m starCover:m
-  weaponBonus:a specialR:a* specialS:a weaponChain:a* weaponDropkick:a weaponPounding:a ergChain:a darkErg:a
+  weaponBonus:a specialR:a specialS:a weaponChain:a weaponDropkick:a weaponPounding:a ergChain:a darkErg:a
   masteryReforge:a masteryOgham:a
   punchCard:m? punchReforge:a punchCircle:a punchOgham:a uppercutCard:m? uppercutReforge:a uppercutCircle:a uppercutOgham:a
   dropkickCard:m? dropkickReforge:a dropkickCircle:a dropkickOgham:a chargingCard:m? chargingReforge:a chargingCircle:a chargingOgham:a

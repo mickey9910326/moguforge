@@ -161,11 +161,11 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   });
 
   const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration), ['樂器', ownTime],
-    ['稱號', titleSum('duration', at)], ['套裝', setOf('time')], [SILK_WINGS.label, setOf('timeToo') + silkMore('seconds')], ['圖騰', totem('IMITMBF') + (raise['time:圖騰'] ?? 0)], ['活動與藥水', medal(13)], ['娃娃包', buffSeconds(buffs)]];
+    ['稱號', titleSum('duration', at)], ['套裝', setOf('time')], [SILK_WINGS.label, setOf('timeToo') + silkMore('seconds')], ['圖騰', totem('IMITMBF') + (raise['time:圖騰'] ?? 0)], ['活動與藥水', medal(13)]];
   // Without any circles in the code the choice below the numbers says so.
   for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {
-    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['細工', raise[`song:reforge:${s.set}Hold`] ?? 0], ['魔法陣', circles?.values[s.circle] ?? 0], [CROWN.label, s.crownTime], ...shared]);
+    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['細工', raise[`song:reforge:${s.set}Hold`] ?? 0], ['魔法陣', circles?.values[s.circle] ?? 0], [CROWN.label, s.crownTime], ...shared, ...buffSeconds(buffs, s.set)]);
     return { skill: s.skill, name: s.name, seconds: s.row?.var3 === undefined ? null : sum(parts), parts };
   });
 

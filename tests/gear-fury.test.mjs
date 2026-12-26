@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { rateRows } from '../public/_shared/gear/rates.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { byKey, character, circlesOf, circle, erg, ergs, glove, held, rank, reforge, relic, relicOption, rune, set, setItem, tables } from './fixtures/gear/fake.mjs';
+import { ALL_OPEN } from './fixtures/gear/fake.mjs';
 
 // tw v176 numbers, texts shortened.
 const LEVEL_10 = '精通連續技能的連續技傷害增加量提升{6}% (上限 {7}%)';
@@ -47,10 +48,10 @@ test('導電拳擊 is taken fully charged, and 迴旋落擊 hits three times wit
 });
 
 test('the command takes levels, and the damage a knuckle has by itself is left to the player', () => {
-  const ui = { ...freshUi(), img: () => '', moreFields: true };
+  const ui = { ...freshUi(), img: () => '', fieldFolds: ALL_OPEN };
   const model = buildModel(fury([held(10, 1, ergs(7, true)), glove([1, 20], [2, 10])], { magicCircles: circlesOf([254, 10]) }), data, ui);
   const v = model.values;
   assert.deepEqual([v.punchReforge, v.masteryReforge, v.punchCircle, v.ergChain, v.darkErg, v.comboSet, v.chainRelic], [20, 10, 10, 100, 7.5, 0, 0]);
   assert.ok(!('weaponChain' in model.auto));
-  assert.ok(renderSections(model, ui).fields.includes('武器精通連續技加算倍率％<small class="g-warn">請自填'));
+  assert.ok(renderSections(model, ui).fields.includes('武器精通連續技加算倍率％</span><small class="g-warn">請自填'));
 });

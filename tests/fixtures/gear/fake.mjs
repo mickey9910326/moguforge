@@ -22,3 +22,6 @@ export const character = (classId, items, { ranks = {}, arcanaLevel = 0, ...more
 });
 export const circlesOf = (...cells) => ({ sets: [[0, 1, 2].map((i) => (cells[i] ? { ability: cells[i][0], level: cells[i][1] } : null)), [null, null, null], [null, null, null], [null, null, null]] });
 export const byKey = (rows) => Object.fromEntries(rows.map((r) => [r.key, r]));
+
+/** ui.fieldFolds with every group of the command open. */
+export const ALL_OPEN = new Proxy({}, { get: () => true });

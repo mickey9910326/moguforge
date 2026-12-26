@@ -4,6 +4,7 @@ import { rateFormula, rateRows } from '../public/_shared/gear/rates.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { byKey, character, circle, circlesOf, erg, ergs, glove, held, rank, reforge, relic, relicOption, rune, set, setItem, tables } from './fixtures/gear/fake.mjs';
+import { ALL_OPEN } from './fixtures/gear/fake.mjs';
 
 // tw v176 numbers, texts shortened.
 const SYNC = '近距離才能武器最大傷害{0}增加\\n安裝近距離才能武器時魔法攻擊力的{5}%\\n最小傷害/ 最大傷害 (最多 50)\\n近距離才能的單手佩戴武器時,猛擊傷害增加{12}%\\n使用近距離才能的雙手武器時,重擊傷害增加{13}%';
@@ -76,7 +77,7 @@ test('the sync adds 200 to the maximum damage of a melee weapon and turns magic 
 });
 
 test('the command tells the hands apart, and with two weapons the panel is left to the player', () => {
-  const ui = { ...freshUi(), img: () => '', moreFields: true };
+  const ui = { ...freshUi(), img: () => '', fieldFolds: ALL_OPEN };
   const special = { type: 1024, level: 7 };
   const metadata = 'IMRBT:1:6;IMRBV:f:56;';
   const panel = { charType: 9002, level: 1, parts: {}, limits: {}, str: 100, int: 100, dex: 100, will: 100, luck: 100 };
@@ -87,7 +88,7 @@ test('the command tells the hands apart, and with two weapons the panel is left 
   assert.deepEqual([v.weaponBonus, v.leftWeaponBonus, v.specialR, v.leftSpecialR, v.ergSmash, v.leftErgSmash, v.soulBash, v.leftSoulBash, v.circleBash, v.circleSmash], [56, 84, 50, 42, 60, 0, 10, 10, 40, 20]);
   for (const f of ['attackMax', 'attackMin', 'balance', 'armorPierce', 'leftMax', 'leftMin', 'leftAddMax', 'leftAddMin']) assert.ok(!(f in dual.auto), f);
   const html = renderSections(dual, ui).fields;
-  assert.ok(html.includes('右手：武器裝備等級額外傷害％') && html.includes('左手：武器裝備等級額外傷害％') && html.includes('最大攻擊力（雙持時僅持右手）<small class="g-warn">請自填'));
+  assert.ok(html.includes('右手：武器裝備等級額外傷害％') && html.includes('左手：武器裝備等級額外傷害％') && html.includes('最大攻擊力（雙持時僅持右手）</span><small class="g-warn">請自填'));
   const single = of([held(10, TWO, metadata, { special })]);
   assert.deepEqual([single.values.rightTwo, single.values.rightOne, single.values.leftOne, single.values.specialR, single.values.soulSmash, single.values.soulLeap, single.values.leftMax], [1, 0, 0, 74, 20, 10, 0]);
 });

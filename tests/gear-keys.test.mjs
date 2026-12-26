@@ -7,6 +7,7 @@ import { parseMeta } from '../public/_shared/gear/meta.js';
 import { ITEM_KEYS, TOTEM_KEYS, FARM_KEYS, CONDITION_KEYS, SET_ROLLS, trimItemMeta, trimMeta } from '../public/_shared/gear/keys.js';
 import { TOTEM_META } from '../public/_shared/gear/sources.js';
 import { buildModel, freshUi, renderPage } from '../public/_shared/gear/view.js';
+import { ALL_OPEN } from './fixtures/gear/fake.mjs';
 
 const GEAR = new URL('../public/_shared/gear/', import.meta.url);
 const shared = (name) => readFileSync(new URL(`fixtures/gear/shared/${name}`, import.meta.url), 'utf8');
@@ -24,7 +25,7 @@ function trimmed(gear) {
 function pages(gear, data) {
   const out = [];
   for (const weaponSet of ['I', 'II']) {
-    const ui = { ...freshUi(), img: () => '', weaponSet, moreFields: true };
+    const ui = { ...freshUi(), img: () => '', weaponSet, fieldFolds: ALL_OPEN };
     ui.open = new Set(buildModel(gear, data, ui).table.groups.map((g) => g.id));
     const first = renderPage(buildModel(gear, data, ui), ui);
     for (const [, id] of first.matchAll(/data-select="([^"]+)"/g)) {
