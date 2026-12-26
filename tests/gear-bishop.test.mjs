@@ -473,7 +473,7 @@ test('the main hand in the overview is that of the gear with the most healing, w
 
 test('the overview has the songs without what the player has no use for', () => {
   const { s, party } = page([held(10, INSTRUMENT)], { more: { magicCircles: undefined } });
-  assert.deepEqual(party.music.groups[0].tiles.map((t) => t.name), ['技能53101 最大傷害', '技能53103 魔法攻擊力', '技能53103 魔法施展速度', '技能53106 移動速度']);
+  assert.deepEqual(party.music.groups[0].tiles.map((t) => t.name), ['技能53101\n最大傷害', '技能53103\n魔法攻擊力', '技能53103\n魔法施展速度', '技能53106\n移動速度']);
   assert.ok(!s.overview.includes('缺：魔法陣') && !s.rates.includes('缺：魔法陣') && s.rates.includes('代碼沒有魔法陣資料'));
 });
 

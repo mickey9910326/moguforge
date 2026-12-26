@@ -163,9 +163,12 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 #gear-result .g-off b { color: var(--muted); }
 .g-named::before { content: attr(title); }
 .g-named .g-icon { display: none; }
-.g-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-.g-tiles li { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); text-align: center; }
-.g-tiles span { font-size: 12px; line-height: 1.3; color: var(--muted); word-break: keep-all; }
+/* Side by side the pictures, names, numbers and notes are each on one line. The space between two lines of tiles is a margin, as a gap would be between the rows of a tile too. */
+.g-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 0 6px; }
+:is(.g-overview, .g-gaintiles) .g-tiles { margin-bottom: -6px; }
+.g-tiles li { display: grid; grid-row: span 4; grid-template-rows: subgrid; justify-items: center; align-content: start; align-items: start; margin-bottom: 6px; padding: 6px 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); text-align: center; }
+.g-tiles span { font-size: 12px; line-height: 1.3; color: var(--muted); word-break: keep-all; white-space: pre-line; }
+.g-tiles :is(img, span, b, small) { margin-top: 4px; }
 #gear-result .g-tiles b { font: 500 16px/1.3 var(--font-num); color: var(--gear-value); }
 #gear-result .g-tiles small { color: var(--gear-title); }
 .g-skill { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -293,8 +296,9 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-gainfoot .btn:disabled { opacity: .5; cursor: not-allowed; }
 /* the tiles of the overview, before and after */
 .g-gaintiles { display: grid; gap: 6px; }
-.g-gaintiles .g-tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); margin: 0; padding: 0; list-style: none; }
-.g-gaintiles .g-tiles div { display: grid; justify-items: center; gap: 2px; }
+.g-gaintiles .g-tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); margin-top: 0; padding: 0; list-style: none; }
+.g-gaintiles .g-tiles li { grid-row: span 6; }
+.g-gaintiles .g-tiles div { display: contents; }
 #gear-result .g-gaintiles .g-was { color: var(--muted); }
 #gear-result .g-gaintiles .g-diff { font-family: var(--font-num); color: var(--accent); }
 #gear-result .g-gaintiles .g-diff.g-warn { color: var(--cap); }

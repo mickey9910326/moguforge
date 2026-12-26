@@ -126,7 +126,7 @@ function tilesHtml(tiles, ui) {
     const gained = t.now === null || t.after === null ? 0 : Math.round((t.after - t.now) * 1e4) / 1e4;
     const changed = t.after !== t.now || t.marks.join() !== t.marksAfter.join();
     const marks = t.marksAfter.map((m, i) => (t.marks[i] === m || t.marks[i] === undefined ? m : `${t.marks[i]} → ${m}`));
-    return `<li>${src ? `<img class="g-icon" src="${esc(src)}" width="36" height="36" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span><div data-live><b>${esc(valueText(t.after, t))}</b>${changed ? `<small class="g-was">原本 ${esc(valueText(t.now, t))}</small>` : ''}${gained ? `<small class="g-diff${gained < 0 ? ' g-warn' : ''}">${gained < 0 ? '▼' : '▲'} ${shown(Math.abs(gained))}${t.unit}</small>` : ''}${marks.length ? `<small>${esc(marks.join('・'))}</small>` : ''}</div></li>`;
+    return `<li>${src ? `<img class="g-icon" src="${esc(src)}" width="36" height="36" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span><div data-live><b>${esc(valueText(t.after, t))}</b><small>${esc(marks.join('・'))}</small>${changed ? `<small class="g-was">原本 ${esc(valueText(t.now, t))}</small>` : ''}${gained ? `<small class="g-diff${gained < 0 ? ' g-warn' : ''}">${gained < 0 ? '▼' : '▲'} ${shown(Math.abs(gained))}${t.unit}</small>` : ''}</div></li>`;
   };
   return `<section class="g-gaintiles"><h3>修改前後</h3><ul class="g-tiles">${tiles.map(one).join('')}</ul></section>`;
 }
