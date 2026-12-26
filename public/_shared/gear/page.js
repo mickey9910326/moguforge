@@ -7,6 +7,7 @@ import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { setKind, tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
+import { createUsage } from './usage.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const form = $('#gear-form');
@@ -21,6 +22,7 @@ const actions = [...document.querySelectorAll('[data-procat]')];
 
 const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
 const folds = createFolds((() => { try { return localStorage; } catch { return null; } })());
+const countUsage = createUsage();
 const isOpen = (id) => folds.isOpen(id, oneColumn.matches);
 
 let gear = null;
@@ -158,6 +160,7 @@ async function load(run = ++reading) {
     say('');
     return;
   }
+  countUsage(gear, Boolean(example));
   say(example ? '' : `已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
