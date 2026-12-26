@@ -102,6 +102,7 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   const { p, rows, html } = of(ego);
   assert.deepEqual(p.columns.map((c) => [c.name, c.stat ?? '']).slice(2), [['音波破保', '5 層'], ['音波破保', '5 層＋全開']]);
   assert.deepEqual([Math.ceil(p.now[2]), Math.ceil(p.now[3])], [rows['discord:none'][1], rows['discord:both'][1]]);
+  assert.ok(html.includes('勾選後，現況與下面的數字都以這個狀態計算') && !html.includes('預設已勾'), 'not as with the songs');
   const ticked = of(ego, ['pulse', 'ego']).p;
   assert.deepEqual([ticked.after[2], ticked.after[3]], [p.now[3], p.now[3]], 'both ticked, the plain one is the same');
   assert.deepEqual(p.steps.map((s) => s.stat), ['5 層', '5 層＋全開']);
@@ -115,9 +116,9 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   const listed = html.indexOf('情境</span>');
   assert.ok(listed > 0 && listed < html.indexOf('data-try="pulse"') && html.indexOf('data-try="ego"') < html.indexOf('可提升</span>'), 'above all others');
   assert.ok(!/<b[ >]/.test(html.split('data-try="pulse"')[1].split('</tr>')[0]));
-  const { tiles } = of(ego, ['pulse']).p;
-  assert.ok(tiles.every((t) => t.now === t.after), 'the tiles have it before too');
-  assert.ok(!tiles.some((t) => t.marksAfter.includes('平常')) && tiles.some((t) => t.marksAfter.includes('#59004')));
+  const inScene = of(ego, ['pulse']).p.compared.flatMap((g) => g.rows);
+  assert.ok(inScene.every((r) => r.now === r.after), 'they have it before too');
+  assert.ok(!inScene.some((r) => r.note?.includes('平常')) && inScene.some((r) => r.note?.includes('#59004')));
   for (const name of ['A - 可提升／已達上限', 'B - 全部依種類', 'C - 依提升量']) assert.ok(html.includes(`>${name}</option>`), name);
   const more = of(ego, ['top:ego:boost']).p;
   assert.ok(more.gained[3] > 0 && more.gained.slice(0, 3).every((v) => v === 0), 'what makes the ego weapon better counts there only');
@@ -397,8 +398,9 @@ test('the card tells what is tried, and shows one part at a time', () => {
   const { html } = trying(bishop({ bless: [{ code: MUSIC, value: 6 }] }), [['music:聖水', false]], { buffs: ['potion'] });
   assert.ok(html('music').includes('<output>沒有</output>'));
   assert.match(html('music'), /<tr role="row"><th[^>]*><div class="g-named"><label class="g-thing"><input type="checkbox" data-try="buff:potion" checked/);
-  assert.ok(html('music').includes('和現況不同：3 項'));
-  assert.ok(html('debuff').includes('和現況相同') && !html('music').includes('gain-save') && !html('debuff').includes('data-try="music'));
+  const undo = (key) => /data-act="gain-undo"( disabled)?/.exec(html(key))[1];
+  assert.deepEqual([undo('music'), undo('debuff')], [undefined, ' disabled']);
+  assert.ok(!html('music').includes('gain-save') && !html('debuff').includes('data-try="music'));
   assert.ok(!modelOf(bishop({ items: [held(10, WAND)] })).gains.some((p) => p.key === 'music'));
 });
 
@@ -1156,35 +1158,94 @@ test('the enchants of the relics count for each relic, for the songs and the hea
   assert.ok(!part(modelOf(bishop()), 'music').sources.some((r) => r.kind === '遺物賦予'), 'not without the table');
 });
 
-/** The rows of 修改前後 in words: name, and the cells after it. */
-const comparedIn = (html) => [...html.split('修改前後')[1].matchAll(/<tr role="row"><th scope="row".*?<\/tr>/gs)].map(([tr]) => tr.split(/<td/).map((c, i) => (i ? c.replace(/^[^>]*>/, '') : c).replace(/<[^>]+>/g, '').trim()));
+/** The rows of 修改前後 in words: [group, only in its first row; name, before, after, difference]. */
+const comparedIn = (html) => [...html.split('修改前後')[1].matchAll(/<tr role="row" class="g-one">.*?<\/tr>/gs)].map(([tr]) => {
+  const cells = [...tr.matchAll(/<(th|td)([^>]*)>(.*?)<\/\1>/gs)].map(([, , attributes, inner]) => [attributes, inner.replace(/<[^>]+>/g, '').trim()]);
+  return [cells[0][0].includes('rowgroup') ? cells.shift()[1] : null, ...cells.map(([, text]) => text)];
+});
+const rowsIn = (p) => p.compared.flatMap((g) => g.rows.map((r) => ({ ...r, group: g.name })));
+const rowIn = (p, group, name) => rowsIn(p).find((r) => r.group === group && r.name === name);
 
-test('the numbers of the overview are below the table, as they were and as they are after the changes', () => {
+test('all numbers the page has are below the table, as they were and as they are after the changes', () => {
   const gear = bishop();
   const same = modelOf(gear);
   for (const key of ['debuff', 'music']) {
     const p = part(same, key);
-    const tiles = same.party.find((x) => x.key === key).groups.flatMap((g) => g.tiles);
-    assert.deepEqual(p.tiles.map((t) => [t.name, t.now, t.after, t.marksAfter]).sort(), tiles.map((t) => [t.name, t.value, t.value, t.marks]).sort(), key);
     const html = renderSections(same, { ...freshUi(), gainTab: key }).gains;
     assert.ok(html.indexOf('修改前後') > html.indexOf('</table>'));
     const rows = comparedIn(html);
-    assert.equal(rows.length, tiles.length);
-    assert.ok(rows.every(([, was, is, more]) => was === is && ['0', '—'].includes(more)), 'nothing was changed');
-    assert.ok(!html.includes('class="g-note"'), 'no text below it');
+    assert.deepEqual([rows.length, rows.filter(([group]) => group !== null).length], [rowsIn(p).length, p.compared.length], 'a group is told once');
+    assert.ok(rows.every(([, , was, is, more]) => was === is && more === '0'), JSON.stringify(rows));
+    assert.ok(!html.includes('class="g-note"') && !html.includes('和現況'), 'no text below it');
+    // Each number of the overview is among them.
+    for (const t of same.party.find((x) => x.key === key).groups.flatMap((g) => g.tiles)) assert.ok(t.value === null || rowsIn(p).some((r) => r.now === t.value), t.name);
   }
   const { model, html } = trying(gear, [['music', true], ['healing', true]]);
   const more = modelOf(bishop({ bless: [{ code: MUSIC, value: 1 }, { code: HEALING, value: 1 }] }));
   for (const key of ['debuff', 'music']) {
-    const p = part(model, key);
-    const want = more.party.find((x) => x.key === key).groups.flatMap((g) => g.tiles);
-    assert.deepEqual(p.tiles.map((t) => [t.name, t.after]).sort(), want.map((t) => [t.name, t.value]).sort(), 'as with the thing on the gear');
-    assert.deepEqual(p.tiles.map((t) => [t.name, t.now]), part(same, key).tiles.map((t) => [t.name, t.now]));
-    assert.ok(p.tiles.some((t) => t.after > t.now));
-    const raised = comparedIn(html(key)).filter(([, was, is]) => was !== is);
-    assert.equal(raised.length, p.tiles.filter((t) => t.after !== t.now).length);
-    assert.ok(raised.every(([, , , more]) => /^▲ [\d.]+%?$/.test(more)), JSON.stringify(raised));
+    const [p, real] = [part(model, key), part(more, key)];
+    assert.deepEqual(rowsIn(p).map((r) => [r.group, r.name, r.after]), rowsIn(real).map((r) => [r.group, r.name, r.now]), 'as with the thing on the gear');
+    assert.deepEqual(rowsIn(p).map((r) => r.now), rowsIn(part(same, key)).map((r) => r.now));
+    const raised = comparedIn(html(key)).filter(([, , was, is]) => was !== is);
+    assert.ok(raised.length > 2 && raised.length === rowsIn(p).filter((r) => r.after !== r.now).length);
+    assert.ok(raised.every((r) => /^▲ [\d.]+%?$/.test(r[4])), JSON.stringify(raised));
   }
+});
+
+test('the numbers of the songs: every effect, the time once, and the performance apart', () => {
+  const p = part(modelOf(bishop()), 'music');
+  assert.deepEqual(p.compared.map((g) => [g.skill, g.rows.map((r) => r.name)]), [
+    [53101, ['最大傷害', '最小傷害', '暴擊率', '持續時間']], [53103, ['魔法攻擊力', '鍊金術傷害', '魔法施展速度', '鍊金術施展速度', '攻擊速度', '持續時間']], [53106, ['移動速度', '寵物移動速度', '持續時間']], [null, ['天籟', '優秀', '普通']]]);
+  // Tried on one song only, each has its own.
+  const all = tables({ ...RAW, metalware_ability: [...RAW.metalware_ability, { ...reforge(7, 'SkillVar3:10006', 1), name: '天籟之音演奏比例', base_max_level: 6, base_max_level_acc: 3, limit_break: 1 }] });
+  const id = 'battle~top:song:reforge:battleRatio';
+  const q = part(buildModel(bishop({ reforges: [[7, 2]] }), all, { ...freshUi(), buffs: [], dolls: [], trial: { on: [id], picks: { [id]: 4 } } }), 'music');
+  assert.deepEqual(q.compared.map((g) => g.rows.slice(-3).map((r) => r.name)), Array(3).fill(['天籟比例', '優秀比例', '普通比例']));
+  assert.ok(q.compared[0].rows.at(-3).after > q.compared[0].rows.at(-3).now && q.compared[1].rows.at(-3).after === q.compared[1].rows.at(-3).now);
+});
+
+test('修改前後 says once which performance the effects are of, and with each song when it is not the same for all', () => {
+  const heads = (html) => [...html.split('修改前後')[1].matchAll(/<thead.*?<\/thead>/gs)].map(([h]) => h.match(/<th [^>]*>(.*?)<\/th>/s)[1].replace(/<[^>]+>/g, ''));
+  const all = tables({ ...RAW, arcana_level: [{ class_id: 2, arcana_level: 10, var20: 10 }], metalware_ability: [...RAW.metalware_ability.slice(0, 3), reforge(6, 'SkillVar2:10006', 35), { ...reforge(7, 'SkillVar3:10006', 1), name: '天籟之音演奏比例', base_max_level: 6, base_max_level_acc: 3, limit_break: 1 }] });
+  const of = (reforges, picks = {}, key = 'music') => {
+    const model = buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], dolls: [], trial: { on: Object.keys(picks), picks } });
+    return [part(model, key), renderSections(model, { ...freshUi(), gainTab: key }).gains];
+  };
+  const notes = (p) => p.compared.flatMap((g) => g.rows.map((r) => r.note).filter(Boolean));
+  const only = (reforges, picks, head) => {
+    const [p, html] = of(reforges, picks);
+    assert.deepEqual([heads(html), notes(p)], [[head, head], []]);
+  };
+  only([], {}, '效果（天籟）');
+  only([[6, 1]], {}, '效果（優秀）');
+  const picks = (marks) => Object.fromEntries(marks.map((m) => [`${m}~top:song:reforge:${m}Ratio`, 14]));
+  only([[6, 1]], picks(['battle', 'vivace', 'march']), '效果（優秀 → 天籟）');
+  const [p, html] = of([[6, 1]], picks(['battle']));
+  assert.deepEqual(heads(html), ['效果', '效果']);
+  assert.deepEqual(p.compared.map((g) => [g.rows[0].note, g.rows[0].noteAfter]), [['優秀', '天籟'], ['優秀', '優秀'], ['優秀', '優秀']]);
+  assert.deepEqual(heads(of([], {}, 'debuff')[1]), ['效果', '效果']);
+});
+
+test('the buffs of the songs are ticked at first, which they say', () => {
+  const html = (gainTab) => renderSections(modelOf(bishop()), { ...freshUi(), gainTab }).gains;
+  assert.ok(html('music').includes('預設已勾，沒有的請取消') && !html('music').includes('勾選就算進現況'));
+});
+
+test('the two tables of 修改前後 have no class of the overview', () => {
+  const { gains, overview } = renderSections(modelOf(bishop()), { ...freshUi(), gainTab: 'music' });
+  assert.ok(overview.includes('class="g-halves"') && !gains.includes('g-halves'));
+});
+
+test('the numbers of the healing: those of the stats before it, least and most where they were seen in the game, and nothing without a value', () => {
+  const p = part(trying(bishop(), [['magic', true]], { gains: { ...SOME, magic: '100' } }).model, 'debuff');
+  assert.deepEqual(p.compared[0].rows.map((r) => r.name), ['治癒效果', '魔法攻擊力', '智力']);
+  const magic = rowIn(p, '素質', '魔法攻擊力');
+  assert.equal(magic.after - magic.now, 100);
+  assert.deepEqual(p.compared.slice(1).map((g) => [g.skill, g.rows.map((r) => [r.name, r.note].filter(Boolean).join(' '))]).slice(0, 4), [
+    [59000, ['最小 溫度 5 層', '最大 溫度 5 層', '暴擊最小 溫度 5 層', '暴擊最大 溫度 5 層']], [59001, ['最大 溫度 5 層', '暴擊最大 溫度 5 層']], [30006, ['最大']], [30008, ['最大']]]);
+  assert.ok(rowIn(p, '#59000', '最大').after > rowIn(p, '#59000', '最大').now);
+  assert.ok(rowsIn(p).every((r) => r.now !== null || r.after !== null));
+  assert.equal(new Set(rowsIn(p).map((r) => `${r.group} ${r.name} ${r.note}`)).size, rowsIn(p).length);
 });
 
 test('the farm is a list to pick from for each kind of model, which add up', () => {
@@ -1222,17 +1283,12 @@ test('the coin makes all songs longer, and how much can be tried without a chang
   assert.deepEqual(undoTrial({ on: [id], picks: { [id]: 3 } }, 'music'), { on: [], picks: {} });
 });
 
-test('how long a song lasts has its own columns, before and after, and less is told from more by its sign', () => {
+test('how long a song lasts, before and after, and less is told from more by its sign', () => {
   const gear = bishop({ totems: [{ item: { id: 5160412, metadata: 'IMITMBF:2:12;' } }] });
   const of = (place) => { const u = { ...freshUi(), gains: SOME, buffs: [], dolls: [], gainTab: 'music', trial: { on: ['top:time:圖騰'], picks: { 'top:time:圖騰': place } } }; return renderSections(buildModel(gear, data, u), u).gains; };
-  const [longer, shorter] = [comparedIn(of(20)), comparedIn(of(4))];
-  assert.ok(longer.length > 1);
-  for (const [, was, is, more, before, after, time] of longer) {
-    assert.deepEqual([was === is, more, time], [true, '0', '▲ 8 秒']);
-    assert.match(`${before}|${after}`, /^\d+ 分[^|]*\|\d+ 分/);
-    assert.notEqual(before, after);
-  }
-  assert.ok(shorter.every((r) => r[6] === '▼ 8 秒'));
+  const [longer, shorter] = [of(20), of(4)].map((html) => comparedIn(html).filter((r) => r[2] !== r[3]));
+  assert.deepEqual([longer, shorter].map((rows) => rows.map((r) => [r[1], r[4]])), ['▲ 8 秒', '▼ 8 秒'].map((by) => Array(3).fill(['持續時間', by])));
+  assert.match(longer[0].slice(2, 4).join('|'), /^\d+ 分[^|]*\|\d+ 分/);
   const live = (html) => html.split('data-live').length;
   assert.equal(live(of(20)), live(of(12)), 'page.js puts them in by their order');
 });
