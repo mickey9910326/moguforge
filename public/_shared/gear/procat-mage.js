@@ -143,13 +143,13 @@ const USES = { useCombo: '雷火組魔', useFireball: '火球', useThunder: '雷
 
 export const { TEMPLATE, FIELDS } = readTemplate(TEXT, `
   arcana:f wand:a staff:a
-  useCombo:m* useFireball:m* useThunder:m* useFlame:m* useIgnition:m* useChain:m*
+  useCombo:m useFireball:m useThunder:m useFlame:m useIgnition:m useChain:m
   water:m lively:m support:m unity:m chain:m vitalPierce:m stardust:m
-  magicAttack:a* sharpness:a*
+  magicAttack:a sharpness:a
   setCrit:a dollBag:m farmCrit:a totemCrit:a titleCrit:a holyCrit:a
   farmBonus:a totemBonus:a titleBonus:a arcanaBonus:a
   egoMagic:a egoCrit:a egoFinalCrit:a egoWeakness:a egoSummon:a
-  weaponBonus:a specialR:a* specialS:a ergCompose:a ergMiddle:a weaponMastery:m? weaponThunder:a weaponCompose:a weaponMiddle:a weaponAdvanced:a
+  weaponBonus:a specialR:a specialS:a ergCompose:a ergMiddle:a weaponMastery:m? weaponThunder:a weaponCompose:a weaponMiddle:a weaponAdvanced:a
   titleFirebolt:a titleCompose:a titleBolt:a titleFire:a titleLightning:a masterCompose:a masterBolt:a
   fireboltMax:a fireboltMin:a boltMax:a boltMin:a boltWand:a fireballMax:a fireballMin:a thunderMax:a thunderMin:a composeReforge:a boltMastery:a fireMastery:a lightningMastery:a releaseReforge:a darkMastery:a
   setMastery:a enchantFire:a enchantLightning:a setFirebolt:a setFire:a setLightning:a

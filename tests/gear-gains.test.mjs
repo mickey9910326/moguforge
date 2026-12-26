@@ -329,11 +329,11 @@ test('buffs are what the player has: no change to undo, and each kind says what 
   const mine = ['fireDragon', 'firstDragon', 'flameDoll'];
   const p = part(modelOf(bishop(), { buffs: mine }), 'music');
   assert.deepEqual([p.changes, p.after], [0, p.now]);
-  assert.deepEqual(p.sources.filter((r) => r.group === 'buffs').map((r) => [r.id, r.on, r.changed]), [['buff:potion', false, false], ['buffs:喇叭', false, false], ['buffs:精靈龍', true, false], ['buffs:娃娃包', true, false]]);
+  assert.deepEqual(p.sources.filter((r) => r.group === 'buffs').map((r) => [r.id, r.on, r.changed]), [['buff:potion', false, false], ['buffs:喇叭', false, false], ['buffs:精靈龍', true, false], ['buffs:卡片神諭', false, false], ['buffs:娃娃包', true, false]]);
   // What is on: with it and without. What is not: what the best of the kind would give more.
   const now = (buffs) => part(modelOf(bishop(), { buffs }), 'music').now;
   const apart = (a, b) => values(now(a).map((v, i) => v - now(b)[i]));
-  for (const [id, more, less] of [['buffs:精靈龍', mine, ['flameDoll']], ['buffs:娃娃包', mine, mine.slice(0, 2)], ['buff:potion', [...mine, 'potion'], mine], ['buffs:喇叭', [...mine, 'bigHorn'], mine]]) assert.deepEqual(values(thing(p, id).values), apart(more, less), id);
+  for (const [id, more, less] of [['buffs:精靈龍', mine, ['flameDoll']], ['buffs:娃娃包', mine, mine.slice(0, 2)], ['buff:potion', [...mine, 'potion'], mine], ['buffs:喇叭', [...mine, 'bigHorn'], mine], ['buffs:卡片神諭', [...mine, 'cardLovers', 'cardChariot', 'cardSun'], mine]]) assert.deepEqual(values(thing(p, id).values), apart(more, less), id);
 });
 
 test('one of a kind is picked in place of the other, and none by an empty choice', () => {
@@ -810,6 +810,27 @@ test('the titles are picked from a list, and count with all they give, like on t
   assert.equal(thing(of(99, 0).healing, 'top:title:first').from, '#99');
 });
 
+test('不完美的空想王冠光環 takes 10% more off with the life barrier, worn or tried', () => {
+  const all = tables({ ...RAW, arcana_level: [{ ...RAW.arcana_level[0], description: '生命的帳幕傷害減少率' }] });
+  const model = (id, trial = START_TRIAL, from = all) => { const g = bishop(); g.items.push({ pocket: 16, item: { id, metadata: '' } }); return buildModel(g, from, { ...freshUi(), buffs: [], trial }); };
+  const of = (...args) => part(model(...args), 'debuff');
+  const halo = (p) => p.sources.find((r) => r.id === 'top:barrier:halo');
+  const near = (a, b) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${a} ${b}`);
+  const bare = of(1);
+  for (const id of [3160099, 3160151]) {
+    const worn = of(id);
+    near(worn.now, [...bare.now.slice(0, -1), bare.now.at(-1) + 10]);
+    assert.deepEqual([halo(worn).from, halo(worn).place, halo(worn).details[0].lines[0][1]], ['+10%', 1, '目前穿著']);
+    near(of(id, pickStep(START_TRIAL, halo(worn), 0)).after, bare.now);
+  }
+  assert.deepEqual([halo(bare).from, halo(bare).steps.map((s) => s.label)], ['沒有', ['沒有', '+10%']]);
+  near(of(1, tryOut(START_TRIAL, 'top:barrier:halo', true)).after, of(3160099).now);
+  const group = (id) => model(id).party[1].groups[0];
+  assert.ok(group(3160099).makeup.find((m) => m.name === '生命的帳幕傷害減少率').parts.some(([name, v]) => name === '不完美的空想王冠光環' && v === 10));
+  assert.ok(!group(1).makeup.find((m) => m.name === '生命的帳幕傷害減少率').parts.some(([name]) => name === '不完美的空想王冠光環'));
+  assert.equal(halo(of(3160099, START_TRIAL, data)), undefined, 'not without the life barrier');
+});
+
 test('the life barrier has a column of its own once the arcana has it', () => {
   const all = tables({ ...RAW, arcana_level: [{ ...RAW.arcana_level[0], description: '生命的帳幕傷害減少率' }] });
   const of = (more, ui = {}) => { const model = buildModel(bishop(more), all, { ...freshUi(), buffs: [], ...ui }); return { model, p: part(model, 'debuff') }; };
@@ -1159,4 +1180,47 @@ test('the tiles of the overview are below the table, as they were and as they ar
     assert.ok(p.tiles.some((t) => t.after > t.now));
     assert.match(html(key).split('修改前後')[1], /原本 [^<]+<\/small><small class="g-diff">▲ /);
   }
+});
+
+test('the farm is a list to pick from for each kind of model, which add up', () => {
+  const model = (id, name, value, more = {}) => ({ facility_id: id, kit_item_id: 1000 + id, additional_bonus_raw: String(id), local_name: name, description: `[*音樂技能效果: +${value}]`, ...more });
+  const facilities = [model(1, '浪漫農場甲', 3), model(2, '乙', 5), model(3, '丙', 3), model(4, '丁', 2, { additional_bonus_raw: 'ex4' }), model(5, '戊', 0, { additional_bonus_raw: 'ex5' }),
+    { facility_id: 6, kit_item_id: 1006, local_name: '坐墊', description: '* 休息中效果\\n- 力量 +2, 音樂增益技能效果 +1' }];
+  const all = tables({ ...RAW, farm_facility: facilities, gear_item_name: facilities.map((f) => ({ item_id: f.kit_item_id, local_name: f.local_name, description: f.description })) });
+  const of = (farm, trial = START_TRIAL) => buildModel(bishop({ farm }), all, { ...freshUi(), gains: SOME, buffs: [], trial }).gains.find((p) => p.key === 'music');
+  const mine = [{ facility: 1, text: '' }, { facility: 5, text: 'EMU:1:4;ETL:1:4;' }];
+  const p = of(mine);
+  const rows = p.sources.filter((r) => r.kind === '農場');
+  assert.deepEqual(rows.map((r) => [r.name, r.now, r.steps.map((s) => s.label), r.steps[r.at].label, r.atMost]), [
+    ['一般模型', '+3%', ['沒有', '+3% 丙', '+3% 甲', '+5% 乙'], '+3% 甲', false],
+    ['特別模型', '+4%', ['沒有', '+1% 強化過的特別模型', '+2% 丁', '+2% 強化過的特別模型', '+3% 強化過的特別模型', '+4% 強化過的特別模型', '+4% 戊'], '+4% 戊', true],
+    ['寵物小屋', '沒有', ['沒有', '+1% 坐墊'], '沒有', false]]);
+  assert.ok(!p.sources.some((r) => r.name === '農場物品'), 'nothing is told twice');
+  const pick = (picks) => of(mine, { on: Object.keys(picks).map((k) => `top:music:農場:${k}`), picks: Object.fromEntries(Object.entries(picks).map(([k, v]) => [`top:music:農場:${k}`, v])) }).after;
+  assert.deepEqual(values(pick({ ordinary: 3, special: 0, pet: 1 })), values(of([{ facility: 2, text: '' }, { facility: 6, text: 'PHSLOT2:s:1;' }]).now), 'as with those on the farm');
+  assert.deepEqual(values(pick({ ordinary: 1 })), values(p.now), 'another one that gives the same');
+  assert.deepEqual(values(pick({ ordinary: 0, special: 0 })), values(of([]).now));
+  assert.ok(!of(undefined).sources.some((r) => r.kind === '農場'), 'a code without the farm tells nothing about it');
+});
+
+test('the coin makes all songs longer, and how much can be tried without a change of its other effects', () => {
+  const coin = (seconds) => bishop({ totems: [{ item: { id: 5160412, metadata: `IMITMBD:f:0.5;IMITMBF:2:${seconds};` } }] });
+  const id = 'top:time:圖騰';
+  const of = (gear, place) => buildModel(gear, data, { ...freshUi(), gains: SOME, buffs: [], trial: place === undefined ? START_TRIAL : { on: [id], picks: { [id]: place } } }).gains.find((p) => p.key === 'music');
+  const times = (p) => p.perform.find((r) => r.metric === 'seconds');
+  const p = of(coin(12));
+  const row = p.sources.filter((r) => r.id === id);
+  assert.deepEqual(row.map((r) => [r.from, r.at, r.steps.length, r.steps.at(-1).label]), [['+12 秒', 12, 21, '+20 秒']], 'one row for all songs');
+  assert.deepEqual(times(of(coin(12), 20)), { ...times(of(coin(20))), gained: p.columns.map(() => 8) });
+  assert.deepEqual(times(of(coin(12), 0)).gained, p.columns.map(() => -12));
+  assert.deepEqual(of(coin(12), 20).gained, p.columns.map(() => 0));
+  assert.deepEqual(undoTrial({ on: [id], picks: { [id]: 3 } }, 'music'), { on: [], picks: {} });
+});
+
+test('a tile with only another time does not tell the number it still has', () => {
+  const gear = bishop({ totems: [{ item: { id: 5160412, metadata: 'IMITMBF:2:12;' } }] });
+  const u = { ...freshUi(), gains: SOME, buffs: [], gainTab: 'music', trial: { on: ['top:time:圖騰'], picks: { 'top:time:圖騰': 20 } } };
+  const tiles = renderSections(buildModel(gear, data, u), u).gains.split('修改前後')[1];
+  assert.match(tiles, /秒\n→ \d+ 分/);
+  assert.ok(!tiles.includes('原本 '));
 });

@@ -31,12 +31,13 @@ import { unreadKeys } from './keys.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
 import { gainsOf, START_GAINS, START_TRIAL } from './gains.js';
 import { gainsSection } from './gains-section.js';
+import { OWN, fieldsSection } from './procat-section.js';
 import { DEFAULT_BUFFS } from './song-buffs.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], isOpen: () => false, img: () => '' });
 
 /** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
 function songGears(party, candidates, options) {
@@ -64,19 +65,25 @@ export function buildModel(gear, data, ui) {
   const best = debuffSets(gear, data, weaken);
   const comparison = compareSets(gear, data, ui);
   const { candidates, options, rates, party, figures } = bestNumbers(gear, data, ui);
-  const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs: options.buffs, songs: songGears(party, candidates, options) }) : {};
+  const gains = gainsOf(party, candidates, options, ui.gains, ui.trial);
+  const autoOf = (songs) => (procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs: options.buffs, curiosity: ui.curiosity, songs }) : {});
+  const now = autoOf(songGears(party, candidates, options));
+  // The command can also be of the gear with what is tried in 提升效益.
+  const changes = procat?.part && gains?.find((p) => p.key === procat.part);
+  const tried = changes && ui.tried ? changes.tried() : null;
+  const auto = tried ? Object.fromEntries(Object.entries(autoOf(tried.songs)).map(([f, a]) => [f, a.value === now[f]?.value ? now[f] : { ...a, detail: `提升效益修改後，原本 ${now[f]?.value ?? '讀不到'}` }])) : now;
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   const wornPart = Object.keys(arcana.party ?? {}).map((key) => numbersOf(candidates.find((c) => c.from.worn && c.weaponSet === weaponSet), options).part(key)).find((p) => p?.column);
   const look = lookedAt({ gear, table, unmet, ui, candidates, options });
   return {
-    gear, data, arcana, weaponSet, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
+    gear, data, arcana, weaponSet, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles, canTry: Boolean(changes), untold: tried ? procat.untoldOf(tried) : [],
     ogham: oghamFact(gear, data),
     relics: arcanaRelics(gear, data),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates, party, figures,
-    gains: gainsOf(party, candidates, options, ui.gains, ui.trial),
+    gains,
     partColumn: wornPart?.column ?? null,
     debuffs: best?.rows ?? debuffRows(gear, data, weaken),
     debuffSets: best?.sets ?? 0,
@@ -155,7 +162,7 @@ export const mergeFormulas = (rates) => rates.filter((r) => r.combined !== null)
 /** Which magic circle set is in use, and what is in it. */
 function circlesBlock({ circles, arcana, procat, gear }, ui) {
   if (!arcana.circles) return '';
-  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料。請開著 mogugi，${LOGIN_AGAIN}${arcana.rates ? '；也可以手動填寫' : ''}${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「其他欄位」）' : ''}。</p>`;
+  if (!circles) return `<p class="g-note">代碼沒有魔法陣資料。請開著 mogugi，${LOGIN_AGAIN}${arcana.rates ? '；也可以手動填寫' : ''}${procat && Object.keys(arcana.circles).some((f) => f in procat.FIELDS) ? '（在普洛貓指令的「${OWN}」）' : ''}。</p>`;
   const { sets, auto, chosen } = circles;
   const at = gear.magicCircles.setsAt?.slice(0, 16).replace('T', ' ');
   const option = (value, text, disabled = false) => `<option value="${value}"${String(ui.circles) === String(value) ? ' selected' : ''}${disabled ? ' disabled' : ''}>${text}</option>`;
@@ -311,25 +318,6 @@ function totalSection({ gear, data, table, arcana, derived, party, partColumn: w
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
     <tbody>${body}${check}</tbody>
     <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note || elsewhere ? `<p class="g-note">${esc(note + elsewhere)}</p>` : ''}`;
-}
-
-function fieldsSection({ gear, procat, auto, values }, ui) {
-  if (!procat) return '';
-  const { FIELDS, LABELS } = procat;
-  const balanceCap = gear.panel?.limits?.balance;
-  const hints = { balance: Number.isFinite(balanceCap) ? `多數角色會到上限 ${shown(80 + balanceCap)}` : '' };
-  const field = (f) => {
-    const d = FIELDS[f];
-    const missing = ui.manual[f] === undefined && !auto[f] && (d.ask || d.from === 'auto');
-    const note = auto[f] && ui.manual[f] === undefined ? '' : hints[f] ?? '';
-    return `<label class="g-field"${auto[f] && ui.manual[f] === undefined ? ` title="${esc(auto[f].detail)}"` : ''}><span>${esc(LABELS[f])}${missing ? '<small class="g-warn">請自填</small>' : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>${input(f, values[f], LABELS[f])}</label>`;
-  };
-  const names = Object.keys(FIELDS).filter((f) => FIELDS[f].from !== 'fixed');
-  const first = names.filter((f) => FIELDS[f].common);
-  const rest = names.filter((f) => !FIELDS[f].common);
-  return `<h3>要自己填的欄位</h3><div class="g-fields">${first.map(field).join('')}</div>
-    <button type="button" class="g-link" data-act="more" aria-expanded="${ui.moreFields}">${ui.moreFields ? '收合其他欄位 ▴' : `展開其他欄位（${rest.length}）▾`}</button>
-    ${ui.moreFields ? `<div class="g-fields">${rest.map(field).join('')}</div>` : ''}`;
 }
 
 function commandSection({ procat, command, noProcat: why }) {

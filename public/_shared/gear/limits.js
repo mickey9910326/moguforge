@@ -73,10 +73,11 @@ export function joinLimits(lists) {
     const stepOf = (row, s) => (row === first ? s : row.steps.find((x) => x.label === s.label));
     const steps = first.steps.filter((s) => others.every((r) => stepOf(r, s))).map((s) => {
       const own = each.map((r) => r && stepOf(r, s));
-      return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), ...(s.over && { over: true }) };
+      return { label: s.label, goal: s.goal, raises: own.map((x) => x?.raise ?? {}), ...(s.short && { short: s.short }), ...(s.over && { over: true }) };
     });
     const from = [...new Set([first, ...others].map((r) => r.from))].join('、');
-    let at = steps.findIndex((s) => s.raises.every((r) => !Object.keys(r).length));
+    // In a list to pick from several can give the same, so which one it is is told by the row.
+    let at = first.choice ? first.at : steps.findIndex((s) => s.raises.every((r) => !Object.keys(r).length));
     if (at < 0) {
       const above = steps.findIndex((s) => s.raises.every((r) => Object.values(r).every((v) => v >= 0)));
       at = above < 0 ? steps.length : above;

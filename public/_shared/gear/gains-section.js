@@ -35,7 +35,7 @@ const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on 
 const opened = (r) => `<tr role="row"${r.steps?.length > 1 && !r.choice ? ` data-steps="${esc(r.id)}"` : ''}${r.changed ? ' class="g-changed"' : ''}><th scope="row" role="rowheader">`;
 
 const CHEVRON = { '-1': 'M10 3.5 5.5 8l4.5 4.5', 1: 'M6 3.5 10.5 8 6 12.5' };
-const chevron = (by) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${CHEVRON[by]}"/></svg>`;
+export const chevron = (by) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${CHEVRON[by]}"/></svg>`;
 /** Two arrows to pick how far; not disabled at the ends, or the focus would be lost there. */
 function stepper(r) {
   const { id, name, steps, place } = r;
@@ -101,7 +101,12 @@ const moveCell = (inner = '') => `<td role="cell" class="g-move">${inner}</td>`;
 const thing = (r, columns, picked) => `${opened(r)}<div class="g-named"><label class="g-thing">${box(r, r.name)}<span>${esc(r.name)}${r.tag ? `<em class="g-change g-full">${r.tag}</em>` : ''}${r.group === 'top' && r.text ? `<small class="g-told">${esc(r.text)}</small>` : ''}</span></label>${r.details?.length ? sourceInfo(r) : info(noteOf(r))}</div></th>${limitCells(r)}${moveCell(r.choice ? choice(r) : r.steps?.length > 1 ? stepper(r) : '')}${worthCells(r, columns, picked)}</tr>`;
 
 /** What is on for a while has no numbers of its own. */
-const scene = (r, columns, picked) => `${opened(r)}<div class="g-named"><label class="g-thing">${box(r, r.name)}<span>${esc(r.name)}</span></label>${info(r.text)}</div></th>${'<td role="cell" class="g-lim"></td>'.repeat(2)}${moveCell()}${columns.map((c, i) => `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"></td>`).join('')}</tr>`;
+const bare = (r, name, columns, picked, inner) => `${opened(r)}<div class="g-named">${name}${info(r.text)}</div></th>${'<td role="cell" class="g-lim"></td>'.repeat(2)}${moveCell(inner)}${columns.map((c, i) => `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"></td>`).join('')}</tr>`;
+const scene = (r, columns, picked) => bare(r, `<label class="g-thing">${box(r, r.name)}<span>${esc(r.name)}</span></label>`, columns, picked);
+
+/** What the page cannot count but the command of 普洛貓 has a line for. */
+const curiosityRow = (level, columns, picked) => bare({ text: '只帶入普洛貓指令，本頁不計算' }, '<div class="g-thing g-nobox"><span>好奇心的和聲</span></div>', columns, picked,
+  `<select class="g-choice" data-curiosity aria-label="好奇心的和聲">${[0, 1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}"${n === level ? ' selected' : ''}>${n ? `${n} 級` : NONE}</option>`).join('')}</select>`);
 
 function amountRow(r, columns, plays, picked) {
   const [note, warn] = rowNote(r);
@@ -124,8 +129,8 @@ function tilesHtml(tiles, ui) {
   const one = (t) => {
     const src = t.skill && ui.img?.('skill', t.skill);
     const gained = t.now === null || t.after === null ? 0 : Math.round((t.after - t.now) * 1e4) / 1e4;
-    const changed = t.after !== t.now || t.marks.join() !== t.marksAfter.join();
-    const marks = t.marksAfter.map((m, i) => (t.marks[i] === m || t.marks[i] === undefined ? m : `${t.marks[i]} → ${m}`));
+    const changed = t.after !== t.now;
+    const marks = t.marksAfter.map((m, i) => (t.marks[i] === m || t.marks[i] === undefined ? m : `${t.marks[i]}\n→ ${m}`));
     return `<li>${src ? `<img class="g-icon" src="${esc(src)}" width="36" height="36" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span><div data-live><b>${esc(valueText(t.after, t))}</b><small>${esc(marks.join('・'))}</small>${changed ? `<small class="g-was">原本 ${esc(valueText(t.now, t))}</small>` : ''}${gained ? `<small class="g-diff${gained < 0 ? ' g-warn' : ''}">${gained < 0 ? '▼' : '▲'} ${shown(Math.abs(gained))}${t.unit}</small>` : ''}</div></li>`;
   };
   return `<section class="g-gaintiles"><h3>修改前後</h3><ul class="g-tiles">${tiles.map(one).join('')}</ul></section>`;
@@ -175,7 +180,7 @@ function table(p, ui, tabs) {
     <tr role="row" class="g-gainnow"><th scope="row" role="rowheader">現況</th>${blank}${columns.map((c, i) => `<td role="cell">${number(now[i], c)}</td>`).join('')}</tr>
     <tr role="row" class="g-gainafter"><th scope="row" role="rowheader">修改後</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}" data-name="${esc(nameOf(c))}">${info(c.full)}<span data-live>${number(after[i], c)}<small${gained[i] < 0 ? ' class="g-warn"' : ''}>${gained[i] ? gainText(gained[i]) : ''}</small></span></td>`).join('')}</tr>
     <tr role="row" class="g-gainmore"><th scope="row" role="rowheader">增減</th>${blank}${columns.map((c, i) => `<td role="cell" class="g-c${i}"><span data-live><b class="${gained[i] < 0 ? 'g-warn' : gained[i] ? '' : 'g-zero'}">${gainText(gained[i])}</b></span></td>`).join('')}</tr></thead>
-    <tbody role="rowgroup">${group('perform', '演奏比例與持續時間', '以修改後的裝備計算', p.perform ?? [], () => p.perform.map((r) => performRow(r, columns, picked)).join(''))}${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('scenes', '情境', '勾選就算進現況，綜合資訊也跟著變', buffs, () => things(buffs))}${listed.length ? LISTS[view]() : ''}
+    <tbody role="rowgroup">${group('perform', '演奏比例與持續時間', '以修改後的裝備計算', p.perform ?? [], () => p.perform.map((r) => performRow(r, columns, picked)).join(''))}${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('scenes', '情境', '勾選就算進現況，綜合資訊也跟著變', buffs.length ? [...buffs, { changed: false }] : [], () => things(buffs) + curiosityRow(ui.curiosity, columns, picked))}${listed.length ? LISTS[view]() : ''}
     ${group('typed', '自訂', '例如多一點賦予或細工，用箭頭調整或直接輸入數字', rows, () => rows.map((r) => amountRow(r, columns, plays, picked)).join(''))}</tbody></table></div>
     <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button></div>
     ${tilesHtml(p.tiles, ui)}
@@ -185,7 +190,7 @@ function table(p, ui, tabs) {
 const limitText = (p) => `各來源的上限依遊戲資料${p.sources.some((r) => r.guess) ? '，說明裡寫「推定」的除外' : ''}。`;
 /** What the numbers of the card are of; the same cases as the tiles of the overview. */
 function caseText(p) {
-  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、娃娃包、藥水與喇叭代碼看不出來，請自己勾，勾了就算進現況。三首歌的裝備各調各的，秘法、遺物、圖騰等換裝也不變的一起算；樂器、稱號、翅膀相同時也一起調，不同就分開列。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
+  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、卡片神諭、娃娃包、藥水與喇叭代碼看不出來，請自己勾，勾了就算進現況。三首歌的裝備各調各的，秘法、遺物、圖騰等換裝也不變的一起算；樂器、稱號、翅膀相同時也一起調，不同就分開列。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
   const all = p.columns.some((c) => c.stat?.endsWith('全開')) ? '「全開」是淨化的鼓動與精靈武器實體化都開著' : '';
   const on = p.scenes.filter((s) => s.on).map((s) => s.name).join('與');

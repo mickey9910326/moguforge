@@ -6,6 +6,7 @@ import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSec
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
+import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { setKind, tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
@@ -102,6 +103,7 @@ function update(keep) {
   }
   if (keep === 'rates') refreshRates(next.rates);
   if (keep === 'gains') refreshGains(next.gains);
+  if (keep === 'fields') refreshFields(next.fields);
   const formulas = $('.g-raised', result);
   if (formulas) formulas.innerHTML = rateFormulas(model.rates);
   const merged = $('.g-merged', result);
@@ -126,9 +128,23 @@ function refreshGains(html) {
   $('[data-section="gains"]', result).querySelectorAll('[data-live]').forEach((el, i) => { if (el.innerHTML !== now[i].innerHTML) el.innerHTML = now[i].innerHTML; });
 }
 
+/** While a field of the command is typed in: whether it was changed, and how many of its group were. The inputs stay. */
+function refreshFields(html) {
+  const fresh = document.createElement('template');
+  fresh.innerHTML = html;
+  const [old, now] = [$('[data-section="fields"]', result), fresh.content].map((root) => (sel) => [...root.querySelectorAll(sel)]);
+  old('[data-live]').forEach((el, i) => { el.innerHTML = now('[data-live]')[i].innerHTML; });
+  const cells = now('[data-cell]');
+  old('[data-cell]').forEach((el, i) => {
+    if (el.className === cells[i].className) return;
+    el.className = cells[i].className;
+    for (const sel of ['label', '[data-reset]']) $(sel, el).replaceWith($(sel, cells[i]));
+  });
+}
+
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff', 'curiosity', 'fieldfold', 'reset', 'tried']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -176,7 +192,7 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, curiosity: ui.curiosity, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -248,7 +264,8 @@ const ACTIONS = {
   retry: () => load(),
   copy: copyCommand,
   edit: () => { reveal('procat'); $('#gear-procat')?.scrollIntoView({ block: 'start' }); },
-  more: () => { ui.moreFields = !ui.moreFields; update(); },
+  'fields-open-all': () => { ui.fieldFolds = foldAll(model, true); update(); },
+  'fields-close-all': () => { ui.fieldFolds = foldAll(model, false); update(); },
   'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
   'gain-undo': () => {
     const { key } = shownPart(model.gains, ui);
@@ -277,9 +294,20 @@ result.addEventListener('click', (e) => {
     stepRow(id, Number(by));
     return;
   }
+  const { fieldfold, reset, tried } = el.dataset;
   if (el.dataset.chart) {
     ui.chart = Number(el.dataset.chart);
     update();
+  } else if (tried) {
+    ui.tried = tried === 'after';
+    update();
+  } else if (fieldfold) {
+    ui.fieldFolds = { ...ui.fieldFolds, [fieldfold]: !foldOpen(ui, fieldfold) };
+    update();
+  } else if (reset) {
+    delete ui.manual[reset];
+    update();
+    $(`[data-section="fields"] [data-field="${reset}"]`, result)?.focus({ preventScroll: true }); // the button is gone
   } else if (gaintab) {
     ui.gainTab = gaintab;
     update();
@@ -336,8 +364,8 @@ result.addEventListener('input', (e) => {
   const { field, rank, blessing, met, circles, gearset, gain, gaincol, gainview, gainmost, pick } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
-    const value = e.target.value === '' ? NaN : Number(e.target.value);
-    if (Number.isFinite(value)) ui.manual[field] = value; else delete ui.manual[field];
+    const value = e.target.type === 'checkbox' ? Number(e.target.checked) : e.target.value === '' ? NaN : Number(e.target.value);
+    if (Number.isFinite(value) && !isUntouched(field, value, model)) ui.manual[field] = value; else delete ui.manual[field];
     update(e.target.closest('[data-section]').dataset.section);
   } else if (gain) {
     ui.gains = { ...ui.gains, [gain]: e.target.value };
@@ -365,6 +393,9 @@ result.addEventListener('input', (e) => {
     update();
   } else if (e.target.dataset.buff) {
     ui.buffs = setKind(ui.buffs, e.target.dataset.buff, e.target.value ? [e.target.value] : []);
+    update();
+  } else if (e.target.dataset.curiosity !== undefined) {
+    ui.curiosity = Number(e.target.value);
     update();
   } else if (gainview !== undefined || gainmost !== undefined) {
     if (gainview !== undefined) ui.gainView = { ...ui.gainView, [shownPart(model.gains, ui).key]: e.target.value }; else ui.gainMost = e.target.checked;

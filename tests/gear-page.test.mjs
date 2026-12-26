@@ -238,7 +238,7 @@ test('an attack or balance the page cannot tell in full is left to the player', 
   const m = buildModel(g, data, ui());
   assert.ok(m.table.totals.attackMax.value > 0 && m.table.totals.attackMax.partial && m.table.totals.balance.partial);
   assert.deepEqual([m.auto.attackMax, m.auto.attackMin, m.auto.balance], [undefined, undefined, undefined]);
-  assert.match(renderSections(m, ui()).fields, /最大攻擊力（沒裝子彈）<small class="g-warn">請自填/);
+  assert.match(renderSections(m, ui()).fields, /最大攻擊力（沒裝子彈）<\/span><small class="g-warn">請自填/);
 });
 
 test('the battle service has a line of its own in the stats, the source table and the details', () => {
