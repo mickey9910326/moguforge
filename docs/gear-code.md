@@ -1,0 +1,135 @@
+# 裝備代碼格式（第 2 版）
+
+裝備代碼是一段文字，記錄一個《瑪奇》台服角色的裝備、技能與素質，可以貼到[魔古工坊的裝備模擬](https://mabinogi.moguforge.com/gear/)。這份文件寫給要產生或讀取代碼的軟體作者。
+
+欄位的實際檢查規則以 `public/_shared/gear/normalize.js` 為準，metadata 的白名單以 `public/_shared/gear/keys.js` 為準。
+
+## 外觀
+
+```
+mogugi-gear:<版本>:<內容>
+```
+
+- `mogugi-gear:` 是格式名稱，任何軟體產生的代碼都用它，不代表由 mogugi 產生。
+- `<版本>` 是格式版本，目前是 `2`。
+- `<內容>` 是 JSON 壓縮後的文字，只含英數、`-`、`_`。
+
+## 編碼
+
+1. 把資料寫成 JSON（UTF-8）。
+2. 用 raw DEFLATE 壓縮（RFC 1951，沒有 zlib 或 gzip 的檔頭）。
+3. 轉成 base64url（RFC 4648 第 5 節），去掉結尾的 `=`。
+4. 前面加上 `mogugi-gear:2:`。
+
+```js
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
+
+const encode = (gear) => `mogugi-gear:2:${deflateRawSync(JSON.stringify(gear)).toString('base64url')}`;
+const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2], 'base64url')));
+```
+
+代碼是別人貼來的文字，讀取時請限制大小，並把內容當成不可信的資料，顯示前要跳脫。魔古工坊的上限是整段文字 1,048,576 字元、解壓後 2,097,152 位元組。
+
+也可以做成連結：`https://mabinogi.moguforge.com/gear/#<完整代碼>`。代碼要放在 `#` 後面，瀏覽器不會把這一段送到伺服器。
+
+## 版本規則
+
+- JSON 裡的 `v` 必須是數字，而且和前綴的版本相同，不同時視為內容損壞。
+- 只增加欄位時不升版本，讀取時請忽略不認得的欄位。改變既有欄位的意思才會升版本。
+- 格式版本和軟體版本無關，軟體改版只要改 `source.version`。
+- 魔古工坊目前可讀第 1 版。第 1 版沒有 `source`，改用頂層的文字欄位 `mogugi` 記 mogugi 的版本，其餘欄位相同。新的代碼請用第 2 版。
+
+## 省略、空的與格式不對
+
+- **沒讀到就省略欄位**，不要填 0 或空清單。
+- **讀到了但沒有**，用該欄位的空值：清單用 `[]`，其他見各欄位說明。
+- 格式不對的欄位當作沒讀到，不影響其他欄位。例外是 `skillRanks` 的壓縮寫法有錯時，整份代碼視為損壞。
+
+## 欄位
+
+除了 `v`，其他欄位都是選填；缺少的部分，頁面就不計算或不顯示。id 都是遊戲內的編號，數值是遊戲內的單位，例外另外註明。
+
+### 基本
+
+| 欄位 | 內容 |
+|---|---|
+| `v` | **必填**，數字 `2` |
+| `source` | `{ app, version }`，產生代碼的軟體。`app` 是代號，1 到 32 個英數字或 `-`；`version` 是軟體自己的版本，1 到 32 字，不可含控制字元或只有空白。兩個都要有，否則整個當作沒有。只供顯示與查問題，不能當成來源證明 |
+| `capturedAt` | 產生時間，ISO 8601，例如 `2026-12-26T21:00:00+08:00` |
+| `metaRule` | 數字。`2` 表示 metadata 依 `trimItemMeta()` 的規則帶出所有允許的數字 |
+| `name` | 角色名稱 |
+
+### 角色
+
+| 欄位 | 內容 |
+|---|---|
+| `panel` | 角色面板：`charType`、`level`、`cumulatedLevel`、`dualWield`、`limits`（各素質上限）、`parts`（各素質的組成，依位置，讀不到的位置是 `null`）等 |
+| `profile` | `supportRace`、`trainingTalent`、`age`、`rebirths`、`maxLevel`、`titles: { titleId, optionTitleId }`、`talent: { grandmasterTalentId, ownedTitleIds }`、`multiClass: { currentClassId, classes: [{ classId, exp, arcanaLevel, awakeningExp }] }` |
+| `skillRanks` | `{ 技能 id: 段位 }`，段位 0 到 100 的整數。戰鬥特性也在這裡（技能 58000～58018、58200～58202）。也可以用壓縮寫法 `{ 段位: [第一個 id, 和前一個的差, …] }`，見 `ranks.js` |
+| `conditions` | `[{ id, params }]`，身上的狀態。`params` 只放 `CONDITION_KEYS` 列出的狀態，其他填空字串 |
+| `blessing` | 布蘿妮的祝福階數，0 到 4，0 是沒有 |
+
+### 裝備
+
+| 欄位 | 內容 |
+|---|---|
+| `items` | `[{ pocket, item }]`，身上的裝備。`pocket` 是裝備欄位編號 |
+| `totems` | 同 `items`，只放啟用中的圖騰 |
+| `egoWeapons` | `[{ pocket, type, options }]`，精靈武器 |
+| `ogham` | `[{ kind, level, slot, options }]`，歐甘符文 |
+| `farm` | `[{ facility, text }]`，浪漫農場的設施，`text` 是只留 `FARM_KEYS` 的 metadata |
+| `magicCircles` | `{ setsAt, sets }`，四組魔法陣，每組三格 `{ ability, level }` 或 `null` |
+| `stardust` | `{ grade, levels, enabled, supportDamage }`，星塵；`supportDamage` 的單位是 % |
+| `extraSets` | 額外裝備欄，規則較多，見 `keys.js` 的說明 |
+
+`item` 必須有 `id`，其他常用欄位：`attackMin`、`attackMax`、`balance`、`defense`、`protection`、`enchantPrefix`、`enchantSuffix`、`special: { type, level }`、`metalware: [{ id, level }]`、`awakening: [{ code, level }]`、`metadata`，以及效果清單 `prefixEffects`、`suffixEffects`、`blessEffects`、`relicEffects`、`artisanEffects`、`upgradeEffects`、`fireEffects`（每項 `{ code, value }`，有條件時加 `cond: { func, a, b }`）。
+
+`metadata` 是遊戲的 `KEY:型別:值;…` 文字，**一定要先用 `keys.js` 的 `trimItemMeta()` 過濾**：原始內容可能有其他玩家的名稱與 EID。
+
+### 星盤與卡牌 `astrology`
+
+```js
+{
+  active: 1,                         // 使用中的組，0 到 3，0 是第 1 組
+  charts: [ 組, 組, null, null ],     // 固定四組，沒有內容的組是 null
+  deck: [6, 1, 0, 14, 20],           // 固定五格的卡片 id，0 是空格，順序與重複都保留
+  cardLevels: [30, 25, …]            // 固定 22 個，依序是卡片 1 到 22 的等級
+}
+```
+
+每一組是 9 個陣列，依下面的技能順序，內容是效果 id，0 是空格：
+
+| 技能 id | 27200 | 27201 | 27202 | 27203 | 27204 | 27205 | 27206 | 27208 | 27210 |
+|---|---|---|---|---|---|---|---|---|---|
+| 格數 | 4 | 7 | 6 | 7 | 7 | 7 | 7 | 3 | 5 |
+
+- 四個欄位各自選填，長度或內容不對的欄位各自當作沒讀到。
+- 沒有星盤是 `charts` 四個 `null`；沒有放卡片是 `deck` 五個 `0`。
+- 卡片等級 0 是未持有還是 0 級，目前不確定，請不要自行解讀。
+
+### 寵物 `pets`
+
+`[{ race, level }]`，例如 `[{ "race": 524, "level": 65 }, { "race": 169 }]`。
+
+- 範圍是**整個帳號**的寵物，不是單一角色。
+- `race` 是種族 id，必填，大於 0；同一種族可以重複。
+- `level` 選填，0 到 65535，沒有確認過就不要放。
+- 最多 500 隻。超過，或任何一隻沒有正確的 `race`，整份清單當作沒讀到。
+- 遊戲只在登入時送出這份清單：沒讀到就省略，沒有寵物是 `[]`。
+
+### 季節生活特性 `livingTraits`
+
+`[[特性效果 id, 等級], …]`，例如 `[[101, 3], [205, 1]]`。
+
+- 效果 id 大於 0，等級是 0 以上的整數，同一個效果只能出現一次，最多 500 筆。任何一筆不對，整份清單當作沒讀到。
+- 沒讀到就省略，沒有是 `[]`。
+
+## 隱私規則
+
+代碼會被貼到公開的地方，產生時請遵守：
+
+- 除了角色自己的 `name`，不放任何人名：物品的製作者、擁有者、設計者，以及寵物名稱都不行。
+- 不放任何 EID（角色、物品、寵物），也不放帳號資料。
+- 不放看得出遊玩時間的時間戳記，例外是 `capturedAt`、`magicCircles.setsAt` 與工匠改造的到期時間。
+- metadata 只放 `trimItemMeta()` 或 `trimMeta()` 留下的內容。
+- `source` 只放軟體代號與版本，不放使用者資訊。
