@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { KINDS } from '../public/_shared/gamedata.js';
-import { exportBuild, writeBuild, TABLES, GEAR_TABLES, ASTROLOGIST_TABLES, IMAGE_SOURCES } from '../tools/gamedata/export.mjs';
+import { exportBuild, writeBuild, TABLES, GEAR_TABLES, ASTROLOGIST_TABLES, TRAIT_TABLES, IMAGE_SOURCES } from '../tools/gamedata/export.mjs';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 const PNG_A = Buffer.from('89504e47-a', 'utf8');
@@ -25,7 +25,7 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
   db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(1, PNG_A, 'x');
   db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(2, PNG_A, 'x');
   db.prepare('INSERT INTO icon VALUES (?, ?, ?)').run(3, PNG_B, 'x');
-  for (const t of [...TABLES, ...(schema >= 16 ? GEAR_TABLES : []), ...(schema >= 18 ? ASTROLOGIST_TABLES : [])]) {
+  for (const t of [...TABLES, ...(schema >= 16 ? GEAR_TABLES : []), ...(schema >= 18 ? [...ASTROLOGIST_TABLES, ...TRAIT_TABLES] : [])]) {
     if (t === drop) continue;
     if (t === 'meta') {
       db.exec('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
@@ -67,6 +67,9 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
     } else if (t === 'astrologist_card_grade') {
       db.exec('CREATE TABLE astrologist_card_grade (card_id INTEGER, grade INTEGER, var1 REAL, PRIMARY KEY (card_id, grade)) WITHOUT ROWID');
       db.prepare('INSERT INTO astrologist_card_grade VALUES (?, ?, ?)').run(3, 0, 2.5);
+    } else if (t === 'specialization') {
+      db.exec('CREATE TABLE specialization (specialization_id INTEGER PRIMARY KEY, skill_id INTEGER, local_name TEXT, local_name_key TEXT, category INTEGER, icon_id INTEGER)');
+      db.prepare('INSERT INTO specialization VALUES (?, ?, ?, ?, ?, ?)').run(10002, 58002, '衝擊相消', 'specializationcommon.55', 2, 3);
     } else if (t === 'race') {
       db.exec('CREATE TABLE race (race_id INTEGER PRIMARY KEY, local_name TEXT, string_id TEXT)');
     } else if (t === 'farm_facility') {
@@ -136,6 +139,13 @@ test('schema 18 adds the star chart and card tables with their icons', () => {
   for (const t of ASTROLOGIST_TABLES) assert.throws(() => exportBuild(fixture({ schema: 18, drop: t }), 'tw-v173'), new RegExp(`missing table ${t}$`));
 });
 
+test('schema 18 adds the combat traits with their cards, by the id of the trait', () => {
+  const b = exportBuild(fixture({ schema: 18, arcanaIcon: true }), 'tw-v173');
+  assert.deepEqual(JSON.parse(b.tables.get('specialization')), [{ specialization_id: 10002, skill_id: 58002, local_name: '衝擊相消', category: 2, icon: sha(PNG_B) }]);
+  assert.deepEqual(b.imagesIndex.specializationimage, { 10002: sha(PNG_B) });
+  assert.throws(() => exportBuild(fixture({ schema: 18, drop: 'specialization' }), 'tw-v173'), /missing table specialization$/);
+});
+
 test('schema 18 lists the names of the pets by themselves: the race table is too big for a phone', () => {
   const path = fixture({ schema: 18 });
   const db = new DatabaseSync(path);
@@ -149,10 +159,10 @@ test('schema 18 lists the names of the pets by themselves: the race table is too
   assert.ok(!exportBuild(fixture({ schema: 17 }), 'tw-v173').tables.has('gear_pet_name'));
 });
 
-test('schema 17 neither needs the star chart tables nor mentions them', () => {
+test('schema 17 neither needs the tables of schema 18 nor mentions them', () => {
   const b = exportBuild(fixture({ schema: 17, arcanaIcon: true }), 'tw-v173');
-  assert.deepEqual([...b.tables.keys()].filter((t) => t.startsWith('astrologist')), []);
-  assert.deepEqual(Object.keys(b.imagesIndex).filter((k) => k.startsWith('astrologist')), []);
+  assert.deepEqual([...b.tables.keys()].filter((t) => /^(astrologist|specialization)/.test(t)), []);
+  assert.deepEqual(Object.keys(b.imagesIndex).filter((k) => /^(astrologist|specialization)/.test(k)), []);
 });
 
 test('the page and the notes know every kind of image', () => {

@@ -1,9 +1,6 @@
 // Pets and traits, as the code has them. Nothing on the page is calculated from these cards; each gives undefined when there is nothing to show.
-import { NO_EXTRA } from './extra-data.js';
+import { isCombatTrait, NO_EXTRA } from './extra-data.js';
 import { esc, skillName } from './html.js';
-
-/** The combat traits (戰鬥特性) among the skills, both ends included. Whether one is switched on is not in a code. */
-const COMBAT_TRAITS = [[58000, 58018], [58200, 58202]];
 
 const list = (rows) => (rows.length ? `<ul class="g-lines g-extras">${rows.map(([name, value]) => `<li><span>${name}</span><b>${esc(value)}</b></li>`).join('')}</ul>` : undefined);
 
@@ -27,10 +24,17 @@ export function petsSection({ gear, data }) {
   return rows.length ? `<p class="g-dim">帳號共 ${gear.pets.length} 隻${both ? '，等級為目前／累積' : ''}</p>${list(rows)}` : undefined;
 }
 
+/** The game has no skill icon for some traits: they share one picture of a lock. Those get a cut of their card, or no picture without a card. */
+function traitName(ui, id, row, card, shared) {
+  if (!row?.icon) return esc(row?.local_name ?? `#${id}`);
+  if (!shared.has(row.icon)) return skillName(ui, id, row.local_name, 20);
+  if (!card?.icon) return `<span class="g-skill">${esc(row.local_name)}</span>`;
+  return `<span class="g-skill"><span class="g-trait" data-category="${esc(card.category)}"><img class="g-icon" src="${esc(ui.img('specialization', card.specialization_id))}" alt="" loading="lazy"></span>${esc(row.local_name)}</span>`;
+}
+
 export function traitsSection({ gear, data }, ui) {
-  const isTrait = (id) => COMBAT_TRAITS.some(([from, to]) => id >= from && id <= to);
-  return list(Object.entries(gear.skillRanks ?? {}).map(([id, rank]) => [Number(id), rank]).filter(([id]) => isTrait(id)).sort(([a], [b]) => a - b).map(([id, rank]) => {
-    const row = data.skills[id];
-    return [row?.icon ? skillName(ui, id, row.local_name, 20) : esc(row?.local_name ?? `#${id}`), `Lv.${rank}`];
-  }));
+  const icons = Object.entries(data.skills).filter(([id, row]) => isCombatTrait(Number(id)) && row.icon).map(([, row]) => row.icon);
+  const shared = new Set(icons.filter((icon, i) => icons.indexOf(icon) !== i));
+  const { traitCards } = data.extra ?? NO_EXTRA;
+  return list(Object.entries(gear.skillRanks ?? {}).map(([id, rank]) => [Number(id), rank]).filter(([id]) => isCombatTrait(id)).sort(([a], [b]) => a - b).map(([id, rank]) => [traitName(ui, id, data.skills[id], traitCards[id], shared), `Lv.${rank}`]));
 }

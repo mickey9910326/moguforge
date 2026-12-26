@@ -19,7 +19,7 @@ function fakeFetch(routes) {
 test('constants point at the public resource host', () => {
   assert.equal(BASE, 'https://mabires.moguforge.com/');
   assert.equal(REGION, 'tw');
-  assert.deepEqual(KINDS, ['inv', 'skill', 'charactercondition', 'title', 'ogham', 'arcana', 'astrologisteffect', 'astrologistcard', 'astrologistcardtype']);
+  assert.deepEqual(KINDS, ['inv', 'skill', 'charactercondition', 'title', 'ogham', 'arcana', 'astrologisteffect', 'astrologistcard', 'astrologistcardtype', 'specialization']);
 });
 
 test('latest() is fetched once even when called concurrently', async () => {

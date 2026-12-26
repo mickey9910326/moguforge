@@ -481,6 +481,12 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
 .g-extras li { break-inside: avoid; align-items: center; }
 #gear-traits .g-extras { columns: 3 130px; column-gap: 18px; }
 .g-extras .g-skill { color: var(--ink); }
+/* The square of 64px at (8, 40) of a card of 80x150, 18px wide inside the frame. */
+.g-extras .g-trait { flex: none; width: 20px; height: 20px; border: 1px solid transparent; overflow: hidden; }
+.g-trait .g-icon { display: block; max-width: none; width: 22.5px; height: 42.1875px; margin: -11.25px 0 0 -2.25px; }
+.g-trait[data-category="1"] { border-color: #d9343a; }
+.g-trait[data-category="2"] { border-color: #14c864; }
+.g-trait[data-category="3"] { border-color: #1aa6dc; }
 #gear-result .g-extras small { display: inline; }
 .g-extras i { font-style: normal; white-space: nowrap; }
 

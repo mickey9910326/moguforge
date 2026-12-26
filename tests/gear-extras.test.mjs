@@ -20,6 +20,7 @@ const tables = {
   astrologist_card_grade: [{ card_id: 6, grade: 5, var1: 35, var2: 3.4 }, { card_id: 1, grade: 0, var1: 10 }, { card_id: 14, grade: 13, var1: 9, var2: 180, var3: 3 }],
   astrologist_card_type: [{ card_type: 1, local_name: '攻擊', icon: 'x' }, { card_type: 3, local_name: '干擾' }, { card_type: 4, local_name: '幸運' }],
   astrologist_card_synergy: [{ synergy_id: 1, card_type: 1, card_type_count: 2, description: '魔法攻擊力增加{0}', var1: 50 }, { synergy_id: 2, card_type: 1, card_type_count: 5, description: '魔法攻擊力大增{0}', var1: 150 }, { synergy_id: 7, card_type: 4, card_type_count: 2, description: '抽卡數減少{0}', var1: 1 }],
+  specialization: [{ specialization_id: 10000, skill_id: 58000, category: 1, icon: 'c' }, { specialization_id: 10002, skill_id: 58002, category: 2, icon: 'd' }, { specialization_id: 10003, skill_id: 58003, category: 1 }],
   gear_pet_name: [{ race_id: 524, local_name: '夏瑪拉' }, { race_id: 990143, local_name: '毒王蛇' }, { race_id: 990144, local_name: '毒王蛇' }],
 };
 const old = { ...buildGearData(base), extra: buildExtraData({}) };
@@ -115,6 +116,19 @@ test('combat traits come from the skill ranks: 58000 to 58018 and 58200 to 58202
   assert.equal(sections({ skillRanks: { 10001: 3 } }).traits, undefined);
 });
 
+test('traits that share one placeholder as their skill icon show a cut of their card instead, or nothing', () => {
+  const lock = (skill_id, local_name) => ({ skill_id, local_name, icon: 'lock' });
+  const data = { ...buildGearData({ skill: [{ skill_id: 58000, local_name: '堅定意志', icon: 'x' }, lock(58002, '衝擊相消'), lock(58003, '傷害吸收'), lock(58004, '起死回生')] }), extra: now.extra };
+  const images = (html) => html.match(/https:[^"]*/g);
+  const gear = { skillRanks: { 58000: 1, 58002: 2, 58003: 3, 58004: 4 } };
+  const s = sections(gear, data).traits;
+  assert.deepEqual(images(s), ['https://img/skill/58000.png', 'https://img/specialization/10002.png']);
+  assert.match(s, /<span class="g-trait" data-category="2"><img class="g-icon"/);
+  assert.match(text(s), /堅定意志 Lv\.1 衝擊相消 Lv\.2 傷害吸收 Lv\.3 起死回生 Lv\.4/);
+  assert.deepEqual(images(sections({ skillRanks: { 58002: 2 } }, data).traits), ['https://img/specialization/10002.png'], 'also when the player has only one of them');
+  assert.deepEqual(images(sections(gear, { ...data, extra: old.extra }).traits), ['https://img/skill/58000.png'], 'older game data: no lock');
+});
+
 test('nothing here changes a number, and a code without these fields has the page it had', async () => {
   const { gear } = await decodeGear(readFileSync(new URL('../public/_shared/gear/examples/bishop.txt', import.meta.url), 'utf8'));
   const data = { ...buildGearData(JSON.parse(readFileSync(new URL('./fixtures/gear/shared/tables.json', import.meta.url), 'utf8'))), extra: buildExtraData(tables) };
@@ -145,13 +159,16 @@ test('the new tables are asked for only when the game data has them and the code
   assert.deepEqual((await loadExtraData(full, before)).failed, []);
   assert.deepEqual(before.asked, []);
   const none = loader(18);
-  await loadExtraData({ pets: [], skillRanks: { 58000: 1 } }, none);
+  await loadExtraData({ pets: [], skillRanks: { 10001: 1, 58100: 1 } }, none);
   assert.deepEqual(none.asked, []);
   const pets = loader(18);
   assert.equal((await loadExtraData({ pets: full.pets }, pets)).extra.pets[524], '夏瑪拉');
   assert.deepEqual(pets.asked, ['gear_pet_name']);
+  const traits = loader(18);
+  assert.equal((await loadExtraData({ skillRanks: { 58002: 1 } }, traits)).extra.traitCards[58002].specialization_id, 10002);
+  assert.deepEqual(traits.asked, ['specialization']);
   const all = loader(18, ['astrologist_card']);
   assert.deepEqual((await loadExtraData(full, all)).failed, ['astrologist_card'], 'a real failure is told like that of any table');
   assert.deepEqual((await loadExtraData(full, { latest: async () => { throw new Error('offline'); } })).failed, [], 'the other tables tell that already');
-  assert.ok(TABLES.every((name) => !name.startsWith('astrologist') && name !== 'gear_pet_name'), 'mogugi loads every table of that list');
+  assert.ok(TABLES.every((name) => !/^(astrologist|specialization)/.test(name) && name !== 'gear_pet_name'), 'mogugi loads every table of that list');
 });

@@ -46,6 +46,7 @@ result.addEventListener('error', ({ target }) => {
   const { fallback } = target.dataset;
   if (fallback) { delete target.dataset.fallback; target.src = fallback; return; }
   target.style.visibility = 'hidden';
+  target.closest('.g-trait')?.removeAttribute('data-category'); // and with it the frame
   target.closest('.g-mark')?.classList.add('g-named');
 }, true);
 

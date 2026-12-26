@@ -31,6 +31,9 @@ export const ASTROLOGIST_TABLES = [
   'astrologist_effect', 'astrologist_effect_skill', 'astrologist_skill_type',
   'astrologist_card', 'astrologist_card_grade', 'astrologist_card_type', 'astrologist_card_synergy',
 ];
+// Combat traits with their cards, also added by schema 18.
+export const TRAIT_TABLES = ['specialization'];
+const SCHEMA_18_TABLES = [...ASTROLOGIST_TABLES, ...TRAIT_TABLES];
 // The item table is about 60 MB of JSON, too much for a phone; the gear page only needs these names,
 // plus the description of farm models, which states their stats.
 const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
@@ -50,9 +53,10 @@ export const IMAGE_SOURCES = {
   title: 'title',
   ogham: 'ogham_script', // schema 16
   arcana: 'arcana', // badges, schema 17
-  astrologisteffect: 'astrologist_effect', // schema 18, like the two below
+  astrologisteffect: 'astrologist_effect', // schema 18, like the three below
   astrologistcard: 'astrologist_card',
   astrologistcardtype: 'astrologist_card_type',
+  specialization: 'specialization', // cards of 80x150
 };
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -77,7 +81,7 @@ export function exportBuild(dbPath, tag) {
     const schema = Number(db.prepare('PRAGMA user_version').get().user_version);
     if (!SUPPORTED_SCHEMAS.includes(schema)) throw new Error(`unsupported schema ${schema}`);
     const have = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
-    const names = [...TABLES, ...(schema >= 16 ? GEAR_TABLES : []), ...(schema >= 18 ? ASTROLOGIST_TABLES : [])];
+    const names = [...TABLES, ...(schema >= 16 ? GEAR_TABLES : []), ...(schema >= 18 ? SCHEMA_18_TABLES : [])];
     for (const name of names) if (!have.has(name)) throw new Error(`missing table ${name}`);
 
     const meta = Object.fromEntries(db.prepare('SELECT key, value FROM meta').all().map((r) => [r.key, r.value]));
@@ -96,7 +100,7 @@ export function exportBuild(dbPath, tag) {
 
     const tables = new Map();
     // The index of an older schema keeps the kinds it always had.
-    const sources = Object.entries(IMAGE_SOURCES).filter(([, tbl]) => schema >= 18 || !ASTROLOGIST_TABLES.includes(tbl));
+    const sources = Object.entries(IMAGE_SOURCES).filter(([, tbl]) => schema >= 18 || !SCHEMA_18_TABLES.includes(tbl));
     const images = Object.fromEntries(sources.map(([k]) => [k, new Map()]));
     const kindOf = Object.fromEntries(sources.map(([k, tbl]) => [tbl, k]));
 
