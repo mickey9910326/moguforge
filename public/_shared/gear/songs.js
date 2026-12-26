@@ -36,6 +36,10 @@ export const SONG_SET_ITEMS = {
 /** What the set adds with this item, in %. */
 export const songSetValue = (set, id) => Number(Object.entries(SETS[set][1]).find(([, ids]) => ids.includes(id))?.[0] ?? 0);
 
+/** 特別的優雅絲緞翅膀 has a set of three things for all songs: the effect in %, seconds and the ratio of 天籟. In parts and trials it goes by LABEL. */
+const silk = (set) => Number(Object.keys(SETS[set][1])[0]);
+export const SILK_WINGS = { id: 3500879, label: '絲緞翅膀', music: silk('music'), seconds: silk('timeToo'), ratio: silk('ratio') };
+
 export const SONG_SETS = Object.fromEntries(['battle', 'vivace', 'march'].map((name) => [name, SETS[name][0]]));
 
 const SONGS = [
@@ -111,8 +115,10 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const [ownMusic, ownTime] = [Number(meta.MBB) || 0, Number(meta.MBD) || 0];
   if (meta.MBB === undefined && !carriesAllNumbers(gear)) missing.add('樂器改造的音樂效果');
 
+  const silkWings = raise[`music:${SILK_WINGS.label}`] ?? 0; // 1% more or less is the whole set
+  const silkMore = (what) => (silkWings / SILK_WINGS.music) * SILK_WINGS[what];
   const gearMusic = merged(kept('music', [['樂器演奏', rankRow(10003)?.var9 ?? 0], ['歌唱', rankRow(53200)?.var1 ?? 0], ...reforge('SkillVar7:10003', 'music'), ...others, ...wings.map(([label, v]) => [label === '魔力賦予' ? '翅膀賦予' : label, v]), ['稱號', titleSum('music', at)],
-    ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], ['套裝', setOf('music')],
+    ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], [SILK_WINGS.label, setOf('music')],
     ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + ticked.inCode]]).concat(raised('music')));
   const music = merged([...gearMusic, ...ticked.all, ['試算', trial.music ?? 0]]);
   if (totems.some((t) => t.id === MUSIC_CHARM && t.meta.IMITMBB === undefined)) missing.add('圖騰的音樂效果');
@@ -144,7 +150,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   });
 
   const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration), ['樂器', ownTime],
-    ['稱號', titleSum('duration', at)], ['套裝', setOf('time') + setOf('timeToo')], ['圖騰', totem('IMITMBF')], ['活動與藥水', medal(13)], ['娃娃包', buffSeconds(buffs)]];
+    ['稱號', titleSum('duration', at)], ['套裝', setOf('time')], [SILK_WINGS.label, setOf('timeToo') + silkMore('seconds')], ['圖騰', totem('IMITMBF')], ['活動與藥水', medal(13)], ['娃娃包', buffSeconds(buffs)]];
   // Without any circles in the code the choice below the numbers says so.
   for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {
@@ -155,7 +161,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const tenfold = Boolean(syncRow?.var20); // the level that also makes the ratios count ten times
   const ratio = (n) => reforges[`SkillVar${n}:10006`]?.value ?? 0;
   const more = Object.entries(raise).reduce((n, [id, v]) => n + (id.endsWith('Ratio') ? v : 0), 0); // each song is tried on its own
-  const chances = chancesOf(...[ratio(3) + setOf('ratio') + more, ratio(2)].map((n) => n * (tenfold ? 10 : 1)));
+  const chances = chancesOf(...[ratio(3) + setOf('ratio') + silkMore('ratio') + more, ratio(2)].map((n) => n * (tenfold ? 10 : 1)));
   const certain = chances[0] === 100 ? 'wonder' : chances[1] === 100 ? 'excellent' : null;
   const shownAs = certain === 'excellent' ? 1 : 2;
   const all = songs.flatMap((s) => s.rows);
@@ -173,7 +179,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   const besides = SONGS.flatMap((s) => [
     { key: `${s.set}Ratio`, code: 'SkillVar3:10006', name: '天籟演奏比例', where: '樂器', metric: 'wonder' },
     { key: `${s.set}Hold`, code: `SkillVar3:${s.skill}`, name: `${s.title}持續時間`, where: '衣服', metric: 'seconds', suffix: ' 秒' }]);
-  const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), quality: Number(meta.IMRBT) === RARITY,
+  const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), silk: SILK_WINGS, quality: Number(meta.IMRBT) === RARITY,
     speeds, others: besides,
     now: Object.fromEntries([...[...speeds, ...besides].map(({ key, code }) => [`song:reforge:${key}`, reforges[code]?.value ?? 0]), ...[['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))]),
     songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),

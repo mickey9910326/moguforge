@@ -5,7 +5,7 @@ import { detailsOf } from './limit-details.js';
 import { BUFF_KIND, LIMIT_KINDS, RELIC_KIND, SONG_GEARS, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
 import { bestOf, buffList, setKind } from './song-buffs.js';
 import { oghamFactor } from './rates.js';
-import { SONG_SKILLS } from './songs.js';
+import { SILK_WINGS, SONG_SKILLS } from './songs.js';
 import { titleRows } from './title-limits.js';
 import { weaponChoice } from './weapon-limits.js';
 
@@ -272,7 +272,7 @@ const stays = (r) => [BUFF_KIND, '秘法與歐甘', RELIC_KIND, '圖騰與護身
 /** Rows about the instrument alone. The reforge of the performance is on the accessories too, which are of the gear. */
 const ofInstrument = (r) => r.kind === '武器' && r.id !== 'top:play:reforge';
 /** Rows that a set can change but that nearly nobody has different ones of; each is of all songs while it is the same for them. */
-const SAME = ['top:song:title:first', 'top:song:title:second', 'top:music:翅膀賦予'];
+const SAME = ['top:song:title:first', 'top:song:title:second', 'top:music:翅膀賦予', `top:music:${SILK_WINGS.label}`];
 /** What counts of the instrument of a gear as it is, to tell whether two are the same. */
 const instrumentOf = ({ candidate, group }, data) => JSON.stringify([weaponChoice('music', [candidate], data, START_TRIAL).rows, group.limits.filter(ofInstrument)].map((rows) => rows.map((r) => [r.id, r.from, r.now, r.at])));
 /** The trial as one song has it: what is of all of them and, with the ids as they are without it, what has the mark of the song. */

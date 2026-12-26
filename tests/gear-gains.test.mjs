@@ -1070,6 +1070,22 @@ test('titles and wings are changed for all songs at once while they are the same
   assert.deepEqual(values(off.after), values(of(gear(3, 3, 0, 0)).now));
 });
 
+test('特別的優雅絲緞翅膀 can be put on for all songs, with their time and the ratio of 天籟', () => {
+  const ids = [236, 237, 238];
+  const all = tables({ ...RAW, set_element: ids.map((set_element_id) => ({ set_element_id, name: '', local_name: '', threshold_points: 10, condition_id: 880 + set_element_id })), item_set_element: ids.map((set_element_id) => ({ item_id: 3500879, set_element_id, element_name: '', points_min: 10, points_max: 10 })) });
+  const of = (id, trial = START_TRIAL) => { const g = bishop(); g.items.push({ pocket: 9, item: { id, metadata: '' } }); return part(buildModel(g, all, { ...freshUi(), buffs: [], trial }), 'music'); };
+  const told = (p) => [values(p.after), p.perform.map((r) => values(r.after))];
+  const id = 'top:music:絲緞翅膀';
+  const [plain, silk] = [of(19839), of(3500879)];
+  assert.deepEqual([thing(plain, id).from, thing(silk, id).from, thing(silk, id).atMost], ['沒有', '+1%', true]);
+  assert.equal(plain.sources.filter((r) => r.name === '特別的優雅絲緞翅膀').length, 1, 'one row for all songs');
+  assert.deepEqual(told(of(19839, tryOut(START_TRIAL, id, true))), told(silk));
+  assert.deepEqual(told(of(3500879, pickStep(START_TRIAL, thing(silk, id), 0))), told(plain));
+  const more = (metric) => silk.perform.find((r) => r.metric === metric).after[0] - plain.perform.find((r) => r.metric === metric).after[0];
+  assert.equal(more('seconds'), 30);
+  assert.ok(more('wonder') > 0 && silk.after[0] > plain.after[0]);
+});
+
 test('the enchants of the relics count for each relic, for the songs and the healing', () => {
   const all = tables({ ...RAW, optionset: [{ optionset_id: 21696, local_name: '純粹的' }, { optionset_id: 31792, local_name: '禮物' }, { optionset_id: 73004, description: '救贖的迴聲恢復量增加{0}%(上限10%)', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }] });
   const relic = (pocket, prefix, suffix) => ({ pocket, item: { id: 3600007, metadata: 'IMROM:4:73004;', relicEffects: [{ code: 1, value: 3 }], ...(prefix && { enchantPrefix: 21696, prefixEffects: [{ code: MUSIC, value: 1 }] }), ...(suffix && { enchantSuffix: 31792, suffixEffects: [{ code: 286, value: 3 }, { code: HEALING, value: 5 }] }) } });

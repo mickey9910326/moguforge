@@ -120,7 +120,7 @@ const RATIO = 'SkillVar2:10006';
 /** The cells of a magic circle about the length of a song. */
 const CIRCLES = { circleBattle: ['battleTime', 266], circleVivace: ['vivaceTime', 268], circleMarch: ['marchTime', 271] };
 /** What the bot adds by itself, or has a line for, of the parts of songs.js. */
-const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '農場物品'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝', '娃娃包'] };
+const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '絲緞翅膀', '農場物品'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝', '絲緞翅膀', '娃娃包'] };
 
 const total = (parts, of = () => true) => round(parts.reduce((n, [label, v]) => n + (of(label) ? v : 0), 0));
 const partsOf = (song, name) => song.part.makeup.find((m) => m.name === name)?.parts ?? [];

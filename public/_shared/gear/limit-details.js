@@ -7,7 +7,7 @@ import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { NONE, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { oghamFactor } from './rates.js';
-import { SONG_SET_ITEMS, SONG_SETS, SONG_SKILLS, songSetValue } from './songs.js';
+import { SILK_WINGS, SONG_SET_ITEMS, SONG_SETS, SONG_SKILLS, songSetValue } from './songs.js';
 import { POCKET_LABEL, weaponPockets, wornItems } from './sources.js';
 import { specialUpgrade } from './special.js';
 import { linesOf, round } from './support-effects.js';
@@ -101,6 +101,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
   return {
     'music:聖水': ofLines(MUSIC, '聖水', [...ARMOUR, main, ...ACCESSORIES]), 'music:魔力賦予': enchants(MUSIC, [...ARMOUR, main, ...ACCESSORIES]).filter(([place]) => place !== where(ROBE)),
     'music:翅膀賦予': enchants(MUSIC, [ROBE]).filter(([place]) => place === where(ROBE)).map(([, much]) => ['翅膀', much]),
+    [`music:${SILK_WINGS.label}`]: [['特別的優雅絲緞翅膀(魔力賦予)', `${share(SILK_WINGS.music)}${worn.some((e) => e.item.id === SILK_WINGS.id) ? '・目前穿著' : ''}`]],
     ...Object.fromEntries(['工匠改造', '改造', '聖火'].map((label) => [`music:${label}`, ofLines(MUSIC, label)])), 'music:遺物': onRelics(RELIC_ENCHANTS.genuine),
     'music:一代宗師': [[master?.name ?? '一代宗師', named(master?.unmapped) || NONE]], 'music:音樂才能': orNone(talentList(gear, data).map((t) => [t.name ?? '才能', named(t.unmapped)]).filter(([, v]) => v)),
     'music:秘法同步': [[arcana.name, null]], 'music:農場物品': farm, 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),
