@@ -38,7 +38,7 @@ const bishop = ({ int = 1000, limit = 950, bless = [], reforges = [], instrument
 };
 /** Something to add, where the page starts with nothing. */
 const SOME = { healing: '1', heal: '5', party: '5', magic: '100', int: '100', music: '1', play: '1', instrument: '1' };
-const modelOf = (gear, ui = {}) => buildModel(gear, data, { ...freshUi(), gains: SOME, buffs: [], ...ui });
+const modelOf = (gear, ui = {}) => buildModel(gear, data, { ...freshUi(), gains: SOME, buffs: [], dolls: [], ...ui });
 const part = (model, key) => model.gains?.find((p) => p.key === key);
 const row = (model, id) => model.gains.flatMap((p) => p.rows).find((r) => r.id === id);
 const values = (list) => list.map((v) => Math.round(v * 1e4) / 1e4);
@@ -94,7 +94,7 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   const of = (egoWeapons, on = []) => {
     const gear = bishop({ ranks: { ...RANKS, 59004: 15, 35130: 1 } });
     Object.assign(gear, { egoWeapons });
-    const ui = { ...freshUi(), gains: SOME, buffs: [], trial: { ...START_TRIAL, on } };
+    const ui = { ...freshUi(), gains: SOME, buffs: [], dolls: [], trial: { ...START_TRIAL, on } };
     const model = buildModel(gear, all, ui);
     return { p: part(model, 'debuff'), rows: Object.fromEntries(model.party[1].groups[0].rows.map((r) => [r.key, r.values])), html: renderSections(model, ui).gains };
   };
@@ -244,7 +244,7 @@ test('songs have the ticked buffs in them, and count as what every performance i
   assert.equal(part(none, 'music').plays.join(), '天籟');
   const rows = { arcana: [{ class_id: 2, local_name: '聖詠者' }], arcana_level: [{ class_id: 2, arcana_level: 10, var20: 10 }], skill_rank: [rank(10006, 15, { var5: 10, var6: 30 }), rank(53101, 15, { var3: 1000, var5: 20, var6: 20, var7: 11 })],
     metalware_ability: [reforge(6, 'SkillVar2:10006', 35)] };
-  const excellent = buildModel(bishop({ reforges: [[6, 1]] }), tables(rows), { ...freshUi(), buffs: [] });
+  const excellent = buildModel(bishop({ reforges: [[6, 1]] }), tables(rows), { ...freshUi(), buffs: [], dolls: [] });
   assert.equal(part(excellent, 'music').plays.join(), '優秀');
   assert.equal(part(excellent, 'music').now[0], 22);
 });
@@ -285,7 +285,7 @@ const forAll = ({ on, picks }) => ({ on: on.flatMap(ofSongs), picks: Object.from
 /** A thing the gear has is taken off by its row, on the first step. */
 const turn = (t, id, on) => (id.includes(':') && !on && !/^top:/.test(id) ? { ...t, on: [...t.on, `top:${id}`], picks: { ...t.picks, [`top:${id}`]: 0 } } : tryOut(t, id, on));
 const trying = (gear, ids, ui = {}) => { // ids: [id, ticked]
-  const u = { ...freshUi(), gains: SOME, buffs: [], isOpen: () => true, ...ui };
+  const u = { ...freshUi(), gains: SOME, buffs: [], dolls: [], isOpen: () => true, ...ui };
   u.trial = forAll(ids.reduce((t, [id, on]) => turn(t, id, on), START_TRIAL));
   const model = buildModel(gear, data, u);
   return { model, u, html: (gainTab) => renderSections(model, { ...u, gainTab }).gains };
@@ -323,21 +323,22 @@ test('a reforge taken off leaves nothing, and what is typed goes on that', () =>
 });
 
 test('buffs are what the player has: no change to undo, and each kind says what it is worth', () => {
-  const mine = ['fireDragon', 'firstDragon', 'flameDoll'];
-  const p = part(modelOf(bishop(), { buffs: mine }), 'music');
+  const mine = ['fireDragon', 'firstDragon'];
+  const p = part(modelOf(bishop(), { buffs: mine, dolls: [310] }), 'music');
   assert.deepEqual([p.changes, p.after], [0, p.now]);
   assert.deepEqual(p.sources.filter((r) => r.group === 'buffs').map((r) => [r.id, r.on, r.changed]), [['buff:potion', false, false], ['buffs:喇叭', false, false], ['buffs:精靈龍', true, false], ['buffs:卡片神諭', false, false], ['buffs:娃娃包', true, false]]);
   // What is on: with it and without. What is not: what the best of the kind would give more.
-  const now = (buffs) => part(modelOf(bishop(), { buffs }), 'music').now;
+  const now = (buffs, dolls = [310]) => part(modelOf(bishop(), { buffs, dolls }), 'music').now;
   const apart = (a, b) => values(now(a).map((v, i) => v - now(b)[i]));
-  for (const [id, more, less] of [['buffs:精靈龍', mine, ['flameDoll']], ['buffs:娃娃包', mine, mine.slice(0, 2)], ['buff:potion', [...mine, 'potion'], mine], ['buffs:喇叭', [...mine, 'bigHorn'], mine], ['buffs:卡片神諭', [...mine, 'cardLovers', 'cardChariot', 'cardSun'], mine]]) assert.deepEqual(values(thing(p, id).values), apart(more, less), id);
+  for (const [id, more, less] of [['buffs:精靈龍', mine, []], ['buff:potion', [...mine, 'potion'], mine], ['buffs:喇叭', [...mine, 'bigHorn'], mine], ['buffs:卡片神諭', [...mine, 'cardLovers', 'cardChariot', 'cardSun'], mine]]) assert.deepEqual(values(thing(p, id).values), apart(more, less), id);
+  assert.deepEqual(values(thing(p, 'buffs:娃娃包').values), values(now(mine).map((v, i) => v - now(mine, [])[i])));
+  assert.deepEqual(values(thing(part(modelOf(bishop(), { buffs: mine }), 'music'), 'buffs:娃娃包').values), values(now(mine).map((v, i) => v - now(mine, [])[i])), 'without one: what the best would give');
 });
 
 test('one of a kind is picked in place of the other, and none by an empty choice', () => {
-  assert.deepEqual(setKind(['potion', 'flameDoll'], '娃娃包', ['rowanDoll']), ['potion', 'rowanDoll']);
-  assert.deepEqual(setKind(['potion', 'flameDoll'], '娃娃包', []), ['potion']);
-  const html = trying(bishop(), [], { buffs: ['rowanDoll'] }).html('music');
-  assert.match(html, /<select class="g-choice" data-buff="娃娃包"[^>]*>(?:(?!<\/select>).)*<option value="rowanDoll" selected>/);
+  const doll = { id: 'dolls', kind: '娃娃包' };
+  assert.deepEqual(setKind(['potion', 'smallHorn'], '喇叭', ['bigHorn']), ['potion', 'bigHorn']);
+  assert.deepEqual([setKind(['potion', doll], '娃娃包', []), setKind(['potion', doll], '喇叭', [])], [['potion'], ['potion', doll]]);
 });
 
 test('a ticked amount counts in the numbers below what the player has, an invalid one does not', () => {
@@ -425,7 +426,7 @@ const short = ({ holy = 59, totems = [[TOTEM, 10]], erg = 40, body = {}, levels 
   return gear;
 };
 const limited = (gear, ids = [], ui = {}) => {
-  const u = { ...freshUi(), gains: SOME, buffs: [], isOpen: () => true, trial: ids.reduce((t, [id, on]) => turn(t, id, on), START_TRIAL), ...ui };
+  const u = { ...freshUi(), gains: SOME, buffs: [], dolls: [], isOpen: () => true, trial: ids.reduce((t, [id, on]) => turn(t, id, on), START_TRIAL), ...ui };
   const model = buildModel(gear, limitTables, u);
   const p = part(model, 'debuff');
   assert.ok(!p.now.includes(null), `every number is there: ${p.missing}`);
@@ -628,7 +629,7 @@ test('the songs: ticked, the numbers are those of the same gear with the most of
 test('the reforges of the speeds are of the shoes and the accessories, and count before all else', () => {
   const row_ = (id, code, name) => ({ ...reforge(id, code, 1), name, base_max_level: 3, base_max_level_acc: 3, limit_break: 1 });
   const all = tables({ ...RAW, metalware_ability: [...RAW.metalware_ability, row_(7, 'SkillVar5:53106', '進行曲徒步移動速度'), row_(8, 'SkillVar5:53103', '活潑板魔法施展速度')] });
-  const of = (reforges, trial = START_TRIAL) => part(buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], trial }), 'music');
+  const of = (reforges, trial = START_TRIAL) => part(buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], dolls: [], trial }), 'music');
   const p = of([[7, 2]]);
   for (const [id, key, now] of [['top:song:reforge:marchMove', 'marchMove', '2 級'], ['top:song:reforge:vivaceCast', 'vivaceCast', '沒有']]) {
     const r = thing(p, id, key.slice(0, -4));
@@ -648,7 +649,7 @@ test('how often a performance comes is as 普洛貓 has it, and sure from 120 or
 test('how often 天籟 comes and how long a song lasts follow what is tried on the gear of the song', () => {
   const row_ = (id, code, name, most, more = {}) => ({ ...reforge(id, code, 1), name, base_max_level: most, base_max_level_acc: 3, limit_break: 1, ...more });
   const all = tables({ ...RAW, metalware_ability: [...RAW.metalware_ability, row_(7, 'SkillVar3:10006', '天籟之音演奏比例', 6), row_(8, 'SkillVar3:53101', '戰場的序曲持續時間', 5, { initial_value: 5000, value_per_level: 5000, standard: 0.001 })] });
-  const of = (reforges, trial = START_TRIAL) => part(buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], trial }), 'music');
+  const of = (reforges, trial = START_TRIAL) => part(buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], dolls: [], trial }), 'music');
   const told = (p, metric, key = 'after') => p.perform.find((r) => r.metric === metric)[key];
   const p = of([[7, 2], [8, 1]]);
   assert.deepEqual(p.perform.map((r) => r.after.length), p.perform.map(() => p.columns.length));
@@ -740,7 +741,7 @@ test('each song has a gear of its own to change, also when they are the same', (
   const two = bishop({ extraSets: { active: -1, ownTitles: { titleId: 2, optionTitleId: 0 }, sets: [{ index: 0, items: [], titles: { titleId: 1, optionTitleId: 0 } }] } });
   two.profile.titles = { titleId: 2, optionTitleId: 0 };
   for (const [gear, from] of [[two, ['第 1 組', '原裝備', '原裝備']], [bishop(), Array(3).fill('目前穿著')]]) {
-    const of = (trial, ui = {}) => { const u = { ...freshUi(), buffs: [], trial, gainTab: 'music', isOpen: () => true, ...ui }; const model = buildModel(gear, all, u); return { p: part(model, 'music'), html: renderSections(model, u).gains }; };
+    const of = (trial, ui = {}) => { const u = { ...freshUi(), buffs: [], dolls: [], trial, gainTab: 'music', isOpen: () => true, ...ui }; const model = buildModel(gear, all, u); return { p: part(model, 'music'), html: renderSections(model, u).gains }; };
     const { p, html } = of(START_TRIAL);
     assert.deepEqual(p.gears, { 戰場裝備: from[0], 活潑板裝備: from[1], 進行曲裝備: from[2] });
     assert.deepEqual([...new Set(p.columns.map((c) => c.song))], SONGS);
@@ -778,7 +779,7 @@ test('the titles are picked from a list, and count with all they give, like on t
     title(5, 7, '歐哈德', '音樂增益技能效果增加11\\n聖詠者獎勵效果\\n音樂增益技能效果增加2\\n治癒效果增加20%'), title(6, 7, '馬努斯', '治癒效果增加20%'), title(7, 7, '菲莉絲', '治癒效果 10% 增加', ': : SetParamOnEquip(int, 15);'), title(8, 7, '菲莉絲', '治癒效果 10% 增加', ': : SetParamOnEquip(int, 15);')] });
   const of = (titleId, optionTitleId, trial = START_TRIAL, ui = {}) => {
     const gear = bishop(); gear.profile.titles = { titleId, optionTitleId };
-    const u = { ...freshUi(), buffs: [], trial, isOpen: () => true, ...ui };
+    const u = { ...freshUi(), buffs: [], dolls: [], trial, isOpen: () => true, ...ui };
     const model = buildModel(gear, all, u);
     return { model, healing: part(model, 'debuff'), music: part(model, 'music'), html: renderSections(model, u).gains };
   };
@@ -810,7 +811,7 @@ test('the titles are picked from a list, and count with all they give, like on t
 
 test('不完美的空想王冠光環 takes 10% more off with the life barrier, worn or tried', () => {
   const all = tables({ ...RAW, arcana_level: [{ ...RAW.arcana_level[0], description: '生命的帳幕傷害減少率' }] });
-  const model = (id, trial = START_TRIAL, from = all) => { const g = bishop(); g.items.push({ pocket: 16, item: { id, metadata: '' } }); return buildModel(g, from, { ...freshUi(), buffs: [], trial }); };
+  const model = (id, trial = START_TRIAL, from = all) => { const g = bishop(); g.items.push({ pocket: 16, item: { id, metadata: '' } }); return buildModel(g, from, { ...freshUi(), buffs: [], dolls: [], trial }); };
   const of = (...args) => part(model(...args), 'debuff');
   const halo = (p) => p.sources.find((r) => r.id === 'top:barrier:halo');
   const near = (a, b) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${a} ${b}`);
@@ -831,7 +832,7 @@ test('不完美的空想王冠光環 takes 10% more off with the life barrier, w
 
 test('the life barrier has a column of its own once the arcana has it', () => {
   const all = tables({ ...RAW, arcana_level: [{ ...RAW.arcana_level[0], description: '生命的帳幕傷害減少率' }] });
-  const of = (more, ui = {}) => { const model = buildModel(bishop(more), all, { ...freshUi(), buffs: [], ...ui }); return { model, p: part(model, 'debuff') }; };
+  const of = (more, ui = {}) => { const model = buildModel(bishop(more), all, { ...freshUi(), buffs: [], dolls: [], ...ui }); return { model, p: part(model, 'debuff') }; };
   const { model, p } = of({});
   const last = p.columns.at(-1);
   assert.deepEqual([last.name, last.full, last.unit], ['減傷率', '生命的帳幕傷害減少率', '%']);
@@ -1040,7 +1041,7 @@ test('the instrument is changed for all songs at once when it is the same one, a
   const gear = (quality) => bishop({ items: [held(10, WAND), { pocket: 11, item: instrument(4) }],
     extraSets: { active: -1, ownTitles: { titleId: 0, optionTitleId: 0 }, sets: [{ index: 0, titles: { titleId: 1, optionTitleId: 0 }, items: [{ slot: 5, item: instrument(quality) }] }] } });
   const all = tables({ ...RAW, title: [{ title_id: 1, type: 3, local_name: '戰場的序曲大師', effect_description: '戰場的序曲技能效果增加 8', effect: '' }] });
-  const of = (quality, trial = START_TRIAL) => part(buildModel(gear(quality), all, { ...freshUi(), buffs: [], trial }), 'music');
+  const of = (quality, trial = START_TRIAL) => part(buildModel(gear(quality), all, { ...freshUi(), buffs: [], dolls: [], trial }), 'music');
   const [same, other] = [of(4), of(5)];
   for (const p of [same, other]) assert.equal(new Set(Object.values(p.gears)).size, 2, 'two gears');
   const weapons = (p) => p.sources.filter((r) => r.id.endsWith('top:song:weapon')).map((r) => [r.id, r.kind]);
@@ -1075,7 +1076,7 @@ test('titles and wings are changed for all songs at once while they are the same
     g.profile.titles = { titleId: ownTitle, optionTitleId: 0 };
     return g;
   };
-  const of = (g, trial = START_TRIAL) => part(buildModel(g, all, { ...freshUi(), buffs: [], trial }), 'music');
+  const of = (g, trial = START_TRIAL) => part(buildModel(g, all, { ...freshUi(), buffs: [], dolls: [], trial }), 'music');
   const ids = (p, name) => p.sources.filter((r) => r.name === name).map((r) => r.id);
   // The battle and the march have titles that give each of them the same; 活潑板 has none.
   const p = of(gear(3, 3));
@@ -1096,7 +1097,7 @@ test('titles and wings are changed for all songs at once while they are the same
 test('特別的優雅絲緞翅膀 can be put on for all songs, with their time and the ratio of 天籟', () => {
   const ids = [236, 237, 238];
   const all = tables({ ...RAW, set_element: ids.map((set_element_id) => ({ set_element_id, name: '', local_name: '', threshold_points: 10, condition_id: 880 + set_element_id })), item_set_element: ids.map((set_element_id) => ({ item_id: 3500879, set_element_id, element_name: '', points_min: 10, points_max: 10 })) });
-  const of = (id, trial = START_TRIAL) => { const g = bishop(); g.items.push({ pocket: 9, item: { id, metadata: '' } }); return part(buildModel(g, all, { ...freshUi(), buffs: [], trial }), 'music'); };
+  const of = (id, trial = START_TRIAL) => { const g = bishop(); g.items.push({ pocket: 9, item: { id, metadata: '' } }); return part(buildModel(g, all, { ...freshUi(), buffs: [], dolls: [], trial }), 'music'); };
   const told = (p) => [values(p.after), p.perform.map((r) => values(r.after))];
   const id = 'top:music:絲緞翅膀';
   const [plain, silk] = [of(19839), of(3500879)];
@@ -1112,7 +1113,7 @@ test('特別的優雅絲緞翅膀 can be put on for all songs, with their time a
 test('芙露亞的草葉頭冠 counts for all songs, and instead of the hat of 活潑板 when it gives as much', () => {
   const HAT = 2120636;
   const all = tables({ ...RAW, set_element: [{ set_element_id: 114, name: '', local_name: '', threshold_points: 10, condition_id: 660 }], item_set_element: [{ item_id: HAT, set_element_id: 114, element_name: '', points_min: 10, points_max: 10 }] });
-  const model = (item, trial = START_TRIAL) => { const g = bishop(); g.items.push({ pocket: 8, item: { metadata: '', ...item } }); return buildModel(g, all, { ...freshUi(), buffs: [], trial }); };
+  const model = (item, trial = START_TRIAL) => { const g = bishop(); g.items.push({ pocket: 8, item: { metadata: '', ...item } }); return buildModel(g, all, { ...freshUi(), buffs: [], dolls: [], trial }); };
   const of = (item, trial) => part(model(item, trial), 'music');
   const crown = (music, seconds) => ({ id: 2110274, metadata: `MBB:4:${music};MBD:4:${seconds};` });
   const told = (p) => [values(p.after), p.perform.map((r) => values(r.after))];
@@ -1143,7 +1144,7 @@ test('芙露亞的草葉頭冠 counts for all songs, and instead of the hat of �
 test('the enchants of the relics count for each relic, for the songs and the healing', () => {
   const all = tables({ ...RAW, optionset: [{ optionset_id: 21696, local_name: '純粹的' }, { optionset_id: 31792, local_name: '禮物' }, { optionset_id: 73004, description: '救贖的迴聲恢復量增加{0}%(上限10%)', option_list: ': : SetSkillVarOnEquip(relic_of_murias, 0.01, 59001, 14, 100);' }] });
   const relic = (pocket, prefix, suffix) => ({ pocket, item: { id: 3600007, metadata: 'IMROM:4:73004;', relicEffects: [{ code: 1, value: 3 }], ...(prefix && { enchantPrefix: 21696, prefixEffects: [{ code: MUSIC, value: 1 }] }), ...(suffix && { enchantSuffix: 31792, suffixEffects: [{ code: 286, value: 3 }, { code: HEALING, value: 5 }] }) } });
-  const of = (n, m, trial = START_TRIAL) => { const g = bishop(); for (let i = 0; i < 4; i++) g.items.push(relic(32 + i, i < n, i < m)); return buildModel(g, all, { ...freshUi(), buffs: [], trial }); };
+  const of = (n, m, trial = START_TRIAL) => { const g = bishop(); for (let i = 0; i < 4; i++) g.items.push(relic(32 + i, i < n, i < m)); return buildModel(g, all, { ...freshUi(), buffs: [], dolls: [], trial }); };
   const bare = of(0, 0);
   for (const [key, id, made] of [['music', 'top:music:遺物', (n) => of(n, 0)], ['music', 'top:instrument:遺物', (n) => of(0, n)], ['debuff', 'top:healing:遺物', (n) => of(0, n)]]) {
     const r = thing(part(bare, key), id);
@@ -1198,7 +1199,7 @@ test('the numbers of the songs: every effect, the time once, and the performance
   // Tried on one song only, each has its own.
   const all = tables({ ...RAW, metalware_ability: [...RAW.metalware_ability, { ...reforge(7, 'SkillVar3:10006', 1), name: '天籟之音演奏比例', base_max_level: 6, base_max_level_acc: 3, limit_break: 1 }] });
   const id = 'battle~top:song:reforge:battleRatio';
-  const q = part(buildModel(bishop({ reforges: [[7, 2]] }), all, { ...freshUi(), buffs: [], trial: { on: [id], picks: { [id]: 4 } } }), 'music');
+  const q = part(buildModel(bishop({ reforges: [[7, 2]] }), all, { ...freshUi(), buffs: [], dolls: [], trial: { on: [id], picks: { [id]: 4 } } }), 'music');
   assert.deepEqual(q.compared.map((g) => g.rows.slice(-3).map((r) => r.name)), Array(3).fill(['天籟比例', '優秀比例', '普通比例']));
   assert.ok(q.compared[0].rows.at(-3).after > q.compared[0].rows.at(-3).now && q.compared[1].rows.at(-3).after === q.compared[1].rows.at(-3).now);
 });
@@ -1207,7 +1208,7 @@ test('修改前後 says once which performance the effects are of, and with each
   const heads = (html) => [...html.split('修改前後')[1].matchAll(/<thead.*?<\/thead>/gs)].map(([h]) => h.match(/<th [^>]*>(.*?)<\/th>/s)[1].replace(/<[^>]+>/g, ''));
   const all = tables({ ...RAW, arcana_level: [{ class_id: 2, arcana_level: 10, var20: 10 }], metalware_ability: [...RAW.metalware_ability.slice(0, 3), reforge(6, 'SkillVar2:10006', 35), { ...reforge(7, 'SkillVar3:10006', 1), name: '天籟之音演奏比例', base_max_level: 6, base_max_level_acc: 3, limit_break: 1 }] });
   const of = (reforges, picks = {}, key = 'music') => {
-    const model = buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], trial: { on: Object.keys(picks), picks } });
+    const model = buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], dolls: [], trial: { on: Object.keys(picks), picks } });
     return [part(model, key), renderSections(model, { ...freshUi(), gainTab: key }).gains];
   };
   const notes = (p) => p.compared.flatMap((g) => g.rows.map((r) => r.note).filter(Boolean));
@@ -1252,7 +1253,7 @@ test('the farm is a list to pick from for each kind of model, which add up', () 
   const facilities = [model(1, '浪漫農場甲', 3), model(2, '乙', 5), model(3, '丙', 3), model(4, '丁', 2, { additional_bonus_raw: 'ex4' }), model(5, '戊', 0, { additional_bonus_raw: 'ex5' }),
     { facility_id: 6, kit_item_id: 1006, local_name: '坐墊', description: '* 休息中效果\\n- 力量 +2, 音樂增益技能效果 +1' }];
   const all = tables({ ...RAW, farm_facility: facilities, gear_item_name: facilities.map((f) => ({ item_id: f.kit_item_id, local_name: f.local_name, description: f.description })) });
-  const of = (farm, trial = START_TRIAL) => buildModel(bishop({ farm }), all, { ...freshUi(), gains: SOME, buffs: [], trial }).gains.find((p) => p.key === 'music');
+  const of = (farm, trial = START_TRIAL) => buildModel(bishop({ farm }), all, { ...freshUi(), gains: SOME, buffs: [], dolls: [], trial }).gains.find((p) => p.key === 'music');
   const mine = [{ facility: 1, text: '' }, { facility: 5, text: 'EMU:1:4;ETL:1:4;' }];
   const p = of(mine);
   const rows = p.sources.filter((r) => r.kind === '農場');
@@ -1271,7 +1272,7 @@ test('the farm is a list to pick from for each kind of model, which add up', () 
 test('the coin makes all songs longer, and how much can be tried without a change of its other effects', () => {
   const coin = (seconds) => bishop({ totems: [{ item: { id: 5160412, metadata: `IMITMBD:f:0.5;IMITMBF:2:${seconds};` } }] });
   const id = 'top:time:圖騰';
-  const of = (gear, place) => buildModel(gear, data, { ...freshUi(), gains: SOME, buffs: [], trial: place === undefined ? START_TRIAL : { on: [id], picks: { [id]: place } } }).gains.find((p) => p.key === 'music');
+  const of = (gear, place) => buildModel(gear, data, { ...freshUi(), gains: SOME, buffs: [], dolls: [], trial: place === undefined ? START_TRIAL : { on: [id], picks: { [id]: place } } }).gains.find((p) => p.key === 'music');
   const times = (p) => p.perform.find((r) => r.metric === 'seconds');
   const p = of(coin(12));
   const row = p.sources.filter((r) => r.id === id);
@@ -1284,7 +1285,7 @@ test('the coin makes all songs longer, and how much can be tried without a chang
 
 test('how long a song lasts, before and after, and less is told from more by its sign', () => {
   const gear = bishop({ totems: [{ item: { id: 5160412, metadata: 'IMITMBF:2:12;' } }] });
-  const of = (place) => { const u = { ...freshUi(), gains: SOME, buffs: [], gainTab: 'music', trial: { on: ['top:time:圖騰'], picks: { 'top:time:圖騰': place } } }; return renderSections(buildModel(gear, data, u), u).gains; };
+  const of = (place) => { const u = { ...freshUi(), gains: SOME, buffs: [], dolls: [], gainTab: 'music', trial: { on: ['top:time:圖騰'], picks: { 'top:time:圖騰': place } } }; return renderSections(buildModel(gear, data, u), u).gains; };
   const [longer, shorter] = [of(20), of(4)].map((html) => comparedIn(html).filter((r) => r[2] !== r[3]));
   assert.deepEqual([longer, shorter].map((rows) => rows.map((r) => [r[1], r[4]])), ['▲ 8 秒', '▼ 8 秒'].map((by) => Array(3).fill(['持續時間', by])));
   assert.match(longer[0].slice(2, 4).join('|'), /^\d+ 分[^|]*\|\d+ 分/);

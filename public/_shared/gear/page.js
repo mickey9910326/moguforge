@@ -1,12 +1,14 @@
 import { codeInHash, decodeGear, ERROR_TEXT } from './codec.js';
-import { imageUrl, table } from '../gamedata.js';
+import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
-import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
+import { loadDebugData, loadExtraData } from './extra-data.js';
+import { buildModel, DEBUG_CARDS, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
-import { setKind, tickBuff } from './song-buffs.js';
+import { pickDoll, stepDoll } from './dolls.js';
+import { tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -46,6 +48,7 @@ result.addEventListener('error', ({ target }) => {
   const { fallback } = target.dataset;
   if (fallback) { delete target.dataset.fallback; target.src = fallback; return; }
   target.style.visibility = 'hidden';
+  target.closest('.g-trait')?.removeAttribute('data-category'); // and with it the frame
   target.closest('.g-mark')?.classList.add('g-named');
 }, true);
 
@@ -72,7 +75,7 @@ function renderAll() {
 function applyFolds() {
   for (const id of CARDS) {
     const head = $(`[data-fold="${id}"]`, result);
-    if (!head) continue; // gains, debug, compare and unread are not on every page
+    if (!head) continue; // not every card is on every page
     head.setAttribute('aria-expanded', String(isOpen(id)));
     $(`#gear-${id}-body`, result).hidden = !isOpen(id);
   }
@@ -83,21 +86,25 @@ function reveal(id) {
   applyFolds();
 }
 
+/** Puts new HTML into a section; focus and scroll positions stay. */
+function draw(id, html) {
+  const el = $(`[data-section="${id}"]`, result);
+  const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
+  const at = scrollAreas(el).map((a) => [a.dataset.keepScroll, a.scrollLeft, a.scrollTop]);
+  el.innerHTML = html;
+  readImages(el);
+  for (const [name, left, top] of at) $(`[data-keep-scroll="${name}"]`, el)?.scrollTo(left, top);
+  if (focused) $(focused, el)?.focus({ preventScroll: true });
+  shown[id] = html;
+}
+
 /** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
 function update(keep) {
   model = buildModel(gear, data, ui);
   const next = renderSections(model, ui);
   for (const [id, html] of Object.entries(next)) {
     if (id === keep) { shown[id] = null; continue; } // what is typed is in the page only, so it is drawn anew next time, whatever it was before
-    if (html === shown[id]) continue;
-    const el = $(`[data-section="${id}"]`, result);
-    const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
-    const at = scrollAreas(el).map((a) => [a.dataset.keepScroll, a.scrollLeft, a.scrollTop]);
-    el.innerHTML = html;
-    readImages(el);
-    for (const [name, left, top] of at) $(`[data-keep-scroll="${name}"]`, el)?.scrollTo(left, top);
-    if (focused) $(focused, el)?.focus({ preventScroll: true });
-    shown[id] = html;
+    if (html !== shown[id]) draw(id, html);
   }
   if (keep === 'rates') refreshRates(next.rates);
   if (keep === 'gains') refreshGains(next.gains);
@@ -142,7 +149,7 @@ function refreshFields(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff', 'curiosity', 'fieldfold', 'reset', 'tried']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'doll', 'dollstep', 'dollscope', 'dolleffect', 'dollpreset', 'curiosity', 'fieldfold', 'reset', 'tried']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -159,12 +166,26 @@ async function copyCommand() {
   }
 }
 
+/** The data of the cards behind 除錯, only once that is open. What failed is asked for again when it is opened again. */
+async function loadDebug() {
+  if (!isOpen('debug') || ui.debugData === 'all' || model?.gear !== gear) return; // a code that is still loading comes here itself
+  const run = reading;
+  const { extra, complete } = await loadDebugData(gear, { latest, table });
+  if (run !== reading) return;
+  data = { ...data, extra: { ...data.extra, ...extra } };
+  ui.debugData = complete ? 'all' : 'some';
+  model = { ...model, data };
+  const next = renderSections(model, ui);
+  for (const id of DEBUG_CARDS) if (next[id] !== undefined && next[id] !== shown[id]) draw(id, next[id]); // the others stay as they are: something may be typed there
+}
+
 async function load(run = ++reading) {
   say('正在載入遊戲資料…');
-  const loaded = await loadGearData(table);
+  const [loaded, more] = await Promise.all([loadGearData(table), loadExtraData({ latest, table })]);
   if (run !== reading) return;
-  data = loaded.data;
-  ui.failed = loaded.failed;
+  data = { ...loaded.data, extra: more.extra };
+  ui.failed = [...loaded.failed, ...more.failed];
+  ui.debugData = false;
   try {
     renderAll();
   } catch (e) {
@@ -176,6 +197,7 @@ async function load(run = ++reading) {
     say('');
     return;
   }
+  loadDebug();
   countUsage(gear, Boolean(example));
   say(example ? '' : `已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
@@ -190,7 +212,9 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, curiosity: ui.curiosity, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
+  const classOf = (g) => g?.profile?.multiClass?.currentClassId;
+  const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear); // each arcana wants others
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -271,6 +295,8 @@ const ACTIONS = {
     ui.gains = { ...ui.gains, ...Object.fromEntries(GAINS.filter((g) => g.part === key).map((g) => [g.id, START_GAINS[g.id]])) };
     update();
   },
+  'dolls-best': () => { ui.dolls = model.dolls.best().bots; update(); },
+  'dolls-none': () => { ui.dolls = []; update(); },
   'close-all': () => { ui.open = new Set(); update(); },
 };
 
@@ -293,7 +319,17 @@ result.addEventListener('click', (e) => {
     return;
   }
   const { fieldfold, reset, tried } = el.dataset;
-  if (tried) {
+  if (el.dataset.dollstep) {
+    const [bot, by] = el.dataset.dollstep.split('|').map(Number);
+    ui.dolls = stepDoll(model.dolls.dolls, model.dolls.chosen ?? [], bot, by, model.dolls.most(bot));
+    update();
+  } else if (el.dataset.dollscope) {
+    ui.dollsAll = el.dataset.dollscope === 'all';
+    update();
+  } else if (el.dataset.chart) {
+    ui.chart = Number(el.dataset.chart);
+    update();
+  } else if (tried) {
     ui.tried = tried === 'after';
     update();
   } else if (fieldfold) {
@@ -309,6 +345,7 @@ result.addEventListener('click', (e) => {
   } else if (fold) {
     folds.set(fold, !isOpen(fold));
     if (INNER.includes(fold)) update(); else applyFolds();
+    if (fold === 'debug') loadDebug();
   } else if (act) ACTIONS[act]?.();
   else if (set && set !== ui.weaponSet) {
     // Keep looking at the same hand after the switch.
@@ -331,7 +368,7 @@ result.addEventListener('click', (e) => {
     update();
     reveal('detail');
     const detail = $('#gear-detail', result);
-    if (detail.getBoundingClientRect().top > innerHeight * 0.6) detail.scrollIntoView({ block: 'start' });
+    if (el.closest('[data-section="gains"]') || detail.getBoundingClientRect().top > innerHeight * 0.6) detail.scrollIntoView({ block: 'start' });
   }
 });
 
@@ -386,8 +423,17 @@ result.addEventListener('input', (e) => {
   } else if (pick) {
     ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).sources.find((r) => r.id === pick), Number(e.target.value));
     update();
-  } else if (e.target.dataset.buff) {
-    ui.buffs = setKind(ui.buffs, e.target.dataset.buff, e.target.value ? [e.target.value] : []);
+  } else if (e.target.dataset.doll) {
+    ui.dolls = pickDoll(model.dolls.dolls, model.dolls.chosen ?? [], Number(e.target.dataset.doll), e.target.checked);
+    update();
+  } else if (e.target.dataset.dollpreset) {
+    const { id, bots } = model.dolls.presets().find((c) => c.id === e.target.value) ?? {};
+    if (!bots) return;
+    ui.dolls = bots;
+    if (id === 'own' || id === 'all') ui.dollsAll = id === 'all'; // the list then has them
+    update();
+  } else if (e.target.dataset.dolleffect !== undefined) {
+    ui.dollEffect = e.target.value;
     update();
   } else if (e.target.dataset.curiosity !== undefined) {
     ui.curiosity = Number(e.target.value);

@@ -117,10 +117,11 @@ function withSync(rows, sync) {
 }
 
 /**
- * trial: stats to add to the totals only, as one more source below the caps.
+ * trial: stats to add to the totals only, as one more source below the caps. dolls: stats the panel of the code has from dolls that are out: they explain a part of
+ * the difference to the server and are in no total.
  * { groups: [{ name, note, rows, sum }], lists: groups with the single items of a row of the base, totals, unclassified, finalDamage: [{ name, percent }], bullets: stats of the loaded bullets }.
  */
-export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null, unmet, baseMode = BASE_MODE, trial = {} } = {}) {
+export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null, unmet, baseMode = BASE_MODE, trial = {}, dolls = {} } = {}) {
   const worn = wornItems(gear, weaponSet);
   const at = (pocket) => worn.find((e) => e.pocket === pocket);
   const pockets = weaponPockets(weaponSet);
@@ -234,7 +235,8 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows),
     { stats: statsOf(echoes.flatMap((e) => e.awakening.flatMap((a) => a.effects))) }, { stats: trial }]);
   // The client adds these to the window by itself, so the server sum lacks them (iruneko character-parameter.md).
-  const inServer = { ...sources, attackMax: (sources.attackMax ?? 0) - mastery.attackMax, attackMin: (sources.attackMin ?? 0) - mastery.attackMin };
+  const seen = total([{ stats: sources }, { stats: dolls }]);
+  const inServer = { ...seen, attackMax: (seen.attackMax ?? 0) - mastery.attackMax, attackMin: (seen.attackMin ?? 0) - mastery.attackMin };
   const lacking = (list, stats) => { for (const { stat, value } of list) if (stats.includes(stat)) inServer[stat] -= value; };
   lacking([...(master?.effects ?? []), ...bullets], ['attackMax', 'attackMin']);
   lacking(egos.flatMap((e) => e.effects), ['attackMax', 'attackMin', ...ALCHEMY]);
@@ -287,7 +289,8 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     const critRate = critFrom(wrap(t));
     return { ...converted(wrap(t)), ...(critRate === null ? {} : { critRate }), ...attributeAttack(kind, t, race), ...(shared === null ? {} : Object.fromEntries(ALCHEMY.map((k) => [k, shared]))) };
   };
-  const ours = made(valueOf(Object.keys(server)));
+  const withDolls = statTotals(gear, seen, { condition });
+  const ours = made(Object.fromEntries(Object.keys(server).map((k) => [k, withDolls[k].value])));
   for (const [k, v] of Object.entries(made(server))) {
     if (ours[k] === undefined || (rest[k] === null && k !== 'armorPierce' && !ALCHEMY.includes(k))) continue;
     rest[k] = Math.round(((rest[k] ?? 0) + v - ours[k]) * 100) / 100;

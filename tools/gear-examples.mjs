@@ -9,16 +9,19 @@ import { CONDITION_KEYS, FARM_KEYS, trimItemMeta, trimMeta } from '../public/_sh
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
 import { isPacked, unpackRanks } from '../public/_shared/gear/ranks.js';
 
-const PREFIX = 'mogugi-gear:1:';
-export const unpack = (code) => JSON.parse(inflateRawSync(Buffer.from(code.trim().slice(PREFIX.length), 'base64url')));
-export const pack = (raw) => PREFIX + deflateRawSync(JSON.stringify(raw), { level: 9 }).toString('base64url');
+export const unpack = (code) => JSON.parse(inflateRawSync(Buffer.from(code.trim().replace(/^mogugi-gear:\d+:/, ''), 'base64url')));
+/** With the version the character has: a sample stays in the format it was made in. */
+export const pack = (raw) => `mogugi-gear:${raw.v}:` + deflateRawSync(JSON.stringify(raw), { level: 9 }).toString('base64url');
 
 /** What the format does not list, as text; [] when the code is clean. */
 export function problemsOf(raw) {
   const out = [];
   // normalizeGear() drops every field and value of the wrong form, so nothing may be missing afterwards.
   const ranks = isPacked(raw.skillRanks) ? unpackRanks(raw.skillRanks) : raw.skillRanks;
-  if (!isDeepStrictEqual(normalizeGear(raw), { ...raw, skillRanks: ranks })) out.push('有清單外的欄位');
+  // In version 1 the source is the field mogugi.
+  const { mogugi, ...rest } = raw;
+  const expected = raw.v === 1 && mogugi !== undefined ? { source: { app: 'mogugi', version: mogugi }, ...rest } : raw;
+  if (!isDeepStrictEqual(normalizeGear(raw), { ...expected, skillRanks: ranks })) out.push('有清單外的欄位');
   const trimmed = (text, keys) => !text || trimMeta(text, keys) === text;
   const clean = (e) => !e.item.metadata || trimItemMeta(e.item.metadata) === e.item.metadata;
   if (!(raw.items ?? []).every(clean)) out.push('物品有清單外的 metadata');

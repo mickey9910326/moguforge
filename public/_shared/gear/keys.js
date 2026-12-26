@@ -77,6 +77,44 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  * item, of stones too: as in items, without the EXTRA_ITEM_UNUSED fields. egoWeapons: of the items of the set, left out when there are none.
  * These items never go into the top items list, where older pages would count them.
  */
+/**
+ * source: { app, version }, the program that made the code, from version 2 of the format on. app: 1 to 32 letters, digits and "-". version: its own version
+ * as text, 1 to 32 characters without control characters. A program that changes its version does not change v. A wrong source counts as none. It is
+ * whatever the maker wrote, so it is only shown, never trusted. Codes of version 1 have the version of mogugi in mogugi instead, which is read as a source.
+ */
+export const SOURCE_APP = /^[A-Za-z\d-]{1,32}$/;
+export const SOURCE_VERSION = /^(?=.*\S)\P{C}{1,32}$/u;
+
+/**
+ * astrology: { active, charts, deck, cardLevels }, the star charts (命運星盤) and cards of the astrologist. Only numbers of the game: no names, no entity ids.
+ * active: the chart in use, 0 to 3. charts: the four charts, null for one with nothing in it, else the effect ids by skill and slot as in ASTROLOGY_SLOTS,
+ * 0 for an empty slot. deck: five card ids in order, 0 for an empty place; a card may come twice. cardLevels: the levels of the cards 1 to 22; whether 0 means
+ * that the card is not owned is not known.
+ * Each is left out when it was not read, and one of the wrong form counts as not read. Read and none is four times null, and five zeros.
+ */
+/** [skill, slots] of a star chart, in the order of the game. 27208 is the star chart itself. */
+export const ASTROLOGY_SLOTS = [[27200, 4], [27201, 7], [27202, 6], [27203, 7], [27204, 7], [27205, 7], [27206, 7], [27208, 3], [27210, 5]];
+export const ASTROLOGY_CHARTS = 4;
+export const DECK_SIZE = 5;
+export const CARD_COUNT = 22;
+
+/**
+ * pets: [{ race, level, cumulatedLevel }], the pets of the whole account, not of the one character, in any order; one race may come several times. race: the race id.
+ * level: the present one, up to 65535. cumulatedLevel: as the game sends it, WITHOUT the present level, up to PET_CUMULATED_MAX; 0 is a value. Both are
+ * optional. No names of pets and no entity ids. The game sends the list at login only: left out when it was not read, [] when there are none. One entry
+ * without a race, or more than PETS_MAX entries, and the whole list counts as not read; a wrong level of either kind is left out alone.
+ */
+export const PETS_MAX = 500;
+export const PET_CUMULATED_MAX = 2 ** 32 - 1;
+
+/**
+ * dolls: { owned, active }, the bags of dolls (娃娃背包), from 2026-12-27. Only item ids: no entity ids and no names. owned: all bags the character carries, not those in
+ * the bank, in any order; an id comes as often as there are bags of it. active: the bags whose dolls are out, [] when none is, null when some are out and it is not
+ * known which: the game tells that only when they are called. Up to DOLLS_MAX in each. Left out when it was not read; one wrong id in owned drops the whole field, in
+ * active only active. While dolls are out, all numbers of the panel have what they give in them.
+ */
+export const DOLLS_MAX = 500;
+
 /** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
 export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryMin', 'injuryMax'];
 

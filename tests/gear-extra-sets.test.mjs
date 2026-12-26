@@ -32,7 +32,7 @@ test('the sets come through as they are, off or with one in use', () => {
 
 test('a code without them stays without them', async () => {
   const { gear } = await decodeGear(await encodeGear({ v: 1, items: [] }));
-  assert.deepEqual(gear, { v: 1, items: [] });
+  assert.deepEqual(gear, { v: 2, items: [] });
   for (const wrong of [null, 5, 'x', [], {}, { active: 1 }, { active: 1, sets: {} }]) assert.equal(extra(wrong), undefined, JSON.stringify(wrong));
 });
 
