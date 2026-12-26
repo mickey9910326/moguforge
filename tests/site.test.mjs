@@ -350,7 +350,7 @@ test('mabilat page has the control card and split sampling notes', () => {
   assert.ok(!html.includes('機房') && !html.includes('防火牆'), 'no DC or firewall wording');
 });
 
-const UMAMI_SCRIPT = '<script defer src="https://umami.elden-mogu.com/mw.js" ' +
+const UMAMI_SCRIPT = '<script defer src="https://moguumami.moguforge.com/mw.js" ' +
   'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>';
 // The # of the gear page can hold the code of a character, which the tracker would send with the URL.
 const umamiScript = (path) => (/gear/.test(path) ? UMAMI_SCRIPT.replace('></script>', ' data-exclude-hash="true"></script>') : UMAMI_SCRIPT);
@@ -359,7 +359,7 @@ test('every page loads the Umami tracker once, in <head>, only counting the real
   for (const { path, html } of pages) {
     const at = html.indexOf(umamiScript(path));
     assert.ok(at > 0 && at < html.indexOf('</head>'), `${path}: Umami script in <head>`);
-    assert.equal(html.split('umami.elden-mogu.com/mw.js').length, 2, `${path}: loaded once`);
+    assert.equal(html.split('moguumami.moguforge.com/mw.js').length, 2, `${path}: loaded once`);
   }
 });
 

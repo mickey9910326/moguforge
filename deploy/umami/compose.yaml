@@ -5,7 +5,7 @@
 #   docker compose down               # 資料在 named volume umami-db-data，會保留
 #
 # 對外：主機上既有的 cloudflared（token 啟動、路由在 Cloudflare 後台管理），
-# 在該 tunnel 加 Public Hostname：umami.elden-mogu.com → HTTP localhost:3000。
+# 在該 tunnel 加 Public Hostname：moguumami.moguforge.com → HTTP localhost:3000。
 
 x-logging: &logging
   driver: json-file
