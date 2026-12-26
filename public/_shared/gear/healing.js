@@ -204,7 +204,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const limits = limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades: UPGRADE.slice(0, supportMost(main.id)), own, erg: ERG, enhanced, halo: hasBarrier ? { ...HALO, worn: haloWorn } : null, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
-    plain, rates, owned, boosts, limits, reforged: { heal: { ...reforgeNow(HEAL), rune: heal.rune }, party: { ...reforgeNow(PARTY), rune: party.rune } }, warm: warmth ? WARM : 0,
+    plain, rates, owned, boosts, limits, reforged: { heal: { ...reforgeNow(HEAL), rune: heal.rune }, party: { ...reforgeNow(PARTY), rune: party.rune } },
     tables: [{ id: 'discord', caption: '不協和音', head: ['保護\n每層', `保護\n${LAYERS} 層`, '防禦\n每層', `防禦\n${LAYERS} 層`], sums: [1, 3], rows: discord },
       { id: 'wave', caption: '其他減益', head: ['保護', '防禦'], sums: [0, 1], rows: waves }, ...strong.map((s) => ({ id: s.key, caption: name(s.skill), head: ['一般', '暴擊'], sums: [0, 1], rows: s.rows })),
       { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed },
