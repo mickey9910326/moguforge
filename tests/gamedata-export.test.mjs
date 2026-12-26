@@ -67,6 +67,8 @@ function fixture({ schema = 15, region = 'tw', version = '173', titleIcon = true
     } else if (t === 'astrologist_card_grade') {
       db.exec('CREATE TABLE astrologist_card_grade (card_id INTEGER, grade INTEGER, var1 REAL, PRIMARY KEY (card_id, grade)) WITHOUT ROWID');
       db.prepare('INSERT INTO astrologist_card_grade VALUES (?, ?, ?)').run(3, 0, 2.5);
+    } else if (t === 'race') {
+      db.exec('CREATE TABLE race (race_id INTEGER PRIMARY KEY, local_name TEXT, string_id TEXT)');
     } else if (t === 'farm_facility') {
       db.exec('CREATE TABLE farm_facility (facility_id INTEGER PRIMARY KEY, kit_item_id INTEGER, additional_bonus_id INTEGER, xml TEXT)');
       const ins = db.prepare('INSERT INTO farm_facility VALUES (?, ?, ?, ?)');
@@ -132,6 +134,19 @@ test('schema 18 adds the star chart and card tables with their icons', () => {
   assert.deepEqual(JSON.parse(b.tables.get('astrologist_card_grade')), [{ card_id: 3, grade: 0, var1: 2.5 }]);
   for (const kind of ['astrologisteffect', 'astrologistcard', 'astrologistcardtype']) assert.deepEqual(b.imagesIndex[`${kind}image`], { 3: sha(PNG_B) }, kind);
   for (const t of ASTROLOGIST_TABLES) assert.throws(() => exportBuild(fixture({ schema: 18, drop: t }), 'tw-v173'), new RegExp(`missing table ${t}$`));
+});
+
+test('schema 18 lists the names of the pets by themselves: the race table is too big for a phone', () => {
+  const path = fixture({ schema: 18 });
+  const db = new DatabaseSync(path);
+  const ins = db.prepare('INSERT INTO race VALUES (?, ?, ?)');
+  ins.run(524, '夏瑪拉', '/pet/cheetah/vehicle/');
+  ins.run(169, '撒拉布蘭道馬', '/pet/horse/');
+  ins.run(170, '', '/pet/horse/');
+  ins.run(2057, '魯艾利', '/boss/no_pet_finish/');
+  db.close();
+  assert.deepEqual(JSON.parse(exportBuild(path, 'tw-v173').tables.get('gear_pet_name')), [{ race_id: 169, local_name: '撒拉布蘭道馬' }, { race_id: 524, local_name: '夏瑪拉' }]);
+  assert.ok(!exportBuild(fixture({ schema: 17 }), 'tw-v173').tables.has('gear_pet_name'));
 });
 
 test('schema 17 neither needs the star chart tables nor mentions them', () => {

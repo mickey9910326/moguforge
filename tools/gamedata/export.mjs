@@ -40,6 +40,8 @@ const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
   WHERE local_name <> '' AND (category LIKE '/equip%' OR category LIKE '%totem%' OR category LIKE '%privatefarmkit%'
     OR item_id IN (SELECT kit_item_id FROM farm_facility))
   ORDER BY item_id`;
+// The race table is about 750 kB of JSON; a list of pets needs only their names.
+const GEAR_PET_NAME_SQL = `SELECT race_id, local_name FROM race WHERE local_name <> '' AND string_id LIKE '%/pet/%' ORDER BY race_id`;
 // kind -> source table. URL path is `${kind}image/{region}/{id}/{id}.png`.
 export const IMAGE_SOURCES = {
   inv: 'item',
@@ -129,6 +131,8 @@ export function exportBuild(dbPath, tag) {
       tables.set('gear_item_name', Buffer.from(JSON.stringify(db.prepare(GEAR_ITEM_NAME_SQL).all()
         .map(({ description, ...row }) => (description ? { ...row, description } : row)))));
     }
+
+    if (schema >= 18) tables.set('gear_pet_name', Buffer.from(JSON.stringify(db.prepare(GEAR_PET_NAME_SQL).all())));
 
     const dir = dirName(tag, schema);
     const imagesIndex = Object.fromEntries(Object.entries(images).map(([kind, m]) => [
