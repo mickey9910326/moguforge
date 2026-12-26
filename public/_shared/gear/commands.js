@@ -50,16 +50,15 @@ export const COMMANDS = {
   mage: command('縛魂者', mage, [...PERSON, '武器', '稱號', '大師稱號', '細工', WORN, BATTLE], mage.autoFields),
   music: command('聖詠者', music, ['細工', '稱號', '裝備與狀態', '魔法陣與和聲', '樂器', '賦予與農場', '調整', '切裝'], music.autoFields, { part: 'music', untoldOf: music.untoldOf }),
 };
-/** A template that asks for the numbers of the window with the dolls out. That of the knight does not say. */
-const DOLLS_IN_PANEL = /乾淨面板.*娃/;
 /**
- * auto with the chosen dolls (dollState() of dolls.js): their critical damage in its own field, and the attack of the panel as it is with them. The stats of the page never
+ * auto with the chosen dolls (dollState() of dolls.js): their critical damage in its own field, and the attack of the panel as it is with them: the templates ask for that,
+ * and the one of the knight, which does not say, is filled in the same way (the player, 2026-12-27). The stats of the page never
  * have them, so nothing counts twice. panels(): [the source table, the same with the stats of the dolls].
  */
-export function withDolls({ TEMPLATE, FIELDS }, auto, { chosen, name, effects }, panels) {
+export function withDolls({ FIELDS }, auto, { chosen, name, effects }, panels) {
   if (!chosen || !('dollBag' in FIELDS)) return auto;
   const out = { ...auto, dollBag: { value: effects.critDamage ?? 0, detail: name || '沒有娃娃包' } };
-  if (!chosen.length || !TEMPLATE.some((line) => typeof line === 'string' && DOLLS_IN_PANEL.test(line))) return out;
+  if (!chosen.length) return out;
   const [plain, more] = panels().map(panelFields);
   for (const [field, { value }] of Object.entries(more)) if (out[field] && out[field].value === plain[field]?.value && value !== plain[field].value) out[field] = { value, detail: `${out[field].detail}，加上娃娃包` };
   return out;

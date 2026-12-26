@@ -101,7 +101,7 @@ test('effects in words', () => {
   assert.equal(effectText({ critDamage: 3, attackMax: 30, music: 2, musicTime: 11, moveSpeed: 7 }), '音樂效果 +2、音樂持續時間 +11 秒、暴擊傷害 +3%、最大傷害 +30、移動速度 +7%');
 });
 
-const base = { arcana: [{ class_id: 2, local_name: '聖詠者' }, { class_id: 3, local_name: '縛魂者' }, { class_id: 7, local_name: '幻變槍手' }],
+const base = { arcana: [{ class_id: 2, local_name: '聖詠者' }, { class_id: 3, local_name: '縛魂者' }, { class_id: 7, local_name: '幻變槍手' }, { class_id: 1, local_name: '元素騎士' }],
   skill_rank: [rank(53101, 15, { var3: 300000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 300000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }), rank(53106, 15, { var3: 300000, var5: 10, var6: 9 })] };
 const data = { ...buildGearData(base), extra: buildExtraData(TABLES_OF_DOLLS) };
 const old = { ...buildGearData(base), extra: buildExtraData({}) };
@@ -150,12 +150,16 @@ test('the attack of the command has the dolls once, with what their attributes t
   const parts = { str: [10, 0, 0, 0, 0, 0], dex: [10, 0, 0, 0, 0, 0], int: [10, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0], attackMax: [100, 0, 0, 0], attackMin: [50, 0, 0, 0], balance: [0, 0] };
   const limits = Object.fromEntries(['str', 'dex', 'int', 'will', 'luck', 'balance'].map((k) => [k, 0]));
   const gear = { ...gunner(), panel: { charType: 10002, level: 1, parts, limits } };
-  const at = (ui) => page(gear, ui).model;
+  const at = (ui, of = gear) => page(of, ui).model;
   const field = (m, f) => m.auto[f]?.value;
   assert.ok(field(at({}), 'attackMax') !== undefined);
   assert.ok(field(at({ dolls: [310] }), 'attackMax') >= field(at({}), 'attackMax') + 30);
   assert.equal(field(at({ dolls: [3] }), 'attackMax'), field(at({}), 'attackMax'));
   assert.match(at({ dolls: [310] }).auto.attackMax.detail, /娃娃包/);
+  const knight = { ...gear, profile: { ...gear.profile, multiClass: { ...gear.profile.multiClass, currentClassId: 1 } } };
+  const of = (dolls) => at({ dolls }, knight);
+  assert.deepEqual([field(of([2]), 'attackMax'), of([2]).values.dollBag], [field(of(null), 'attackMax') + 8, 1], 'that of the knight too (2026-12-27)');
+  assert.equal(of([]).auto.attackMax.value, of(null).auto.attackMax.value);
 });
 
 test('dolls that are out are in the panel of the game, so they explain part of the unknown difference', () => {
