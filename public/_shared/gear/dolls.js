@@ -181,10 +181,11 @@ function bestOnce(dolls, from, kind) {
 }
 
 export const timesText = (n) => (n > 1 ? ` ×${n}` : '');
+const isSame = (a, b) => [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
 const NO_TABLES = buildDolls({});
 /**
  * What the page shows and counts. ui.dolls: the bags the player chose, null before that: then the best of those in the code, or without any in the code the one the songs always had. ui.dollsAll: which list, null: of the code when it has one.
- * → { dolls, kind, read: whether the code has them, all, list, chosen: null when nothing is known to be out, effects, weight, name, partial, best(), most(): how many of a bag can be chosen, room(): whether one more has room, unknown: bags of the code in no table, out: those that are out by the code, null when it cannot tell which }.
+ * → { dolls, kind, read: whether the code has them, all, list, chosen: null when nothing is known to be out, effects, weight, name, partial, best(), presets(): [{ id, name, bots }] to choose from at once, preset(presets): the id of the one that is chosen, null for another choice, most(): how many of a bag can be chosen, room(): whether one more has room, unknown: bags of the code in no table, out: those that are out by the code, null when it cannot tell which }.
  */
 export function dollState(gear, data, ui, kind) {
   const dolls = data.extra?.dolls ?? NO_TABLES;
@@ -198,11 +199,16 @@ export function dollState(gear, data, ui, kind) {
   const nameOf = (bots) => [...new Set(bots)].map((bot) => `${dolls.list.find((d) => d.bot === bot)?.name ?? `#${bot}`}${timesText(countOf(bots, bot))}`).join('＋');
   const most = (bot) => Math.min(mostAlone(dolls, bot), all ? Infinity : countOf(mine, bot));
   const told = (bots) => ({ bots, name: nameOf(bots), weight: weightOf(dolls, bots), ...totalOf(dolls, bots) });
+  const out = gear.dolls?.active === null ? null : bagsOf(gear.dolls?.active ?? []);
+  const bestOfAll = () => bestOnce(dolls, asManyAsFit(dolls, dolls.list.map((d) => d.bot)), kind);
+  /** The choices for one press, each combination once. */
+  const presets = () => [{ id: 'none', name: '沒有', bots: [] }, ...(read ? [{ id: 'now', name: '現況', bots: out ?? [] }, { id: 'own', name: '身上最佳', bots: bestOnce(dolls, mine, kind) }] : []), { id: 'all', name: read ? '全部最佳' : '最佳', bots: bestOfAll() }]
+    .filter((c, i, list) => list.findIndex((other) => isSame(other.bots, c.bots)) === i);
   return {
-    dolls, kind, read, all, list, chosen, ...told(chosen ?? []), best: () => told(bestOnce(dolls, all ? asManyAsFit(dolls, list.map((d) => d.bot)) : mine, kind)),
+    dolls, kind, read, all, list, chosen, presets, preset: (list) => list.find((c) => isSame(c.bots, chosen ?? []))?.id ?? null, ...told(chosen ?? []), best: () => told(all ? bestOfAll() : bestOnce(dolls, mine, kind)),
     most, room: (bot) => countOf(chosen ?? [], bot) < most(bot) && fits(dolls, chosen ?? [], bot),
     unknown: read ? new Set(gear.dolls.owned.filter((item) => !dolls.items.has(item))).size : 0,
-    out: gear.dolls?.active === null ? null : bagsOf(gear.dolls?.active ?? []),
+    out,
   };
 }
 

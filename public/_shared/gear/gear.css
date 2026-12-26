@@ -315,25 +315,24 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-gainpart .g-lines { max-width: 520px; margin: 0; padding: 0 10px; list-style: none; }
 
 /* the list to choose the bags of dolls from */
-#gear-result .g-dollopen { display: flex; gap: 4px; align-items: center; width: 100%; min-height: 30px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: 13px var(--font-body); text-align: left; cursor: pointer; }
-.g-dollopen span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.g-dollopen svg { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.g-dollopen[aria-expanded="true"] svg { transform: rotate(90deg); }
-#gear-result .g-gaintable tr.g-dollrow > td { padding: 8px 10px 12px; text-align: left; white-space: normal; }
+#gear-result .g-dollpick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 4px; align-items: center; }
+#gear-result .g-dollpick .btn { min-height: 30px; padding: 2px 8px; font-size: 13px; }
+#gear-result .g-gaintable .g-dollpick small { color: var(--muted); grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+#gear-result .g-gaintable .g-dollpick small:empty { display: none; }
 .g-dolls { display: grid; gap: 8px; min-width: 0; font-family: var(--font-body); font-size: 14px; }
 .g-dollbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #gear-result .g-dollbar :is(.btn, select) { min-height: 34px; padding: 2px 11px; font-size: 14px; }
 #gear-result .g-dollbar select { flex: 1; min-width: 120px; max-width: 220px; }
 .g-dolls p { margin: 0; }
-#gear-result .g-dolls .g-dollsum small, #gear-result .g-gaintable .g-dolls .g-dollsum small { display: block; font-size: 12px; line-height: 1.5; color: var(--muted); white-space: normal; }
-#gear-result .g-dolls .g-dollsum b, #gear-result .g-gaintable .g-dolls .g-dollsum b { font-weight: 500; font-family: var(--font-body); color: var(--gear-value); }
+#gear-result .g-dolls .g-dollsum small { display: block; font-size: 12px; line-height: 1.5; color: var(--muted); white-space: normal; }
+#gear-result .g-dolls .g-dollsum b { font-weight: 500; font-family: var(--font-body); color: var(--gear-value); }
 .g-dolls ul { max-height: 264px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
 .g-dolls li + li { border-top: 1px solid var(--line); }
 .g-dolls li { position: relative; }
 .g-dolls label { display: grid; grid-template-columns: 16px minmax(0, 5fr) minmax(0, 6fr) 32px; gap: 10px; align-items: center; min-height: 32px; padding: 3px 10px; line-height: 1.35; cursor: pointer; }
 .g-dolls label:has(input:checked) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 #gear-result .g-dolls input { width: 16px; height: 16px; min-height: 0; margin: 0; }
-#gear-result .g-dolls label small, #gear-result .g-gaintable .g-dolls label small { font-size: 12px; color: var(--muted); white-space: normal; }
+#gear-result .g-dolls label small { font-size: 12px; color: var(--muted); white-space: normal; }
 #gear-result .g-dolls label span small { display: inline; margin-left: 6px; }
 /* how many of a bag, before its weight */
 .g-dolls .g-stepper { position: absolute; top: 50%; right: 48px; translate: 0 -50%; background: var(--surface); }
@@ -375,7 +374,6 @@ label.g-thing, .g-thing label { cursor: pointer; }
   .g-gaintabs { flex-basis: 100%; }
   .g-gaintable tbody .g-picked { grid-area: 1 / 2 / span 2; }
   #gear-result .g-choice { min-height: 36px; }
-  .g-gaintable tbody .g-dollrow .g-move { grid-column: 1 / -1; }
   #gear-result .g-stepper button { width: 34px; height: 32px; }
 }
 @container (max-width: 459px) {
@@ -463,6 +461,9 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-link { color: var(--gear-value) !important; justify-content: flex-start; }
 button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 0; border: 0; background: none; font: 14px var(--font-body); cursor: pointer; }
 .g-others { display: grid; gap: 6px; }
+.g-dollitem { min-width: 0; }
+.g-dollitem > span { flex: none; }
+.g-dollitem > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-body); }
 .g-item { border-radius: 10px; }
 
 /* extra equipment sets */
@@ -586,6 +587,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
 @media (min-width: 700px) {
   .g-sources { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-others { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .g-dollitem { grid-column: span 2; }
 }
 @media (min-width: 900px) {
   .g-halves:has(> :nth-child(2)) { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }

@@ -221,23 +221,65 @@ test('dolls that are out are in the panel of the game, so they explain part of t
 
 test('the list: where it is, both lists, the filter, and what is chosen', () => {
   const songs = page(bard(), { gainTab: 'music' });
-  assert.ok(!songs.s.gains.includes('data-doll='), 'folded at first');
-  assert.match(songs.s.gains, /data-dollopen[^>]*aria-expanded="false"[^>]*>.*?秘法火焰組合娃娃背包/s);
-  assert.ok(!songs.s.sources.includes('group:doll'));
-  const open = page(bard(owned([12, 21])), { gainTab: 'music', dollsOpen: true }).s.gains;
+  assert.ok(!songs.s.gains.includes('data-doll='), 'only in the details');
+  assert.ok(!/data-doll(step|scope|effect)=|dolls-(best|none)/.test(songs.s.gains));
+  const open = page(bard(owned([12, 21])), { selected: 'group:doll' }).s.detail;
   const bots = (html) => [...html.matchAll(/data-doll="(\d+)"( checked)?/g)].map(([, b, on]) => [Number(b), Boolean(on)]);
   assert.deepEqual(bots(open), [[10, true], [2, true]], 'what does the most for the songs first');
   assert.match(open, /data-dollscope="own" aria-pressed="true"/);
   const { sources, detail } = page(gunner(), { selected: 'group:doll' }).s;
-  assert.match(sources, /data-select="group:doll" aria-pressed="true"><span>娃娃背包<\/span><b>—</);
-  assert.match(page(gunner(owned([11, 12]))).s.sources, /<span>娃娃背包<\/span><b>2 個</);
-  const lines = [...page(bard(), { gainTab: 'music', dollsOpen: true }).s.gains.matchAll(/<\/span><small>([^<]*)<\/small>/g)].map((m) => m[1]);
-  assert.ok(lines.includes('暴擊傷害 +2%、魔法攻擊力 +9、鍊金術傷害（火） +5'), 'without anything for the songs only the first few');
+  assert.match(sources, /data-select="group:doll" aria-pressed="true"[^>]*><span>娃娃背包<\/span><b>選擇</);
+  const lines = (gear) => [...page(gear, { selected: 'group:doll' }).s.detail.matchAll(/<label title="([^"]*)">.*?<\/span><small>([^<]*)<\/small>/g)].map((m) => [m[1], m[2]]);
+  assert.ok(lines(bard()).some(([all, told]) => all.startsWith('暴擊傷害 +2%、魔法攻擊力 +9') && told === ''), 'only what the arcana needs, the rest on pointing');
+  assert.ok(lines(gunner()).some(([all, told]) => all.startsWith('暴擊傷害 +2%、魔法攻擊力 +9') && told === '暴擊傷害 +2%'));
   assert.equal(bots(detail).length, dolls.list.length);
   assert.ok(!detail.includes('data-dollscope'), 'without dolls in the code there is only one list');
   assert.deepEqual(bots(page(gunner(), { selected: 'group:doll', dollEffect: 'magicAttack' }).s.detail).map(([b]) => b), [3]);
   const options = [...detail.matchAll(/<option value="(\w+)"/g)].map((m) => m[1]);
   assert.deepEqual(options, ['music', 'musicTime', 'critDamage', 'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'moveSpeed', 'str', 'luck'], 'only what some doll has');
+});
+
+test('every arcana has the dolls among 其他加成, the songs too, with the names of what is chosen', () => {
+  const cell = (gear, ui, from) => page(gear, ui, from).s.sources.match(/<button[^>]*data-select="group:doll"[^>]*><span>娃娃背包<\/span><b>(.*?)<\/b>/)?.[1];
+  for (let id = 0; id < 12; id += 1) assert.equal(cell(character(id, []), { dolls: [] }), '選擇', `arcana ${id}, a code without dolls`);
+  assert.equal(cell(gunner(owned([11, 12]))), '甲娃娃背包＋乙娃娃背包');
+  assert.equal(cell(gunner(owned([]))), '選擇');
+  assert.equal(cell(bard()), '秘法火焰組合娃娃背包');
+  const sum = page(gunner(owned([13])), { selected: 'group:doll' }).s.detail.match(/<small title="([^"]*)">重量 ([^<]*)</);
+  assert.ok(!sum[2].includes('魔法攻擊力') && sum[1].includes('魔法攻擊力'), 'the sum too has only what the arcana needs');
+  // One choice, wherever it is made.
+  const { s, model } = page(bard(), { gainTab: 'music', dolls: [10], selected: 'group:doll' });
+  assert.match(s.sources, /<b>丁&amp;戊組合娃娃背包<\/b>/);
+  assert.match(s.detail, /data-doll="10" checked/);
+  assert.match(s.gains, /<small[^>]*>丁&amp;戊組合娃娃背包<\/small>/);
+  assert.equal(page(bard(), { selected: 'group:doll' }).s.detail.match(/data-doll="/g).length, dolls.list.length, 'all of them');
+  assert.equal(model.values.dollMusic, model.dolls.effects.music);
+  const note = (gear) => page(gear, { selected: 'group:doll' }).s.detail.match(/<p class="g-note">([^<]*)<\/p>/)[1];
+  assert.deepEqual([note(bard()), note(gunner())], ['會算進音樂效果與普洛貓指令，不加進素質。', '只用在普洛貓指令，不加進素質。']);
+  // Game data without the dolls has only the one of the songs.
+  assert.deepEqual([cell(bard(), {}, old), cell(gunner(), {}, old)], ['秘法火焰組合娃娃背包', undefined]);
+});
+
+test('the songs have one row for the dolls: a few choices, the name, and the way to the list', () => {
+  const row = (gear, ui, from) => {
+    const html = page(gear, { gainTab: 'music', ...ui }, from).s.gains.match(/<select[^>]*data-dollpreset.*?<\/tr>/s)[0];
+    return { options: [...html.matchAll(/<option value="(\w+)"( selected)?>(.*?)<\/option>/g)].map(([, id, on, text]) => `${id} ${text}${on ? ' *' : ''}`), name: html.match(/<small[^>]*>(.*?)<\/small>/)?.[1], html };
+  };
+  const first = row(bard());
+  assert.deepEqual([first.options, first.name], [['none 沒有', 'all 最佳 *'], '秘法火焰組合娃娃背包']);
+  assert.match(first.html, /<button type="button"[^>]*data-select="group:doll"[^>]*>自選<\/button>/);
+  assert.deepEqual(row(bard(), {}, old).options, ['none 沒有', 'all 最佳 *'], 'game data without the dolls');
+  assert.deepEqual([row(bard(), { dolls: [] }).options, row(bard(), { dolls: [] }).name], [['none 沒有 *', 'all 最佳'], '']);
+  assert.deepEqual(row(bard(), { dolls: [2] }).options, ['none 沒有', 'all 最佳', 'other 自選 *'], 'chosen in the list');
+  // With dolls in the code: what is out, the best of the own ones and of all, none of them twice.
+  assert.deepEqual(row(bard(owned([12, 21], [12]))).options, ['none 沒有', 'now 現況', 'own 身上最佳 *', 'all 全部最佳']);
+  assert.deepEqual(row(bard(owned([12, 21], [21, 12]))).options, ['none 沒有', 'now 現況 *', 'all 全部最佳'], 'in whatever order');
+  assert.deepEqual(row(bard(owned([12, 21], null))).options, ['none 沒有', 'own 身上最佳 *', 'all 全部最佳'], 'it is not known which are out');
+  assert.deepEqual(row(bard(owned([]))).options, ['none 沒有 *', 'all 全部最佳']);
+  assert.deepEqual(row(bard(owned([30]))).options, ['none 沒有', 'own 身上最佳 *']);
+  // Taking one is choosing its bags.
+  const { model } = page(bard(owned([12, 21], [12])), { gainTab: 'music' });
+  assert.deepEqual(model.dolls.presets().map((c) => [c.id, c.bots]), [['none', []], ['now', [2]], ['own', [2, 10]], ['all', [310]]]);
 });
 
 test('the tables of the dolls are not in the list mogugi loads', () => assert.ok(TABLES.every((name) => !/doll|autobot/.test(name))));

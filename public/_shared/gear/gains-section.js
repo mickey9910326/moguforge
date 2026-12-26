@@ -2,7 +2,6 @@
 import { shown } from './detail.js';
 import { amountOf, isZero, mostOf } from './gains.js';
 import { DOLLS } from './dolls.js';
-import { dollsSection } from './dolls-section.js';
 import { esc } from './html.js';
 import { BUFF_KIND, LIMIT_KINDS, NONE } from './limits.js';
 import { valueText } from './party-section.js';
@@ -94,13 +93,15 @@ function buffRow(r, columns, picked) {
   const ticks = () => `<td role="cell" class="g-move g-ticks" colspan="3">${r.options.map((b) => `<label><input type="checkbox" data-try="buff:${b.id}"${b.on ? ' checked' : ''}>${esc(b.short ?? b.name)}</label>`).join('')}</td>`;
   return `${opened(r)}<div class="g-named"><div class="g-thing g-nobox"><span>${esc(r.name)}</span></div>${sourceInfo(told)}</div></th>${ticks()}${worthCells(r, columns, picked)}</tr>`;
 }
-/** The bags of dolls, with the list to choose from below them once it is open. */
-function dollRow(r, columns, picked, dolls, ui) {
+/** The bags of dolls: a few choices, and the way to the whole list in the details of 素質來源. */
+function dollRow(r, columns, picked, dolls) {
   const given = ({ gives, seconds }, on = true) => (on && (gives.battle || seconds) ? limit(`+${gives.battle}%`, seconds ? `+${seconds} 秒` : '') : limit(NONE));
   const [now] = r.options;
-  const button = `<button type="button" class="g-dollopen" data-dollopen="1" aria-expanded="${ui.dollsOpen}">${chevron(1)}<span>${esc(dolls.name || NONE)}</span></button>`;
-  return `${opened(r)}<div class="g-named"><div class="g-thing g-nobox"><span>${esc(r.name)}</span></div></div></th>${given(now, r.on)}${given(now.best)}${moveCell(button)}${worthCells(r, columns, picked)}</tr>${
-    ui.dollsOpen ? `<tr role="row" class="g-dollrow"><td role="cell" class="g-move" colspan="${columns.length + 4}">${dollsSection(dolls, ui)}</td></tr>` : ''}`;
+  const presets = dolls.presets();
+  const at = dolls.preset(presets);
+  const options = [...presets, ...(at ? [] : [{ id: 'other', name: '自選' }])].map(({ id, name }) => `<option value="${id}"${id === (at ?? 'other') ? ' selected' : ''}>${name}</option>`).join('');
+  const pick = `<div class="g-dollpick"><select class="g-choice" data-dollpreset="1" aria-label="娃娃背包">${options}</select><button type="button" class="btn line" data-select="group:doll" aria-label="自選娃娃背包">自選</button><small title="${esc(dolls.name)}">${esc(dolls.name)}</small></div>`;
+  return `${opened(r)}<div class="g-named"><div class="g-thing g-nobox"><span>${esc(r.name)}</span></div></div></th>${given(now, r.on)}${given(now.best)}${moveCell(pick)}${worthCells(r, columns, picked)}</tr>`;
 }
 const moveCell = (inner = '') => `<td role="cell" class="g-move">${inner}</td>`;
 
@@ -169,7 +170,7 @@ function table(p, ui, tabs, dolls) {
     const told = open ? note : `${list.length} 項${changed ? `，改了 ${changed} 項` : ''}`;
     return `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 4}"><button type="button" class="g-gainfold" data-fold="${fold}" aria-expanded="${open}">${chevron(1)}<span>${heading}</span></button>${told && `<small>${esc(told)}</small>`}</th></tr>${open ? body() : ''}`;
   };
-  const things = (list) => list.map((r) => (r.name === DOLLS && r.options ? dollRow(r, columns, picked, dolls, ui) : (r.options?.length > 1 ? buffRow : thing)({ ...r, ...(r.options && { text: `${r.options[0].text}${r.options[0].inCode ? '・代碼已有' : ''}` }) }, columns, picked))).join('');
+  const things = (list) => list.map((r) => (r.name === DOLLS && r.options ? dollRow(r, columns, picked, dolls) : (r.options?.length > 1 ? buffRow : thing)({ ...r, ...(r.options && { text: `${r.options[0].text}${r.options[0].inCode ? '・代碼已有' : ''}` }) }, columns, picked))).join('');
   // The buffs of the songs are what the player has and not a thing to raise, so they stay in one place.
   const buffs = key === 'music' ? sources.filter((r) => r.kind === BUFF_KIND) : [];
   const own = new Set(Object.values(p.gears ?? {})).size > 1 ? p.gears : {}; // which gear it is only when they are not all the same

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decodeGear } from '../public/_shared/gear/codec.js';
 import { buildGearData, TABLES } from '../public/_shared/gear/data.js';
-import { buildExtraData, loadExtraData } from '../public/_shared/gear/extra-data.js';
+import { buildExtraData, loadDebugData, loadExtraData } from '../public/_shared/gear/extra-data.js';
 import { createFolds } from '../public/_shared/gear/folds.js';
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
@@ -142,6 +142,25 @@ test('nothing here changes a number, and a code without these fields has the pag
   assert.ok(page.includes('id="gear-traits"'));
 });
 
+test('the three cards are for checking: behind the debug switch, which is there for each of them alone, and named nowhere else', () => {
+  const page = (fields, u = ui()) => renderPage(buildModel(normalizeGear({ v: 2, ...fields }), now, u), u, (id) => createFolds(null).isOpen(id, false));
+  const all = { astrology: ASTROLOGY, pets: [{ race: 524 }], skillRanks: { 58000: 1 } };
+  const none = page({});
+  assert.ok(!none.includes('g-debug'));
+  for (const [key, id] of [['astrology', 'astrology'], ['pets', 'pets'], ['skillRanks', 'traits']]) {
+    const [before, after] = page({ [key]: all[key] }).split('<div class="g-debug">');
+    assert.match(after ?? '', /^<button type="button" data-fold="debug" aria-expanded="false"[^>]*>除錯<\/button><div id="gear-debug-body" hidden>/, id);
+    assert.ok(after.includes(`id="gear-${id}"`));
+    assert.equal(before.trimEnd(), none.trimEnd(), 'nothing else changes');
+  }
+});
+
+test('until their tables are there the three cards say so and ask for no picture', () => {
+  const s = sections({ astrology: ASTROLOGY, pets: [{ race: 524 }], skillRanks: { 58000: 1 } }, old, ui({ debugData: false }));
+  for (const id of ['astrology', 'pets', 'traits']) assert.equal(s[id], '<p class="g-dim">載入中…</p>', id);
+  assert.deepEqual(Object.keys(sections({}, old, ui({ debugData: false }))).filter((id) => ['astrology', 'pets', 'traits'].includes(id)), []);
+});
+
 test('the small cards start folded at every width, the star chart like the other cards', () => {
   const folds = createFolds(null);
   for (const id of ['pets', 'traits']) assert.deepEqual([folds.isOpen(id, false), folds.isOpen(id, true)], [false, false], id);
@@ -153,23 +172,31 @@ const loader = (schema, broken = []) => {
   return { asked, latest: async () => ({ schema }), table: async (name) => { asked.push(name); if (broken.includes(name)) throw new Error('503'); return tables[name] ?? []; } };
 };
 
-test('the new tables are asked for only when the game data has them and the code needs them', async () => {
+test('the page itself asks only for the tables of the dolls; those of the three cards are apart, by what the code has', async () => {
   const DOLLS = ['gear_doll_item', 'autobot', 'autobot_buffer'];
   const full = { astrology: ASTROLOGY, pets: [{ race: 524 }] };
   const before = loader(17);
-  assert.deepEqual((await loadExtraData(full, before)).failed, []);
-  assert.deepEqual(before.asked, []);
+  assert.deepEqual((await loadExtraData(before)).failed, []);
+  const early = await loadDebugData(full, before);
+  assert.deepEqual([early.complete, before.asked], [true, []], 'nothing is missing, it is not made yet');
+  const first = loader(18, ['autobot']);
+  assert.deepEqual((await loadExtraData(first)).failed, ['autobot'], 'a real failure is told like that of any table');
+  assert.deepEqual(first.asked, DOLLS);
   const none = loader(18);
-  await loadExtraData({ pets: [], skillRanks: { 10001: 1, 58100: 1 } }, none);
-  assert.deepEqual(none.asked, DOLLS, 'the dolls are for every code');
+  assert.equal((await loadDebugData({ pets: [], skillRanks: { 10001: 1, 58100: 1 } }, none)).complete, true);
+  assert.deepEqual(none.asked, []);
   const pets = loader(18);
-  assert.equal((await loadExtraData({ pets: full.pets }, pets)).extra.pets[524], '夏瑪拉');
-  assert.deepEqual(pets.asked, [...DOLLS, 'gear_pet_name']);
+  assert.equal((await loadDebugData({ pets: full.pets }, pets)).extra.pets[524], '夏瑪拉');
+  assert.deepEqual(pets.asked, ['gear_pet_name']);
   const traits = loader(18);
-  assert.equal((await loadExtraData({ skillRanks: { 58002: 1 } }, traits)).extra.traitCards[58002].specialization_id, 10002);
-  assert.deepEqual(traits.asked, [...DOLLS, 'specialization']);
-  const all = loader(18, ['astrologist_card']);
-  assert.deepEqual((await loadExtraData(full, all)).failed, ['astrologist_card'], 'a real failure is told like that of any table');
-  assert.deepEqual((await loadExtraData(full, { latest: async () => { throw new Error('offline'); } })).failed, [], 'the other tables tell that already');
+  const { extra } = await loadDebugData({ skillRanks: { 58002: 1 } }, traits);
+  assert.equal(extra.traitCards[58002].specialization_id, 10002);
+  assert.deepEqual(traits.asked, ['specialization']);
+  assert.ok(!('dolls' in extra), 'it goes over the data of the page, which has them');
+  const broken = await loadDebugData(full, loader(18, ['astrologist_card']));
+  assert.deepEqual([broken.complete, broken.extra.pets[524]], [false, '夏瑪拉'], 'the others are there');
+  const offline = { latest: async () => { throw new Error('offline'); } };
+  assert.deepEqual((await loadExtraData(offline)).failed, [], 'the other tables tell that already');
+  assert.equal((await loadDebugData(full, offline)).complete, false);
   assert.ok(TABLES.every((name) => !/^(astrologist|specialization)/.test(name) && name !== 'gear_pet_name'), 'mogugi loads every table of that list');
 });

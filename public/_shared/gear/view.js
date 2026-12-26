@@ -39,7 +39,7 @@ import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', dollsOpen: false, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], debugData: 'all', isOpen: () => false, img: () => '' });
 
 /** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
 function songGears(party, candidates, options) {
@@ -95,7 +95,7 @@ export function buildModel(gear, data, given) {
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates, party, figures,
     gains,
-    dolls: { ...dolls, place: gains?.some((p) => p.key === 'music') ? 'gains' : dolls.dolls.known ? 'sources' : null },
+    dolls: { ...dolls, inSources: forSongs || dolls.dolls.known },
     partColumn: wornPart?.column ?? null,
     debuffs: best?.rows ?? debuffRows(gear, data, weaken),
     debuffSets: best?.sets ?? 0,
@@ -246,7 +246,7 @@ function sourcesSection({ look, selected, dolls }, ui) {
   const block = (title, cls, body, extra = '') => `<div class="g-part"><div class="g-parthead"><h3>${title}</h3>${extra}</div><div class="${cls}">${body}</div></div>`;
   const sets = ['I', 'II'].map((s) => `<button type="button" data-set="${s}" aria-pressed="${ui.weaponSet === s}" aria-label="武器組 ${s}">${s}</button>`).join('');
   const others = ['farm', 'totem', 'skill', 'talent', 'arcana', 'condition'].map((id) => { const g = [...table.lists, ...table.groups].find((x) => x.id === id); return !g ? '' : `<button type="button" class="g-item" data-select="group:${id}" aria-pressed="${selected === `group:${id}`}"><span>${g.name}</span><b>${g.rows.length || '—'}${g.rows.length ? ' 項' : ''}</b></button>`; }).join('')
-    + (dolls.place === 'sources' ? `<button type="button" class="g-item" data-select="${OF_DOLLS}" aria-pressed="${selected === OF_DOLLS}"><span>娃娃背包</span><b>${dolls.bots.length ? `${dolls.bots.length} 個` : '—'}</b></button>` : '');
+    + (dolls.inSources ? `<button type="button" class="g-item g-dollitem" data-select="${OF_DOLLS}" aria-pressed="${selected === OF_DOLLS}" title="${esc(dolls.name)}"><span>娃娃背包</span><b>${esc(dolls.name || '選擇')}</b></button>` : '');
   return `${gearMenu(look)}<div class="g-sources">${block('裝備', 'g-grid', grid, `<div class="g-sets">${sets}</div>`)}
     <div class="g-side">${block('遺物', 'g-row g-4', [32, 33, 34, 35].map((p, i) => worn(p, `遺物 ${i + 1}`)).join(''))}
     ${block('回音石', 'g-row g-3', [62, 63, 64].map((p, i) => worn(p, `回音石 ${i + 1}`)).join(''))}${block('歐甘符文', 'g-row g-5', oghams)}
@@ -278,7 +278,7 @@ function detailSection({ detail: d, look, selected, dolls, procat }, ui) {
       const folds = FOLDED_LISTS.includes(s.list);
       const open = !folds || ui.isOpen(listFold(s.list));
       return `<div class="g-block g-detail"><h3>${folds ? foldButton(s.list, s.rows.length, open) : esc(s.title)}</h3>${open ? s.rows.map(line).join('') : ''}</div>`;
-    }).join('')}${selected === OF_DOLLS ? `${dollsSection(dolls, ui)}<p class="g-note">${procat ? '只用在普洛貓指令' : '只供比較'}，不加進素質。</p>` : ''}`;
+    }).join('')}${selected === OF_DOLLS ? `${dollsSection(dolls, ui)}<p class="g-note">${dolls.kind === 'music' ? '會算進音樂效果與普洛貓指令' : procat ? '只用在普洛貓指令' : '只供比較'}，不加進素質。</p>` : ''}`;
 }
 
 const HEAD = {
@@ -341,12 +341,15 @@ function noticeSection(ui) {
   return ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '';
 }
 
-/** { [section id]: html }; page.js puts each into its own element. astrology, pets and traits are only there when the code has something to show in them, compare only for a code with extra equipment sets, gains for one with the songs or the healing. */
+/** The cards behind 除錯 whose game data page.js loads only once that is open; ui.debugData is false until then. */
+export const DEBUG_CARDS = ['astrology', 'traits', 'pets'];
+
+/** { [section id]: html }; page.js puts each into its own element. Those of DEBUG_CARDS are only there when the code has something to show in them, compare only for a code with extra equipment sets, gains for one with the songs or the healing. */
 export function renderSections(model, ui) {
   const unread = unreadSection(model.gear);
-  const extras = { astrology: astrologySection(model, ui), pets: petsSection(model), traits: traitsSection(model, ui) };
+  const extras = { astrology: astrologySection(model, ui), traits: traitsSection(model, ui), pets: petsSection(model) };
   return {
-    ...(unread && { unread }), ...Object.fromEntries(Object.entries(extras).filter(([, html]) => html !== undefined)),
+    ...(unread && { unread }), ...Object.fromEntries(DEBUG_CARDS.filter((id) => extras[id] !== undefined).map((id) => [id, ui.debugData ? extras[id] : '<p class="g-dim">載入中…</p>'])),
     notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.gains && { gains: gainsSection(model.gains, ui, model.dolls) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
@@ -371,12 +374,12 @@ export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
   const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.party ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
-  const small = ['traits', 'pets'].filter((id) => s[id] !== undefined).map(plain).join('');
+  const [large, small] = [['compare', 'unread', 'astrology'], ['traits', 'pets']].map((ids) => ids.filter((id) => s[id] !== undefined).map(plain).join(''));
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}${s.gains === undefined ? '' : plain('gains')}
-    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}${s.astrology === undefined ? '' : plain('astrology')}${small && `<div class="g-small">${small}</div>`}
+    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
-    ${card('todo', TODO, '')}${debugArea(isOpen('debug'), ['compare', 'unread'].filter((id) => s[id] !== undefined).map(plain).join(''))}`;
+    ${card('todo', TODO, '')}${debugArea(isOpen('debug'), `${large}${small && `<div class="g-small">${small}</div>`}`)}`;
 }
 
 export { esc, signed };
