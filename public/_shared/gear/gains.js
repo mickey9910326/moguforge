@@ -44,7 +44,7 @@ export function stepAmount(id, text, by) {
 }
 
 /** The tiles of the overview with what they are before and after: seconds too, of those that last. */
-const tilesOf = (before, after) => before.map((t, i) => ({ ...t, now: t.value, after: after[i].value, marksAfter: after[i].marks }));
+const tilesOf = (before, after) => before.map((t, i) => ({ ...t, now: t.value, after: after[i].value, marksAfter: after[i].marks, secondsAfter: after[i].seconds }));
 
 const less = (a, b) => (a === null || b === null ? null : Math.round((a - b) * 1e6) / 1e6);
 /** What the gear has of a stat, by the columns that have it: [{ name, value }], with only one, without a name, when it is the same for all. */
@@ -269,7 +269,7 @@ function healingGains(candidate, options, typed, trial) {
   const tried = new Map();
   const valuesWith = (tenths) => { if (!tried.has(tenths)) tried.set(tenths, numbers(run(state, tenths / 10).part)); return tried.get(tenths); };
   const steps = columns.flatMap((c, i) => (['protection', 'protectionAll'].includes(c.key) && table.after[i] !== null ? [stepOf(i, table.after[i], c, valuesWith)] : []));
-  return { key: 'debuff', title: '治癒與破防', columns, ...table, tiles: tilesOf(...[before.tiles, run(state).part.tiles].map(inScene)), scenes, steps, warm: base.part.warm, missing: [...missing] };
+  return { key: 'debuff', title: '治癒與破防', columns, ...table, tiles: tilesOf(...[before.tiles, run(state).part.tiles].map(inScene)), scenes, steps, missing: [...missing] };
 }
 
 const SONG_KEYS = Object.keys(SONG_GEARS);
@@ -367,7 +367,7 @@ function musicGains(taken, options, typed, trial) {
 /**
  * party: of partyOf(); typed: like START_GAINS; trial: like START_TRIAL. gears: of the music, { [kind of the rows of a song]: name of the gear it is of }; such a row has `song`, and no numbers for the others. → null when there is nothing to tell, or a table for each part:
  * [{ key, title, columns: [{ key, skill, name, stat, has: what the gear has of the stats that count for it }], scenes: [{ id, name, text, on }] of SCENES, now: the numbers of the overview, with the scenes that are on, after: with
- * the trial, gained: the difference, tiles: those of the overview, each with now, after and marksAfter, sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
+ * the trial, gained: the difference, tiles: those of the overview, each with now, after and marksAfter, those of songs with seconds and secondsAfter, sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
  * tried: only of the music, for the command of 普洛貓, atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
  * for the amounts [{ …of GAINS, amount, levels: of stepsOf() and runeStep: what a level gives, has: of hasOf(), reforged, click: like that of the sources, values: null for an amount that does not count, and for int: int and
  * magic: what was added, capped }], changes: how many differ from what the player has, steps: of stepOf(), missing }].

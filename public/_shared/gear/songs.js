@@ -203,7 +203,10 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     // What the tiles have, before it is rounded: for gains.js.
     plain: tiled.map(({ key, skill, name, stat }) => ({ key, skill, name, stat, value: exact[key][shownAs], has: hasOf({ key, skill }) })),
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
-    tiles: tiled.map((r) => ({ skill: r.skill, name: `${r.name}\n${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
+    tiles: tiled.map((r) => {
+      const { seconds } = durations.find((d) => d.skill === r.skill);
+      return { skill: r.skill, name: `${r.name}\n${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', seconds, marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(seconds)] };
+    }),
     checked: `三首歌${buffs.length ? '沒有自訂增益時' : ''}的數值與持續時間已和遊戲核對，普通的演奏除外。`,
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
       ...songs.filter((s) => ticked.own[s.set]).map((s) => ({ name: `${s.name}的精靈龍`, unit: '%', parts: [['精靈龍', ticked.own[s.set]]], note: '技能數值的 %，不乘演奏效果' })),

@@ -124,16 +124,27 @@ function performRow({ name, metric, after, gained }, columns, picked) {
   return `<tr role="row"><th scope="row" role="rowheader">${name}</th><td role="cell" class="g-lim"></td><td role="cell" class="g-lim"></td>${moveCell()}${columns.map((c, i) => `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b>${after[i] === null ? '—' : seconds ? timeText(after[i]) : `${shown(after[i])}%`}</b>${gained[i] ? `<small>${gainText(gained[i])}${seconds ? ' 秒' : '%'}</small>` : ''}</span></td>`).join('')}</tr>`;
 }
 
-/** The tiles of the overview, as they are after the changes; what they were is below. Only the numbers are drawn anew, not the pictures. */
-function tilesHtml(tiles, ui) {
+/** The numbers of the overview before and after the changes. All cells with numbers are always there, as page.js puts them in by their order. */
+function compareHtml(tiles, ui) {
+  const timed = tiles.some((t) => t.seconds !== undefined);
+  const live = (inner, mark = '') => `<td role="cell"${mark}><span data-live>${inner}</span></td>`;
+  const diff = (now, after, unit) => {
+    if (now === null || after === null) return '<i>—</i>';
+    const by = Math.round((after - now) * 1e4) / 1e4;
+    return by ? `<b class="${by < 0 ? 'g-down' : 'g-up'}">${by < 0 ? '▼' : '▲'} ${shown(Math.abs(by))}${unit}</b>` : '<i>0</i>';
+  };
   const one = (t) => {
     const src = t.skill && ui.img?.('skill', t.skill);
-    const gained = t.now === null || t.after === null ? 0 : Math.round((t.after - t.now) * 1e4) / 1e4;
-    const changed = t.after !== t.now;
-    const marks = t.marksAfter.map((m, i) => (t.marks[i] === m || t.marks[i] === undefined ? m : `${t.marks[i]}\n→ ${m}`));
-    return `<li>${src ? `<img class="g-icon" src="${esc(src)}" width="36" height="36" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span><div data-live><b>${esc(valueText(t.after, t))}</b><small>${esc(marks.join('・'))}</small>${changed ? `<small class="g-was">原本 ${esc(valueText(t.now, t))}</small>` : ''}${gained ? `<small class="g-diff${gained < 0 ? ' g-warn' : ''}">${gained < 0 ? '▼' : '▲'} ${shown(Math.abs(gained))}${t.unit}</small>` : ''}</div></li>`;
+    // The time has its own columns. What the numbers are of is told once, or with each when it is not the same.
+    const [was, is] = [[t.marks, t.seconds], [t.marksAfter, t.secondsAfter]].map(([marks, s]) => marks.filter((m) => s === undefined || m !== timeText(s)).join('・'));
+    const value = (v, of) => `${was === is || !of ? '' : `<small>${esc(of)}</small> `}${esc(valueText(v, t))}`;
+    const time = (s) => live(esc(timeText(s)));
+    return `<tr role="row"><th scope="row" role="rowheader"><div>${src ? `<img class="g-icon" src="${esc(src)}" width="24" height="24" alt="" loading="lazy">` : ''}<span>${esc(t.name.replace('\n', ' '))}<small data-live>${was === is ? esc(was) : ''}</small></span></div></th>${live(value(t.now, was))}${live(value(t.after, is))}${live(diff(t.now, t.after, t.unit))}${
+      timed ? `${time(t.seconds)}${time(t.secondsAfter)}${live(diff(t.seconds, t.secondsAfter, ' 秒'))}` : ''}</tr>`;
   };
-  return `<section class="g-gaintiles"><h3>修改前後</h3><ul class="g-tiles">${tiles.map(one).join('')}</ul></section>`;
+  const heads = ['修改前', '修改後', '增減'].map((h) => `<th scope="col" role="columnheader">${h}</th>`).join('');
+  return `<section class="g-before"><h3>修改前後</h3><table class="g-table" role="table"><thead role="rowgroup">${timed ? '<tr role="row" class="g-spans"><td role="cell"></td><th scope="colgroup" role="columnheader" colspan="3">效果</th><th scope="colgroup" role="columnheader" colspan="3">持續時間</th></tr>' : ''}
+    <tr role="row"><td role="cell"></td>${heads}${timed ? heads : ''}</tr></thead><tbody role="rowgroup">${tiles.map(one).join('')}</tbody></table></section>`;
 }
 
 /** How the sources of limits.js are listed. */
@@ -183,18 +194,8 @@ function table(p, ui, tabs) {
     <tbody role="rowgroup">${group('perform', '演奏比例與持續時間', '以修改後的裝備計算', p.perform ?? [], () => p.perform.map((r) => performRow(r, columns, picked)).join(''))}${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('scenes', '情境', '勾選就算進現況，綜合資訊也跟著變', buffs.length ? [...buffs, { changed: false }] : [], () => things(buffs) + curiosityRow(ui.curiosity, columns, picked))}${listed.length ? LISTS[view]() : ''}
     ${group('typed', '自訂', '例如多一點賦予或細工，用箭頭調整或直接輸入數字', rows, () => rows.map((r) => amountRow(r, columns, plays, picked)).join(''))}</tbody></table></div>
     <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button></div>
-    ${tilesHtml(p.tiles, ui)}
+    ${compareHtml(p.tiles, ui)}
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
-}
-
-const limitText = (p) => `各來源的上限依遊戲資料${p.sources.some((r) => r.guess) ? '，說明裡寫「推定」的除外' : ''}。`;
-/** What the numbers of the card are of; the same cases as the tiles of the overview. */
-function caseText(p) {
-  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、卡片神諭、娃娃包、藥水與喇叭代碼看不出來，請自己勾，勾了就算進現況。三首歌的裝備各調各的，秘法、遺物、圖騰等換裝也不變的一起算；樂器、稱號、翅膀相同時也一起調，不同就分開列。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
-  const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
-  const all = p.columns.some((c) => c.stat?.endsWith('全開')) ? '「全開」是淨化的鼓動與精靈武器實體化都開著' : '';
-  const on = p.scenes.filter((s) => s.on).map((s) => s.name).join('與');
-  return `現況是${on ? `開著${on}` : '沒有增益'}、沒有暴擊時的最大值${p.warm ? `，${strong}是溫度 ${p.warm} 層` : ''}。音波破保是音波的洗禮 5 層合計減少的保護${all ? `，${all}` : ''}，是進位前的數值；遊戲會無條件進位，所以另外列出修改後治癒效果再加多少才會多 1（以 0.1% 為單位）。${limitText(p)}`;
 }
 
 /** The part the card is on. */
@@ -203,5 +204,5 @@ export const shownPart = (parts, ui) => parts.find((p) => p.key === ui.gainTab) 
 export function gainsSection(parts, ui) {
   const now = shownPart(parts, ui);
   const tabs = parts.length > 1 ? `<div class="g-gaintabs" role="group" aria-label="看哪一類">${parts.map((p) => `<button type="button" class="btn line" data-gaintab="${p.key}" aria-pressed="${p === now}">${p.title}</button>`).join('')}</div>` : '';
-  return `${table(now, ui, tabs)}<p class="g-note">${esc(caseText(now))}每一項的數字是在目前勾選下，有它和沒有它的差。只是試算，「自訂」沒有檢查遊戲裡能不能加到這麼多。</p>`;
+  return table(now, ui, tabs);
 }
