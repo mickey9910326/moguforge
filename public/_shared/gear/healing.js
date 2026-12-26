@@ -151,6 +151,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const barrier = (parts) => { const share = barrierOf(parts); return share === null ? null : round(share); };
 
   const only = (v) => [Number.isFinite(v) ? v : null];
+  const waveSeconds = only(round(wave?.var10 / 1000 + relicOf(WAVE)))[0];
   const waveTime = `${round(wave?.var10 / 1000 + relicOf(WAVE))} 秒`;
   const warmth = syncRow?.var5 || 0;
   // The number of the skill, var2 times the healing below it (not rounded, without the intellect) and the intellect once; a relic and 生命的溫度 raise all of it.
@@ -164,7 +165,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     const amount = (healing, critical, layers) => { const p = parts(healing === null ? null : healing * critical); return p && Math.floor(round(sum(p) * (1 + relic / 100) * (1 + warmth * layers / 100), 6)); };
     const values = (c, layers = 0) => [1, CRITICAL].map((critical) => from.exact(c, least).map((healing) => amount(healing, critical, layers)));
     const rows = cases.flatMap((c) => (warmth ? [0, WARM] : [0]).map((layers) => ({ key: `${key}:${c.key}${layers ? ':warm' : ''}`, skill: c.skill, name: c.name, unit: '', values: values(c, layers), ...(warmth && { stat: `溫度 ${layers} 層` }) })));
-    return { key, skill, lack, relic, parts: parts(from.exact(cases[1])[1]), most: values(cases[1], warmth ? WARM : 0)[0][1], rows };
+    return { key, skill, lack, relic, parts: parts(from.exact(cases[1])[1]), most: values(cases[1], warmth ? WARM : 0)[0][1], shown: values(cases[1], warmth ? WARM : 0), rows };
   });
   const others = [
     { key: 'pulse', skill: 59004, values: only(pulse?.var6), each: true, note: `每秒，持續 ${pulseTime} 秒` },
@@ -204,7 +205,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const limits = limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades: UPGRADE.slice(0, supportMost(main.id)), own, erg: ERG, enhanced, halo: hasBarrier ? { ...HALO, worn: haloWorn } : null, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
-    plain, rates, owned, boosts, limits, reforged: { heal: { ...reforgeNow(HEAL), rune: heal.rune }, party: { ...reforgeNow(PARTY), rune: party.rune } }, warm: warmth ? WARM : 0,
+    plain, rates, owned, boosts, limits, reforged: { heal: { ...reforgeNow(HEAL), rune: heal.rune }, party: { ...reforgeNow(PARTY), rune: party.rune } },
     tables: [{ id: 'discord', caption: '不協和音', head: ['保護\n每層', `保護\n${LAYERS} 層`, '防禦\n每層', `防禦\n${LAYERS} 層`], sums: [1, 3], rows: discord },
       { id: 'wave', caption: '其他減益', head: ['保護', '防禦'], sums: [0, 1], rows: waves }, ...strong.map((s) => ({ id: s.key, caption: name(s.skill), head: ['一般', '暴擊'], sums: [0, 1], rows: s.rows })),
       { id: 'healing', caption: '生命值回復量', head: [name(HEAL), name(PARTY)], sums: [0, 1], rows: healed },
@@ -218,6 +219,16 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     tiles: [tile(SONIC, '不協和音 保護', row(discord, all[0])[1], [all[1], `${LAYERS} 層`], '−'), tile(SONIC, '不協和音 保護', row(discord, 'discord:none')[1], ['平常', `${LAYERS} 層`], '−'),
       tile(WAVE, `${name(WAVE)} 保護`, waves[0].values[0], [waveTime], '−'), ...strong.map((s) => tile(s.skill, name(s.skill), s.most, ['最大', ...(warmth ? [`溫度 ${WARM} 層`] : [])])),
       tile(HEAL, name(HEAL), heals[0][1], ['最大']), tile(PARTY, name(PARTY), heals[1][1], ['最大']), ...others.filter((r) => r.each).map((r) => tile(r.skill, r.name, r.values[0], ['每秒']))],
+    // For gains.js, which compares them. The least of 救贖的迴聲 and of the two below is left out: it was not seen in the game.
+    compared: [{ skill: null, name: '素質', rows: [{ name: '治癒效果', value: round(sources.reduce((n, s) => n + s.value, 0)), unit: '%' }] },
+      ...strong.map((s) => ({ skill: s.skill, name: name(s.skill), rows: [['', s.shown[0]], ['暴擊', s.shown[1]]].flatMap(([kind, [min, max]]) => [...(s.key === 'hand' ? [[`${kind}最小`, min]] : []), [`${kind}最大`, max]])
+        .map(([label, value]) => ({ name: label, value, unit: '', note: warmth ? `溫度 ${WARM} 層` : '' })) })),
+      ...[[HEAL, heals[0]], [PARTY, heals[1]]].map(([skill, [, value]]) => ({ skill, name: name(skill), rows: [{ name: '最大', value, unit: '' }] })),
+      ...others.filter((r) => r.each).map((r) => ({ skill: r.skill, name: r.name, rows: [{ name: '每秒回復', value: r.values[0], unit: '' }] })),
+      { skill: SONIC, name: name(SONIC), rows: [...[['保護', 1], ['防禦', 3]].flatMap(([label, at]) => [['平常', 'discord:none'], [all[1], all[0]]].map(([of, key]) => ({ name: label, value: row(discord, key)[at], unit: '', sign: '−', note: `${of}・${LAYERS} 層` }))),
+        { name: '隊友回復', value: row(others, 'sonic')[0], unit: '' }] },
+      { skill: WAVE, name: name(WAVE), rows: [...['保護', '防禦'].map((label, i) => ({ name: label, value: waves[0].values[i], unit: '', sign: '−' })), { name: '持續時間', value: waveSeconds, unit: ' 秒' }] },
+      { skill: null, name: '生命的帳幕', rows: [{ name: '傷害減少率', value: row(barriers, 'barrier:none')[0], unit: '%' }] }],
     checked: `沒有增益時的生命的帳幕傷害減少率、${name(HAND)}與${name(ECHO)}已和遊戲核對，${name(ECHO)}的最小值除外；其他還沒和遊戲核對。`,
     makeup: [{ name: '治癒的最大回復量', unit: '', parts: heal.amount, note: `未含魔法攻擊力${enhanced ? '，合計 ×1.2（強化治癒）' : ''}` }, { name: '治癒效果', unit: '%', parts: heal.rate },
       { name: '組隊治癒的最大回復量', unit: '', parts: party.amount, note: '未含魔法攻擊力' }, { name: '組隊治癒效果', unit: '%', parts: party.rate },

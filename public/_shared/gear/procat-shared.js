@@ -24,7 +24,7 @@ const itemName = (item, data) => data.names[item.id] ?? `#${item.id}`;
 
 /**
  * { TEMPLATE, FIELDS } of a command, see procat.js. text: the command as the bot gives it. spec: a field for each line with a number, in their order: 'name:flags',
- * flags: a auto, m manual, f fixed, * common, ? ask. labels: { [field]: name on the page } where the one of the template needs its section to be understood.
+ * flags: a auto, m manual, f fixed, ? ask. labels: { [field]: name on the page } where the one of the template needs its section to be understood.
  * The defaults are the numbers of the text, digit for digit.
  */
 export function readTemplate(text, spec, labels = {}) {
@@ -35,7 +35,7 @@ export function readTemplate(text, spec, labels = {}) {
     const at = line.indexOf('：');
     if (at < 0 || line.startsWith('【')) return line;
     const [name, flags] = fields.shift().split(':');
-    FIELDS[name] = { from: FROM[flags[0]], default: line.slice(at + 1), ...(flags.includes('*') && { common: true }), ...(flags.includes('?') && { ask: true }), ...(labels[name] && { label: labels[name] }) };
+    FIELDS[name] = { from: FROM[flags[0]], default: line.slice(at + 1), ...(flags.includes('?') && { ask: true }), ...(labels[name] && { label: labels[name] }) };
     return [line.slice(0, at), name];
   });
   if (fields.length) throw new Error(`no line for ${fields[0]}`);

@@ -33,9 +33,9 @@ test('the sync adds magic attack to every weapon and melee damage to melee weapo
 });
 
 test('a template gives its fields and keeps the digits of its numbers', () => {
-  const { TEMPLATE, FIELDS } = readTemplate('!x\n【說明：1】\n　次數：4\n沒有數字\n％：00.50', 'useIt:m* rate:a?', { rate: '名稱' });
+  const { TEMPLATE, FIELDS } = readTemplate('!x\n【說明：1】\n　次數：4\n沒有數字\n％：00.50', 'useIt:m rate:a?', { rate: '名稱' });
   assert.deepEqual(TEMPLATE, ['!x', '【說明：1】', ['　次數', 'useIt'], '沒有數字', ['％', 'rate']]);
-  assert.deepEqual(FIELDS, { useIt: { from: 'manual', default: '4', common: true }, rate: { from: 'auto', default: '00.50', ask: true, label: '名稱' } });
+  assert.deepEqual(FIELDS, { useIt: { from: 'manual', default: '4' }, rate: { from: 'auto', default: '00.50', ask: true, label: '名稱' } });
   assert.throws(() => readTemplate('a：1', 'a:m b:m'), /b:m/);
 });
 

@@ -43,8 +43,8 @@ export function stepAmount(id, text, by) {
   return String(Math.max(0, Math.min(next, most)));
 }
 
-/** The tiles of the overview with what they are before and after: seconds too, of those that last. */
-const tilesOf = (before, after) => before.map((t, i) => ({ ...t, now: t.value, after: after[i].value, marksAfter: after[i].marks }));
+/** The `compared` of a part before and after the changes, without what has no value. */
+const comparedOf = (before, after) => before.map((g, i) => ({ ...g, rows: g.rows.map(({ value, ...r }, n) => ({ ...r, now: value, after: after[i].rows[n].value, noteAfter: after[i].rows[n].note })).filter((r) => r.now !== null || r.after !== null) })).filter((g) => g.rows.length);
 
 const less = (a, b) => (a === null || b === null ? null : Math.round((a - b) * 1e6) / 1e6);
 /** What the gear has of a stat, by the columns that have it: [{ name, value }], with only one, without a name, when it is the same for all. */
@@ -254,10 +254,12 @@ function healingGains(candidate, options, typed, trial) {
   const state = { ...tries, buffs: [] };
   const scenes = base.part.boosts.map((b) => ({ ...b, on: state.on.includes(b.id) }));
   const live = scenes.filter((b) => b.on).map((b) => b.id);
-  const before = live.length ? run({ on: live, picks: {} }).part : base.part;
-  const now = numbers(before);
+  const before = live.length ? run({ on: live, picks: {} }) : base;
+  const now = numbers(before.part);
   /** With a scene on, what is told as the usual case is the one with it. */
-  const inScene = (tiles) => tiles.map((t) => ({ ...t, marks: t.marks.map((m) => (m === '平常' && live.length ? scenes.filter((b) => b.on).map((b) => b.name).join('與') : m)) }));
+  const usual = live.length ? scenes.filter((b) => b.on).map((b) => b.name).join('與') : '平常';
+  const comparedIn = ({ part, totals }) => part.compared.map((g, i) => ({ ...g, rows: [...g.rows.map((r) => ({ ...r, note: r.note?.replace('平常', usual) })),
+    ...(i ? [] : [['magicAttack', '魔法攻擊力'], ['int', '智力']].map(([key, name]) => ({ name, value: totals[key].value ?? null, unit: '' })))] }));
   const table = tableOf({ now, state, valuesOf: (s) => numbers(run(s).part), buffs: [], scenes: live, tops: limits, amounts });
   const int = table.rows.find((r) => r.id === 'int');
   if (int.values) {
@@ -269,7 +271,7 @@ function healingGains(candidate, options, typed, trial) {
   const tried = new Map();
   const valuesWith = (tenths) => { if (!tried.has(tenths)) tried.set(tenths, numbers(run(state, tenths / 10).part)); return tried.get(tenths); };
   const steps = columns.flatMap((c, i) => (['protection', 'protectionAll'].includes(c.key) && table.after[i] !== null ? [stepOf(i, table.after[i], c, valuesWith)] : []));
-  return { key: 'debuff', title: '治癒與破防', columns, ...table, tiles: tilesOf(...[before.tiles, run(state).part.tiles].map(inScene)), scenes, steps, warm: base.part.warm, missing: [...missing] };
+  return { key: 'debuff', title: '治癒與破防', columns, ...table, compared: comparedOf(...[before, run(state)].map(comparedIn)), scenes, steps, missing: [...missing] };
 }
 
 const SONG_KEYS = Object.keys(SONG_GEARS);
@@ -310,7 +312,7 @@ function musicGains(taken, options, typed, trial) {
         text: `${{ music: '', play: '演奏效果 ', instrument: '戰場、活潑板攻擊加成 ' }[layer]}${hasOf(plain, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` })).filter((o) => o.values[0]);
       const mine = made.limits.filter((r) => !/^top:song:(set|reforge):/.test(r.id) || r.id.split(':')[3].startsWith(song));
       const limits = rowsOf('music', weapons, joinLimits([mine]), owned, [{ candidate: worn, play: made.play }], options, [i]);
-      return { song, mark, keys, columns, limits, at: taken.findIndex((t) => t.group === group), perform: performOf(made, song), from: group.from.name, wearing: withTitles(weapons.wear, limits) };
+      return { song, mark, keys, columns, limits, play: made.play, weaponSet: candidate.weaponSet, at: taken.findIndex((t) => t.group === group), perform: performOf(made, song), from: group.from.name, wearing: withTitles(weapons.wear, limits) };
     });
   const columns = gears.flatMap((g) => g.columns);
   const found = (id) => gears.map((g) => g.limits.find((r) => r.id === id));
@@ -324,20 +326,38 @@ function musicGains(taken, options, typed, trial) {
   };
   const amounts = amountRows('music', typed).map((g) => ({ ...g, levels: null, reforged: null, has: hasOf(columns, g.id) }));
   const missing = new Set();
-  const triedOf = (tried) => gears.map(({ song, mark, keys, limits, at, wearing }) => {
+  const madeOf = (tried, { mark, limits, at, wearing }) => {
     const { buffs, typed: more_ } = tried;
     const own = { ...ofGear(tried, mark), typed: more_ };
     const more = { off: offOf(limits, own), ...Object.fromEntries(amountsIn(amounts, own).map(([g, amount]) => [g.id, amount])), raise: raiseOf(limits, own, 0) };
     const weapon = [own.on.filter((id) => id.startsWith('top:song:weapon')), Object.entries(own.picks).filter(([id]) => id.startsWith('top:song:weapon'))];
     const key = JSON.stringify([at, buffs, { ...more, off: [...more.off] }, titlesOf(limits, own), weapon]);
-    if (!known.has(key)) known.set(key, tryPart(wearing(own, 0), { ...options, buffs }, 'music', { more }).part);
-    const got = known.get(key);
+    if (!known.has(key)) { const candidate = wearing(own, 0); known.set(key, { candidate, more, part: tryPart(candidate, { ...options, buffs }, 'music', { more }).part }); }
+    return known.get(key);
+  };
+  const triedOf = (tried) => gears.map((g) => {
+    const { song, keys } = g;
+    const got = madeOf(tried, g).part;
     for (const m of got.missing) missing.add(m);
-    return [keys.map((k) => got.plain.find((p) => p.key === k).value), performOf(got, song), got.tiles.filter((t) => t.skill === SONG_SKILLS[song])];
+    return [keys.map((k) => got.plain.find((p) => p.key === k).value), performOf(got, song), got.compared.find((g) => g.skill === SONG_SKILLS[song])];
   });
   const flat = (made) => [0, 1].flatMap((i) => made.flatMap((m) => m[i]));
   const valuesOf = (tried) => flat(triedOf(tried));
-  const tilesIn = (tried) => triedOf(tried).flatMap((m) => m[2]);
+  /** Which performance the effects are of, before and after: '天籟', '優秀 → 天籟', or null when it is not the same for all songs. */
+  const playOf = (groups) => {
+    const all = new Set(groups.map(({ rows: [r] }) => [...new Set([r.note, r.noteAfter])].join(' → ')));
+    return all.size === 1 ? [...all][0] : null;
+  };
+  /** How often each performance comes is told once when the songs have the same, and with each song when not. */
+  const compared = () => {
+    const [was, is] = [{ ...state, on: [], picks: {} }, state].map(triedOf);
+    const ratios = [was, is].map((made) => made.map((m) => m[1].slice(0, 3)));
+    const same = ratios.every((of) => new Set(of.map(String)).size === 1);
+    const rows = (values, more = '') => ['天籟', '優秀', '普通'].map((name, i) => ({ name: `${name}${more}`, value: values[i], unit: '%' }));
+    const groups = comparedOf(...[was, is].map((made, n) => (same ? [...made.map((m) => m[2]), { skill: null, name: '演奏比例', rows: rows(ratios[n][0]) }] : made.map((m, i) => ({ ...m[2], rows: [...m[2].rows, ...rows(ratios[n][i], '比例')] })))));
+    const play = playOf(groups.filter((g) => g.skill));
+    return { play, compared: play ? groups.map((g) => ({ ...g, rows: g.rows.map(({ note, noteAfter, ...r }) => r) })) : groups };
+  };
   const buffs = buffList(options.gear, options.buffs).flatMap((k) => k.buffs);
   const state = { ...tries, buffs: options.buffs };
   const place = (r) => LIMIT_KINDS.indexOf(r.kind);
@@ -350,15 +370,21 @@ function musicGains(taken, options, typed, trial) {
   const perform = (list, metric) => columns.map((c) => list[columns.length + gears.findIndex((g) => g.song === c.song) * PERFORM.length + PERFORM.findIndex(([, id]) => id === metric)]);
   const cut = (r) => ({ ...r, ...(r.orderOf && { orderOf: () => effects(r.orderOf()) }), ...Object.fromEntries(['values', 'click'].map((key) => [key, r[key] && (r.metric ? perform(r[key], r.metric) : effects(r[key]))])) });
   const ofSong = (row) => { const r = cut(row); return r.song ? { ...r, ...Object.fromEntries(['values', 'click'].map((key) => [key, r[key].map((v, i) => (columns[i].song === r.song ? v : null))])) } : r; };
-  return { key: 'music', title: '音樂', columns, ...table, now: effects(table.now), after: effects(table.after), gained: effects(table.gained), sources: table.sources.map(ofSong), rows: table.rows.map(cut),
-    perform: PERFORM.map(([name, metric]) => ({ name, metric, after: perform(table.after, metric), gained: perform(table.gained, metric) })), gears: Object.fromEntries(gears.map((g) => [SONG_GEARS[g.song], g.from])), scenes: [], steps: [], plays: [...new Set(taken.map(({ group }) => group.play))], tiles: tilesOf(tilesIn({ ...state, on: [], picks: {} }), tilesIn(state)), missing: [...missing] };
+  /** For the command of 普洛貓: the gear of each song with the changes on it, like songGears() of view.js. off, raise, more: what no item of that gear has; play: the performance the row of its reforge is about. */
+  const tried = () => ({
+    songs: Object.fromEntries(gears.map((g) => { const { candidate, more: { off, raise, ...more }, part } = madeOf(state, g); return [g.song, { gear: candidate.gear, weaponSet: g.weaponSet, name: g.from, part, off, raise, more, play: g.play }]; })),
+    before: Object.fromEntries(gears.map((g) => [g.song, madeOf({ ...state, on: [], picks: {} }, g).part])),
+    changed: table.sources.filter((r) => r.changed).map(({ id, name, song }) => ({ id: id.replace(/^\w+~|@.*$/g, ''), name: song ? `${SONG_GEARS[song]} ${name}` : name, song })),
+  });
+  return { key: 'music', title: '音樂', tried, columns, ...table, now: effects(table.now), after: effects(table.after), gained: effects(table.gained), sources: table.sources.map(ofSong), rows: table.rows.map(cut),
+    perform: PERFORM.map(([name, metric]) => ({ name, metric, after: perform(table.after, metric), gained: perform(table.gained, metric) })), gears: Object.fromEntries(gears.map((g) => [SONG_GEARS[g.song], g.from])), scenes: [], steps: [], plays: [...new Set(taken.map(({ group }) => group.play))], ...compared(), missing: [...missing] };
 }
 
 /**
  * party: of partyOf(); typed: like START_GAINS; trial: like START_TRIAL. gears: of the music, { [kind of the rows of a song]: name of the gear it is of }; such a row has `song`, and no numbers for the others. → null when there is nothing to tell, or a table for each part:
  * [{ key, title, columns: [{ key, skill, name, stat, has: what the gear has of the stats that count for it }], scenes: [{ id, name, text, on }] of SCENES, now: the numbers of the overview, with the scenes that are on, after: with
- * the trial, gained: the difference, tiles: those of the overview, each with now, after and marksAfter, sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
- * atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
+ * the trial, gained: the difference, play: the performance the effects of the songs are of, null when they differ, compared: groups of numbers with a skill or without, [{ skill, name, rows: [{ name, unit, sign, now, after, note, noteAfter }] }], sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
+ * tried: only of the music, for the command of 普洛貓, atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
  * for the amounts [{ …of GAINS, amount, levels: of stepsOf() and runeStep: what a level gives, has: of hasOf(), reforged, click: like that of the sources, values: null for an amount that does not count, and for int: int and
  * magic: what was added, capped }], changes: how many differ from what the player has, steps: of stepOf(), missing }].
  */

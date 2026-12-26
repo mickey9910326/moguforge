@@ -161,11 +161,11 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   });
 
   const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration), ['樂器', ownTime],
-    ['稱號', titleSum('duration', at)], ['套裝', setOf('time')], [SILK_WINGS.label, setOf('timeToo') + silkMore('seconds')], ['圖騰', totem('IMITMBF') + (raise['time:圖騰'] ?? 0)], ['活動與藥水', medal(13)], ['娃娃包', buffSeconds(buffs)]];
+    ['稱號', titleSum('duration', at)], ['套裝', setOf('time')], [SILK_WINGS.label, setOf('timeToo') + silkMore('seconds')], ['圖騰', totem('IMITMBF') + (raise['time:圖騰'] ?? 0)], ['活動與藥水', medal(13)]];
   // Without any circles in the code the choice below the numbers says so.
   for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {
-    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['細工', raise[`song:reforge:${s.set}Hold`] ?? 0], ['魔法陣', circles?.values[s.circle] ?? 0], [CROWN.label, s.crownTime], ...shared]);
+    const parts = merged([['技能', (s.row?.var3 ?? 0) / 1000], ...reforge(`SkillVar3:${s.skill}`, 'time'), ['細工', raise[`song:reforge:${s.set}Hold`] ?? 0], ['魔法陣', circles?.values[s.circle] ?? 0], [CROWN.label, s.crownTime], ...shared, ...buffSeconds(buffs, s.set)]);
     return { skill: s.skill, name: s.name, seconds: s.row?.var3 === undefined ? null : sum(parts), parts };
   });
 
@@ -204,6 +204,8 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     plain: tiled.map(({ key, skill, name, stat }) => ({ key, skill, name, stat, value: exact[key][shownAs], has: hasOf({ key, skill }) })),
     tables: [{ id: 'songs', head: ['普通', '優秀', '天籟'], rows: all }],
     tiles: tiled.map((r) => ({ skill: r.skill, name: `${r.name}\n${r.stat}`, value: r.values[shownAs], unit: '%', sign: '+', marks: [...(shownAs === 1 ? ['優秀'] : []), timeText(durations.find((d) => d.skill === r.skill).seconds)] })),
+    // For gains.js, which compares them.
+    compared: songs.map((s, i) => ({ skill: s.skill, name: s.name, rows: [...s.rows.map((r) => ({ name: r.stat, value: r.values[shownAs], unit: '%', sign: '+', note: better[shownAs].name })), { name: '持續時間', value: durations[i].seconds, unit: ' 秒' }] })),
     checked: `三首歌${buffs.length ? '沒有自訂增益時' : ''}的數值與持續時間已和遊戲核對，普通的演奏除外。`,
     makeup: [{ name: '音樂技能效果', unit: '%', parts: music }, ...songs.filter((s) => s.parts.length).map((s) => ({ name: `${s.name}另加`, unit: '%', parts: s.parts })),
       ...songs.filter((s) => ticked.own[s.set]).map((s) => ({ name: `${s.name}的精靈龍`, unit: '%', parts: [['精靈龍', ticked.own[s.set]]], note: '技能數值的 %，不乘演奏效果' })),
