@@ -6,6 +6,7 @@ import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { NONE, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { oghamFactor } from './rates.js';
+import { HALO } from './healing.js';
 import { CROWN, SILK_WINGS, SONG_SET_ITEMS, SONG_SETS, SONG_SKILLS, songSetValue } from './songs.js';
 import { POCKET_LABEL, weaponPockets, wornItems } from './sources.js';
 import { specialUpgrade } from './special.js';
@@ -85,7 +86,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
       erg: erg('IMEET', 'IMEEL'), 'healing:黑暗聚能': erg('IMDEET', 'IMDEEL'), 'healing:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'healing:武器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''),
       'healing:精靈打磨': step(102), 'amount:growth': step(101), 'amount:control': step(103), 'ego:boost': step(304), 'healing:武器本身': [[nameOf(item?.id), null]], 'healing:武器改造': [[nameOf(item?.id), null]],
       'heal:reforge': reforge('SkillVar1:30006', [BODY, ...ACCESSORIES]), 'party:reforge': reforge('SkillVar1:30008', [main, ...ACCESSORIES]),
-      'heal:rune': rune('SkillVar3:30006'), 'party:rune': rune('SkillVar9:30008'), 'relic:hand': relic(59000), 'relic:echo': relic(59001), 'amount:set': ofSet(ENHANCE_SET),
+      'heal:rune': rune('SkillVar3:30006'), 'party:rune': rune('SkillVar9:30008'), 'relic:hand': relic(59000), 'relic:echo': relic(59001), 'amount:set': ofSet(ENHANCE_SET), 'barrier:halo': [[HALO.label, worn.some((e) => HALO.ids.includes(e.item.id)) ? '目前穿著' : `+${HALO.barrier}%`]],
     };
   }
   const MUSIC = 113;

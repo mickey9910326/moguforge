@@ -38,6 +38,9 @@ const UPGRADE = [2, 3, 5, 7, 10, 13, 16, 20];
 /** xml_healing_heal_bonus (xml_party_healing_heal_bonus is the same), sb_sncb_def_bonus, sb_sncb_prot_bonus and sb_barrier_damage_reduce of itemDB_Weapon.xml, tw v176: copy again for a new version. */
 const WAND = { __proto__: null, 1650001: { rate: 10, defence: 2, protection: 0.8, barrier: 2 }, 1650005: { rate: 10, defence: 2, protection: 0.8, barrier: 2 }, 1650002: { rate: 5 }, 1650003: { rate: 5 }, 1650006: { rate: 5 } };
 
+/** 不完美的空想王冠光環 and the one of an event: sb_barrier_damage_reduce of the client's ItemDB_SubEquip.xml, tw v176, in %. Not in gamedata. */
+export const HALO = { ids: [3160099, 3160151], label: '不完美的空想王冠光環', barrier: 10 };
+
 export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry, reforges, oghams, rankRow, unreadOf, unread, totals, missing, trial }) {
   const at = { gear, data, arcana };
   const off = trial.off ?? new Set(); // ids of `owned` below that are taken off
@@ -140,9 +143,11 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const allLayers = (each) => (each === null ? null : round(each * LAYERS, 4));
   const layer = (...of) => { const each = eachLayer(...of); return each === null ? [null, null] : [round(each), Math.ceil(allLayers(each))]; }; // the server rounds the sum of the layers up
 
-  // Told by the sync of the arcana from a level on. The accessories with sb_barrier_damage_reduce need a feature the tw client does not have on.
+  // Told by the sync of the arcana from a level on.
   const hasBarrier = /生命的帳幕傷害減少率/.test(syncRow?.description ?? '');
-  const barrierOf = (parts) => (parts && hasBarrier ? Math.min(BARRIER.most, BARRIER.base + Math.max(0, sum(parts)) * BARRIER.each + (own.barrier ?? 0)) : null);
+  const haloWorn = worn.some((e) => HALO.ids.includes(e.item.id));
+  const halo = (haloWorn ? HALO.barrier : 0) + (raise['barrier:halo'] ?? 0);
+  const barrierOf = (parts) => (parts && hasBarrier ? Math.min(BARRIER.most, BARRIER.base + Math.max(0, sum(parts)) * BARRIER.each + (own.barrier ?? 0) + halo) : null);
   const barrier = (parts) => { const share = barrierOf(parts); return share === null ? null : round(share); };
 
   const only = (v) => [Number.isFinite(v) ? v : null];
@@ -196,7 +201,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const boosts = [...(pulseCase.why ? [] : [{ id: 'pulse', name: name(PULSE), text: `維持中，治癒效果 +${pulseCase.add}%` }]), ...(egoWhy ? [] : [{ id: 'ego', name: cases.find((c) => c.key === 'ego').name, text: `維持中，治癒量 ×${round(egoCase.times)}` }])];
   const reforgeNow = (skill) => { const { level = 0, value = 0, echo = false } = reforges[`SkillVar1:${skill}`] ?? {}; return { level: Number.isFinite(level) ? level : null, value, echo, behind: reforges[`SkillVar1:${skill}`]?.unused?.value ?? 0 }; };
   const now = { ...Object.fromEntries(owned.map((o) => [o.id, o.value])), 'ego:boost': egoStep(304) };
-  const limits = limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades: UPGRADE.slice(0, supportMost(main.id)), own, erg: ERG, enhanced, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
+  const limits = limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades: UPGRADE.slice(0, supportMost(main.id)), own, erg: ERG, enhanced, halo: hasBarrier ? { ...HALO, worn: haloWorn } : null, names: { heal: name(HEAL), party: name(PARTY), echo: name(ECHO) } });
   const lacking = (...but) => [...missing].filter((m) => !but.includes(m) && !strong.some((s) => s.lack === m));
   return {
     plain, rates, owned, boosts, limits, reforged: { heal: { ...reforgeNow(HEAL), rune: heal.rune }, party: { ...reforgeNow(PARTY), rune: party.rune } }, warm: warmth ? WARM : 0,
@@ -218,12 +223,12 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
       { name: '組隊治癒的最大回復量', unit: '', parts: party.amount, note: '未含魔法攻擊力' }, { name: '組隊治癒效果', unit: '%', parts: party.rate },
       ...strong.filter((s) => s.parts).map((s) => ({ name: name(s.skill), unit: '', parts: s.parts.map(([label, v]) => [label, round(v)]), note: `沒有增益${warmth ? '與生命的溫度' : ''}、一般的最大值，含魔法攻擊力${s.relic ? `；合計 ×${round(1 + s.relic / 100, 4)}（遺物）` : ''}；小數捨去${s.skill === HAND ? `；最小值也計入聚能與治癒魔杖，和${name(HEAL)}的最小值不同` : ''}` })),
       ...(counted ? [{ name: '不協和音的恢復量', unit: '', parts: counted.map(([label, v]) => [label, round(v)]), note: '沒有增益時，不含魔法攻擊力' }] : []),
-      ...(counted && hasBarrier ? [{ name: '生命的帳幕傷害減少率', unit: '%', parts: merged([['基本', BARRIER.base], ['恢復量 × 0.005', round(Math.max(0, sum(counted)) * BARRIER.each, 4)], ['武器', own.barrier ?? 0]]), note: `沒有增益時，恢復量和不協和音相同，最多 ${BARRIER.most}%` }] : []),
+      ...(counted && hasBarrier ? [{ name: '生命的帳幕傷害減少率', unit: '%', parts: merged([['基本', BARRIER.base], ['恢復量 × 0.005', round(Math.max(0, sum(counted)) * BARRIER.each, 4)], ['武器', own.barrier ?? 0], [HALO.label, halo]]), note: `沒有增益時，恢復量和不協和音相同，最多 ${BARRIER.most}%` }] : []),
       ...(pulseCase.why ? [] : [{ name: `${name(PULSE)}維持中`, unit: '%', parts: [['治癒效果', pulseCase.add]], note: '和其他治癒效果相加' }]),
       ...(egoWhy ? [] : [{ name: cases.find((c) => c.key === 'ego').name, unit: '%', parts: merged([['技能', out.var5], ['精靈能力', egoStep(304)]]), note: '最後再乘上' }])],
     formula: `回復量＝（最大回復量＋魔法攻擊力 × ${MAGIC[HEAL][1] * 100}%，組隊治癒 ${MAGIC[PARTY][1] * 100}%）×（1＋治癒效果）× 實體化的增益；不協和音每層＝恢復量 × ${round((sonic?.var11 ?? 0) * 100)}%（保護 ${round((sonic?.var12 ?? 0) * 100)}%）${own.defence ? `＋武器 ${own.defence}（保護 ${own.protection}）` : ''}`,
     notes: ['不協和音的防禦包含魔法防禦，保護包含魔法保護。', ...(egoWhy ? [] : ['精靈等級達 21 才能實體化，代碼沒有精靈等級，沒有檢查。']), `暴擊時治癒與組隊治癒 ×${CRITICAL}，${name(HAND)}與${name(ECHO)}只有乘上治癒與組隊治癒的部分 ×${CRITICAL}。`, ...(warmth ? [`生命的溫度每層 +${warmth}%，乘在${name(HAND)}與${name(ECHO)}的合計。`] : []), '不協和音是施加的數值，沒有換算成隊伍的傷害。'],
-    leftOut: ['不完美的空想王冠光環對生命的帳幕的加成（台服推定還沒開放）', '對生命值過低的隊友的加成'],
+    leftOut: ['對生命值過低的隊友的加成'],
   };
 }
 

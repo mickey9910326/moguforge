@@ -810,6 +810,27 @@ test('the titles are picked from a list, and count with all they give, like on t
   assert.equal(thing(of(99, 0).healing, 'top:title:first').from, '#99');
 });
 
+test('不完美的空想王冠光環 takes 10% more off with the life barrier, worn or tried', () => {
+  const all = tables({ ...RAW, arcana_level: [{ ...RAW.arcana_level[0], description: '生命的帳幕傷害減少率' }] });
+  const model = (id, trial = START_TRIAL, from = all) => { const g = bishop(); g.items.push({ pocket: 16, item: { id, metadata: '' } }); return buildModel(g, from, { ...freshUi(), buffs: [], trial }); };
+  const of = (...args) => part(model(...args), 'debuff');
+  const halo = (p) => p.sources.find((r) => r.id === 'top:barrier:halo');
+  const near = (a, b) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1e-6), `${a} ${b}`);
+  const bare = of(1);
+  for (const id of [3160099, 3160151]) {
+    const worn = of(id);
+    near(worn.now, [...bare.now.slice(0, -1), bare.now.at(-1) + 10]);
+    assert.deepEqual([halo(worn).from, halo(worn).place, halo(worn).details[0].lines[0][1]], ['+10%', 1, '目前穿著']);
+    near(of(id, pickStep(START_TRIAL, halo(worn), 0)).after, bare.now);
+  }
+  assert.deepEqual([halo(bare).from, halo(bare).steps.map((s) => s.label)], ['沒有', ['沒有', '+10%']]);
+  near(of(1, tryOut(START_TRIAL, 'top:barrier:halo', true)).after, of(3160099).now);
+  const group = (id) => model(id).party[1].groups[0];
+  assert.ok(group(3160099).makeup.find((m) => m.name === '生命的帳幕傷害減少率').parts.some(([name, v]) => name === '不完美的空想王冠光環' && v === 10));
+  assert.ok(!group(1).makeup.find((m) => m.name === '生命的帳幕傷害減少率').parts.some(([name]) => name === '不完美的空想王冠光環'));
+  assert.equal(halo(of(3160099, START_TRIAL, data)), undefined, 'not without the life barrier');
+});
+
 test('the life barrier has a column of its own once the arcana has it', () => {
   const all = tables({ ...RAW, arcana_level: [{ ...RAW.arcana_level[0], description: '生命的帳幕傷害減少率' }] });
   const of = (more, ui = {}) => { const model = buildModel(bishop(more), all, { ...freshUi(), buffs: [], ...ui }); return { model, p: part(model, 'debuff') }; };

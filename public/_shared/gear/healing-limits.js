@@ -19,8 +19,8 @@ const EGO_WAND = 20;
  */
 const MOST = { holy: 80, totem: 10, coin: 20, charm: 12, gracious: 10, rune: 50, quality: { 5: 84, 10: 112 } };
 
-/** now: by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade, up to the most of the wand. → the rows of limits.js. */
-export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades, names, erg, own, enhanced }) {
+/** now: by the ids of `owned` in healing.js; upgrades: % by level of the special upgrade, up to the most of the wand; halo: HALO of healing.js and whether it is worn, null without the life barrier. → the rows of limits.js. */
+export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforges, upgrades, names, erg, own, enhanced, halo }) {
   const { rows, has, push, add, oneByOne, either, relics, under } = limitRows(now);
 
   under('裝備');
@@ -124,5 +124,6 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
   relics('healing:遺物', data.optionsets[RELIC_ENCHANTS.present], 5, '每件 +5%');
   under('裝備');
   either('amount:set', '強化治癒套裝', enhanced, { 'amount:set': 1 }, { note: `${names.heal}的回復量 ×1.2` });
+  if (halo) either('barrier:halo', halo.label, halo.worn, { 'barrier:halo': halo.barrier }, { from: [NONE, percent(halo.barrier)], unit: '%', note: '生命的帳幕傷害減少率；要佔一格飾品，沒有扣掉換下的飾品' });
   return rows;
 }
