@@ -1,6 +1,7 @@
 import { codeInHash, decodeGear, ERROR_TEXT } from './codec.js';
-import { imageUrl, table } from '../gamedata.js';
+import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
+import { loadExtraData } from './extra-data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
@@ -71,7 +72,7 @@ function renderAll() {
 function applyFolds() {
   for (const id of CARDS) {
     const head = $(`[data-fold="${id}"]`, result);
-    if (!head) continue; // gains, debug, compare and unread are not on every page
+    if (!head) continue; // not every card is on every page
     head.setAttribute('aria-expanded', String(isOpen(id)));
     $(`#gear-${id}-body`, result).hidden = !isOpen(id);
   }
@@ -126,7 +127,7 @@ function refreshGains(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -145,10 +146,10 @@ async function copyCommand() {
 
 async function load(run = ++reading) {
   say('正在載入遊戲資料…');
-  const loaded = await loadGearData(table);
+  const [loaded, more] = await Promise.all([loadGearData(table), loadExtraData(gear, { latest, table })]);
   if (run !== reading) return;
-  data = loaded.data;
-  ui.failed = loaded.failed;
+  data = { ...loaded.data, extra: more.extra };
+  ui.failed = [...loaded.failed, ...more.failed];
   try {
     renderAll();
   } catch (e) {
@@ -275,7 +276,10 @@ result.addEventListener('click', (e) => {
     stepRow(id, Number(by));
     return;
   }
-  if (gaintab) {
+  if (el.dataset.chart) {
+    ui.chart = Number(el.dataset.chart);
+    update();
+  } else if (gaintab) {
     ui.gainTab = gaintab;
     update();
   } else if (fold) {

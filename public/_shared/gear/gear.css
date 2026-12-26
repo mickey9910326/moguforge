@@ -446,6 +446,43 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
 #gear-result .g-setitems li > b { font-family: var(--font-body); }
 .g-setitems .g-kept > b { color: var(--muted); }
 
+/* star chart and cards, then pets and traits */
+.g-astrology .g-body { gap: 16px; }
+.g-astro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: 13px; line-height: 1.45; }
+.g-astro :is(ul, ol) { margin: 0; padding: 0; list-style: none; }
+.g-astro h4 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 500; }
+.g-astro li > div { min-width: 0; overflow-wrap: anywhere; }
+#gear-result .g-astro b { font-family: var(--font-num); color: var(--gear-value); }
+.g-charttabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.gear .g-charttabs .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.g-charttabs .btn:disabled { opacity: .4; cursor: not-allowed; }
+#gear-result .g-charttabs small { display: inline; margin-left: 5px; color: inherit; }
+@media (max-width: 899px) { .g-charttabs { gap: 4px; } .gear .g-charttabs .btn { padding-inline: 6px; } #gear-result .g-charttabs small { margin-left: 3px; } }
+/* columns, not a grid: the skills have one to seven effects each */
+.g-chart { columns: 4 230px; column-gap: 20px; }
+.g-chart section { break-inside: avoid; margin-bottom: 12px; }
+.g-chart h4 { padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.g-chart ul { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 5px; }
+.g-chart li { display: flex; gap: 7px; align-items: flex-start; flex: 1 1 100%; }
+.g-chart .g-idonly { flex: none; color: var(--muted); }
+.g-deck { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 6px; }
+.g-deck li { display: flex; gap: 10px; align-items: flex-start; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+#gear-result .g-deck .g-type { display: inline; margin-left: 4px; }
+.g-synergies { display: flex; flex-wrap: wrap; gap: 2px 20px; }
+.g-synergies span { color: var(--muted); }
+.g-cards { display: grid; gap: 4px; }
+.g-cards > div { display: flex; gap: 10px; }
+.g-cards h4 { flex: none; align-self: flex-start; width: 52px; font-weight: 400; color: var(--muted); }
+.g-cards ul { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.g-cards li { white-space: nowrap; }
+.g-small { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; align-items: start; }
+.g-small > * { min-width: 0; }
+.g-extras { margin: 0; padding: 0; list-style: none; columns: 2 220px; column-gap: 24px; }
+.g-extras li { break-inside: avoid; align-items: center; }
+#gear-traits .g-extras { columns: 2 130px; column-gap: 18px; }
+.g-extras .g-skill { color: var(--ink); }
+#gear-result .g-extras small { display: inline; }
+
 /* command */
 .g-commands { display: grid; gap: 16px 24px; align-items: start; }
 .g-commands > div { min-width: 0; display: flex; flex-direction: column; gap: 10px; }

@@ -1,0 +1,40 @@
+// Game data for what is only shown: star chart, cards and pets. Not in TABLES of data.js: mogugi copies that file and loads every table of the list,
+// and data from before schema 18 has none of these.
+const SCHEMA = 18;
+const ASTROLOGIST = ['astrologist_effect', 'astrologist_effect_skill', 'astrologist_card', 'astrologist_card_grade', 'astrologist_card_type', 'astrologist_card_synergy'];
+
+// No prototype: ids come from the code.
+const lookup = (entries) => Object.assign(Object.create(null), Object.fromEntries(entries));
+
+/** tables: { [name]: rows }; what is missing makes its lookups find nothing. */
+export function buildExtraData(tables) {
+  const by = (name, ...keys) => lookup((tables[name] ?? []).map((r) => [keys.map((k) => r[k]).join('|'), r]));
+  const effects = by('astrologist_effect', 'effect_id');
+  const forSkill = by('astrologist_effect_skill', 'effect_id', 'skill_id');
+  const grades = by('astrologist_card_grade', 'card_id', 'grade');
+  return {
+    /** An effect in a slot of a skill, or null: { name, text, icon }. Without a text for the skill it is a general one. */
+    effect: (id, skill) => (effects[id] ? { name: effects[id].local_name, text: forSkill[`${id}|${skill}`]?.description ?? effects[id].description, icon: Boolean(effects[id].icon) } : null),
+    cards: by('astrologist_card', 'card_id'),
+    grade: (card, level) => grades[`${card}|${level}`] ?? null,
+    cardTypes: by('astrologist_card_type', 'card_type'),
+    synergies: tables.astrologist_card_synergy ?? [],
+    pets: lookup((tables.gear_pet_name ?? []).map((r) => [r.race_id, r.local_name])),
+  };
+}
+
+export const NO_EXTRA = buildExtraData({});
+
+/** { extra, failed }: failed lists the tables that should be there. source: latest() and table() of gamedata.js. */
+export async function loadExtraData(gear, { latest, table }) {
+  const names = [...(gear.astrology ? ASTROLOGIST : []), ...(gear.pets?.length ? ['gear_pet_name'] : [])];
+  if (!names.length) return { extra: NO_EXTRA, failed: [] };
+  let schema = 0;
+  try { ({ schema } = await latest()); } catch { /* then every table of the page is missing, and it says so */ }
+  if (!(schema >= SCHEMA)) return { extra: NO_EXTRA, failed: [] };
+  const results = await Promise.allSettled(names.map((name) => table(name)));
+  return {
+    extra: buildExtraData(Object.fromEntries(names.map((name, i) => [name, results[i].value ?? []]))),
+    failed: names.filter((_, i) => results[i].status === 'rejected'),
+  };
+}

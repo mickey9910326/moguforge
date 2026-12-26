@@ -13,7 +13,9 @@ import { RANK_NAMES } from './base.js';
 import { FOLDED_LISTS, listFold } from './folds.js';
 import { debuffRows } from './debuffs.js';
 import { debuffSets } from './debuff-sets.js';
+import { astrologySection } from './astrology-section.js';
 import { debuffSection } from './debuff-section.js';
+import { livingSection, petsSection, traitsSection } from './extras-section.js';
 import { derivedRows, placeDerived } from './derived.js';
 import { factorText, rateFormula } from './rates.js';
 import { COMMANDS, noProcat, renderProcat } from './commands.js';
@@ -34,7 +36,7 @@ import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), moreFields: false, failed: [], isOpen: () => false, img: () => '' });
 
 /** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
 function songGears(party, candidates, options) {
@@ -338,17 +340,18 @@ function noticeSection(ui) {
   return ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '';
 }
 
-/** { [section id]: html }; page.js puts each into its own element. compare is only there for a code with extra equipment sets, gains for one with the songs or the healing. */
+/** { [section id]: html }; page.js puts each into its own element. astrology, pets, traits and living are only there when the code has something to show in them, compare only for a code with extra equipment sets, gains for one with the songs or the healing. */
 export function renderSections(model, ui) {
   const unread = unreadSection(model.gear);
+  const extras = { astrology: astrologySection(model, ui), pets: petsSection(model), traits: traitsSection(model, ui), living: livingSection(model) };
   return {
-    ...(unread && { unread }),
+    ...(unread && { unread }), ...Object.fromEntries(Object.entries(extras).filter(([, html]) => html !== undefined)),
     notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.gains && { gains: gainsSection(model.gains, ui) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { overview: '綜合資訊', gains: '提升效益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', procat: '普洛貓指令', todo: 'Todo', unread: '代碼帶了但還沒支援的欄位' };
+const TITLES = { overview: '綜合資訊', gains: '提升效益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', astrology: '星盤與卡牌', pets: '寵物', traits: '戰鬥特性', living: '季節生活特性', procat: '普洛貓指令', todo: 'Todo', unread: '代碼帶了但還沒支援的欄位' };
 /** Beside the title, in sight when the card is folded too. */
 const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
 const TODO = `<ul>${['娃娃包支援', '編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
@@ -367,9 +370,10 @@ export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
   const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.party ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
+  const small = ['traits', 'living', 'pets'].filter((id) => s[id] !== undefined).map(plain).join('');
   return `<div class="g-notice" data-section="notice">${s.notice}</div>
     ${plain('overview')}${s.gains === undefined ? '' : plain('gains')}
-    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
+    <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}${s.astrology === undefined ? '' : plain('astrology')}${small && `<div class="g-small">${small}</div>`}
     ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
     ${card('todo', TODO, '')}${debugArea(isOpen('debug'), ['compare', 'unread'].filter((id) => s[id] !== undefined).map(plain).join(''))}`;
 }

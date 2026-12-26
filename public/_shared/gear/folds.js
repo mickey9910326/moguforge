@@ -1,5 +1,5 @@
-// Which cards of the gear page are open; gains, debug, compare and unread are not on every page. A choice of the player is stored; the page may also open a card for now.
-export const CARDS = ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo', 'debug', 'compare', 'unread'];
+// Which cards of the gear page are open; gains, astrology, pets, traits, living, debug, compare and unread are not on every page. A choice of the player is stored; the page may also open a card for now.
+export const CARDS = ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'astrology', 'pets', 'traits', 'living', 'procat', 'todo', 'debug', 'compare', 'unread'];
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
@@ -10,6 +10,8 @@ export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', '
 const OPEN_WHEN_NARROW = ['overview', 'compare', 'unread'];
 /** The part for checking the page, with the comparison and the unread fields in it: out of sight at every width until its small switch at the bottom is pressed. */
 const FOR_CHECKING = ['debug'];
+/** Small cards that are only to look at: folded at every width until they are opened. */
+const START_FOLDED = ['pets', 'traits', 'living'];
 const KEY = 'mw-gear-folds';
 
 function read(storage) {
@@ -24,7 +26,7 @@ export function createFolds(storage) {
   const chosen = read(storage);
   const now = { ...chosen };
   return {
-    isOpen: (id, narrow) => now[id] ?? (GAIN_FOLDS.includes(id) || ![...INNER, ...FOR_CHECKING].includes(id) && (!narrow || OPEN_WHEN_NARROW.includes(id))),
+    isOpen: (id, narrow) => now[id] ?? (GAIN_FOLDS.includes(id) || ![...INNER, ...FOR_CHECKING, ...START_FOLDED].includes(id) && (!narrow || OPEN_WHEN_NARROW.includes(id))),
     set(id, open) {
       now[id] = open;
       if (GAIN_FOLDS.includes(id)) return;
