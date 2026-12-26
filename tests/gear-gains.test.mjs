@@ -1181,3 +1181,25 @@ test('the farm is a list to pick from for each kind of model, which add up', () 
   assert.deepEqual(values(pick({ ordinary: 0, special: 0 })), values(of([]).now));
   assert.ok(!of(undefined).sources.some((r) => r.kind === '農場'), 'a code without the farm tells nothing about it');
 });
+
+test('the coin makes all songs longer, and how much can be tried without a change of its other effects', () => {
+  const coin = (seconds) => bishop({ totems: [{ item: { id: 5160412, metadata: `IMITMBD:f:0.5;IMITMBF:2:${seconds};` } }] });
+  const id = 'top:time:圖騰';
+  const of = (gear, place) => buildModel(gear, data, { ...freshUi(), gains: SOME, buffs: [], trial: place === undefined ? START_TRIAL : { on: [id], picks: { [id]: place } } }).gains.find((p) => p.key === 'music');
+  const times = (p) => p.perform.find((r) => r.metric === 'seconds');
+  const p = of(coin(12));
+  const row = p.sources.filter((r) => r.id === id);
+  assert.deepEqual(row.map((r) => [r.from, r.at, r.steps.length, r.steps.at(-1).label]), [['+12 秒', 12, 21, '+20 秒']], 'one row for all songs');
+  assert.deepEqual(times(of(coin(12), 20)), { ...times(of(coin(20))), gained: p.columns.map(() => 8) });
+  assert.deepEqual(times(of(coin(12), 0)).gained, p.columns.map(() => -12));
+  assert.deepEqual(of(coin(12), 20).gained, p.columns.map(() => 0));
+  assert.deepEqual(undoTrial({ on: [id], picks: { [id]: 3 } }, 'music'), { on: [], picks: {} });
+});
+
+test('a tile with only another time does not tell the number it still has', () => {
+  const gear = bishop({ totems: [{ item: { id: 5160412, metadata: 'IMITMBF:2:12;' } }] });
+  const u = { ...freshUi(), gains: SOME, buffs: [], gainTab: 'music', trial: { on: ['top:time:圖騰'], picks: { 'top:time:圖騰': 20 } } };
+  const tiles = renderSections(buildModel(gear, data, u), u).gains.split('修改前後')[1];
+  assert.match(tiles, /秒\n→ \d+ 分/);
+  assert.ok(!tiles.includes('原本 '));
+});

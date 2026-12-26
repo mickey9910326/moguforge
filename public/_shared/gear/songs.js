@@ -161,7 +161,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
   });
 
   const shared = [['秘法同步', syncRow?.var3 ?? 0], ['音樂才能', named(talents, 'musicbuff_duration')], ['一代宗師', named(master, 'musicbuff_duration')], ...lines(CODE.duration), ['樂器', ownTime],
-    ['稱號', titleSum('duration', at)], ['套裝', setOf('time')], [SILK_WINGS.label, setOf('timeToo') + silkMore('seconds')], ['圖騰', totem('IMITMBF')], ['活動與藥水', medal(13)], ['娃娃包', buffSeconds(buffs)]];
+    ['稱號', titleSum('duration', at)], ['套裝', setOf('time')], [SILK_WINGS.label, setOf('timeToo') + silkMore('seconds')], ['圖騰', totem('IMITMBF') + (raise['time:圖騰'] ?? 0)], ['活動與藥水', medal(13)], ['娃娃包', buffSeconds(buffs)]];
   // Without any circles in the code the choice below the numbers says so.
   for (const m of circles?.missing ?? []) missing.add(m);
   const durations = songs.map((s) => {
@@ -192,7 +192,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     { key: `${s.set}Hold`, code: `SkillVar3:${s.skill}`, name: `${s.title}持續時間`, where: '衣服', metric: 'seconds', suffix: ' 秒' }]);
   const limits = songLimits({ gear, data, reforges, upgrades: UPGRADE.slice(0, supportMost(main?.id)), silk: SILK_WINGS, crown: CROWN, quality: Number(meta.IMRBT) === RARITY,
     speeds, others: besides,
-    now: Object.fromEntries([...[...speeds, ...besides].map(({ key, code }) => [`song:reforge:${key}`, reforges[code]?.value ?? 0]), ...[['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))]),
+    now: Object.fromEntries([['time:圖騰', totem('IMITMBF')], ...[...speeds, ...besides].map(({ key, code }) => [`song:reforge:${key}`, reforges[code]?.value ?? 0]), ...[['music', gearMusic], ['play', better[shownAs].parts], ['instrument', instrument]].flatMap(([layer, parts]) => parts.map(([label, v]) => [idOf(layer, label), v]))]),
     songs: songs.map((s) => ({ set: s.set, title: s.name, setNow: setOf(s.set), sets: Object.keys(SETS[s.set][1]).map(Number) })),
     play: { code: `SkillVar${better[shownAs].name === '優秀' ? 5 : 6}:10006`, name: better[shownAs].name } });
   return {

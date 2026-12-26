@@ -9,7 +9,7 @@ import { round } from './support-effects.js';
  * hands 6, feet 6, head 3, instrument 9 + 5, accessories 3 each; WINGS: 5. ARTISAN: optionset 80099. TOTEM and COIN: the range of the
  * client's itemDB_ETC.xml; a coin holds a tenth of it (its text). QUALITY: ItemRarity.xml, of a lyre.
  */
-const MOST = { holy: 7, enchant: 46, wings: 5, artisan: 6, master: 5, totem: 5, coin: 1, quality: 7 };
+const MOST = { holy: 7, enchant: 46, wings: 5, artisan: 6, master: 5, totem: 5, coin: 1, coinTime: 20, quality: 7 };
 
 /** now: { [id]: amount }; songs: [{ set, title, setNow, sets: % of the sets there are }] of this gear; play: { code, name } of the reforge of the performance; speeds: [{ key, code }] of the numbers a reforge adds to before all else; others: [{ key, code, name, where, metric, suffix }] of what is no effect of a song, told in its own unit (metric: wonder or seconds); upgrades: % by level of the special upgrade, up to the most of the instrument; silk, crown: SILK_WINGS and CROWN of songs.js. */
 export function songLimits({ gear, data, now, songs, upgrades, quality, reforges, play, speeds, others, silk, crown }) {
@@ -54,6 +54,7 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
     under('圖騰與護身符');
     oneByOne('music:圖騰', '音樂效果圖騰', MOST.totem);
     add('instrument:圖騰', '布里萊赫的硬幣（支援）', range(1, 10).map((n) => ({ to: (n * MOST.coin) / 10 })));
+    oneByOne('time:圖騰', '布里萊赫的硬幣持續時間', MOST.coinTime, { unit: '', suffix: ' 秒', metric: 'seconds', note: '支援圖騰，三首歌都加；和攻擊力各自隨機 1～20 秒' });
   }
   if (Array.isArray(gear.farm)) rows.push(...farmRows(gear, data));
   return rows;

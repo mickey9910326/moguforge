@@ -47,7 +47,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     const of = (lines) => lines.filter((l) => l.code === code && l.value !== null).map(text).join('、');
     return [...each(places, (it) => of(metalwareList(it, data))), ['回音石', of(echoList(gear, data).flatMap((e) => e.awakening)) || NONE]];
   };
-  const totems = (key, takes = () => true) => orNone((gear.totems ?? []).filter((e) => e?.item && takes(e.item.id)).flatMap(({ item: { id, metadata } }) => { const v = Number(parseMeta(metadata, TOTEM_KEYS)[key]); return v ? [[nameOf(id), share(v)]] : []; }));
+  const totems = (key, takes = () => true, told = share) => orNone((gear.totems ?? []).filter((e) => e?.item && takes(e.item.id)).flatMap(({ item: { id, metadata } }) => { const v = Number(parseMeta(metadata, TOTEM_KEYS)[key]); return v ? [[nameOf(id), told(v)]] : []; }));
   const ofSet = (id) => {
     const total = setList(worn.map((e) => e.item), data).find((s) => s.id === id);
     const pieces = each([], (it) => { const points = setList([it], data).find((s) => s.id === id)?.points; return points ? `${points} 點` : ''; });
@@ -105,7 +105,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     'song:reforge:vivaceCast': reforge('SkillVar5:53103', [SHOES, ...ACCESSORIES], '%'), 'song:reforge:marchMove': reforge('SkillVar5:53106', [SHOES, ...ACCESSORIES], '%'),
     ...Object.fromEntries(Object.entries(SONG_SKILLS).flatMap(([song, skill]) => [[`song:reforge:${song}Hold`, reforge(`SkillVar3:${skill}`, [BODY, ...ACCESSORIES], ' 秒')], [`song:reforge:${song}Ratio`, reforge('SkillVar3:10006', [main, ...ACCESSORIES])]])),
     'music:reforge': reforge('SkillVar7:10003', [main], '%'), 'play:reforge:5': reforge('SkillVar5:10006', [main, ...ACCESSORIES], '%'), 'play:reforge:6': reforge('SkillVar6:10006', [main, ...ACCESSORIES], '%'),
-    'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'),
+    'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'), 'time:圖騰': totems('IMITMBF', undefined, (v) => `+${v} 秒`),
     'instrument:遺物': onRelics(RELIC_ENCHANTS.present),
   };
 }
