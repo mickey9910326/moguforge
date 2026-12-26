@@ -20,7 +20,7 @@ export const BUFFS = [
 ];
 export const KINDS = [...new Set(BUFFS.map((b) => b.kind))];
 const TOGETHER = '精靈龍';
-export const DEFAULT_BUFFS = ['fireDragon', 'iceDragon', 'firstDragon', 'flameDoll', 'potion'];
+export const DEFAULT_BUFFS = ['fireDragon', 'iceDragon', 'firstDragon', 'flameDoll', 'potion', 'bigHorn'];
 
 /** The ids ticked after a change of one; another of its kind goes off when only one can be on. */
 export function tickBuff(ticked, id, on) {

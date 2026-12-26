@@ -117,6 +117,9 @@ test('the discord has a column with all of its buffs on, whatever is ticked', ()
   assert.ok(listed > 0 && listed < html.indexOf('data-try="pulse"') && html.indexOf('data-try="ego"') < html.indexOf('可提升</span>'), 'above all others');
   assert.ok(!/<b[ >]/.test(html.split('data-try="pulse"')[1].split('</tr>')[0]));
   assert.ok(of(ego, ['pulse']).html.includes('現況是開著#59004、沒有暴擊'));
+  const { tiles } = of(ego, ['pulse']).p;
+  assert.ok(tiles.every((t) => t.now === t.after), 'the tiles have it before too');
+  assert.ok(!tiles.some((t) => t.marksAfter.includes('平常')) && tiles.some((t) => t.marksAfter.includes('#59004')));
   for (const name of ['A - 可提升／已達上限', 'B - 全部依種類', 'C - 依提升量']) assert.ok(html.includes(`>${name}</option>`), name);
   const more = of(ego, ['top:ego:boost']).p;
   assert.ok(more.gained[3] > 0 && more.gained.slice(0, 3).every((v) => v === 0), 'what makes the ego weapon better counts there only');
@@ -1133,4 +1136,27 @@ test('the enchants of the relics count for each relic, for the songs and the hea
     assert.deepEqual(values(part(of(4, 4, pickStep(START_TRIAL, thing(part(of(4, 4), key), id), 0)), key).after), values(part(id === 'top:music:遺物' ? of(0, 4) : of(4, 0), key).now), `${id} off`);
   }
   assert.ok(!part(modelOf(bishop()), 'music').sources.some((r) => r.kind === '遺物賦予'), 'not without the table');
+});
+
+test('the tiles of the overview are below the table, as they were and as they are after the changes', () => {
+  const gear = bishop();
+  const same = modelOf(gear);
+  for (const key of ['debuff', 'music']) {
+    const p = part(same, key);
+    const tiles = same.party.find((x) => x.key === key).groups.flatMap((g) => g.tiles);
+    assert.deepEqual(p.tiles.map((t) => [t.name, t.now, t.after, t.marksAfter]).sort(), tiles.map((t) => [t.name, t.value, t.value, t.marks]).sort(), key);
+    const html = renderSections(same, { ...freshUi(), gainTab: key }).gains;
+    assert.ok(html.indexOf('修改前後') > html.indexOf('</table>'));
+    assert.ok(!html.includes('原本 ') || !html.split('修改前後')[1].includes('原本 '), 'nothing was changed');
+  }
+  const { model, html } = trying(gear, [['music', true], ['healing', true]]);
+  const more = modelOf(bishop({ bless: [{ code: MUSIC, value: 1 }, { code: HEALING, value: 1 }] }));
+  for (const key of ['debuff', 'music']) {
+    const p = part(model, key);
+    const want = more.party.find((x) => x.key === key).groups.flatMap((g) => g.tiles);
+    assert.deepEqual(p.tiles.map((t) => [t.name, t.after]).sort(), want.map((t) => [t.name, t.value]).sort(), 'as with the thing on the gear');
+    assert.deepEqual(p.tiles.map((t) => [t.name, t.now]), part(same, key).tiles.map((t) => [t.name, t.now]));
+    assert.ok(p.tiles.some((t) => t.after > t.now));
+    assert.match(html(key).split('修改前後')[1], /原本 [^<]+<\/small><small class="g-diff">▲ /);
+  }
 });

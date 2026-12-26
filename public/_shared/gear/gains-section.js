@@ -3,6 +3,7 @@ import { shown } from './detail.js';
 import { amountOf, isZero, mostOf } from './gains.js';
 import { esc } from './html.js';
 import { BUFF_KIND, LIMIT_KINDS, NONE } from './limits.js';
+import { valueText } from './party-section.js';
 import { timeText } from './songs.js';
 
 /** Small gains have a digit more. */
@@ -118,6 +119,18 @@ function performRow({ name, metric, after, gained }, columns, picked) {
   return `<tr role="row"><th scope="row" role="rowheader">${name}</th><td role="cell" class="g-lim"></td><td role="cell" class="g-lim"></td>${moveCell()}${columns.map((c, i) => `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b>${after[i] === null ? '—' : seconds ? timeText(after[i]) : `${shown(after[i])}%`}</b>${gained[i] ? `<small>${gainText(gained[i])}${seconds ? ' 秒' : '%'}</small>` : ''}</span></td>`).join('')}</tr>`;
 }
 
+/** The tiles of the overview, as they are after the changes; what they were is below. Only the numbers are drawn anew, not the pictures. */
+function tilesHtml(tiles, ui) {
+  const one = (t) => {
+    const src = t.skill && ui.img?.('skill', t.skill);
+    const gained = t.now === null || t.after === null ? 0 : Math.round((t.after - t.now) * 1e4) / 1e4;
+    const changed = t.after !== t.now || t.marks.join() !== t.marksAfter.join();
+    const marks = t.marksAfter.map((m, i) => (t.marks[i] === m || t.marks[i] === undefined ? m : `${t.marks[i]} → ${m}`));
+    return `<li>${src ? `<img class="g-icon" src="${esc(src)}" width="36" height="36" alt="" loading="lazy">` : ''}<span>${esc(t.name)}</span><div data-live><b>${esc(valueText(t.after, t))}</b>${changed ? `<small class="g-was">原本 ${esc(valueText(t.now, t))}</small>` : ''}${gained ? `<small class="g-diff${gained < 0 ? ' g-warn' : ''}">${gained < 0 ? '▼' : '▲'} ${shown(Math.abs(gained))}${t.unit}</small>` : ''}${marks.length ? `<small>${esc(marks.join('・'))}</small>` : ''}</div></li>`;
+  };
+  return `<section class="g-gaintiles"><h3>修改前後</h3><ul class="g-tiles">${tiles.map(one).join('')}</ul></section>`;
+}
+
 /** How the sources of limits.js are listed. */
 /** The songs have too many rows of their own for the zones. */
 const FIRST_VIEW = { debuff: 'zones', music: 'kinds' };
@@ -165,6 +178,7 @@ function table(p, ui, tabs) {
     <tbody role="rowgroup">${group('perform', '演奏比例與持續時間', '以修改後的裝備計算', p.perform ?? [], () => p.perform.map((r) => performRow(r, columns, picked)).join(''))}${group('scenes', '情境', '勾選後，現況與下面的數字都以這個狀態計算', scenes, () => scenes.map((s) => scene(s, columns, picked)).join(''))}${group('scenes', '情境', '勾選就算進現況，綜合資訊也跟著變', buffs, () => things(buffs))}${listed.length ? LISTS[view]() : ''}
     ${group('typed', '自訂', '例如多一點賦予或細工，用箭頭調整或直接輸入數字', rows, () => rows.map((r) => amountRow(r, columns, plays, picked)).join(''))}</tbody></table></div>
     <div class="g-gainfoot" data-live><span>${changes ? `和現況不同：${changes} 項` : '和現況相同'}</span><button type="button" class="btn line" data-act="gain-undo"${changes ? '' : ' disabled'}>還原</button></div>
+    ${tilesHtml(p.tiles, ui)}
     <div data-live>${steps.length ? `<ul class="g-lines">${steps.map((s) => `<li><span>${esc(nameOf(s))} ${s.from} → ${s.to}</span><b>${s.add === null ? '加再多也不夠' : `治癒效果再 +${shown(s.add)}%`}</b></li>`).join('')}</ul>` : ''}${missing.length ? `<p class="g-note g-warn">不完整，缺：${esc(missing.join('、'))}。</p>` : ''}</div></section>`;
 }
 

@@ -270,14 +270,14 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-named .g-info::after { top: calc(100% - 2px); right: auto; left: 34px; width: max-content; max-width: min(420px, 100cqw - 50px); white-space: normal; text-align: left; }
 .g-gaintable tbody th:has(.g-info:is(:hover, :focus)) { z-index: 3; }
 /* the places of a source, one below the other */
-.g-tip { position: absolute; z-index: 3; top: calc(100% - 2px); left: 34px; display: none; width: max-content; min-width: 150px; max-width: min(340px, 100cqw - 50px); padding: 7px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .18); color: var(--ink); font: 12px/1.5 var(--font-body); white-space: normal; pointer-events: none; }
+.g-tip { position: absolute; z-index: 3; top: calc(100% - 2px); left: 34px; display: none; width: max-content; min-width: 150px; max-width: min(420px, 100cqw - 50px); padding: 7px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .18); color: var(--ink); font: 12px/1.5 var(--font-body); white-space: normal; pointer-events: none; }
 .g-info:is(:hover, :focus) + .g-tip { display: block; }
 /* The box cuts off what is below its last rows. */
 .g-gaintable tbody:last-child tr:nth-last-child(-n + 3) .g-tip { top: auto; bottom: calc(100% - 2px); }
 .g-gaintable tbody:last-child tr:nth-last-child(-n + 3) .g-named .g-info::after { top: auto; bottom: calc(100% - 2px); }
 .g-tip dl { margin: 0; }
 .g-tip dl > div { display: flex; justify-content: space-between; gap: 18px; }
-.g-tip dt { flex: none; max-width: 60%; }
+.g-tip dt { flex: 0 1 auto; }
 .g-tip dd { margin: 0; text-align: right; }
 .g-tip .g-none { color: var(--muted); }
 .g-tip strong { display: block; font-weight: 500; }
@@ -291,6 +291,13 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-gainfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .g-gainfoot span { margin-right: auto; color: var(--muted); font-size: 14px; }
 .g-gainfoot .btn:disabled { opacity: .5; cursor: not-allowed; }
+/* the tiles of the overview, before and after */
+.g-gaintiles { display: grid; gap: 6px; }
+.g-gaintiles .g-tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); margin: 0; padding: 0; list-style: none; }
+.g-gaintiles .g-tiles div { display: grid; justify-items: center; gap: 2px; }
+#gear-result .g-gaintiles .g-was { color: var(--muted); }
+#gear-result .g-gaintiles .g-diff { font-family: var(--font-num); color: var(--accent); }
+#gear-result .g-gaintiles .g-diff.g-warn { color: var(--cap); }
 .g-gainpart .g-lines { max-width: 520px; margin: 0; padding: 0 10px; list-style: none; }
 
 @container (max-width: 939px) {
