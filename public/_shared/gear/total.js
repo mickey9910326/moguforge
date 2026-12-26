@@ -117,9 +117,10 @@ function withSync(rows, sync) {
 }
 
 /**
+ * trial: stats to add to the totals only, as one more source below the caps.
  * { groups: [{ name, note, rows, sum }], lists: groups with the single items of a row of the base, totals, unclassified, finalDamage: [{ name, percent }], bullets: stats of the loaded bullets }.
  */
-export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null, unmet, baseMode = BASE_MODE } = {}) {
+export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null, unmet, baseMode = BASE_MODE, trial = {} } = {}) {
   const worn = wornItems(gear, weaponSet);
   const at = (pocket) => worn.find((e) => e.pocket === pocket);
   const pockets = weaponPockets(weaponSet);
@@ -231,7 +232,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   // Echo stone innate values and eweca meet the caps differently, so they go in apart from the other sources.
   const sources = total([
     ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows),
-    { stats: statsOf(echoes.flatMap((e) => e.awakening.flatMap((a) => a.effects))) }]);
+    { stats: statsOf(echoes.flatMap((e) => e.awakening.flatMap((a) => a.effects))) }, { stats: trial }]);
   // The client adds these to the window by itself, so the server sum lacks them (iruneko character-parameter.md).
   const inServer = { ...sources, attackMax: (sources.attackMax ?? 0) - mastery.attackMax, attackMin: (sources.attackMin ?? 0) - mastery.attackMin };
   const lacking = (list, stats) => { for (const { stat, value } of list) if (stats.includes(stat)) inServer[stat] -= value; };

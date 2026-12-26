@@ -3,7 +3,9 @@ import { imageUrl, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { buildModel, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
-import { tickBuff } from './song-buffs.js';
+import { shownPart } from './gains-section.js';
+import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
+import { setKind, tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -67,7 +69,7 @@ function renderAll() {
 function applyFolds() {
   for (const id of CARDS) {
     const head = $(`[data-fold="${id}"]`, result);
-    if (!head) continue; // buffs and compare are not on every page
+    if (!head) continue; // gains, debug, compare and unread are not on every page
     head.setAttribute('aria-expanded', String(isOpen(id)));
     $(`#gear-${id}-body`, result).hidden = !isOpen(id);
   }
@@ -83,7 +85,8 @@ function update(keep) {
   model = buildModel(gear, data, ui);
   const next = renderSections(model, ui);
   for (const [id, html] of Object.entries(next)) {
-    if (html === shown[id] || id === keep) continue;
+    if (id === keep) { shown[id] = null; continue; } // what is typed is in the page only, so it is drawn anew next time, whatever it was before
+    if (html === shown[id]) continue;
     const el = $(`[data-section="${id}"]`, result);
     const focused = el.contains(document.activeElement) ? selectorOf(document.activeElement) : null;
     const at = scrollAreas(el).map((a) => [a.dataset.keepScroll, a.scrollLeft, a.scrollTop]);
@@ -94,6 +97,7 @@ function update(keep) {
     shown[id] = html;
   }
   if (keep === 'rates') refreshRates(next.rates);
+  if (keep === 'gains') refreshGains(next.gains);
   const formulas = $('.g-raised', result);
   if (formulas) formulas.innerHTML = rateFormulas(model.rates);
   const merged = $('.g-merged', result);
@@ -110,9 +114,17 @@ function refreshRates(html) {
   old.forEach((cell, i) => { if (!cell.contains(document.activeElement) && cell.innerHTML !== now[i].innerHTML) cell.innerHTML = now[i].innerHTML; });
 }
 
+/** While an amount is typed: all that changes in the card is marked, and no input is in it. */
+function refreshGains(html) {
+  const fresh = document.createElement('template');
+  fresh.innerHTML = html;
+  const now = [...fresh.content.querySelectorAll('[data-live]')];
+  $('[data-section="gains"]', result).querySelectorAll('[data-live]').forEach((el, i) => { if (el.innerHTML !== now[i].innerHTML) el.innerHTML = now[i].innerHTML; });
+}
+
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'buff']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -159,7 +171,7 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -233,6 +245,12 @@ const ACTIONS = {
   edit: () => { reveal('procat'); $('#gear-procat')?.scrollIntoView({ block: 'start' }); },
   more: () => { ui.moreFields = !ui.moreFields; update(); },
   'open-all': () => { ui.open = new Set(model.table.groups.map((g) => g.id)); update(); },
+  'gain-undo': () => {
+    const { key } = shownPart(model.gains, ui);
+    ui.trial = undoTrial(ui.trial, key);
+    ui.gains = { ...ui.gains, ...Object.fromEntries(GAINS.filter((g) => g.part === key).map((g) => [g.id, START_GAINS[g.id]])) };
+    update();
+  },
   'close-all': () => { ui.open = new Set(); update(); },
 };
 
@@ -241,8 +259,23 @@ for (const b of actions) b.addEventListener('click', () => ACTIONS[b.dataset.pro
 result.addEventListener('click', (e) => {
   const el = e.target.closest('button');
   if (!el) return;
-  const { act, select, set, open, fold, look } = el.dataset;
-  if (fold) {
+  const { act, select, set, open, fold, look, gaintab } = el.dataset;
+  if (el.dataset.gainstep) {
+    const [id, by] = el.dataset.gainstep.split('|');
+    const text = stepAmount(id, ui.gains[id], Number(by));
+    if (text === ui.gains[id]) return;
+    ui.gains = { ...ui.gains, [id]: text };
+    ui.trial = tryOut(ui.trial, id, !isZero(text));
+    update();
+  } else if (el.dataset.step) {
+    const [id, by] = el.dataset.step.split('|');
+    stepRow(id, Number(by));
+    return;
+  }
+  if (gaintab) {
+    ui.gainTab = gaintab;
+    update();
+  } else if (fold) {
     folds.set(fold, !isOpen(fold));
     if (INNER.includes(fold)) update(); else applyFolds();
   } else if (act) ACTIONS[act]?.();
@@ -271,18 +304,65 @@ result.addEventListener('click', (e) => {
   }
 });
 
+/** One step of a row of 還沒有或還沒拉滿的. */
+function stepRow(id, by) {
+  const row = shownPart(model.gains, ui).sources.find((r) => r.id === id);
+  const trial = row && stepBy(ui.trial, row, by);
+  if (!row || trial === ui.trial) return;
+  ui.trial = trial;
+  update();
+}
+let stepped = 0;
+// The arrow keys do the same as the two buttons, from anywhere in the row.
+result.addEventListener('keydown', (e) => {
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  const row = by && !e.altKey && !e.ctrlKey && !e.metaKey && e.target.closest('[data-steps]');
+  if (!row) return;
+  e.preventDefault();
+  if (e.repeat && e.timeStamp < stepped) return; // a key held down is faster than the page is drawn
+  stepRow(row.dataset.steps, by);
+  stepped = performance.now();
+});
+
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met, circles, gearset, buff } = e.target.dataset;
+  const { field, rank, blessing, met, circles, gearset, gain, gaincol, gainview, gainmost, pick } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.value === '' ? NaN : Number(e.target.value);
     if (Number.isFinite(value)) ui.manual[field] = value; else delete ui.manual[field];
     update(e.target.closest('[data-section]').dataset.section);
+  } else if (gain) {
+    ui.gains = { ...ui.gains, [gain]: e.target.value };
+    const counts = amountOf(gain, e.target.value) !== null;
+    const zero = isZero(e.target.value);
+    e.target.setAttribute('aria-invalid', String(!counts && !zero));
+    if (zero || (counts && !ui.trial.on.includes(gain))) { // what is typed counts, like a step; only the box and the mark of the row are not drawn anew
+      ui.trial = tryOut(ui.trial, gain, counts);
+      const line = e.target.closest('tr');
+      line.classList.toggle('g-changed', counts);
+      Object.assign($('[data-try]', line), { checked: counts, disabled: zero });
+    }
+    update('gains');
   } else if (met) {
     if (e.target.checked) ui.unmet.delete(met); else ui.unmet.add(met);
     update();
-  } else if (buff) {
-    ui.buffs = tickBuff(ui.buffs, buff, e.target.checked);
+  } else if (e.target.dataset.try?.startsWith('buff:')) {
+    ui.buffs = tickBuff(ui.buffs, e.target.dataset.try.slice('buff:'.length), e.target.checked);
+    update();
+  } else if (e.target.dataset.try) {
+    ui.trial = tryOut(ui.trial, e.target.dataset.try, e.target.checked);
+    update();
+  } else if (pick) {
+    ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).sources.find((r) => r.id === pick), Number(e.target.value));
+    update();
+  } else if (e.target.dataset.buff) {
+    ui.buffs = setKind(ui.buffs, e.target.dataset.buff, e.target.value ? [e.target.value] : []);
+    update();
+  } else if (gainview !== undefined || gainmost !== undefined) {
+    if (gainview !== undefined) ui.gainView = { ...ui.gainView, [shownPart(model.gains, ui).key]: e.target.value }; else ui.gainMost = e.target.checked;
+    update();
+  } else if (gaincol) {
+    ui.gainColumn = { ...ui.gainColumn, [gaincol]: Number(e.target.value) };
     update();
   } else if (gearset) {
     ui.detailSet = e.target.value === '' ? null : Number(e.target.value);

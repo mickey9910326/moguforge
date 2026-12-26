@@ -301,8 +301,16 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'buffs', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo']);
-  assert.deepEqual(openOf(folds, true), ['overview'], 'one column');
+  assert.deepEqual(openOf(folds, false), ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo', 'compare', 'unread'], 'all but the part for checking, which has the last two in it');
+  assert.deepEqual(openOf(folds, true), ['overview', 'compare', 'unread'], 'one column');
+});
+
+test('the part for checking is off at every width until its switch is pressed, and stays as it was left', () => {
+  const store = memory();
+  const folds = createFolds(store);
+  assert.deepEqual([folds.isOpen('debug', false), folds.isOpen('debug', true)], [false, false]);
+  folds.set('debug', true);
+  assert.deepEqual([createFolds(store).isOpen('debug', false), createFolds(store).isOpen('debug', true)], [true, true]);
 });
 
 test('the unimportant stats start folded at every width and are remembered like a card', () => {
@@ -319,9 +327,9 @@ test('what the player folds is remembered; what the page opens by itself is not'
   folds.set('overview', false);
   folds.set('stats', true);
   folds.show('detail');
-  assert.deepEqual(openOf(folds, true), ['stats', 'detail']);
-  assert.deepEqual(openOf(createFolds(store), true), ['stats']);
-  assert.deepEqual(openOf(createFolds(store), false), ['buffs', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'], 'the same choices in a wide window');
+  assert.deepEqual(openOf(folds, true), ['stats', 'detail', 'compare', 'unread']);
+  assert.deepEqual(openOf(createFolds(store), true), ['stats', 'compare', 'unread']);
+  assert.deepEqual(openOf(createFolds(store), false), ['gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo', 'compare', 'unread'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -343,7 +351,7 @@ test('each card has a real button that controls its body, with nothing but the t
   Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
   const m = buildModel(g, data, u);
   const html = renderPage(m, u, (id) => id !== 'total');
-  for (const id of CARDS.filter((c) => !['compare', 'buffs'].includes(c))) {
+  for (const id of CARDS.filter((c) => !['compare', 'unread', 'debug', 'gains'].includes(c))) {
     const open = id !== 'total';
     assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);

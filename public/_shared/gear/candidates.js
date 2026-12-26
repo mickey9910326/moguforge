@@ -72,7 +72,7 @@ export function numbersOf(candidate, options) {
   const { gear, weaponSet, mainId } = candidate;
   const { data, arcana, ranks, manual, manualFarm, blessing, circles, buffs } = options;
   // The conditions switched off belong to the items that are worn, so another item in the pocket starts anew.
-  const unmet = new Set([...options.unmet].filter((key) => sameItem(key, options.gear, gear)));
+  const unmet = new Set([...options.unmet].filter((key) => sameItem(key, options.gear, candidate.worn ?? gear))); // worn: before another weapon was tried (weapon-limits.js)
   const sources = once(() => sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet }));
   const needsTotals = Object.values(arcana.factors ?? {}).some((f) => f.ratio);
   const parts = {};
@@ -82,4 +82,13 @@ export function numbersOf(candidate, options) {
     part: (key) => (parts[key] ??= once(() => (weaponUse(mainId) === partUse(key) ? partOf(key, gear, data, { weaponSet, circles, buffs, totals: sources().totals }) : null)))(),
   };
   return candidate.numbers;
+}
+
+/** One of its parts and the totals behind it, with trial: { stats: for sourceTable(), more: for partOf() } added to the same gear. */
+export function tryPart(candidate, options, key, { stats, more = {} } = {}) {
+  const { gear, weaponSet } = candidate;
+  const { data, manualFarm, blessing, circles, buffs } = options;
+  const { unmet, sources } = numbersOf(candidate, options);
+  const { totals } = stats ? sourceTable(gear, data, { weaponSet, manualFarm, blessing, unmet, trial: stats }) : sources();
+  return { totals, part: partOf(key, gear, data, { weaponSet, circles, buffs, totals, trial: more }) };
 }

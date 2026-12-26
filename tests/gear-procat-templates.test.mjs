@@ -6,7 +6,7 @@ import { buildGearData } from '../public/_shared/gear/data.js';
 import { arcanaOf } from '../public/_shared/gear/arcana/index.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 
-const TEMPLATES = { lancer: ['procat-blast-lancer.txt', 6], knight: ['procat-elemental-knight.txt', 1], fury: ['procat-fury-fighter.txt', 10], mage: ['procat-dark-mage.txt', 3] };
+const TEMPLATES = { lancer: ['procat-blast-lancer.txt', 6], knight: ['procat-elemental-knight.txt', 1], fury: ['procat-fury-fighter.txt', 10], mage: ['procat-dark-mage.txt', 3], music: ['procat-music.txt', 2] };
 const data = buildGearData({});
 
 for (const [name, [file, classId]] of Object.entries(TEMPLATES)) {

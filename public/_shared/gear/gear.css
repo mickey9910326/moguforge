@@ -76,8 +76,11 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-formulas b { color: var(--gear-value); }
 .g-formulas ul { margin: 0; padding-left: 1.2em; list-style: none; }
 .g-circles { margin-top: 10px; }
+.g-debug > button { display: block; margin: 0 0 0 auto; padding: 4px; border: 0; background: none; color: var(--muted); font-size: 11px; opacity: .45; cursor: pointer; }
+.g-debug > button:is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
 .g-todo ul { margin: 0; padding-left: 1.4em; line-height: 1.9; }
-.g-todo .g-unread { overflow-wrap: anywhere; line-height: 1.6; }
+.g-unread ul { margin: 0; padding-left: 1.4em; overflow-wrap: anywhere; line-height: 1.6; }
+#gear-debug-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .g-unread code { font: inherit; font-weight: 600; }
 .g-circles ul { margin: 6px 0; padding: 0; list-style: none; font-size: 14px; }
 .g-circles li { display: flex; justify-content: space-between; gap: 10px; }
@@ -173,10 +176,150 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 .g-text { white-space: pre-line; font-size: 14px; }
 .g-ask { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 4px 0; cursor: pointer; }
 .g-ask small { display: block; }
-.g-buffs { display: grid; gap: 2px 20px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
-.g-buffs label { display: flex; gap: 8px; align-items: center; min-height: 32px; font-size: 14px; cursor: pointer; }
-#gear-result .g-buffs input { flex: none; margin: 0; width: 16px; height: 16px; min-height: 0; }
-.g-buffs small { margin-left: auto; color: var(--muted); text-align: right; }
+/* what each thing is worth (gains-section.js) */
+.g-gains .g-body { gap: 14px; }
+.g-gaintabs { display: flex; gap: 6px; }
+#gear-result .g-gaintabs .btn { min-height: 34px; padding: 2px 12px; font-size: 14px; }
+#gear-result .g-gaintabs .btn[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+#gear-result .g-gaintabs .btn[aria-pressed="true"] small { color: inherit; }
+.g-gainpart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; container-type: inline-size; }
+.g-gainviews { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.g-gainviews > label:not(.g-gainpick) { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+#gear-result .g-gainviews select { min-height: 34px; }
+#gear-result .g-gainmost input { width: 16px; height: 16px; min-height: 0; margin: 0; }
+.g-gainpick { display: none; }
+.g-gainsort { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.g-gainsort select { min-height: 34px; }
+/* clip, not auto: the numbers above stay in sight while the page scrolls */
+.g-gainbox { overflow: clip; border: 1px solid var(--line); border-radius: 10px; }
+/* fixed: a column does not move when a number in it gets longer */
+.g-gaintable { table-layout: fixed; }
+.g-gainhead th { width: 92px; }
+.g-gainhead .g-lim { width: 74px; }
+.g-gainhead .g-move { width: 162px; }
+.g-gaintable tr > .g-move { padding-inline: 8px; }
+.g-gaintable tr > .g-lim { padding-inline: 4px; white-space: normal; font-size: 13px; line-height: 1.35; }
+#gear-result .g-gaintable tr > .g-lim, #gear-result .g-gaintable tbody .g-lim small { color: var(--muted); white-space: normal; }
+.g-gaintable tbody > tr > * { padding-block: 3px; line-height: 1.35; }
+#gear-result .g-gaintable tbody small { line-height: 1.35; }
+.g-gaintable tr > * { padding-inline: 8px; }
+.g-gaintable tr > td, .g-gaintable .g-gainhead > th { padding-inline: 4px 8px; }
+.g-gaintable thead { position: sticky; top: 0; z-index: 2; }
+.g-gaintable thead :is(th, td) { background: var(--surface-2); }
+.g-gaintable tbody th { font-weight: 500; }
+.g-gaintable tbody td small { color: var(--muted); white-space: nowrap; }
+.g-gaintable thead > tr > * { padding-block: 2px; line-height: 1.35; font-size: 13px; }
+.g-gaintable .g-gainhead > * { padding-block: 5px; line-height: 1.25; }
+.g-gaintable :is(.g-gainnow, .g-gainafter) > * { border-bottom-color: transparent; }
+.g-gaintable .g-gainafter > * { font-weight: 500; }
+.g-gaintable .g-gainmore > * { padding-bottom: 5px; border-bottom: 1px solid var(--accent); }
+.g-gaintable .g-gainmore b { font-weight: 500; color: var(--col); }
+.g-gaintable .g-gainmore .g-zero { color: var(--muted); }
+.g-gaintable .g-gainmore .g-warn { color: var(--cap); }
+/* told in a row of its own but on a narrow card */
+#gear-result .g-gaintable .g-gainafter small { display: none; }
+.g-gaintable .g-gaingroup th { position: relative; padding-top: 10px; font-size: 14px; color: var(--gear-title); }
+.g-gainfold, .g-gaingroup .g-gainfold + small { vertical-align: middle; }
+.g-gainfold { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.g-gainfold::after { content: ""; position: absolute; inset: 0; }
+.g-gainfold svg { width: 16px; height: 16px; margin-left: -2px; fill: none; stroke: var(--muted); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.g-gainfold[aria-expanded="true"] svg { transform: rotate(90deg); }
+.g-gaingroup:hover .g-gainfold svg { stroke: var(--gear-title); }
+.g-gainfold:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .g-gainfold svg { transition: none; } }
+#gear-result :is(.g-gaingroup, .g-gainkind) small { display: inline; margin-left: 8px; }
+.g-gaintable .g-gainkind th { padding-block: 4px; font-size: 12px; color: var(--muted); background: var(--surface-2); }
+.g-thing { display: flex; gap: 10px; align-items: center; min-height: 28px; white-space: normal; }
+.g-named { display: flex; gap: 6px; align-items: center; }
+#gear-result .g-thing .g-told { display: none; }
+.g-nobox { padding-left: 26px; }
+.g-ticks { text-align: right; }
+.g-ticks label { display: inline-flex; vertical-align: middle; gap: 6px; align-items: center; margin-left: 14px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+#gear-result .g-ticks input { width: 16px; height: 16px; min-height: 0; margin: 0; }
+label.g-thing, .g-thing label { cursor: pointer; }
+#gear-result .g-thing input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; }
+.g-changed > th { box-shadow: inset 3px 0 var(--accent); }
+#gear-result .g-choice { width: 100%; min-height: 30px; padding-block: 2px; font-size: 13px; text-overflow: ellipsis; }
+.g-stepper { display: inline-flex; align-items: center; vertical-align: middle; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
+.g-stepper output { width: 60px; text-align: center; font-size: 14px; font-family: var(--font-num); white-space: nowrap; }
+#gear-result .g-stepper button { display: grid; place-items: center; width: 28px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; touch-action: manipulation; }
+.g-stepper svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#gear-result .g-stepper button:not([aria-disabled="true"]):hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#gear-result .g-stepper .g-over { color: #ff5555; }
+:root[data-theme="mist"] #gear-result .g-stepper .g-over { color: #d01f1f; }
+#gear-result .g-stepper button[aria-disabled="true"] { color: var(--muted); opacity: .35; cursor: default; }
+.g-change { margin-left: 8px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; font-style: normal; white-space: nowrap; }
+.g-full { padding: 0 6px; border-color: var(--line); color: var(--muted); font-size: 11px; }
+/* the same as the output of a stepper, but typed */
+.g-amount { display: inline-flex; align-items: center; justify-content: center; width: 60px; font-size: 14px; font-family: var(--font-num); }
+#gear-result .g-amount input { flex: 0 1 auto; field-sizing: content; min-width: 14px; max-width: 46px; min-height: 0; padding: 0 1px; border: 0; border-bottom: 1px dashed var(--muted); border-radius: 0; background: none; font: inherit; text-align: center; appearance: textfield; }
+#gear-result .g-amount input:focus { border-bottom: 1px solid var(--accent); outline: none; }
+.g-stepper:has(input:focus) { border-color: var(--accent); }
+.g-amount input::-webkit-inner-spin-button, .g-amount input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+#gear-result .g-amount input[aria-invalid="true"] { border-color: var(--cap); }
+/* a colour for each column of numbers */
+.g-gaintable { --c0: #4cc3a0; --c1: #6cb2f0; --c2: #c59cf0; --c3: #eda463; --c4: #f08cab; }
+:root[data-theme="mist"] .g-gaintable { --c0: #0d7358; --c1: #1c639f; --c2: #7440ae; --c3: #9a4d0c; --c4: #ab2a55; }
+.g-c0 { --col: var(--c0); } .g-c1 { --col: var(--c1); } .g-c2 { --col: var(--c2); } .g-c3 { --col: var(--c3); } .g-c4 { --col: var(--c4); }
+#gear-result .g-info { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; min-height: 0; margin: -3px -4px -3px 2px; padding: 0; border: 0; background: none; color: inherit; vertical-align: middle; cursor: help; }
+.g-info svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.g-info::after { content: attr(data-tip); position: absolute; z-index: 3; top: calc(100% + 4px); right: 0; display: none; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: 12px/1.4 var(--font-body); white-space: nowrap; }
+.g-info:is(:hover, :focus)::after { display: block; }
+/* in a row the tip starts at the name and lies over the rows below */
+#gear-result .g-named .g-info { position: static; flex: none; margin: 0; color: var(--muted); }
+.g-named .g-info::after { top: calc(100% - 2px); right: auto; left: 34px; width: max-content; max-width: min(420px, 100cqw - 50px); white-space: normal; text-align: left; }
+.g-gaintable tbody th:has(.g-info:is(:hover, :focus)) { z-index: 3; }
+/* the places of a source, one below the other */
+.g-tip { position: absolute; z-index: 3; top: calc(100% - 2px); left: 34px; display: none; width: max-content; min-width: 150px; max-width: min(340px, 100cqw - 50px); padding: 7px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .18); color: var(--ink); font: 12px/1.5 var(--font-body); white-space: normal; pointer-events: none; }
+.g-info:is(:hover, :focus) + .g-tip { display: block; }
+.g-tip dl { margin: 0; }
+.g-tip dl > div { display: flex; justify-content: space-between; gap: 18px; }
+.g-tip dt { flex: none; max-width: 60%; }
+.g-tip dd { margin: 0; text-align: right; }
+.g-tip .g-none { color: var(--muted); }
+.g-tip strong { display: block; font-weight: 500; }
+.g-tip dl + strong { margin-top: 5px; }
+.g-tip p { margin: 5px 0 0; padding-top: 5px; border-top: 1px solid var(--line); color: var(--muted); }
+.g-gainafter .g-info { display: none !important; }
+#gear-result .g-gaintable .g-gainhead th, #gear-result .g-gaintable tbody td b { color: var(--col); }
+#gear-result .g-gaintable tbody td small { font-size: 11px; color: color-mix(in srgb, var(--col) 70%, var(--muted)); }
+#gear-result .g-gaintable tbody td[class^="g-c"] small { font-size: 10px; opacity: .6; }
+#gear-result .g-gaintable tbody td .g-zero { color: var(--muted); }
+.g-gainfoot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.g-gainfoot span { margin-right: auto; color: var(--muted); font-size: 14px; }
+.g-gainfoot .btn:disabled { opacity: .5; cursor: not-allowed; }
+.g-gainpart .g-lines { max-width: 520px; margin: 0; padding: 0 10px; list-style: none; }
+
+@container (max-width: 939px) {
+  .g-gaintable .g-lim { display: none; }
+  #gear-result .g-thing .g-told { display: block; }
+  /* one line for each thing, with the number the player picks: there are too many columns for a narrow card */
+  .g-gainpick { display: flex; gap: 10px; align-items: center; font-size: 14px; white-space: nowrap; }
+  .g-gainpick select { flex: 1; min-width: 0; min-height: 40px; }
+  .g-gaintable, .g-gaintable :is(thead, tbody) { display: block; min-width: 0; }
+  .g-gaintable :is(.g-gainhead, .g-gainnow, .g-gainmore), .g-gaintable tbody td:not(.g-picked, .g-move), .g-gaintable .g-move:empty { display: none; }
+  .g-gaintable tr { display: grid; grid-template-columns: minmax(0, 1fr) 100px; align-items: center; border-bottom: 1px solid var(--line); }
+  .g-gaintable tr > :is(th, td) { min-width: 0; border: 0; white-space: normal; }
+  .g-gaintable :is(.g-gaingroup, .g-gainkind) th { grid-column: 1 / -1; }
+  .g-gainviews > label { flex-basis: 100%; }
+  .g-gainviews > label:not(.g-gainpick) select { flex: 1; min-width: 0; min-height: 40px; }
+  .g-gaintable .g-gainafter { grid-template-columns: repeat(var(--phone-columns), minmax(0, 1fr)); padding: 6px 0; background: var(--surface-2); border-bottom-color: var(--accent); }
+  #gear-result .g-gaintable .g-gainafter small { display: block; min-height: 18px; color: var(--col); }
+  .g-gaintable .g-gainafter > * { padding-block: 2px; border: 0; text-align: left; }
+  .g-gaintable .g-gainafter th { grid-column: 1 / -1; }
+  #gear-result .g-gainafter .g-info { display: inline-grid !important; color: var(--col); }
+  .g-gaintable .g-gainafter td:has(.g-info)::before { display: inline; }
+  .g-gaintable .g-gainafter td:has(.g-info) > span { display: block; }
+  .g-gaintable .g-gainafter td::before { content: attr(data-name); display: block; font: 11px/1.4 var(--font-body); color: var(--col, var(--muted)); white-space: normal; }
+  /* the buttons go under the name, the number beside both */
+  .g-gaintable tbody .g-move { grid-column: 1; padding: 0 8px 4px 34px; text-align: left; }
+  .g-gaintable tbody .g-ticks label { min-height: 32px; margin: 0 12px 0 0; }
+  .g-gaintabs { flex-basis: 100%; }
+  .g-gaintable tbody .g-picked { grid-area: 1 / 2 / span 2; }
+  #gear-result .g-choice { min-height: 36px; }
+  #gear-result .g-stepper button { width: 34px; height: 32px; }
+  .g-gainfoot span { flex-basis: 100%; }
+}
 
 /* tables scroll inside their own box; the first column stays */
 .g-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }

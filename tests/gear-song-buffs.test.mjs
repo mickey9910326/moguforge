@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decodeGear } from '../public/_shared/gear/codec.js';
 import { BUFFS, DEFAULT_BUFFS, buffParts, tickBuff } from '../public/_shared/gear/song-buffs.js';
-import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, tables } from './fixtures/gear/fake.mjs';
 
 const totals = (ticked, inCode = {}) => {
@@ -14,16 +14,18 @@ const totals = (ticked, inCode = {}) => {
 };
 
 test('of the dragons each song takes the highest, and the rest adds up', () => {
-  assert.deepEqual(totals(DEFAULT_BUFFS), [9, 9, 7]);
-  assert.deepEqual(totals(['fireDragon', 'iceDragon', 'firstDragon']), [5, 5, 3]);
-  assert.deepEqual([totals(['fireDragon']), totals(['iceDragon']), totals(['firstDragon'])], [[5, 3, 3], [3, 5, 3], [3, 3, 3]]);
-  assert.deepEqual([totals(['bigDoll']), totals(['smallDoll']), totals(['potion']), totals(['bigHorn']), totals(['smallHorn']), totals([])], [2, 1, 2, 5, 3, 0].map((v) => [v, v, v]));
+  assert.deepEqual(totals(DEFAULT_BUFFS), [7, 7, 7]);
+  assert.deepEqual(totals(['fireDragon', 'iceDragon', 'firstDragon']), [3, 3, 3]);
+  assert.deepEqual([totals(['fireDragon']), totals(['iceDragon']), totals(['firstDragon'])], [3, 3, 3].map((v) => [v, v, v]));
+  const own = (ticked) => Object.values(buffParts(ticked, {}).own);
+  assert.deepEqual([own(DEFAULT_BUFFS), own(['fireDragon']), own(['iceDragon']), own(['firstDragon']), own([])], [[2, 2, 0], [2, 0, 0], [0, 2, 0], [0, 0, 0], [0, 0, 0]]);
+  assert.deepEqual([totals(['flameDoll']), totals(['rowanDoll']), totals(['potion']), totals(['bigHorn']), totals(['smallHorn']), totals([])], [2, 1, 2, 5, 3, 0].map((v) => [v, v, v]));
 });
 
 test('one doll bag and one horn at most, or none; the dragons stay', () => {
-  assert.deepEqual(tickBuff(['bigDoll', 'potion'], 'smallDoll', true), ['potion', 'smallDoll']);
+  assert.deepEqual(tickBuff(['flameDoll', 'potion'], 'rowanDoll', true), ['potion', 'rowanDoll']);
   assert.deepEqual(tickBuff(['smallHorn'], 'bigHorn', true), ['bigHorn']);
-  assert.deepEqual(tickBuff(['bigHorn', 'bigDoll'], 'bigHorn', false), ['bigDoll']);
+  assert.deepEqual(tickBuff(['bigHorn', 'flameDoll'], 'bigHorn', false), ['flameDoll']);
   assert.deepEqual(tickBuff(['fireDragon'], 'iceDragon', true), ['fireDragon', 'iceDragon']);
 });
 
@@ -48,10 +50,10 @@ const plain = ({ model }) => ['battleMax', 'vivaceMagic', 'marchMove'].map((key)
 
 test('the ticks add to the effect of the music skills, and the page starts with the default ones', () => {
   assert.deepEqual(plain(page(bard(), { buffs: [] })), [20, 20, 10]);
-  assert.deepEqual(plain(page(bard())), [21.8, 21.8, 10.7]); // x 1.09, 1.09 and 1.07
+  assert.deepEqual(plain(page(bard())), [21.8, 21.8, 10.7]); // x 1.07, and 2% for the songs with a dragon of their own
   const conditions = [{ id: 435, params: '' }, { id: 395, params: '' }];
   assert.deepEqual(plain(page(bard({ conditions }), { buffs: [] })), [21, 21, 10.5]);
-  assert.deepEqual(plain(page(bard({ conditions }))), [22.4, 22.4, 11]); // 9 + 3 of the horn, the potion once
+  assert.deepEqual(plain(page(bard({ conditions }))), [22.4, 22.4, 11]); // 7 + 3 of the horn, the potion once, and the 2%
 });
 
 test('the tiles, the table, the ranking and what the numbers are made of follow the same ticks', () => {
@@ -71,26 +73,21 @@ test('the tiles, the table, the ranking and what the numbers are made of follow 
   }
 });
 
-test('the choice is on the page of 聖詠者 only, as boxes that say what the code already has', () => {
+test('the choice is in the card of 提升效益 of 聖詠者 only, as boxes that say what the code already has', () => {
   const { s } = page(bard({ conditions: [{ id: 395, params: '' }] }));
-  const boxes = [...s.buffs.matchAll(/<input type="checkbox" data-buff="(\w+)"( checked)?>/g)].map((m) => [m[1], Boolean(m[2])]);
-  assert.deepEqual(boxes, BUFFS.map((b) => [b.id, DEFAULT_BUFFS.includes(b.id)]));
-  assert.equal(s.buffs.split('代碼已有').length, 2);
-  assert.ok(/data-buff="smallHorn"(?:(?!<label).)*代碼已有/s.test(s.buffs));
-  assert.ok(!s.overview.includes('自訂增益') && !s.overview.includes('data-buff'));
+  const boxes = Object.fromEntries([...s.gains.matchAll(/<input type="checkbox" data-try="buff:(\w+)"( checked)?/g)].map((m) => [m[1], Boolean(m[2])]));
+  assert.deepEqual(boxes, Object.fromEntries(BUFFS.filter((b) => b.kind !== '娃娃包').map((b) => [b.id, DEFAULT_BUFFS.includes(b.id)])));
+  assert.equal(s.gains.match(/<select class="g-choice" data-buff="娃娃包".*?<option value="(\w+)" selected>/s)[1], 'flameDoll');
+  assert.equal(s.gains.split('代碼已有').length, 2);
+  for (const text of ['大喇叭(+5)</label>', '小喇叭(+3)</label>', '<dt>充滿大祝福的柯勒斐雷喇叭</dt>', '<dt>甜蜜玫瑰柯勒斐雷的喇叭</dt>', '<dt>祝福的工藝品: 柯勒斐雷的喇叭</dt>', '<dt>柯勒斐雷的喇叭</dt>']) assert.ok(s.gains.includes(text), text);
+  assert.match(s.gains, /小喇叭[^<]*(<[^>]*>[^<]*){0,3}代碼已有/);
+  assert.ok(!/data-try="buff:\w+"[^>]* disabled/.test(page(bard(), { gainTab: 'music', trial: { buffs: [], on: [], picks: {} } }).s.gains), 'what was taken off can be ticked again');
+  assert.ok(!s.overview.includes('自訂增益') && !s.overview.includes('data-try'));
   for (const id of [1, 4, 7]) {
     const [none, some] = [[], DEFAULT_BUFFS].map((buffs) => page(bard({}, id), { buffs }).s);
     assert.deepEqual(some, none, String(id));
-    assert.equal(some.buffs, undefined);
+    assert.equal(some.gains, undefined);
   }
-});
-
-test('the choice is a card of its own right after the overview, and no card without the songs', () => {
-  const cards = (gear) => { const ui = freshUi(); return [...renderPage(buildModel(gear, data, ui), ui).matchAll(/class="g-head" data-fold="(\w+)"/g)].map((m) => m[1]); };
-  const extraSets = { active: -1, sets: [{ index: 0, items: [{ slot: 5, item: { id: HARP, metadata: '' } }] }] };
-  assert.deepEqual(cards(bard()).slice(0, 3), ['overview', 'buffs', 'basic']);
-  assert.deepEqual(cards(bard({ extraSets })).slice(0, 3), ['overview', 'buffs', 'compare']);
-  assert.ok(!cards(bard({ items: [] })).includes('buffs') && !cards(bard({}, 4)).includes('buffs'));
 });
 
 test('without a tick the sample has the numbers from before the choice', async () => {
@@ -98,5 +95,16 @@ test('without a tick the sample has the numbers from before the choice', async (
   const other = (buffs) => page(gear, { buffs }).model.party[1];
   assert.deepEqual(other([]), other(DEFAULT_BUFFS), 'the healing has nothing to do with it');
   const times = (buffs) => page(gear, { buffs }).model.party[0].groups.flatMap((g) => g.durations.map((d) => d.seconds));
-  assert.deepEqual(times([]), times(DEFAULT_BUFFS));
+  assert.deepEqual(times([]).map((v) => v + 11), times(DEFAULT_BUFFS), 'only the doll bag makes them longer');
+  assert.deepEqual(times(DEFAULT_BUFFS.filter((id) => id !== 'flameDoll')), times([]));
+});
+
+test('the doll bags of the client: what each gives, and how much longer the songs are', () => {
+  assert.deepEqual(BUFFS.filter((b) => b.kind === '娃娃包').map((b) => [b.name, b.gives.march, b.seconds]), [['秘法火焰組合娃娃背包', 2, 11], ['杜巴頓名流組合娃娃背包', 1, 8], ['塔拉王城舞會組合娃娃背包', 1, 6], ['蘿晚&羅西尼組合娃娃背包', 1, 0]]);
+  assert.deepEqual([...new Set(BUFFS.map((b) => b.kind))], ['音樂強化藥水', '喇叭', '精靈龍', '娃娃包']);
+  const at = (buffs) => page(bard(), { buffs });
+  const seconds = ({ model }) => model.party[0].groups.flatMap((g) => g.durations).map((d) => d.seconds);
+  const [none, some] = [at([]), at(['taraDoll'])];
+  assert.deepEqual(seconds(some), seconds(none).map((v) => v + 6));
+  assert.deepEqual([at(['taraDoll']), at(['rowanDoll']), none].map(({ model }) => [Number(model.values.dollTime), Number(model.values.moreTime)]), [[6, 0], [0, 0], [0, 0]]);
 });

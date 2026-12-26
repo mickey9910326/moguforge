@@ -9,6 +9,7 @@ import { TOTEM_KEYS } from '../public/_shared/gear/keys.js';
 import { overviewOf } from '../public/_shared/gear/overview.js';
 import { withPartColumn } from '../public/_shared/gear/part-column.js';
 import { partOf } from '../public/_shared/gear/party.js';
+import { supportOf } from '../public/_shared/gear/support.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { weaponUse } from '../public/_shared/gear/weapon-use.js';
@@ -187,21 +188,61 @@ test('dark erg, runes, awakening and a dropped material count in the healing', (
   assert.equal(healed(read(old, { tablesOf: awake }))[0][1], 1316.1); // 321 x 4.1
 });
 
-const strongHeals = (made) => ['none', 'pulse', 'ego', 'both'].map((k) => byKey(made.rows)[`arcana:${k}`].values);
+/** [least, most] of 治癒之手 and 救贖的迴聲 in the four cases, of an ordinary heal without 生命的溫度. */
+const strongHeals = (made) => ['none', 'pulse', 'ego', 'both'].map((k) => ['hand', 'echo'].map((skill) => byKey(made.rows)[`${skill}:${k}`].values[0]));
 test('治癒之手 and 救贖的迴聲 in the four cases, from the healing with its magic attack and one share of the intellect', () => {
-  // 800 + 7 x 842.4 + 283.5 = 6980.3 and 800 + 7 x 1251.9 + 283.5 = 9846.8; 500 + 3 x 1000.8 + 283.5 = 3785.9 and 500 + 3 x 1220.4 + 283.5 = 4444.7
+  // The least of 治癒之手 is from ⌊(216 + 20 of the erg + 5 of the wand) x 1.2⌋ = 289: 800 + 7 x 289 x 3.9 + 283.5 = 8973.2; the most 800 + 7 x 1251.9 + 283.5 = 9846.8
+  // 500 + 3 x 1000.8 + 283.5 = 3785.9 and 500 + 3 x 1220.4 + 283.5 = 4444.7
   assert.deepEqual(strongHeals(read(healer())), [
-    [[6980, 9846], [3785, 4444]], [[7282, 10296], [3952, 4648]], [[8454, 12037], [4536, 5360]], [[8832, 12599], [4745, 5614]]]);
+    [[8973, 9846], [3785, 4444]], [[9377, 10296], [3952, 4648]], [[10945, 12037], [4536, 5360]], [[11451, 12599], [4745, 5614]]]);
+});
+
+test('the least of 治癒之手 has the erg and the wand but not the ego weapon and the rune, and the other heals keep theirs', () => {
+  const least = (change) => { const gear = healer(); change(gear); const made = read(gear); return [strongHeals(made)[0][0][0], ...healed(made).map((v) => v[0])]; };
+  assert.deepEqual(least(() => {}), [8973, 842.4, 1000.8]);
+  assert.deepEqual(least((g) => { g.egoWeapons[0].options = '101:5,102:5,303:5,304:5'; g.ogham = [{ slot: 1, kind: 1, level: 5, options: [1] }]; }), [8973, 842.4, 1000.8]);
+  // without the set ⌊216 + 20 + 5⌋ = 241: 800 + 7 x 241 x 3.9 + 283.5 = 7662.8
+  assert.deepEqual(least((g) => { g.items = g.items.filter((e) => e.pocket !== 7); }), [7662, 842.4, 1000.8]);
+});
+
+test('a critical raises only the healing in the two, and 5 layers of 生命的溫度 raise all of it', () => {
+  const r = byKey(read(healer()).rows);
+  const both = (key) => [r[key].values, r[`${key}:warm`].values];
+  // critical: 7889.7 and 8763.3 x 1.5 + 1083.5 = 12918.05 and 14228.45; 5 layers: all x 1.35, 8973.2 to 12113.82
+  assert.deepEqual(both('hand:none'), [[[8973, 9846], [12918, 14228]], [[12113, 13293], [17439, 19208]]]);
+  // 3002.4 and 3661.2 x 1.5 + 783.5 = 5287.1 and 6275.3
+  assert.deepEqual(both('echo:none'), [[[3785, 4444], [5287, 6275]], [[5110, 6000], [7137, 8471]]]);
+  // with both buffs 289 x 4.1 x 1.25 = 1481.125 and 321 x 4.1 x 1.25 = 1645.125, 278 x 3.8 x 1.25 = 1320.5 and 339 x 3.8 x 1.25 = 1610.25
+  assert.deepEqual(both('hand:both'), [[[11451, 12599], [16635, 18357]], [[15459, 17009], [22457, 24782]]]);
+  assert.deepEqual(both('echo:both'), [[[4745, 5614], [6725, 8029]], [[6405, 7579], [9079, 10839]]]);
+  assert.deepEqual([r['hand:none'], r['hand:none:warm']].map((x) => x.stat), ['溫度 0 層', '溫度 5 層']);
+  const gear = healer();
+  gear.items.push(relic(32, 73004, 6));
+  // the relic and the layers one after the other: 4444.7 and 6275.3, x 1.06 x 1.35
+  assert.deepEqual(byKey(read(gear).rows)['echo:none:warm'].values.map((v) => v[1]), [6360, 8979]);
+});
+
+test('生命的溫度 has the share of the sync level, and no numbers at a level without it', () => {
+  const at = (change) => read(healer(), { tablesOf: tables({ ...rows(), arcana_level: [{ ...SYNC, ...change }] }) });
+  assert.deepEqual(byKey(at({ var5: 4 }).rows)['hand:none:warm'].values[0], [10767, 11816]); // x 1.2
+  const tileOf = (made) => made.tiles.filter((t) => t.skill === 59000).map((t) => [t.value, t.marks])[0];
+  assert.deepEqual(tileOf(at({ var5: 4 })), [11816, ['最大', '溫度 5 層']]);
+  for (const var5 of [0, undefined, null]) {
+    const made = at({ var5 });
+    assert.deepEqual(tileOf(made), [9846, ['最大']]);
+    assert.deepEqual([made.rows.filter((r) => r.key.endsWith(':warm')).length, byKey(made.rows)['hand:none'].stat, byKey(made.rows)['hand:none'].values[1]], [0, undefined, [12918, 14228]]);
+    assert.ok(!(made.notes.join('') + made.leftOut.join('') + made.makeup.map((m) => m.note).join('')).includes('溫度'));
+  }
 });
 
 test('治癒之手 and 救贖的迴聲 at a lower rank, and with a relic', () => {
   const low = healer();
   low.skillRanks = { ...low.skillRanks, 59000: 4, 59001: 1 };
-  assert.deepEqual(strongHeals(read(low))[0], [[2218, 3037], [983, 1093]]); // 250 + 2 x 842.4 + 283.5, 200 + 0.5 x 1000.8 + 283.5
+  assert.deepEqual(strongHeals(read(low))[0], [[2787, 3037], [983, 1093]]); // 250 + 2 x 1127.1 + 283.5, 200 + 0.5 x 1000.8 + 283.5
   const gear = healer();
   gear.items.push(relic(32, 73004, 6));
   const made = read(gear);
-  assert.deepEqual(strongHeals(made)[0], [[6980, 9846], [4013, 4711]]); // all of 救贖的迴聲 x 1.06
+  assert.deepEqual(strongHeals(made)[0], [[8973, 9846], [4013, 4711]]); // all of 救贖的迴聲 x 1.06
   assert.match(made.makeup.find((m) => m.name === '技能59001').note, /×1\.06（遺物）/);
   assert.deepEqual(part(made, '技能59000'), [['技能', 800], ['技能30006 × 7', 8763.3], ['智力的 10%', 283.5]]);
   delete gear.items.at(-1).item.relicEffects;
@@ -222,7 +263,7 @@ test('without a number it needs a heal has none, and the page says which', () =>
   assert.deepEqual(Object.values(made.figures).map((f) => f.missing), [[], []], 'the two large numbers do not need it');
   const unlearned = healer();
   unlearned.skillRanks = { ...unlearned.skillRanks, 59001: 0 };
-  assert.deepEqual([strongHeals(read(unlearned))[0], read(unlearned).missing], [[[6980, 9846], [null, null]], []]);
+  assert.deepEqual([strongHeals(read(unlearned))[0], read(unlearned).missing], [[[8973, 9846], [null, null]], []]);
   const noEgo = healer();
   noEgo.egoWeapons = [];
   assert.deepEqual(strongHeals(read(noEgo)).slice(2), [none, none]);
@@ -231,16 +272,23 @@ test('without a number it needs a heal has none, and the page says which', () =>
   assert.ok(read(noSync).missing.includes('秘法同步等級的數值'));
 });
 
-test('that the two are not measured in the tw game is beside their numbers, in the tiles and in the table', () => {
+test('the page says what of the two is measured, and that the rest is not', () => {
   const made = read(healer());
-  const untested = '未經台服實測';
-  assert.deepEqual(made.tiles.filter((t) => t.flag).map((t) => [t.skill, t.value, t.flag]), [[59000, 9846, untested], [59001, 4444, untested]]);
-  assert.deepEqual(made.tables.filter((t) => t.head.join().includes(untested)).map((t) => t.head), [[`技能59000\n${untested}`, `技能59001\n${untested}`]]);
-  assert.match(made.notes.join(''), /不含暴擊與生命的溫度.*韓國玩家的計算機/);
+  assert.deepEqual(made.tables.filter((t) => ['hand', 'echo'].includes(t.id)).map((t) => [t.caption, t.head]), [['技能59000', ['一般', '暴擊']], ['技能59001', ['一般', '暴擊']]]);
+  assert.equal(made.checked, '沒有增益時的生命的帳幕傷害減少率、技能59000與技能59001已和遊戲核對，技能59001的最小值除外；其他還沒和遊戲核對。');
+  assert.match(supportOf()[0].text, /生命的帳幕傷害減少率、治癒之手與救贖的迴聲（最小值除外）已和遊戲核對/);
+  assert.match(made.notes.join(''), /暴擊時[^。]*只有乘上治癒與組隊治癒的部分 ×1\.5。生命的溫度每層 \+7%/);
+  assert.ok(!made.leftOut.join().includes('溫度'));
   const { s } = page([held(10, WAND)]);
-  assert.equal(s.overview.split(`<small>${untested}</small>`).length, 3);
-  assert.equal(s.rates.split(`<br>${untested}</th>`).length, 3);
-  assert.ok(!/治癒的回復量增加，還算不出來/.test(s.rates));
+  for (const html of [s.overview, s.rates]) for (const gone of ['未經台服實測', '韓國', '不含暴擊']) assert.ok(!html.includes(gone), gone);
+});
+
+test('each case of the two has its name once, with a line for each number of layers', () => {
+  const { s } = page([held(10, WAND)]);
+  const table = s.rates.match(/data-keep-scroll="hand"[\s\S]*?<\/table>/)[0];
+  assert.deepEqual([...table.matchAll(/<tr( class="g-same")?><th scope="row">(.*?)<\/th>/g)].map(([, same, th]) => [Boolean(same), text(th.replace(/<small>.*?<\/small>/g, '')).trim()]), [
+    [false, '兩者都開溫度 0 層'], [true, '溫度 5 層'], [false, '無增益溫度 0 層'], [true, '溫度 5 層'],
+    [false, '技能59004溫度 0 層'], [true, '溫度 5 層'], [false, '技能35130溫度 0 層'], [true, '溫度 5 層']]);
 });
 
 test('the healing of the other skills', () => {
@@ -304,7 +352,7 @@ test('sets, farm, charms and relics of the songs', () => {
   // The larger of the two pieces for the overture: 5. 11 x (1 + 0.53 + 0.05)
   assert.equal(byKey(made.rows).battleCrit.values[0], 17.38);
   assert.equal(byKey(made.rows).marchMove.values[0], 18.72); // 12 x 1.56
-  assert.deepEqual(part(made, '樂器與遺物'), [['特殊改造', 5.5], ['樂器品質', 10], ['遺物', 0.3], ['圖騰', 0.5]]);
+  assert.deepEqual(part(made, '戰場、活潑板攻擊加成'), [['特殊改造', 5.5], ['樂器品質', 10], ['遺物', 0.3], ['圖騰', 0.5]]);
   assert.deepEqual(made.durations.map((d) => d.seconds), [367, 352, 442]); // + 10 of the boots + 12 of the coin
 });
 
@@ -385,11 +433,11 @@ test('崩壞的波動 has the numbers of its text, with the seconds of a relic',
 test('the healing and the discord come in the order the player asked for', () => {
   const made = read(healer());
   assert.deepEqual(made.tiles.map((t) => [t.name, ...t.marks]), [
-    ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '最大'], ['技能59001', '最大'],
+    ['不協和音 保護', '全開', '5 層'], ['不協和音 保護', '平常', '5 層'], ['技能59005 保護', '10 秒'], ['技能59000', '最大', '溫度 5 層'], ['技能59001', '最大', '溫度 5 層'],
     ['技能30006', '最大'], ['技能30008', '最大'], ['技能59004', '每秒'], ['技能59002', '每秒']]);
   assert.deepEqual(made.tiles.slice(0, 3).map((t) => t.value), [20, 16, 25]);
   assert.deepEqual(made.tables.map((t) => t.rows.map((r) => r.key)), [
-    ['discord:both', 'discord:none', 'discord:pulse', 'discord:ego'], ['wave'], ['arcana:both', 'arcana:none', 'arcana:pulse', 'arcana:ego'], ['heal:both', 'heal:none', 'heal:pulse', 'heal:ego'], ['pulse', 'voice', 'sonic'],
+    ['discord:both', 'discord:none', 'discord:pulse', 'discord:ego'], ['wave'], ...['hand', 'echo'].map((k) => ['both', 'none', 'pulse', 'ego'].flatMap((c) => [`${k}:${c}`, `${k}:${c}:warm`])), ['heal:both', 'heal:none', 'heal:pulse', 'heal:ego'], ['pulse', 'voice', 'sonic'],
     ['barrier:both', 'barrier:none', 'barrier:pulse', 'barrier:ego']]);
   const plain = healer();
   plain.egoWeapons = [];

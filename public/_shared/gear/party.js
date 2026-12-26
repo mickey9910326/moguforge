@@ -13,11 +13,12 @@ const PARTS = {
 
 /**
  * One part with the weapon of this weapon set, or null when the main hand holds another one: { key, title, tables: [{ id, caption, head, sums: places of the
- * values that stand out, the last by default, rows }], rows: those of all tables, tiles: for the overview, with flag: a warning on the number, makeup: [{ name, unit, parts: [[label, value]], note }],
+ * values that stand out, the last by default, rows }], rows: those of all tables, tiles: for the overview, makeup: [{ name, unit, parts: [[label, value]], note }],
  * durations, checked: what was compared with the game, column: see withPartColumn(), missing, assumed: skills taken at the highest rank, … }.
- * totals: of sourceTable(); circles: of pickCircles(); only: the songs to leave in, by skill; buffs: ids of song-buffs.js the player ticked. A row is { key, skill, name, stat, unit, sign, values: one for each of head, null = unknown, a pair for the least and the most, note }; skill null for a row that is no skill.
+ * totals: of sourceTable(); circles: of pickCircles(); only: the songs to leave in, by skill; buffs: ids of song-buffs.js the player ticked;
+ * trial: what to add, by the ids of gains.js, on top of the gear. plain: the numbers of the tiles before they are rounded, [{ key, skill, name, stat, value }]. A row is { key, skill, name, stat, unit, sign, values: one for each of head, null = unknown, a pair for the least and the most, note }; skill null for a row that is no skill.
  */
-export function partOf(key, gear, data, { weaponSet = 'I', circles = null, totals, only = null, buffs = [] }) {
+export function partOf(key, gear, data, { weaponSet = 'I', circles = null, totals, only = null, buffs = [], trial = {} }) {
   const { title, use, make } = PARTS[key];
   const worn = wornItems(gear, weaponSet);
   const mainEntry = worn.find((e) => e.pocket === weaponPockets(weaponSet)[0]);
@@ -33,10 +34,10 @@ export function partOf(key, gear, data, { weaponSet = 'I', circles = null, total
   };
   const unreadOf = ({ parts, unread }) => { if (unread) missing.add('技能段位'); return parts; };
   const made = make({
-    gear, data, arcana: arcanaOf(currentClassId), circles, totals, only, buffs, worn, mainEntry, main: mainEntry.item, missing, rankRow, unreadOf, syncRow: data.arcanaSync(currentClassId, classes.find((c) => c.classId === currentClassId)?.arcanaLevel),
+    gear, data, arcana: arcanaOf(currentClassId), circles, totals, only, buffs, trial, worn, mainEntry, main: mainEntry.item, missing, rankRow, unreadOf, syncRow: data.arcanaSync(currentClassId, classes.find((c) => c.classId === currentClassId)?.arcanaLevel),
     reforges: reforgeTotals(gear, data, weaponSet), oghams: oghamTotals(gear, data), unread: unreadLines(gear, data, weaponSet),
   });
-  return { durations: [], column: null, ...made, key, title, rows: made.tables.flatMap((t) => t.rows), missing: [...missing], assumed: [...assumed] };
+  return { durations: [], chances: null, column: null, ...made, key, title, rows: made.tables.flatMap((t) => t.rows), missing: [...missing], assumed: [...assumed] };
 }
 
 export const partText = (key) => PARTS[key];
