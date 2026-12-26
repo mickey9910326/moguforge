@@ -328,16 +328,23 @@ label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-dolls .g-dollsum b, #gear-result .g-gaintable .g-dolls .g-dollsum b { font-weight: 500; font-family: var(--font-body); color: var(--gear-value); }
 .g-dolls ul { max-height: 264px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
 .g-dolls li + li { border-top: 1px solid var(--line); }
+.g-dolls li { position: relative; }
 .g-dolls label { display: grid; grid-template-columns: 16px minmax(0, 5fr) minmax(0, 6fr) 32px; gap: 10px; align-items: center; min-height: 32px; padding: 3px 10px; line-height: 1.35; cursor: pointer; }
 .g-dolls label:has(input:checked) { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 #gear-result .g-dolls input { width: 16px; height: 16px; min-height: 0; margin: 0; }
 #gear-result .g-dolls label small, #gear-result .g-gaintable .g-dolls label small { font-size: 12px; color: var(--muted); white-space: normal; }
 #gear-result .g-dolls label span small { display: inline; margin-left: 6px; }
+/* how many of a bag, before its weight */
+.g-dolls .g-stepper { position: absolute; top: 50%; right: 48px; translate: 0 -50%; background: var(--surface); }
+.g-dolls .g-stepper output { width: 20px; }
+#gear-result .g-dolls .g-stepper button { width: 24px; height: 22px; font: 15px/1 var(--font-body); }
+.g-dolls li:has(.g-stepper) label > small { padding-right: 78px; }
 /* the card of the details is narrow */
 .g-detail .g-dolls label { grid-template-columns: 16px minmax(0, 1fr) 32px; row-gap: 0; padding-block: 5px; }
 .g-detail .g-dolls label :is(input, i) { grid-row: 1 / span 2; }
 .g-detail .g-dolls label > small { grid-area: 2 / 2; }
 .g-detail .g-dolls label i { grid-column: 3; }
+.g-detail .g-dolls li:has(.g-stepper) label > span { padding-right: 78px; }
 .g-dolls label i { font: 12px var(--font-num); color: var(--muted); text-align: right; }
 
 @container (max-width: 939px) {

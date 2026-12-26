@@ -12,6 +12,7 @@ test('dolls of a code: the bags on the character with doubles, and those that ar
   assert.deepEqual(dollsOf({ ...dolls, name: '某人', eid: 1 }), dolls, 'nothing else of it is kept');
   assert.deepEqual(dollsOf({ owned: [], active: [] }), { owned: [], active: [] });
   assert.deepEqual(dollsOf({ owned: [2083], active: null }), { owned: [2083], active: null });
+  assert.deepEqual(dollsOf({ owned: [2083, 2083], active: [2083, 2083] }), { owned: [2083, 2083], active: [2083, 2083] }, 'two of the same can be out');
   const { gear } = await decodeGear(await encodeGear(normalizeGear({ v: 2, dolls })));
   assert.deepEqual(gear.dolls, dolls);
 });

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGearData, TABLES } from '../public/_shared/gear/data.js';
-import { bestDolls, buildDolls, dollState, effectText, pickDoll, totalOf, weightOf } from '../public/_shared/gear/dolls.js';
+import { asManyAsFit, bestDolls, buildDolls, dollState, effectText, pickDoll, stepDoll, totalOf, weightOf } from '../public/_shared/gear/dolls.js';
 import { buildExtraData } from '../public/_shared/gear/extra-data.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank } from './fixtures/gear/fake.mjs';
@@ -51,6 +51,25 @@ test('where the table says so, what a set gives takes the place of what its memb
   assert.deepEqual(totalOf(other, [1]).effects, sum(1), 'a single one keeps its own');
 });
 
+test('each of two of the same gives all it has, and what a set does together still comes once', () => {
+  assert.deepEqual(sum(3, 3), { magicAttack: 18, critDamage: 4, alchemyWater: 12, alchemyFire: 10, alchemyWind: 14, alchemyEarth: 20 });
+  assert.deepEqual(sum(1, 1, 2), { attackMax: 30, attackMin: 10, str: 10, critDamage: 3, musicTime: 3, critRate: 5 });
+  assert.equal(weightOf(dolls, [3, 3]), 0.8);
+  const other = buildDolls({ ...TABLES_OF_DOLLS, autobot_buffer: TABLES_OF_DOLLS.autobot_buffer.map((b) => (b.buffer_id === 9 ? { ...b, overlapped: 0 } : b)) });
+  assert.deepEqual(totalOf(other, [1, 1, 2]).effects, { attackMax: 12, attackMin: 5, str: 5, critDamage: 1, critRate: 5 }, 'the set takes the place of one of each');
+});
+
+test('how many of one are out goes up while there is room and the player has more', () => {
+  assert.deepEqual(stepDoll(dolls, [1, 3], 1, 1, 3), [1, 1, 3], '0.3 + 0.3 + 0.4');
+  assert.deepEqual(stepDoll(dolls, [1, 3], 3, 1, 3), [1, 3], 'no room, and nothing else goes for it');
+  assert.deepEqual(stepDoll(dolls, [1], 1, 1, 1), [1], 'the player has one');
+  assert.deepEqual(stepDoll(dolls, [41], 41, 1, 9), [41], 'refuses its own kind');
+  assert.deepEqual(stepDoll(dolls, [1, 1, 3], 1, -1, 3), [1, 3]);
+  assert.deepEqual(stepDoll(dolls, [1, 3], 1, -1, 3), [3]);
+  assert.deepEqual(pickDoll(dolls, [1, 1, 3], 1, false), [3], 'unticked, all of them go');
+  assert.deepEqual(asManyAsFit(dolls, [1, 3, 10, 41]), [1, 1, 1, 3, 3, 10, 41]);
+});
+
 test('two bags with the same doll are one entry, by its plain name; a member that is in no table is told', () => {
   assert.deepEqual(dolls.list.map((d) => [d.bot, d.name]).slice(0, 5), [[1, '甲娃娃背包'], [2, '乙娃娃背包'], [3, '丙娃娃背包'], [10, '丁&戊組合娃娃背包'], [310, '秘法火焰組合娃娃背包']]);
   assert.deepEqual([totalOf(dolls, [50]).partial, totalOf(dolls, [10]).partial, totalOf(dolls, [60]).partial], [true, false, false]);
@@ -74,6 +93,8 @@ test('the best for each kind of damage: by the points, then the lighter one', ()
   assert.deepEqual(bestDolls(dolls, [2, 3], 'alchemy'), [2, 3]);
   assert.deepEqual(bestDolls(dolls, [41, 42, 60], 'music'), [], 'nothing is better than what does nothing');
   assert.deepEqual(bestDolls(dolls, [], 'magic'), []);
+  assert.deepEqual(bestDolls(dolls, [2, 3, 3], 'magic'), [3, 3], 'as often as it is there');
+  assert.deepEqual(bestDolls(dolls, [1, 1, 2, 60], 'physical'), [1, 1, 2]);
 });
 
 /** All ways to choose, for a check of the search. */
@@ -90,6 +111,10 @@ function slowest(from, kind) {
 }
 test('the search finds what trying everything finds', () => {
   const all = dolls.list.map((d) => d.bot);
+  for (const kind of ['music', 'physical', 'magic', 'alchemy']) for (const from of [asManyAsFit(dolls, all), [1, 1, 2, 2, 3, 3, 10, 50], [4, 4, 5, 5, 10, 2, 2]]) {
+    const { best, of } = slowest(from, kind);
+    assert.deepEqual(of(bestDolls(dolls, from, kind)), best, `${kind} from ${from}`);
+  }
   for (const kind of ['music', 'physical', 'magic', 'alchemy']) for (const left of [null, ...all]) {
     const from = all.filter((b) => b !== left);
     const { best, of } = slowest(from, kind);
@@ -121,6 +146,22 @@ test('which list is shown and what is chosen at first', () => {
   assert.deepEqual(at(gunner(owned([11])), { dollsAll: true }), [true, [1], every], 'to look at the others changes nothing');
   assert.deepEqual(at(gunner(owned([11])), { dolls: [310] })[1], [310]);
   assert.equal(dollState(gunner(owned([11, 777, 777])), data, freshUi(), 'physical').unknown, 1);
+});
+
+test('two of the same bag, in the code and in the list', () => {
+  const at = (gear, ui = {}) => dollState(gear, data, { ...freshUi(), ...ui }, 'magic');
+  const two = at(gunner(owned([13, 13], [13, 13])));
+  assert.deepEqual([two.chosen, two.name, two.out], [[3, 3], '丙娃娃背包 ×2', [3, 3]]);
+  assert.deepEqual(at(gunner(owned([20, 21]))).most(10), 1, 'the better one and the plain one count together, but two have no room');
+  assert.deepEqual([at(gunner(owned([11, 11]))).most(1), at(gunner(owned([11, 11])), { dollsAll: true }).most(1)], [2, 3]);
+  const row = (ui, code = [13, 13, 11]) => page(gunner(owned(code)), { selected: 'group:doll', ...ui }).s.detail;
+  const buttons = (html) => [...html.matchAll(/data-dollstep="(\d+)\|(-?1)"[^>]*?( aria-disabled="true")?>/g)].map(([, b, by, off]) => [Number(b), Number(by), Boolean(off)]);
+  assert.deepEqual(buttons(row({ dolls: [3] })), [[3, -1, false], [3, 1, false]]);
+  assert.deepEqual(buttons(row({ dolls: [3, 3] })), [[3, -1, false], [3, 1, true]]);
+  assert.deepEqual(buttons(row({ dolls: [1, 1, 3] }, [13, 13, 11, 11])).filter(([b]) => b === 3), [[3, -1, false], [3, 1, true]], 'no room');
+  assert.deepEqual(buttons(row({ dolls: [1] })), [], 'with one there is only the tick');
+  assert.match(row({ dolls: [3, 3] }), /<b>丙娃娃背包 ×2<\/b>/);
+  assert.match(page(gunner(owned([13, 13], [13, 13])), { selected: 'group:doll' }).s.detail, /<small>召喚中 ×2<\/small>/);
 });
 
 test('the songs count the chosen dolls, and their command has the same', () => {
@@ -156,6 +197,7 @@ test('the attack of the command has the dolls once, with what their attributes t
   assert.ok(field(at({ dolls: [310] }), 'attackMax') >= field(at({}), 'attackMax') + 30);
   assert.equal(field(at({ dolls: [3] }), 'attackMax'), field(at({}), 'attackMax'));
   assert.match(at({ dolls: [310] }).auto.attackMax.detail, /娃娃包/);
+  assert.equal(field(at({ dolls: [2, 2] }), 'attackMax'), field(at({}), 'attackMax') + 16);
   const knight = { ...gear, profile: { ...gear.profile, multiClass: { ...gear.profile.multiClass, currentClassId: 1 } } };
   const of = (dolls) => at({ dolls }, knight);
   assert.deepEqual([field(of([2]), 'attackMax'), of([2]).values.dollBag], [field(of(null), 'attackMax') + 8, 1], 'that of the knight too (2026-12-27)');
@@ -169,6 +211,7 @@ test('dolls that are out are in the panel of the game, so they explain part of t
   const gap = (more) => page({ ...gear, ...more }).model.table;
   const [none, out] = [gap({}), gap(owned([11], [11]))];
   assert.equal(none.unclassified.str - out.unclassified.str, 5);
+  assert.equal(none.unclassified.str - gap(owned([11, 11], [11, 11])).unclassified.str, 10, 'two that are out');
   assert.deepEqual(out.totals, none.totals);
   assert.deepEqual(gap(owned([11], [])).unclassified, none.unclassified);
   assert.deepEqual(gap(owned([11], null)).unclassified, none.unclassified);

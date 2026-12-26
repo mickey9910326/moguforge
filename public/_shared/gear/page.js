@@ -7,7 +7,7 @@ import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
-import { pickDoll } from './dolls.js';
+import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
@@ -145,7 +145,7 @@ function refreshFields(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'doll', 'dollscope', 'dolleffect', 'dollopen', 'curiosity', 'fieldfold', 'reset', 'tried']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'doll', 'dollstep', 'dollscope', 'dolleffect', 'dollopen', 'curiosity', 'fieldfold', 'reset', 'tried']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -302,6 +302,10 @@ result.addEventListener('click', (e) => {
   const { fieldfold, reset, tried } = el.dataset;
   if (el.dataset.dollopen) {
     ui.dollsOpen = !ui.dollsOpen;
+    update();
+  } else if (el.dataset.dollstep) {
+    const [bot, by] = el.dataset.dollstep.split('|').map(Number);
+    ui.dolls = stepDoll(model.dolls.dolls, model.dolls.chosen ?? [], bot, by, model.dolls.most(bot));
     update();
   } else if (el.dataset.dollscope) {
     ui.dollsAll = el.dataset.dollscope === 'all';
