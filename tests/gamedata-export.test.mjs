@@ -159,6 +159,18 @@ test('schema 18 lists the names of the pets by themselves: the race table is too
   assert.ok(!exportBuild(fixture({ schema: 17 }), 'tw-v173').tables.has('gear_pet_name'));
 });
 
+test('schema 18 lists the bags of dolls with the doll each calls: that is only in the xml of the item', () => {
+  const path = fixture({ schema: 18 });
+  const db = new DatabaseSync(path);
+  const ins = db.prepare('INSERT INTO item (item_id, local_name, xml) VALUES (?, ?, ?)');
+  ins.run(5530175, '優質組合', '<Mabi_Item autobot="311" id="1"/>');
+  ins.run(2083, '初音', '<Mabi_Item a="1" autobot="1"/>');
+  ins.run(2084, '沒有', '<Mabi_Item notautobot="7"/>');
+  db.close();
+  assert.deepEqual(JSON.parse(exportBuild(path, 'tw-v173').tables.get('gear_doll_item')), [{ item_id: 2083, autobot_id: 1, local_name: '初音' }, { item_id: 5530175, autobot_id: 311, local_name: '優質組合' }]);
+  assert.ok(!exportBuild(fixture({ schema: 17 }), 'tw-v173').tables.has('gear_doll_item'));
+});
+
 test('schema 17 neither needs the tables of schema 18 nor mentions them', () => {
   const b = exportBuild(fixture({ schema: 17, arcanaIcon: true }), 'tw-v173');
   assert.deepEqual([...b.tables.keys()].filter((t) => /^(astrologist|specialization)/.test(t)), []);

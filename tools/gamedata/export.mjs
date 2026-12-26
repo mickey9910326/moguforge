@@ -45,6 +45,8 @@ const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
   ORDER BY item_id`;
 // The race table is about 750 kB of JSON; a list of pets needs only their names.
 const GEAR_PET_NAME_SQL = `SELECT race_id, local_name FROM race WHERE local_name <> '' AND string_id LIKE '%/pet/%' ORDER BY race_id`;
+// Which doll a bag calls is only an attribute of its xml.
+const GEAR_DOLL_ITEM_SQL = `SELECT item_id, xml, local_name FROM item WHERE xml LIKE '% autobot="%' ORDER BY item_id`;
 // kind -> source table. URL path is `${kind}image/{region}/{id}/{id}.png`.
 export const IMAGE_SOURCES = {
   inv: 'item',
@@ -136,7 +138,11 @@ export function exportBuild(dbPath, tag) {
         .map(({ description, ...row }) => (description ? { ...row, description } : row)))));
     }
 
-    if (schema >= 18) tables.set('gear_pet_name', Buffer.from(JSON.stringify(db.prepare(GEAR_PET_NAME_SQL).all())));
+    if (schema >= 18) {
+      tables.set('gear_pet_name', Buffer.from(JSON.stringify(db.prepare(GEAR_PET_NAME_SQL).all())));
+      tables.set('gear_doll_item', Buffer.from(JSON.stringify(db.prepare(GEAR_DOLL_ITEM_SQL).all()
+        .map(({ item_id, xml, local_name }) => ({ item_id, autobot_id: Number(/ autobot="(\d+)"/.exec(xml)[1]), local_name })))));
+    }
 
     const dir = dirName(tag, schema);
     const imagesIndex = Object.fromEntries(Object.entries(images).map(([kind, m]) => [
