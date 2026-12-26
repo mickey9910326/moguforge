@@ -463,5 +463,5 @@ test('the page ends with what is still to come', () => {
   const html = page(gear());
   const last = html.slice(html.lastIndexOf('<section'));
   assert.match(last, /^<section class="card g-todo" id="gear-todo">.*>Todo<\/button>/);
-  assert.deepEqual([...last.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), ['娃娃包支援', '編輯素質', '理論傷害計算']);
+  assert.deepEqual([...last.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), ['編輯素質', '理論傷害計算']);
 });

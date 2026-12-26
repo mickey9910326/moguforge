@@ -3,20 +3,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildModel, freshUi } from '../public/_shared/gear/view.js';
 import { isOwn } from '../public/_shared/gear/procat-section.js';
-import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
+import { buildExtraData } from '../public/_shared/gear/extra-data.js';
+import { SONG_DOLLS, character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
 import { secondsOf, songsOf } from './fixtures/gear/procat-bot.mjs';
 
 const [WAND, LYRE] = [1650001, 1080048];
 const [MUSIC, TIME] = [113, 114];
 const title = (title_id, type, local_name, effect_description) => ({ title_id, type, local_name, effect_description, effect: '' });
-const data = tables({
+const data = { extra: buildExtraData(SONG_DOLLS), ...tables({
   arcana: [{ class_id: 2, local_name: '聖詠者' }],
   arcana_level: [{ class_id: 2, arcana_level: 10, var1: 10, var3: 300, var5: 7, var10: 3, description: '' }],
   skill_rank: [rank(10003, 15, { var9: 15 }), rank(53200, 15, { var1: 15 }), rank(10006, 15, { var5: 10, var6: 30 }),
     rank(53101, 15, { var3: 30000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 30000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }), rank(53106, 15, { var3: 120000, var5: 12, var6: 9 })],
   metalware_ability: [reforge(1, 'SkillVar7:10003', 1), reforge(2, 'SkillVar6:10006', 1), reforge(3, 'SkillVar5:53106', 1), reforge(4, 'SkillVar2:10006', 2), reforge(5, 'SkillVar3:53101', 5)],
   title: [title(1, 3, '戰場的序曲大師', '戰場的序曲技能效果增加 8'), title(2, 3, '進行曲大師', '進行曲技能效果增加 8'), title(3, 7, '歐哈德', '音樂增益技能效果增加13\\n音樂增益技能效果持續時間增加20')],
-});
+}) };
 const lines = (...values) => values.map(([code, value]) => ({ code, value }));
 const lyre = (metalware, more = {}) => held(10, LYRE, 'MBB:4:14;MBD:5:5;IMRBT:1:5;IMRBV:f:7;', { metalware, upgradeEffects: lines([MUSIC, 5]), artisanEffects: lines([MUSIC, 6]), special: { type: 512, level: 7 }, ...more }).item;
 /** 戰場 and 活潑板 are played with the own gear, 進行曲 with the first set: other reforges, another title and less of the rest. */
@@ -39,7 +40,7 @@ test('the lines add up to the numbers of the page, whatever gear each song is of
   const model = modelOf(bard());
   assert.equal(model.party.find((p) => p.key === 'music').groups.length, 2);
   same(model);
-  for (const buffs of [[], ['firstDragon'], ['iceDragon', 'rowanDoll', 'smallHorn'], ['fireDragon', 'bigHorn', 'flameDoll', 'potion']]) same(modelOf(bard(), { buffs }));
+  for (const [buffs, dolls] of [[[], []], [['firstDragon'], []], [['iceDragon', 'smallHorn'], [298]], [['fireDragon', 'bigHorn', 'potion'], [310]]]) same(modelOf(bard(), { buffs, dolls }));
   same(modelOf(bard({ conditions: [{ id: 395, params: '' }] })));
   const alone = bard();
   delete alone.extraSets;
@@ -74,7 +75,7 @@ test('the doll bag and what is picked in the situation are automatic, so nothing
   assert.match(model.command, /好奇心的和聲　０～７　：5\n/);
   assert.equal(modelOf(bard()).values.curiosity, 0);
   for (const f of ['dollTime', 'curiosity', 'cardLovers', 'cardChariot', 'cardSun']) assert.ok(!isOwn(f, model), f);
-  assert.equal(modelOf(bard(), { buffs: ['potion'] }).values.dollTime, 0);
+  assert.equal(modelOf(bard(), { dolls: [] }).values.dollTime, 0);
   assert.equal(modelOf(bard(), { curiosity: 5, manual: { curiosity: 2 } }).values.curiosity, 2);
 });
 

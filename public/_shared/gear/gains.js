@@ -3,6 +3,7 @@
 import { tryPart } from './candidates.js';
 import { detailsOf } from './limit-details.js';
 import { BUFF_KIND, LIMIT_KINDS, RELIC_KIND, SONG_GEARS, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
+import { DOLLS } from './dolls.js';
 import { bestOf, buffList, setKind } from './song-buffs.js';
 import { oghamFactor } from './rates.js';
 import { SILK_WINGS, SONG_SKILLS } from './songs.js';
@@ -168,8 +169,8 @@ function tableOf({ now, state, valuesOf, buffs, scenes = [], tops = [], amounts 
     ...[...new Set(buffs.map((b) => b.kind))].map((kind) => {
       const options = buffs.filter((b) => b.kind === kind);
       const on = options.some((b) => b.on);
-      const other = valuesOf({ ...state, buffs: setKind(state.buffs, kind, on ? [] : bestOf(kind)) });
-      return { id: options.length > 1 ? `buffs:${kind}` : `buff:${options[0].id}`, name: kind, group: 'buffs', kind: BUFF_KIND, options, on, changed: false, values: on ? apart(after, other) : apart(other, after) };
+      const other = valuesOf({ ...state, buffs: setKind(state.buffs, kind, on ? [] : options[0].best ? [options[0].best] : bestOf(kind)) });
+      return { id: options.length > 1 || kind === DOLLS ? `buffs:${kind}` : `buff:${options[0].id}`, name: kind, group: 'buffs', kind: BUFF_KIND, options, on, changed: false, values: on ? apart(after, other) : apart(other, after) };
     }),
     // orderOf: only one way to list them asks for it. What its most is worth with nothing else tried, so a row stays where it is while others are ticked.
     ...tops.map((t) => {
@@ -342,7 +343,9 @@ function musicGains(taken, options, typed, trial) {
   const flat = (made) => [0, 1].flatMap((i) => made.flatMap((m) => m[i]));
   const valuesOf = (tried) => flat(triedOf(tried));
   const tilesIn = (tried) => triedOf(tried).flatMap((m) => m[2]);
-  const buffs = buffList(options.gear, options.buffs).flatMap((k) => k.buffs);
+  // The bags of dolls have a list of their own to choose from; here they are one thing, on or not.
+  const buffs = buffList(options.gear, options.buffs).filter((k) => k.kind !== DOLLS).flatMap((k) => k.buffs);
+  if (options.dolls) buffs.push({ ...(options.dolls.chosen ?? options.dolls.best), on: Boolean(options.dolls.chosen), best: options.dolls.best });
   const state = { ...tries, buffs: options.buffs };
   const place = (r) => LIMIT_KINDS.indexOf(r.kind);
   // What multiplies only by the instrument does nothing for the march.

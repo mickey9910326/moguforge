@@ -11,6 +11,13 @@ export const set = (id, name = `set${id}`) => ({ set_element_id: id, name: `set$
 export const setItem = (item_id, id) => ({ item_id, set_element_id: id, element_name: `set${id}`, points_min: 10, points_max: 10 });
 export const tables = buildGearData;
 
+/** The bags of dolls for the songs, with what they do to these; a buffer of each instead of those of its members. */
+export const SONG_DOLLS = {
+  gear_doll_item: [[5530172, 310, '秘法火焰組合娃娃背包'], [5530131, 260, '杜巴頓名流組合娃娃背包'], [5530100, 228, '塔拉王城舞會組合娃娃背包'], [5530164, 298, '蘿晚&&羅西尼組合娃娃背包']].map(([item_id, autobot_id, local_name]) => ({ item_id, autobot_id, local_name })),
+  autobot: [[310, 1], [260, 1], [228, 1], [298, 0.7]].map(([autobot_id, summon_weight]) => ({ autobot_id, summon_weight, buffer_id: autobot_id })),
+  autobot_buffer: [[310, 2, 11], [260, 1, 8], [228, 1, 6], [298, 1, 0]].map(([buffer_id, music, time]) => ({ buffer_id, conditions: `MBSE:${music},MBFD:${time}` })),
+};
+
 export const ergs = (weaponSet, dark = false) => `IMEET:1:1;IMEEL:2:50;IMEWSI:2:${weaponSet};${dark ? 'IMDEET:1:1;IMDEEL:2:50;' : ''}`;
 export const held = (pocket, id, metadata = '', more = {}) => ({ pocket, item: { id, metadata, ...more } });
 export const glove = (...metalware) => ({ pocket: 6, item: { id: 9, metadata: '', metalware: metalware.map(([id, level]) => ({ id, level })) } });

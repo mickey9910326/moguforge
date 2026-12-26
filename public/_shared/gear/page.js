@@ -7,7 +7,8 @@ import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
-import { setKind, tickBuff } from './song-buffs.js';
+import { pickDoll } from './dolls.js';
+import { tickBuff } from './song-buffs.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -144,7 +145,7 @@ function refreshFields(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff', 'curiosity', 'fieldfold', 'reset', 'tried']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'doll', 'dollscope', 'dolleffect', 'dollopen', 'curiosity', 'fieldfold', 'reset', 'tried']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -192,7 +193,9 @@ function markExample(button) {
 }
 
 async function open(run) {
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, curiosity: ui.curiosity, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
+  const classOf = (g) => g?.profile?.multiClass?.currentClassId;
+  const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear); // each arcana wants others
+  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
   intro.hidden = true;
   await load(run);
 }
@@ -273,6 +276,8 @@ const ACTIONS = {
     ui.gains = { ...ui.gains, ...Object.fromEntries(GAINS.filter((g) => g.part === key).map((g) => [g.id, START_GAINS[g.id]])) };
     update();
   },
+  'dolls-best': () => { ui.dolls = model.dolls.best().bots; update(); },
+  'dolls-none': () => { ui.dolls = []; update(); },
   'close-all': () => { ui.open = new Set(); update(); },
 };
 
@@ -295,7 +300,13 @@ result.addEventListener('click', (e) => {
     return;
   }
   const { fieldfold, reset, tried } = el.dataset;
-  if (el.dataset.chart) {
+  if (el.dataset.dollopen) {
+    ui.dollsOpen = !ui.dollsOpen;
+    update();
+  } else if (el.dataset.dollscope) {
+    ui.dollsAll = el.dataset.dollscope === 'all';
+    update();
+  } else if (el.dataset.chart) {
     ui.chart = Number(el.dataset.chart);
     update();
   } else if (tried) {
@@ -391,8 +402,11 @@ result.addEventListener('input', (e) => {
   } else if (pick) {
     ui.trial = pickStep(ui.trial, shownPart(model.gains, ui).sources.find((r) => r.id === pick), Number(e.target.value));
     update();
-  } else if (e.target.dataset.buff) {
-    ui.buffs = setKind(ui.buffs, e.target.dataset.buff, e.target.value ? [e.target.value] : []);
+  } else if (e.target.dataset.doll) {
+    ui.dolls = pickDoll(model.dolls.dolls, model.dolls.chosen ?? [], Number(e.target.dataset.doll), e.target.checked);
+    update();
+  } else if (e.target.dataset.dolleffect !== undefined) {
+    ui.dollEffect = e.target.value;
     update();
   } else if (e.target.dataset.curiosity !== undefined) {
     ui.curiosity = Number(e.target.value);

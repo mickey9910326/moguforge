@@ -154,19 +154,20 @@ const loader = (schema, broken = []) => {
 };
 
 test('the new tables are asked for only when the game data has them and the code needs them', async () => {
+  const DOLLS = ['gear_doll_item', 'autobot', 'autobot_buffer'];
   const full = { astrology: ASTROLOGY, pets: [{ race: 524 }] };
   const before = loader(17);
   assert.deepEqual((await loadExtraData(full, before)).failed, []);
   assert.deepEqual(before.asked, []);
   const none = loader(18);
   await loadExtraData({ pets: [], skillRanks: { 10001: 1, 58100: 1 } }, none);
-  assert.deepEqual(none.asked, []);
+  assert.deepEqual(none.asked, DOLLS, 'the dolls are for every code');
   const pets = loader(18);
   assert.equal((await loadExtraData({ pets: full.pets }, pets)).extra.pets[524], '夏瑪拉');
-  assert.deepEqual(pets.asked, ['gear_pet_name']);
+  assert.deepEqual(pets.asked, [...DOLLS, 'gear_pet_name']);
   const traits = loader(18);
   assert.equal((await loadExtraData({ skillRanks: { 58002: 1 } }, traits)).extra.traitCards[58002].specialization_id, 10002);
-  assert.deepEqual(traits.asked, ['specialization']);
+  assert.deepEqual(traits.asked, [...DOLLS, 'specialization']);
   const all = loader(18, ['astrologist_card']);
   assert.deepEqual((await loadExtraData(full, all)).failed, ['astrologist_card'], 'a real failure is told like that of any table');
   assert.deepEqual((await loadExtraData(full, { latest: async () => { throw new Error('offline'); } })).failed, [], 'the other tables tell that already');

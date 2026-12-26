@@ -1,6 +1,9 @@
-// Game data for what is only shown: star chart, cards, pets and combat traits. Not in TABLES of data.js: mogugi copies that file and loads every table of the list,
+// Game data beside the stats of the gear: star chart, cards, pets and combat traits, which are only shown, and the dolls. Not in TABLES of data.js: mogugi copies that file and loads every table of the list,
 // and data from before schema 18 has none of these.
+import { buildDolls } from './dolls.js';
+
 const SCHEMA = 18;
+const DOLL_TABLES = ['gear_doll_item', 'autobot', 'autobot_buffer'];
 const ASTROLOGIST = ['astrologist_effect', 'astrologist_effect_skill', 'astrologist_card', 'astrologist_card_grade', 'astrologist_card_type', 'astrologist_card_synergy'];
 
 /** The combat traits (戰鬥特性) among the skills, both ends included. Whether one is switched on is not in a code. */
@@ -25,6 +28,7 @@ export function buildExtraData(tables) {
     synergies: tables.astrologist_card_synergy ?? [],
     /** By skill id: { specialization_id, category (1 red, 2 green, 3 blue), icon }. */
     traitCards: by('specialization', 'skill_id'),
+    dolls: buildDolls(tables),
     pets: lookup((tables.gear_pet_name ?? []).map((r) => [r.race_id, r.local_name])),
   };
 }
@@ -33,9 +37,8 @@ export const NO_EXTRA = buildExtraData({});
 
 /** { extra, failed }: failed lists the tables that should be there. source: latest() and table() of gamedata.js. */
 export async function loadExtraData(gear, { latest, table }) {
-  const names = [...(gear.astrology ? ASTROLOGIST : []), ...(gear.pets?.length ? ['gear_pet_name'] : []),
+  const names = [...DOLL_TABLES, ...(gear.astrology ? ASTROLOGIST : []), ...(gear.pets?.length ? ['gear_pet_name'] : []),
     ...(Object.keys(gear.skillRanks ?? {}).some((id) => isCombatTrait(Number(id))) ? ['specialization'] : [])];
-  if (!names.length) return { extra: NO_EXTRA, failed: [] };
   let schema = 0;
   try { ({ schema } = await latest()); } catch { /* then every table of the page is missing, and it says so */ }
   if (!(schema >= SCHEMA)) return { extra: NO_EXTRA, failed: [] };

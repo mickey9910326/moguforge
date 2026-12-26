@@ -1,6 +1,8 @@
 // The card of 提升效益 (gains.js): the amounts are typed, and page.js puts in anew only what is marked with data-live, so no input loses its focus.
 import { shown } from './detail.js';
 import { amountOf, isZero, mostOf } from './gains.js';
+import { DOLLS } from './dolls.js';
+import { dollsSection } from './dolls-section.js';
 import { esc } from './html.js';
 import { BUFF_KIND, LIMIT_KINDS, NONE } from './limits.js';
 import { valueText } from './party-section.js';
@@ -85,15 +87,20 @@ function hasText(r) {
   if (r.reforge) return `目前 ${all(r) ? `+${shown(all(r))}` : NONE}`;
   return r.has.length ? `目前 ${r.has.map(({ name, value }) => `${name ? `${name} ` : ''}${shown(value)}${r.unit}`).join('、')}` : '';
 }
-/** Of the buffs of a kind several can be ticked in one row; of the dolls, which have long names, one is picked. */
-const PICKED = '娃娃包';
-const BUFF_NOTE = { 精靈龍: '每首歌取最高的一隻', 娃娃包: '只能有一個；優質組合娃娃背包的加成相同', 喇叭: '只能有一個' };
+/** Of the buffs of a kind several can be ticked in one row. */
+const BUFF_NOTE = { 精靈龍: '每首歌取最高的一隻', 喇叭: '只能有一個' };
 function buffRow(r, columns, picked) {
   const told = { ...r, note: BUFF_NOTE[r.name], text: '', details: [{ name: '', lines: r.options.flatMap((b) => (b.items ?? [b.name]).map((item) => [item, `${b.items ? `${b.name}，` : ''}${b.text}${b.inCode ? '・代碼已有' : ''}`])) }] };
-  const given = (b) => (b ? `+${b.gives.battle}%` : NONE);
   const ticks = () => `<td role="cell" class="g-move g-ticks" colspan="3">${r.options.map((b) => `<label><input type="checkbox" data-try="buff:${b.id}"${b.on ? ' checked' : ''}>${esc(b.short ?? b.name)}</label>`).join('')}</td>`;
-  const list = () => `${limit(given(r.options.find((b) => b.on)))}${limit(given(r.options[0]))}${moveCell(`<select class="g-choice" data-buff="${esc(r.name)}" aria-label="${esc(r.name)}">${[...r.options, { id: '', short: NONE, on: !r.on }].map((b) => `<option value="${b.id}"${b.on ? ' selected' : ''}>${esc(b.short)}</option>`).join('')}</select>`)}`;
-  return `${opened(r)}<div class="g-named"><div class="g-thing g-nobox"><span>${esc(r.name)}</span></div>${sourceInfo(told)}</div></th>${r.name === PICKED ? list() : ticks()}${worthCells(r, columns, picked)}</tr>`;
+  return `${opened(r)}<div class="g-named"><div class="g-thing g-nobox"><span>${esc(r.name)}</span></div>${sourceInfo(told)}</div></th>${ticks()}${worthCells(r, columns, picked)}</tr>`;
+}
+/** The bags of dolls, with the list to choose from below them once it is open. */
+function dollRow(r, columns, picked, dolls, ui) {
+  const given = ({ gives, seconds }, on = true) => (on && (gives.battle || seconds) ? limit(`+${gives.battle}%`, seconds ? `+${seconds} 秒` : '') : limit(NONE));
+  const [now] = r.options;
+  const button = `<button type="button" class="g-dollopen" data-dollopen="1" aria-expanded="${ui.dollsOpen}">${chevron(1)}<span>${esc(dolls.name || NONE)}</span></button>`;
+  return `${opened(r)}<div class="g-named"><div class="g-thing g-nobox"><span>${esc(r.name)}</span></div></div></th>${given(now, r.on)}${given(now.best)}${moveCell(button)}${worthCells(r, columns, picked)}</tr>${
+    ui.dollsOpen ? `<tr role="row" class="g-dollrow"><td role="cell" class="g-move" colspan="${columns.length + 4}">${dollsSection(dolls, ui)}</td></tr>` : ''}`;
 }
 const moveCell = (inner = '') => `<td role="cell" class="g-move">${inner}</td>`;
 
@@ -140,7 +147,7 @@ function tilesHtml(tiles, ui) {
 /** The songs have too many rows of their own for the zones. */
 const FIRST_VIEW = { debuff: 'zones', music: 'kinds' };
 const VIEWS = [['zones', 'A - 可提升／已達上限'], ['kinds', 'B - 全部依種類'], ['amount', 'C - 依提升量']];
-function table(p, ui, tabs) {
+function table(p, ui, tabs, dolls) {
   const { key, title, columns, now, after, gained, scenes, sources, rows, steps, missing, plays, changes } = p;
   const picked = Math.min(ui.gainColumn?.[key] ?? 0, columns.length - 1);
   const number = (v, c) => (v === null ? '—' : `${shown(v)}${c.unit ?? (key === 'music' ? '%' : '')}`);
@@ -154,7 +161,7 @@ function table(p, ui, tabs) {
     const told = open ? note : `${list.length} 項${changed ? `，改了 ${changed} 項` : ''}`;
     return `<tr role="row" class="g-gaingroup"><th role="rowheader" colspan="${columns.length + 4}"><button type="button" class="g-gainfold" data-fold="${fold}" aria-expanded="${open}">${chevron(1)}<span>${heading}</span></button>${told && `<small>${esc(told)}</small>`}</th></tr>${open ? body() : ''}`;
   };
-  const things = (list) => list.map((r) => (r.options?.length > 1 ? buffRow : thing)({ ...r, ...(r.options && { text: `${r.options[0].text}${r.options[0].inCode ? '・代碼已有' : ''}` }) }, columns, picked)).join('');
+  const things = (list) => list.map((r) => (r.name === DOLLS && r.options ? dollRow(r, columns, picked, dolls, ui) : (r.options?.length > 1 ? buffRow : thing)({ ...r, ...(r.options && { text: `${r.options[0].text}${r.options[0].inCode ? '・代碼已有' : ''}` }) }, columns, picked))).join('');
   // The buffs of the songs are what the player has and not a thing to raise, so they stay in one place.
   const buffs = key === 'music' ? sources.filter((r) => r.kind === BUFF_KIND) : [];
   const own = new Set(Object.values(p.gears ?? {})).size > 1 ? p.gears : {}; // which gear it is only when they are not all the same
@@ -189,8 +196,8 @@ function table(p, ui, tabs) {
 
 const limitText = (p) => `各來源的上限依遊戲資料${p.sources.some((r) => r.guess) ? '，說明裡寫「推定」的除外' : ''}。`;
 /** What the numbers of the card are of; the same cases as the tiles of the overview. */
-function caseText(p) {
-  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、卡片神諭、娃娃包、藥水與喇叭代碼看不出來，請自己勾，勾了就算進現況。三首歌的裝備各調各的，秘法、遺物、圖騰等換裝也不變的一起算；樂器、稱號、翅膀相同時也一起調，不同就分開列。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
+function caseText(p, read) {
+  if (p.key === 'music') return `音樂是${p.plays.join('、')}。精靈龍、卡片神諭、${read ? '' : '娃娃包、'}藥水與喇叭代碼看不出來，請自己勾，勾了就算進現況。三首歌的裝備各調各的，秘法、遺物、圖騰等換裝也不變的一起算；樂器、稱號、翅膀相同時也一起調，不同就分開列。裝備與稱號等來源以代碼為準，只能試算。${limitText(p)}`;
   const strong = p.columns.filter((c) => ['hand', 'echo'].includes(c.key)).map((c) => c.name).join('與');
   const all = p.columns.some((c) => c.stat?.endsWith('全開')) ? '「全開」是淨化的鼓動與精靈武器實體化都開著' : '';
   const on = p.scenes.filter((s) => s.on).map((s) => s.name).join('與');
@@ -200,8 +207,8 @@ function caseText(p) {
 /** The part the card is on. */
 export const shownPart = (parts, ui) => parts.find((p) => p.key === ui.gainTab) ?? parts[0];
 
-export function gainsSection(parts, ui) {
+export function gainsSection(parts, ui, dolls) {
   const now = shownPart(parts, ui);
   const tabs = parts.length > 1 ? `<div class="g-gaintabs" role="group" aria-label="看哪一類">${parts.map((p) => `<button type="button" class="btn line" data-gaintab="${p.key}" aria-pressed="${p === now}">${p.title}</button>`).join('')}</div>` : '';
-  return `${table(now, ui, tabs)}<p class="g-note">${esc(caseText(now))}每一項的數字是在目前勾選下，有它和沒有它的差。只是試算，「自訂」沒有檢查遊戲裡能不能加到這麼多。</p>`;
+  return `${table(now, ui, tabs, dolls)}<p class="g-note">${esc(caseText(now, dolls.read))}每一項的數字是在目前勾選下，有它和沒有它的差。只是試算，「自訂」沒有檢查遊戲裡能不能加到這麼多。</p>`;
 }

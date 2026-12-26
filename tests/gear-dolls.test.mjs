@@ -1,0 +1,196 @@
+// The bags of dolls: what they give together, and which are the best for an arcana.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildGearData, TABLES } from '../public/_shared/gear/data.js';
+import { bestDolls, buildDolls, dollState, effectText, pickDoll, totalOf, weightOf } from '../public/_shared/gear/dolls.js';
+import { buildExtraData } from '../public/_shared/gear/extra-data.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
+import { character, held, rank } from './fixtures/gear/fake.mjs';
+
+const TABLES_OF_DOLLS = {
+  gear_doll_item: [
+    { item_id: 11, autobot_id: 1, local_name: '甲娃娃背包' }, { item_id: 12, autobot_id: 2, local_name: '乙娃娃背包' }, { item_id: 13, autobot_id: 3, local_name: '丙娃娃背包' },
+    { item_id: 20, autobot_id: 10, local_name: '丁&&戊優質組合娃娃背包' }, { item_id: 21, autobot_id: 10, local_name: '丁&&戊組合娃娃背包' }, { item_id: 30, autobot_id: 310, local_name: '秘法火焰組合娃娃背包' },
+    { item_id: 41, autobot_id: 41, local_name: '粉紅露露' }, { item_id: 42, autobot_id: 42, local_name: '藍色露露' }, { item_id: 50, autobot_id: 50, local_name: '缺一隻的組合' }, { item_id: 60, autobot_id: 60, local_name: '沒有加成的' },
+  ],
+  autobot: [
+    { autobot_id: 1, string_id: '/toy/kou/', summon_weight: 0.3, buffer_id: 1, group_buffer_id: 9, group_string_id: '/Kou/&/Otsu/|/Hinoe/' },
+    { autobot_id: 2, string_id: '/toy/otsu/', summon_weight: 0.3, buffer_id: 2, group_buffer_id: 9, group_string_id: '/otsu/&/kou/' },
+    { autobot_id: 3, string_id: '/toy/hinoe/', summon_weight: 0.4, buffer_id: 3 },
+    { autobot_id: 10, string_id: '/group/', summon_weight: 0.7, summon_group: '/4/5/' },
+    { autobot_id: 4, string_id: '/tei_set/', summon_weight: 0.3, buffer_id: 4, group_buffer_id: 8, group_string_id: '/tei_set/&/bo_set/' },
+    { autobot_id: 5, string_id: '/bo_set/', summon_weight: 0.3, buffer_id: 5, group_buffer_id: 8, group_string_id: '/tei_set/&/bo_set/' },
+    { autobot_id: 310, string_id: '/group/', summon_weight: 1, summon_group: '/302' }, { autobot_id: 302, string_id: '/flame/', summon_weight: 0.3, buffer_id: 6 },
+    { autobot_id: 41, string_id: '/pink/', buffer_id: 7, denied_summon_with: '/pink/|/blue/' }, { autobot_id: 42, string_id: '/blue/', buffer_id: 7, denied_summon_with: '/pink/|/blue/' },
+    { autobot_id: 50, string_id: '/group/', summon_weight: 0.7, summon_group: '/4/999/' }, { autobot_id: 60, string_id: '/none/', summon_weight: 0.3 },
+  ],
+  autobot_buffer: [
+    { buffer_id: 1, overlapped: 1, attack_max: 10, attack_min: 5, strength: 5, conditions: 'CDR:1' }, { buffer_id: 2, overlapped: 1, attack_max: 8, conditions: 'CDR:1,MBFD:3' },
+    { buffer_id: 3, overlapped: 1, magic_attack: 9, conditions: 'CDR:2,AACD:4,WACD:2,FACD:1,TACD:3,SACD:6' }, { buffer_id: 4, overlapped: 1, attack_max: 12, conditions: 'MBSE:1,MBFD:5' },
+    { buffer_id: 5, overlapped: 1, attack_max: 12, conditions: 'MBFD:5' }, { buffer_id: 6, overlapped: 1, attack_max: 30, conditions: 'CDR:3,MBSE:2,MBFD:11,ASPD:7' },
+    { buffer_id: 7, overlapped: 1, luck: 10 }, { buffer_id: 8, overlapped: 1, attack_max: -8, conditions: 'MBFD:-3' }, { buffer_id: 9, overlapped: 1, attack_max: 2, critical: 5 },
+  ],
+};
+const dolls = buildDolls(TABLES_OF_DOLLS);
+const sum = (...bots) => totalOf(dolls, bots).effects;
+
+test('a set gives what its members do and once what they do together, which can be less than nothing', () => {
+  assert.deepEqual(sum(10), { attackMax: 16, music: 1, musicTime: 7 });
+  assert.deepEqual(sum(1), { attackMax: 10, attackMin: 5, str: 5, critDamage: 1 });
+  assert.deepEqual(sum(1, 2), { attackMax: 20, attackMin: 5, str: 5, critDamage: 2, musicTime: 3, critRate: 5 }, 'single ones that are all there count as a set too, in upper or lower case');
+  assert.equal(sum(1, 3).critRate, 5, 'A&B|C: the first with one of the others');
+  assert.equal(sum(2, 3).critRate, undefined);
+  assert.deepEqual(sum(3), { magicAttack: 9, critDamage: 2, alchemyWater: 6, alchemyFire: 5, alchemyWind: 7, alchemyEarth: 10 }, 'AACD is for all four');
+  assert.deepEqual(sum(), {});
+});
+
+test('where the table says so, what a set gives takes the place of what its members give', () => {
+  const buffers = TABLES_OF_DOLLS.autobot_buffer.map((b) => (b.buffer_id === 9 ? { ...b, overlapped: 0 } : b));
+  const other = buildDolls({ ...TABLES_OF_DOLLS, autobot_buffer: buffers });
+  assert.deepEqual(totalOf(other, [1, 2]).effects, { attackMax: 2, critRate: 5 });
+  assert.deepEqual(totalOf(other, [1]).effects, sum(1), 'a single one keeps its own');
+});
+
+test('two bags with the same doll are one entry, by its plain name; a member that is in no table is told', () => {
+  assert.deepEqual(dolls.list.map((d) => [d.bot, d.name]).slice(0, 5), [[1, '甲娃娃背包'], [2, '乙娃娃背包'], [3, '丙娃娃背包'], [10, '丁&戊組合娃娃背包'], [310, '秘法火焰組合娃娃背包']]);
+  assert.deepEqual([totalOf(dolls, [50]).partial, totalOf(dolls, [10]).partial, totalOf(dolls, [60]).partial], [true, false, false]);
+});
+
+test('no more than a weight of 1 is out, and some dolls refuse each other: what was ticked before gives way', () => {
+  assert.equal(weightOf(dolls, [1, 2, 3]), 1);
+  assert.deepEqual(pickDoll(dolls, [1, 2], 3, true), [1, 2, 3], '0.3 + 0.3 + 0.4 is 1 and not a bit more');
+  assert.deepEqual(pickDoll(dolls, [1, 2], 10, true), [2, 10]);
+  assert.deepEqual(pickDoll(dolls, [1, 2, 3], 310, true), [310]);
+  assert.deepEqual(pickDoll(dolls, [1, 41], 42, true), [1, 42]);
+  assert.deepEqual(pickDoll(dolls, [1, 2], 1, false), [2]);
+});
+
+test('the best for each kind of damage: by the points, then the lighter one', () => {
+  const all = dolls.list.map((d) => d.bot);
+  assert.deepEqual(bestDolls(dolls, all, 'music'), [310], 'the effect goes before the time');
+  assert.deepEqual(bestDolls(dolls, [1, 2, 3, 10], 'music'), [2, 10]);
+  assert.deepEqual(bestDolls(dolls, all, 'physical'), [310]); // 3 x 5 + 30 against 2 + 20 of the set and 10 of 丙
+  assert.deepEqual(bestDolls(dolls, all, 'magic'), [1, 2, 3]); // (1 + 1 + 2) x 5 + 9
+  assert.deepEqual(bestDolls(dolls, [2, 3], 'alchemy'), [2, 3]);
+  assert.deepEqual(bestDolls(dolls, [41, 42, 60], 'music'), [], 'nothing is better than what does nothing');
+  assert.deepEqual(bestDolls(dolls, [], 'magic'), []);
+});
+
+/** All ways to choose, for a check of the search. */
+function slowest(from, kind) {
+  const score = (bots) => { const t = totalOf(dolls, bots).effects; const crit = 5 * (t.critDamage ?? 0); return { music: 1000 * (t.music ?? 0) + (t.musicTime ?? 0), physical: crit + (t.attackMax ?? 0), magic: crit + (t.magicAttack ?? 0), alchemy: crit + ['Fire', 'Water', 'Wind', 'Earth'].reduce((n, k) => n + (t[`alchemy${k}`] ?? 0), 0) / 4 }[kind]; };
+  let best = [0, 0];
+  for (let bits = 0; bits < 2 ** from.length; bits++) {
+    const bots = from.filter((_, i) => bits & (1 << i));
+    const weight = weightOf(dolls, bots);
+    if (weight > 1 || (bots.includes(41) && bots.includes(42))) continue;
+    if (score(bots) > best[0] || (score(bots) === best[0] && weight < best[1])) best = [score(bots), weight];
+  }
+  return { best, of: (bots) => [score(bots), weightOf(dolls, bots)] };
+}
+test('the search finds what trying everything finds', () => {
+  const all = dolls.list.map((d) => d.bot);
+  for (const kind of ['music', 'physical', 'magic', 'alchemy']) for (const left of [null, ...all]) {
+    const from = all.filter((b) => b !== left);
+    const { best, of } = slowest(from, kind);
+    assert.deepEqual(of(bestDolls(dolls, from, kind)), best, `${kind} without ${left}`);
+  }
+});
+
+test('effects in words', () => {
+  assert.equal(effectText({ critDamage: 3, attackMax: 30, music: 2, musicTime: 11, moveSpeed: 7 }), '音樂效果 +2、音樂持續時間 +11 秒、暴擊傷害 +3%、最大傷害 +30、移動速度 +7%');
+});
+
+const base = { arcana: [{ class_id: 2, local_name: '聖詠者' }, { class_id: 3, local_name: '縛魂者' }, { class_id: 7, local_name: '幻變槍手' }],
+  skill_rank: [rank(53101, 15, { var3: 300000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 300000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }), rank(53106, 15, { var3: 300000, var5: 10, var6: 9 })] };
+const data = { ...buildGearData(base), extra: buildExtraData(TABLES_OF_DOLLS) };
+const old = { ...buildGearData(base), extra: buildExtraData({}) };
+const HARP = 45145;
+const gunner = (more = {}) => ({ ...character(7, []), ...more });
+const bard = (more = {}) => ({ ...character(2, [held(10, HARP)], { ranks: { 53101: 15, 53103: 15, 53106: 15 } }), ...more });
+const page = (gear, ui = {}, from = data) => { const u = { ...freshUi(), isOpen: () => true, ...ui }; const model = buildModel(gear, from, u); return { model, s: renderSections(model, u) }; };
+const owned = (list, active = []) => ({ dolls: { owned: list, active } });
+
+test('which list is shown and what is chosen at first', () => {
+  const at = (gear, ui, arcana) => { const s = dollState(gear, data, { ...freshUi(), ...ui }, arcana ?? 'physical'); return [s.all, s.chosen, s.list.map((d) => d.bot)]; };
+  const every = dolls.list.map((d) => d.bot);
+  assert.deepEqual(at(gunner()), [true, null, every], 'without dolls in the code nothing is chosen for the player');
+  assert.deepEqual(at(bard(), {}, 'music'), [true, [310], every], 'as the songs always had it');
+  assert.deepEqual(at(gunner(owned([11, 13, 13, 777]))), [false, [1, 3], [1, 3]]);
+  assert.deepEqual(at(gunner(owned([]))), [false, [], []]);
+  assert.deepEqual(at(gunner(owned([11])), { dollsAll: true }), [true, [1], every], 'to look at the others changes nothing');
+  assert.deepEqual(at(gunner(owned([11])), { dolls: [310] })[1], [310]);
+  assert.equal(dollState(gunner(owned([11, 777, 777])), data, freshUi(), 'physical').unknown, 1);
+});
+
+test('the songs count the chosen dolls, and their command has the same', () => {
+  const values = ({ model }) => ['dollMusic', 'dollTime'].map((f) => Number(model.values[f]));
+  assert.deepEqual(values(page(bard())), [2, 11]);
+  assert.deepEqual(values(page(bard(), { dolls: [] })), [0, 0]);
+  assert.deepEqual(values(page(bard(owned([12, 21])))), [1, 10]);
+  assert.deepEqual(values(page(bard(owned([])))), [0, 0]);
+  assert.deepEqual(values(page(bard(), {}, old)), [2, 11], 'game data without the dolls: only the one of always');
+  const effect = (ui) => page(bard(), ui).model.party[0].groups.flatMap((g) => g.rows).find((r) => r.key === 'battleMax').values[0];
+  assert.ok(effect({ dolls: [310] }) > effect({ dolls: [10] }) && effect({ dolls: [10] }) > effect({ dolls: [] }));
+});
+
+test('another arcana: the critical damage has its own field, and the attack of the clean panel is with the dolls', () => {
+  const at = (more, ui) => page(gunner(more), ui).model;
+  const [plain, two] = [at({}), at(owned([11, 12]))];
+  assert.deepEqual([plain.auto.dollBag, plain.values.dollBag], [undefined, 5], 'nothing chosen: as it always was');
+  assert.equal(two.values.dollBag, 2);
+  assert.equal(at(owned([])).values.dollBag, 0);
+  assert.equal(at({}, { dolls: [] }).values.dollBag, 0);
+  assert.equal(at(owned([11]), { dolls: [310] }).values.dollBag, 3);
+  assert.equal(at(owned([11]), { dolls: [310], manual: { dollBag: 9 } }).values.dollBag, 9);
+  assert.deepEqual(two.table.totals, plain.table.totals, 'the stats of the page are without them');
+});
+
+test('the attack of the command has the dolls once, with what their attributes turn into', () => {
+  const parts = { str: [10, 0, 0, 0, 0, 0], dex: [10, 0, 0, 0, 0, 0], int: [10, 0, 0, 0, 0, 0], will: [10, 0, 0, 0, 0, 0], luck: [10, 0, 0, 0, 0, 0], attackMax: [100, 0, 0, 0], attackMin: [50, 0, 0, 0], balance: [0, 0] };
+  const limits = Object.fromEntries(['str', 'dex', 'int', 'will', 'luck', 'balance'].map((k) => [k, 0]));
+  const gear = { ...gunner(), panel: { charType: 10002, level: 1, parts, limits } };
+  const at = (ui) => page(gear, ui).model;
+  const field = (m, f) => m.auto[f]?.value;
+  assert.ok(field(at({}), 'attackMax') !== undefined);
+  assert.ok(field(at({ dolls: [310] }), 'attackMax') >= field(at({}), 'attackMax') + 30);
+  assert.equal(field(at({ dolls: [3] }), 'attackMax'), field(at({}), 'attackMax'));
+  assert.match(at({ dolls: [310] }).auto.attackMax.detail, /娃娃包/);
+});
+
+test('dolls that are out are in the panel of the game, so they explain part of the unknown difference', () => {
+  const parts = Object.fromEntries(['str', 'dex', 'int', 'will', 'luck'].map((k) => [k, [10, 0, 0, 0, 0, 0]]));
+  parts.str = [10, 5, 0, 0, 0, 0];
+  const gear = { ...gunner(), panel: { charType: 10002, level: 1, parts, limits: { str: 0, dex: 0, int: 0, will: 0, luck: 0 } } };
+  const gap = (more) => page({ ...gear, ...more }).model.table;
+  const [none, out] = [gap({}), gap(owned([11], [11]))];
+  assert.equal(none.unclassified.str - out.unclassified.str, 5);
+  assert.deepEqual(out.totals, none.totals);
+  assert.deepEqual(gap(owned([11], [])).unclassified, none.unclassified);
+  assert.deepEqual(gap(owned([11], null)).unclassified, none.unclassified);
+  assert.match(page({ ...gear, ...owned([11], null) }).s.total, /重新召喚/);
+  assert.doesNotMatch(page({ ...gear, ...owned([11], [11]) }).s.total, /重新召喚/);
+});
+
+test('the list: where it is, both lists, the filter, and what is chosen', () => {
+  const songs = page(bard(), { gainTab: 'music' });
+  assert.ok(!songs.s.gains.includes('data-doll='), 'folded at first');
+  assert.match(songs.s.gains, /data-dollopen[^>]*aria-expanded="false"[^>]*>.*?秘法火焰組合娃娃背包/s);
+  assert.ok(!songs.s.sources.includes('group:doll'));
+  const open = page(bard(owned([12, 21])), { gainTab: 'music', dollsOpen: true }).s.gains;
+  const bots = (html) => [...html.matchAll(/data-doll="(\d+)"( checked)?/g)].map(([, b, on]) => [Number(b), Boolean(on)]);
+  assert.deepEqual(bots(open), [[10, true], [2, true]], 'what does the most for the songs first');
+  assert.match(open, /data-dollscope="own" aria-pressed="true"/);
+  const { sources, detail } = page(gunner(), { selected: 'group:doll' }).s;
+  assert.match(sources, /data-select="group:doll" aria-pressed="true"><span>娃娃背包<\/span><b>—</);
+  assert.match(page(gunner(owned([11, 12]))).s.sources, /<span>娃娃背包<\/span><b>2 個</);
+  const lines = [...page(bard(), { gainTab: 'music', dollsOpen: true }).s.gains.matchAll(/<\/span><small>([^<]*)<\/small>/g)].map((m) => m[1]);
+  assert.ok(lines.includes('暴擊傷害 +2%、魔法攻擊力 +9、鍊金術傷害（火） +5'), 'without anything for the songs only the first few');
+  assert.equal(bots(detail).length, dolls.list.length);
+  assert.ok(!detail.includes('data-dollscope'), 'without dolls in the code there is only one list');
+  assert.deepEqual(bots(page(gunner(), { selected: 'group:doll', dollEffect: 'magicAttack' }).s.detail).map(([b]) => b), [3]);
+  const options = [...detail.matchAll(/<option value="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(options, ['music', 'musicTime', 'critDamage', 'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'moveSpeed', 'str', 'luck'], 'only what some doll has');
+});
+
+test('the tables of the dolls are not in the list mogugi loads', () => assert.ok(TABLES.every((name) => !/doll|autobot/.test(name))));
