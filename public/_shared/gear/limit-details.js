@@ -1,12 +1,12 @@
 // Where each source of 提升效益 comes from on a gear: every place that can have it, those without it too, so players can compare theirs.
 // Only tells; what counts is worked out in healing.js and songs.js.
 import { awakening, conditionList, echoList, egoList, grandmaster, metalwareList, oghamList, relicList, setList, talentList } from './bonuses.js';
-import { farmList } from './farm.js';
 import { ACCESSORIES, COIN } from './healing-limits.js';
 import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { NONE, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { oghamFactor } from './rates.js';
+import { HALO } from './healing.js';
 import { CROWN, SILK_WINGS, SONG_SET_ITEMS, SONG_SETS, SONG_SKILLS, songSetValue } from './songs.js';
 import { POCKET_LABEL, weaponPockets, wornItems } from './sources.js';
 import { specialUpgrade } from './special.js';
@@ -48,7 +48,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     const of = (lines) => lines.filter((l) => l.code === code && l.value !== null).map(text).join('、');
     return [...each(places, (it) => of(metalwareList(it, data))), ['回音石', of(echoList(gear, data).flatMap((e) => e.awakening)) || NONE]];
   };
-  const totems = (key, takes = () => true) => orNone((gear.totems ?? []).filter((e) => e?.item && takes(e.item.id)).flatMap(({ item: { id, metadata } }) => { const v = Number(parseMeta(metadata, TOTEM_KEYS)[key]); return v ? [[nameOf(id), share(v)]] : []; }));
+  const totems = (key, takes = () => true, told = share) => orNone((gear.totems ?? []).filter((e) => e?.item && takes(e.item.id)).flatMap(({ item: { id, metadata } }) => { const v = Number(parseMeta(metadata, TOTEM_KEYS)[key]); return v ? [[nameOf(id), told(v)]] : []; }));
   const ofSet = (id) => {
     const total = setList(worn.map((e) => e.item), data).find((s) => s.id === id);
     const pieces = each([], (it) => { const points = setList([it], data).find((s) => s.id === id)?.points; return points ? `${points} 點` : ''; });
@@ -86,14 +86,10 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
       erg: erg('IMEET', 'IMEEL'), 'healing:黑暗聚能': erg('IMDEET', 'IMDEEL'), 'healing:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'healing:武器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''),
       'healing:精靈打磨': step(102), 'amount:growth': step(101), 'amount:control': step(103), 'ego:boost': step(304), 'healing:武器本身': [[nameOf(item?.id), null]], 'healing:武器改造': [[nameOf(item?.id), null]],
       'heal:reforge': reforge('SkillVar1:30006', [BODY, ...ACCESSORIES]), 'party:reforge': reforge('SkillVar1:30008', [main, ...ACCESSORIES]),
-      'heal:rune': rune('SkillVar3:30006'), 'party:rune': rune('SkillVar9:30008'), 'relic:hand': relic(59000), 'relic:echo': relic(59001), 'amount:set': ofSet(ENHANCE_SET),
+      'heal:rune': rune('SkillVar3:30006'), 'party:rune': rune('SkillVar9:30008'), 'relic:hand': relic(59000), 'relic:echo': relic(59001), 'amount:set': ofSet(ENHANCE_SET), 'barrier:halo': [[HALO.label, worn.some((e) => HALO.ids.includes(e.item.id)) ? '目前穿著' : `+${HALO.barrier}%`]],
     };
   }
   const MUSIC = 113;
-  // Of the models only the highest of a kind counts.
-  const KIND = { ordinary: '一般模型', special: '特別模型', pet: '寵物' };
-  const models = farmList(gear, data).filter((r) => r.music);
-  const farm = Object.entries(KIND).map(([kind, label]) => { const best = models.filter((r) => r.music.kind === kind).sort((a, b) => b.music.value - a.music.value)[0]; return [label, best ? `${best.name && kind !== 'pet' ? `${best.name} ` : ''}+${best.music.value}%` : NONE]; });
   const named = (list) => (list ?? []).filter((s) => /^musicbuff_bonus\s/.test(s)).map((s) => share(Number(/(\d+)/.exec(s)?.[1]))).join('、');
   const states = [...conditionList(gear, data).flatMap((r) => r.unmapped.filter((u) => u.startsWith('12:')).map((u) => [r.name ?? r.label, share(Number(u.slice(3)))])),
     ...(gear.conditions ?? []).flatMap((c) => { const row = data.conditions[c?.id]; const v = Number(/音樂增益技能效果\s*(?:增加)?\s*(\d+)/.exec(row?.description ?? '')?.[1]); return v ? [[row.local_name ?? `#${c.id}`, share(v)]] : []; })];
@@ -105,12 +101,12 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     [`music:${SILK_WINGS.label}`]: [['特別的優雅絲緞翅膀(魔力賦予)', `${share(SILK_WINGS.music)}${worn.some((e) => e.item.id === SILK_WINGS.id) ? '・目前穿著' : ''}`]],
     ...Object.fromEntries(['工匠改造', '改造', '聖火'].map((label) => [`music:${label}`, ofLines(MUSIC, label)])), 'music:遺物': onRelics(RELIC_ENCHANTS.genuine),
     'music:一代宗師': [[master?.name ?? '一代宗師', named(master?.unmapped) || NONE]], 'music:音樂才能': orNone(talentList(gear, data).map((t) => [t.name ?? '才能', named(t.unmapped)]).filter(([, v]) => v)),
-    'music:秘法同步': [[arcana.name, null]], 'music:農場物品': farm, 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),
+    'music:秘法同步': [[arcana.name, null]], 'music:樂器': mine(Number(meta.MBB) ? share(Number(meta.MBB)) : ''), 'music:圖騰': totems('IMITMBB'), 'music:活動與藥水': orNone(states),
     ...Object.fromEntries(Object.entries(SONG_SETS).map(([set, id]) => [`song:set:${set}`, ofSongSet(set, id)])),
     'song:reforge:vivaceCast': reforge('SkillVar5:53103', [SHOES, ...ACCESSORIES], '%'), 'song:reforge:marchMove': reforge('SkillVar5:53106', [SHOES, ...ACCESSORIES], '%'),
     ...Object.fromEntries(Object.entries(SONG_SKILLS).flatMap(([song, skill]) => [[`song:reforge:${song}Hold`, reforge(`SkillVar3:${skill}`, [BODY, ...ACCESSORIES], ' 秒')], [`song:reforge:${song}Ratio`, reforge('SkillVar3:10006', [main, ...ACCESSORIES])]])),
     'music:reforge': reforge('SkillVar7:10003', [main], '%'), 'play:reforge:5': reforge('SkillVar5:10006', [main, ...ACCESSORIES], '%'), 'play:reforge:6': reforge('SkillVar6:10006', [main, ...ACCESSORIES], '%'),
-    'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'),
+    'instrument:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'instrument:樂器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''), 'instrument:圖騰': totems('IMITMBD'), 'time:圖騰': totems('IMITMBF', undefined, (v) => `+${v} 秒`),
     'instrument:遺物': onRelics(RELIC_ENCHANTS.present),
   };
 }

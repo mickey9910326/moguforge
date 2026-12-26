@@ -80,10 +80,10 @@ function stepOf(place, now, { key, name, stat }, valuesWith) {
 
 /** What is tried in the card: on: pulse, ego, ids of GAINS and those of limits.js that are changed; picks: which step a row of limits.js in `on` is taken to, { [id]: place }, the most when there is none; the others are where the gear is. */
 export const START_TRIAL = { on: [], picks: {} };
-const partOfId = (id) => (/^((battle|vivace|march)~)?(top:)?(music|play|instrument|song)(:|$)/.test(id) ? 'music' : 'debuff');
+const partOfId = (id) => (/^((battle|vivace|march)~)?(top:)?(music|play|instrument|song|time)(:|$)/.test(id) ? 'music' : 'debuff');
 const TOP = 'top:';
 /** What the gear has that a row of limits.js is about, when that is not the id of the row: the erg is two things, and a thing can be in several rows. */
-const SOURCES = { 'top:erg': ['healing:聚能', 'amount:erg'], 'top:title:first': ['healing:稱號'], 'top:song:title:first': ['music:稱號'] };
+const SOURCES = { 'top:erg': ['healing:聚能', 'amount:erg'], 'top:title:first': ['healing:稱號'], 'top:song:title:first': ['music:稱號'], ...Object.fromEntries(['ordinary', 'special', 'pet'].map((kind) => [`top:music:農場:${kind}`, ['music:農場物品']])) };
 const sourcesOf = (top) => SOURCES[top] ?? (top.startsWith('top:song:set:') ? ['music:套裝'] : [top.slice(TOP.length)]);
 /** limits and what of owned (of fixedRows()) is in none of them, nor in covers. */
 const withFixed = (limits, owned, covers) => { const told = new Set([...covers, ...limits.flatMap((r) => sourcesOf(r.id))]); return [...limits, ...fixedRows(owned.filter((o) => !told.has(o.id)))]; };

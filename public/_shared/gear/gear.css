@@ -299,6 +299,7 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-gaintiles .g-tiles { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); margin-top: 0; padding: 0; list-style: none; }
 .g-gaintiles .g-tiles li { grid-row: span 6; }
 .g-gaintiles .g-tiles div { display: contents; }
+.g-gaintiles .g-tiles small { white-space: pre-line; }
 #gear-result .g-gaintiles .g-was { color: var(--muted); }
 #gear-result .g-gaintiles .g-diff { font-family: var(--font-num); color: var(--accent); }
 #gear-result .g-gaintiles .g-diff.g-warn { color: var(--cap); }
