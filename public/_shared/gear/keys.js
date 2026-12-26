@@ -107,6 +107,14 @@ export const CARD_COUNT = 22;
 export const PETS_MAX = 500;
 export const PET_CUMULATED_MAX = 2 ** 32 - 1;
 
+/**
+ * dolls: { owned, active }, the bags of dolls (娃娃背包), from 2026-12-27. Only item ids: no entity ids and no names. owned: all bags the character carries, not those in
+ * the bank, in any order; an id comes as often as there are bags of it. active: the bags whose dolls are out, [] when none is, null when some are out and it is not
+ * known which: the game tells that only when they are called. Up to DOLLS_MAX in each. Left out when it was not read; one wrong id in owned drops the whole field, in
+ * active only active. While dolls are out, all numbers of the panel have what they give in them.
+ */
+export const DOLLS_MAX = 500;
+
 /** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
 export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryMin', 'injuryMax'];
 

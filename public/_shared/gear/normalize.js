@@ -1,7 +1,7 @@
 // A code is text pasted from anyone. Everything after this step may trust the types: ids, levels and values are
 // finite numbers, lists hold only objects of the expected shape. A field of the wrong type is dropped, which
 // the page shows as "not read".
-import { ASTROLOGY_CHARTS, ASTROLOGY_SLOTS, CARD_COUNT, DECK_SIZE, EFFECT_LISTS, PET_CUMULATED_MAX, PETS_MAX, SOURCE_APP, SOURCE_VERSION } from './keys.js';
+import { ASTROLOGY_CHARTS, ASTROLOGY_SLOTS, CARD_COUNT, DECK_SIZE, EFFECT_LISTS, PET_CUMULATED_MAX, DOLLS_MAX, PETS_MAX, SOURCE_APP, SOURCE_VERSION } from './keys.js';
 import { isPacked, unpackRanks } from './ranks.js';
 import { SWITCHED } from './stardust.js';
 
@@ -173,12 +173,20 @@ const pets = (v) => (!Array.isArray(v) || v.length > PETS_MAX || !v.every((p) =>
   return out;
 }));
 
+const bags = (v) => (Array.isArray(v) && v.length <= DOLLS_MAX && v.every(isId) ? [...v] : undefined);
+const dolls = object((v) => {
+  const owned = bags(v.owned);
+  if (!owned) return undefined;
+  const active = v.active === null ? null : bags(v.active);
+  return active === undefined ? { owned } : { owned, active };
+});
+
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
     v: (v) => (isNumber(v) ? v : undefined), metaRule: whole(99), capturedAt: text, name: text, source,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets, astrology, pets,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets, astrology, pets, dolls,
   };
   const from = gear.v === 1 ? { ...gear, source: { app: 'mogugi', version: gear.mogugi } } : gear; // the first version could only be of mogugi
   for (const [key, make] of Object.entries(fields)) take(out, from, key, make);
