@@ -1,7 +1,7 @@
 // A code is text pasted from anyone. Everything after this step may trust the types: ids, levels and values are
 // finite numbers, lists hold only objects of the expected shape. A field of the wrong type is dropped, which
 // the page shows as "not read".
-import { ASTROLOGY_CHARTS, ASTROLOGY_SLOTS, CARD_COUNT, DECK_SIZE, EFFECT_LISTS, PETS_MAX, SOURCE_APP, SOURCE_VERSION } from './keys.js';
+import { ASTROLOGY_CHARTS, ASTROLOGY_SLOTS, CARD_COUNT, DECK_SIZE, EFFECT_LISTS, PET_CUMULATED_MAX, PETS_MAX, SOURCE_APP, SOURCE_VERSION } from './keys.js';
 import { isPacked, unpackRanks } from './ranks.js';
 import { SWITCHED } from './stardust.js';
 
@@ -169,6 +169,7 @@ const isId = (v) => count(v) && v > 0;
 const pets = (v) => (!Array.isArray(v) || v.length > PETS_MAX || !v.every((p) => isObject(p) && isId(p.race)) ? undefined : v.map((p) => {
   const out = { race: p.race };
   take(out, p, 'level', whole(65535));
+  take(out, p, 'cumulatedLevel', whole(PET_CUMULATED_MAX));
   return out;
 }));
 

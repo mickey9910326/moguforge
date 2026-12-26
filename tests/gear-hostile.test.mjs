@@ -28,7 +28,7 @@ const full = () => ({
 /** The same in the second version of the format. */
 const newer = () => {
   const { mogugi, ...rest } = full();
-  return { ...rest, v: 2, source: { app: 'mogugi', version: mogugi }, astrology: structuredClone(ASTROLOGY), pets: [{ race: 524, level: 3 }, { race: 169 }] };
+  return { ...rest, v: 2, source: { app: 'mogugi', version: mogugi }, astrology: structuredClone(ASTROLOGY), pets: [{ race: 524, level: 3, cumulatedLevel: 70000 }, { race: 169 }] };
 };
 const render = (gear) => {
   const g = normalizeGear(gear);

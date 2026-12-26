@@ -49,11 +49,13 @@ test('a field of the wrong form counts as not read, alone', () => {
   for (const [key, values] of Object.entries(wrong)) for (const value of values) assert.deepEqual(astrology({ ...ASTROLOGY, [key]: value }), without(key), `${key}: ${JSON.stringify(value)}`);
 });
 
-test('pets: only the kind and maybe a level; an empty list is not an unread one', () => {
+test('pets: only the kind and maybe the two levels; an empty list is not an unread one', () => {
   const pets = (value) => normalizeGear({ v: 2, pets: value }).pets;
   assert.deepEqual(pets([{ race: 524, level: 30, name: '小黑', eid: 5 }, { race: 524 }, { race: 169 }]), [{ race: 524, level: 30 }, { race: 524 }, { race: 169 }]);
   assert.deepEqual(pets([]), []);
   assert.deepEqual(pets([{ race: 524, level: 'x' }]), [{ race: 524 }], 'a wrong level is left out alone');
+  for (const cumulatedLevel of [0, 20999, 65536, 4294967295]) assert.deepEqual(pets([{ race: 524, level: 30, cumulatedLevel }]), [{ race: 524, level: 30, cumulatedLevel }]);
+  for (const cumulatedLevel of [-1, 1.5, '5', null, 4294967296]) assert.deepEqual(pets([{ race: 524, level: 30, cumulatedLevel }]), [{ race: 524, level: 30 }], `left out alone: ${cumulatedLevel}`);
   assert.equal(pets(Array(500).fill({ race: 1 })).length, 500);
   // A list with one pet missing would give wrong numbers.
   for (const bad of [null, {}, 'x', [{ race: 524 }, null], [{ race: '524' }], [{ race: 0 }], [{ level: 5 }], [524], Array(501).fill({ race: 1 })]) assert.equal(pets(bad), undefined, JSON.stringify(bad)?.slice(0, 40));

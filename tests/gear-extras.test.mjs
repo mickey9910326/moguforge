@@ -27,7 +27,7 @@ const now = { ...buildGearData(base), extra: buildExtraData(tables) };
 const ui = (more = {}) => ({ ...freshUi(), img: (kind, id) => `https://img/${kind}/${id}.png`, ...more });
 const sections = (fields, data = now, u = ui()) => renderSections(buildModel(normalizeGear({ v: 2, ...fields }), data, u), u);
 const chart = (fields, data, u) => sections({ astrology: { ...ASTROLOGY, ...fields } }, data, u).astrology;
-const text = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+const text = (html) => html.replace(/<\/?i>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
 test('the chart in use lists the chosen effects by skill: the text for the skill first, else the general one', () => {
   const s = chart();
@@ -98,6 +98,13 @@ test('pets are counted by kind, with levels only when the code has them', () => 
   assert.match(text(s), /毒王蛇 Lv\.25、10 ×3 夏瑪拉 ×1 #7 ×1/);
   assert.equal(sections({ pets: [] }).pets, undefined);
   assert.equal(sections({}).pets, undefined);
+});
+
+test('each pet of a kind has its level and its cumulated level, where the code has them', () => {
+  const s = sections({ pets: [{ race: 524, level: 12, cumulatedLevel: 0 }, { race: 524, level: 65, cumulatedLevel: 20999 }, { race: 524, level: 65, cumulatedLevel: 30000 }, { race: 524, level: 3 }, { race: 524 }, { race: 169, cumulatedLevel: 40 }] }).pets;
+  assert.match(text(s), /帳號共 6 隻，等級為目前／累積/);
+  assert.match(text(s), /夏瑪拉 Lv\.65／30065、65／21064、12／12、3 ×5 #169 ×1/, 'the game counts the present level into the cumulated one');
+  assert.ok(!sections({ pets: [{ race: 524, level: 3 }] }).pets.includes('累積'));
 });
 
 test('combat traits come from the skill ranks: 58000 to 58018 and 58200 to 58202', () => {

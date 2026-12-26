@@ -99,11 +99,13 @@ export const DECK_SIZE = 5;
 export const CARD_COUNT = 22;
 
 /**
- * pets: [{ race, level }], the pets of the whole account, not of the one character, in any order; one race may come several times. race: the race id. level is
+ * pets: [{ race, level, cumulatedLevel }], the pets of the whole account, not of the one character, in any order; one race may come several times. race: the race id.
+ * level: the present one, up to 65535. cumulatedLevel: as the game sends it, WITHOUT the present level, up to PET_CUMULATED_MAX; 0 is a value. Both are
  * optional. No names of pets and no entity ids. The game sends the list at login only: left out when it was not read, [] when there are none. One entry
- * without a race, or more than PETS_MAX entries, and the whole list counts as not read; a wrong level is left out alone.
+ * without a race, or more than PETS_MAX entries, and the whole list counts as not read; a wrong level of either kind is left out alone.
  */
 export const PETS_MAX = 500;
+export const PET_CUMULATED_MAX = 2 ** 32 - 1;
 
 /** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
 export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryMin', 'injuryMax'];
