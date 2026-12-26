@@ -1,11 +1,11 @@
 // The !music command of 普洛貓 for 聖詠者. The wording and the full-width spaces must stay as they are.
 // It takes one gear, that of 戰場的序曲, and how much less the gears of the other two songs have (the section 切裝設定值).
-import { grandmaster } from './bonuses.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { NONE, readTemplate } from './procat-shared.js';
 import { reforgeTotals } from './rates.js';
 import { BUFFS, CARDS, DRAGONS, buffList, givenBy } from './song-buffs.js';
+import { CROWN, SILK_WINGS, SONG_SKILLS } from './songs.js';
 import { linesOf, round, titleSum } from './support-effects.js';
 import { weaponPockets, wornItems } from './sources.js';
 
@@ -109,6 +109,8 @@ const [MUSIC, TIME] = [113, 114];
 const COUPLE = 638; // CoupleLinkMusic
 /** Seconds the bot adds for 祕法聖詠者; the game adds 300 from 同步 3 on. Told by an answer of the bot (v20261009): each song of the example was 120 short. */
 const BOT_SYNC = 180;
+/** The same for 一代宗師, which 提升效益 can try without its seconds. */
+const BOT_MASTER = 30;
 /** By the pocket: where the command has a line for the enchants. */
 const ENCHANTS = { 16: ['leftMusic'], 17: ['rightMusic'], 8: ['headMusic', 'headTime'], 5: ['bodyMusic', 'bodyTime'], 6: ['handMusic'], 7: ['footMusic'], 9: ['wingMusic', 'wingTime'] };
 /** Levels of reforges: { [field]: [song whose gear it is of, code] }. */
@@ -117,17 +119,43 @@ const REFORGES = {
   battleHold: ['battle', 'SkillVar3:53101'], vivaceHold: ['vivace', 'SkillVar3:53103'], vivaceSpeed: ['vivace', 'SkillVar5:53103'], marchHold: ['march', 'SkillVar3:53106'], marchSpeed: ['march', 'SkillVar5:53106'], marchPetSpeed: ['march', 'SkillVar6:53106'],
 };
 const RATIO = 'SkillVar2:10006';
+/** The id in 提升效益 of what a field of REFORGES is about; that of the performance is of the one the page shows. */
+const TRIED = { playEffect: 'music:reforge', wonderEffect: 'play:reforge', excellentEffect: 'play:reforge', normalEffect: 'play:reforge', wonderRatio: 'song:reforge:battleRatio',
+  battleHold: 'song:reforge:battleHold', vivaceHold: 'song:reforge:vivaceHold', vivaceSpeed: 'song:reforge:vivaceCast', marchHold: 'song:reforge:marchHold', marchSpeed: 'song:reforge:marchMove' };
+const SHOWN = { wonderEffect: '天籟', excellentEffect: '優秀', normalEffect: '普通' };
+/** What a change of the gear of one song does that the command has no line for, by the id of the row. */
+const UNTOLD = [[/絲緞翅膀/, ['time', 'ratio']], [/草葉頭冠|title/, ['time']], [/^top:song:weapon/, ['time', 'attack', 'ratio']], [/Ratio$/, ['ratio']], [/^top:play:/, ['excellent']], [/^top:instrument:/, ['attack']]];
+/** More enchants of 提升效益 are of no place, so they fill the places up to the best there is for each (see song-limits.js). */
+const PLACES = [['bodyMusic', 11], ['handMusic', 6], ['footMusic', 6], ['headMusic', 3], ['instrumentMusic', 14], ['leftMusic', 3], ['rightMusic', 3]];
 /** The cells of a magic circle about the length of a song. */
 const CIRCLES = { circleBattle: ['battleTime', 266], circleVivace: ['vivaceTime', 268], circleMarch: ['marchTime', 271] };
 /** What the bot adds by itself, or has a line for, of the parts of songs.js. */
-const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '絲緞翅膀', '農場物品'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝', '絲緞翅膀', '娃娃包', CARDS] };
+const TOLD = { music: ['樂器演奏', '歌唱', '細工', '回音石', '稱號', '一代宗師', '秘法同步', '套裝', '絲緞翅膀'], time: ['技能', '細工', '回音石', '魔法陣', '秘法同步', '音樂才能', '一代宗師', '稱號', '套裝', '絲緞翅膀', '娃娃包', CARDS] };
 
 const total = (parts, of = () => true) => round(parts.reduce((n, [label, v]) => n + (of(label) ? v : 0), 0));
 const partsOf = (song, name) => song.part.makeup.find((m) => m.name === name)?.parts ?? [];
+const isFarm = (label) => label.startsWith('農場');
 const lineSum = (code, entries, at) => total(linesOf(code, entries, at).parts);
 const enchantOnly = ({ pocket, item }) => ({ pocket, item: { metadata: item.metadata, enchantPrefix: item.enchantPrefix, enchantSuffix: item.enchantSuffix, prefixEffects: item.prefixEffects, suffixEffects: item.suffixEffects } });
 
-/** songs: { battle, vivace, march }: { gear, weaponSet, name, part: of partOf() }, or null without an instrument; buffs: the ticked ids of song-buffs.js, curiosity: the level picked for 好奇心的和聲. → { [field]: { value, detail } } */
+/**
+ * What of the changes the command cannot tell, as it has one gear with only the effect of the other songs apart: names of rows. Its other lines are about 戰場的序曲, so a change
+ * of another song is told when that song has the same. tried: of gains.js.
+ */
+export function untoldOf({ songs, before, changed }) {
+  const own = ['技能', '魔法陣', '細工', '回音石', CARDS];
+  const sums = (part, play, song) => ({ time: total(part.durations.find((d) => d.skill === SONG_SKILLS[song]).parts, (l) => !own.includes(l)),
+    attack: song === 'march' ? 0 : total(partsOf({ part }, '戰場、活潑板攻擊加成')), ratio: JSON.stringify(part.chances), excellent: play === '優秀' ? total(partsOf({ part }, '優秀演奏')) : 0 });
+  const now = Object.fromEntries(Object.entries(songs).map(([song, s]) => [song, sums(s.part, s.play, song)]));
+  return changed.filter(({ id, song }) => {
+    if (!song || song === 'battle') return false;
+    const was = sums(before[song], songs[song].play, song);
+    const [, about] = UNTOLD.find(([of]) => of.test(id)) ?? [null, []];
+    return about.some((what) => now[song][what] !== was[what] && now[song][what] !== now.battle[what]);
+  }).map((r) => r.name);
+}
+
+/** songs: { battle, vivace, march }: { gear, weaponSet, name, part: of partOf() }, or null without an instrument, with what is tried also off, raise, more and play of gains.js; buffs: the ticked ids of song-buffs.js, curiosity: the level picked for 好奇心的和聲. → { [field]: { value, detail } } */
 export function autoFields({ gear, data, arcana, circles, songs, buffs, curiosity }) {
   if (!songs) return {};
   const { battle, vivace, march } = songs;
@@ -136,8 +164,12 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs, curiosit
 
   const reforges = Object.fromEntries(Object.entries(songs).map(([key, s]) => [key, reforgeTotals(s.gear, data, s.weaponSet)]));
   for (const [field, [song, code]] of Object.entries(REFORGES)) {
-    const r = reforges[song][code];
-    put(field, r?.level ?? 0, `${songs[song].name} ${r?.echo ? '回音石' : '細工合計'} ${r?.level}`);
+    const { off, raise = {}, more = {}, play } = songs[song];
+    const r = off?.has(TRIED[field]) ? reforges[song][code]?.unused : reforges[song][code];
+    const step = data.step(code);
+    const added = field in SHOWN && SHOWN[field] !== play ? 0 : (raise[TRIED[field]] ?? 0) + (field in SHOWN ? more.play ?? 0 : 0);
+    const level = (r?.level ?? 0) + (added ? added / ((step?.value_per_level ?? 1) * (step?.standard ?? 1)) : 0);
+    put(field, level, `${songs[song].name} ${r?.echo ? '回音石' : '細工合計'} ${r?.level}`);
   }
   const worn = wornItems(battle.gear, battle.weaponSet);
   const main = worn.find((e) => e.pocket === weaponPockets(battle.weaponSet)[0]);
@@ -150,16 +182,18 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs, curiosit
   for (const [field, kind, s] of [['titleBattle', '戰場的序曲', battle], ['titleVivace', '活潑板', vivace], ['titleMarch', '進行曲', march], ['titleMusic', 'music', battle], ['titleTime', 'duration', battle]]) put(field, title(kind, s), `${s.name} 稱號`);
 
   const [music, time, attack] = ['音樂技能效果', '戰場的序曲持續時間', '戰場、活潑板攻擊加成'].map((name) => partsOf(battle, name));
-  const set = (s, key) => s.part.setValues[key];
+  const set = (s, key) => s.part.setValues[key] + (s.raise?.[`song:set:${key}`] ?? 0);
   const status = (field, on, detail) => put(field, Number(Boolean(on)), detail);
-  status('wings', set(battle, 'music'), battle.name);
-  status('hat', set(vivace, 'vivace'), vivace.name);
+  status('wings', total(music, (l) => l === SILK_WINGS.label), battle.name);
+  // The hat and the crown are for the same head. The crown is in what all songs have, so with the hat it counts less.
+  const crown = total(partsOf(vivace, '音樂技能效果'), (l) => l === CROWN.label);
+  status('hat', set(vivace, 'vivace') > crown, vivace.name);
   status('shoes', set(march, 'march'), march.name);
   // Of the two only the larger counts, the bot would add both.
   status('dress', set(battle, 'battle') === 3, battle.name);
   status('seraphHands', set(battle, 'battle') === 5, battle.name);
   status('sync', total(music, (l) => l === '秘法同步'), '秘法同步等級');
-  status('master', grandmaster(gear, data)?.unmapped.some((s) => s.startsWith('musicbuff_bonus')), '一代宗師');
+  status('master', total(music, (l) => l === '一代宗師'), '一代宗師');
   if (gear.conditions) status('couple', gear.conditions.some((c) => c?.id === COUPLE), '代碼的狀態');
 
   // As ticked, or in the code; of a kind that can be on once, the larger.
@@ -179,7 +213,9 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs, curiosit
   const at = { gear: battle.gear, data };
   const meta = parseMeta(main.item.metadata, ITEM_KEYS);
   const made = { pocket: main.pocket, item: { upgradeEffects: main.item.upgradeEffects, artisanEffects: main.item.artisanEffects } };
-  if (meta.MBB !== undefined) put('upgradeMusic', Number(meta.MBB) + lineSum(MUSIC, [made], at), '樂器改造與工匠改造');
+  const { off = new Set(), raise = {} } = battle;
+  const upgraded = (off.has('music:樂器') ? 0 : Number(meta.MBB) || 0) + total(linesOf(MUSIC, [made], at).parts, (l) => !off.has(`music:${l}`)) + (meta.MBB === undefined ? 0 : raise['music:工匠改造'] ?? 0);
+  if (meta.MBB !== undefined) put('upgradeMusic', upgraded, '樂器改造與工匠改造');
   if (meta.MBD !== undefined) put('upgradeTime', Number(meta.MBD) + lineSum(TIME, [made], at), '樂器改造');
   put('instrumentMusic', lineSum(MUSIC, [enchantOnly(main)], at), '樂器的賦予');
   put('instrumentTime', lineSum(TIME, [enchantOnly(main)], at), '樂器的賦予');
@@ -189,20 +225,29 @@ export function autoFields({ gear, data, arcana, circles, songs, buffs, curiosit
     const own = worn.filter((e) => e.pocket === Number(pocket)).map(enchantOnly);
     fields.forEach((field, i) => put(field, lineSum([MUSIC, TIME][i], own, at), '賦予'));
   }
-  put('farmMusic', total(music, (l) => l === '農場物品'), '農場物品');
+  put('farmMusic', total(music, isFarm), '農場物品');
+  const change = (field, by) => put(field, out[field].value + by, '賦予');
+  if (raise['music:翅膀賦予']) change('wingMusic', raise['music:翅膀賦予']);
+  let left = raise['music:魔力賦予'] ?? 0;
+  for (const [field, most] of left > 0 ? PLACES : [...PLACES].reverse()) {
+    const by = left > 0 ? Math.min(left, Math.max(0, most - out[field].value)) : Math.max(left, -out[field].value);
+    if (by) change(field, by);
+    left -= by;
+  }
 
   // All else that the page counts: holy water, totems, relics, events, enchants on other items.
   const sumOf = (fields) => fields.reduce((n, f) => n + (out[f]?.value ?? 0), 0);
   const ticked = kinds.reduce((n, { kind, list }) => n + (kind === DRAGONS ? 0 : givenBy(kind, list)), 0);
   const places = Object.values(ENCHANTS);
-  put('moreMusic', total(music, (l) => !TOLD.music.includes(l)) - ticked - sumOf(['instrumentMusic', ...places.map(([f]) => f)]) - (Number(meta.MBB) || 0) - lineSum(MUSIC, [made], at), '聖水、圖騰、活動等');
+  put('moreMusic', total(music, (l) => !TOLD.music.includes(l) && !isFarm(l)) - ticked - sumOf(['instrumentMusic', ...places.map(([f]) => f)]) - upgraded, '聖水、圖騰、活動等');
   put('moreTime', total(time, (l) => !TOLD.time.includes(l)) - sumOf(['instrumentTime', ...places.flatMap(([, f]) => f ?? [])]) - (Number(meta.MBD) || 0) - lineSum(TIME, [made], at)
-    + total(time, (l) => l === '秘法同步') - BOT_SYNC * out.sync.value, '圖騰、活動等，以及普洛貓少算的秘法同步');
+    + total(time, (l) => l === '秘法同步') - BOT_SYNC * out.sync.value + total(time, (l) => l === '一代宗師') - BOT_MASTER * out.master.value, '圖騰、活動等，以及普洛貓少算的秘法同步');
   put('moreAttack', total(attack, (l) => !['特殊改造', '樂器品質'].includes(l)), '圖騰、遺物');
 
-  const wonder = (s) => total(partsOf(s, '天籟演奏'), (l) => ['細工', '回音石'].includes(l));
+  // The page raises all performances by what is tried on the one it shows.
+  const wonder = (s) => total(partsOf(s, '天籟演奏'), (l) => ['細工', '回音石'].includes(l)) - (s.play === '優秀' ? s.raise['play:reforge'] ?? 0 : 0);
   for (const [s, field] of [[vivace, 'lessVivace'], [march, 'lessMarch']]) {
-    put(field, total(music) - total(partsOf(s, '音樂技能效果')), `${battle.name} 比 ${s.name} 多`);
+    put(field, total(music) - total(partsOf(s, '音樂技能效果')) + (s === vivace && out.hat.value ? crown : 0), `${battle.name} 比 ${s.name} 多`);
     put(`${field}Wonder`, wonder(battle) - wonder(s), `${battle.name} 比 ${s.name} 多`);
   }
   return out;

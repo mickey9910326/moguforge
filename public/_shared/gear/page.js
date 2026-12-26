@@ -142,7 +142,7 @@ function refreshFields(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff', 'curiosity', 'fieldfold', 'reset']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'buff', 'curiosity', 'fieldfold', 'reset', 'tried']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
@@ -292,8 +292,11 @@ result.addEventListener('click', (e) => {
     stepRow(id, Number(by));
     return;
   }
-  const { fieldfold, reset } = el.dataset;
-  if (fieldfold) {
+  const { fieldfold, reset, tried } = el.dataset;
+  if (tried) {
+    ui.tried = tried === 'after';
+    update();
+  } else if (fieldfold) {
     ui.fieldFolds = { ...ui.fieldFolds, [fieldfold]: !foldOpen(ui, fieldfold) };
     update();
   } else if (reset) {

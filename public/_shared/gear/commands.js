@@ -36,9 +36,9 @@ function groupsOf({ TEMPLATE, FIELDS }, titles) {
   }
   return { GROUPS: groups.filter((g) => g.fields.length), CHOICES };
 }
-const command = (name, { TEMPLATE, FIELDS }, titles, auto) => ({ name, TEMPLATE, FIELDS, LABELS: labelsOf({ TEMPLATE, FIELDS }), SWITCHES, ...groupsOf({ TEMPLATE, FIELDS }, titles), auto });
+const command = (name, { TEMPLATE, FIELDS }, titles, auto, more) => ({ name, TEMPLATE, FIELDS, LABELS: labelsOf({ TEMPLATE, FIELDS }), SWITCHES, ...groupsOf({ TEMPLATE, FIELDS }, titles), auto, ...more });
 
-/** auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs, curiosity, songs: of songGears() }) → { [field]: { value, detail } } */
+/** part: that of 提升效益 whose changes can go into the command, untoldOf: see procat-music.js. auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs, curiosity, songs: of songGears() }) → { [field]: { value, detail } } */
 export const COMMANDS = {
   gunslinger: command('幻變槍手', gunslinger, [...PERSON, '武器', '細工', WORN, BATTLE], ({ gear, data, weaponSet, manualFarm, table, circles }) => (
     { ...gunslinger.autoFields(gear, data, { weaponSet, manualFarm }), ...gunslinger.panelFields(table), ...gunslinger.circleFields(circles) })),
@@ -47,7 +47,7 @@ export const COMMANDS = {
   knight: command('元素騎士', knight, [...PERSON, '右手武器', '左手武器', '細工', WORN, BATTLE], knight.autoFields),
   fury: command('狂怒鬥士', fury, TIMED, fury.autoFields),
   mage: command('縛魂者', mage, [...PERSON, '武器', '稱號', '大師稱號', '細工', WORN, BATTLE], mage.autoFields),
-  music: command('聖詠者', music, ['細工', '稱號', '裝備與狀態', '魔法陣與和聲', '樂器', '賦予與農場', '調整', '切裝'], music.autoFields),
+  music: command('聖詠者', music, ['細工', '稱號', '裝備與狀態', '魔法陣與和聲', '樂器', '賦予與農場', '調整', '切裝'], music.autoFields, { part: 'music', untoldOf: music.untoldOf }),
 };
 /** Said for an arcana without a command. name: null when the code does not tell the arcana. */
 export const noProcat = (name) => `普洛貓目前不支援${name ?? '這個秘法'}`;

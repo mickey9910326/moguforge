@@ -310,7 +310,7 @@ function musicGains(taken, options, typed, trial) {
         text: `${{ music: '', play: '演奏效果 ', instrument: '戰場、活潑板攻擊加成 ' }[layer]}${hasOf(plain, id).map((h) => `${h.name ? `${h.name} ` : ''}+${h.value}%`).join('、')}` })).filter((o) => o.values[0]);
       const mine = made.limits.filter((r) => !/^top:song:(set|reforge):/.test(r.id) || r.id.split(':')[3].startsWith(song));
       const limits = rowsOf('music', weapons, joinLimits([mine]), owned, [{ candidate: worn, play: made.play }], options, [i]);
-      return { song, mark, keys, columns, limits, at: taken.findIndex((t) => t.group === group), perform: performOf(made, song), from: group.from.name, wearing: withTitles(weapons.wear, limits) };
+      return { song, mark, keys, columns, limits, play: made.play, weaponSet: candidate.weaponSet, at: taken.findIndex((t) => t.group === group), perform: performOf(made, song), from: group.from.name, wearing: withTitles(weapons.wear, limits) };
     });
   const columns = gears.flatMap((g) => g.columns);
   const found = (id) => gears.map((g) => g.limits.find((r) => r.id === id));
@@ -324,14 +324,18 @@ function musicGains(taken, options, typed, trial) {
   };
   const amounts = amountRows('music', typed).map((g) => ({ ...g, levels: null, reforged: null, has: hasOf(columns, g.id) }));
   const missing = new Set();
-  const triedOf = (tried) => gears.map(({ song, mark, keys, limits, at, wearing }) => {
+  const madeOf = (tried, { mark, limits, at, wearing }) => {
     const { buffs, typed: more_ } = tried;
     const own = { ...ofGear(tried, mark), typed: more_ };
     const more = { off: offOf(limits, own), ...Object.fromEntries(amountsIn(amounts, own).map(([g, amount]) => [g.id, amount])), raise: raiseOf(limits, own, 0) };
     const weapon = [own.on.filter((id) => id.startsWith('top:song:weapon')), Object.entries(own.picks).filter(([id]) => id.startsWith('top:song:weapon'))];
     const key = JSON.stringify([at, buffs, { ...more, off: [...more.off] }, titlesOf(limits, own), weapon]);
-    if (!known.has(key)) known.set(key, tryPart(wearing(own, 0), { ...options, buffs }, 'music', { more }).part);
-    const got = known.get(key);
+    if (!known.has(key)) { const candidate = wearing(own, 0); known.set(key, { candidate, more, part: tryPart(candidate, { ...options, buffs }, 'music', { more }).part }); }
+    return known.get(key);
+  };
+  const triedOf = (tried) => gears.map((g) => {
+    const { song, keys } = g;
+    const got = madeOf(tried, g).part;
     for (const m of got.missing) missing.add(m);
     return [keys.map((k) => got.plain.find((p) => p.key === k).value), performOf(got, song), got.tiles.filter((t) => t.skill === SONG_SKILLS[song])];
   });
@@ -350,7 +354,13 @@ function musicGains(taken, options, typed, trial) {
   const perform = (list, metric) => columns.map((c) => list[columns.length + gears.findIndex((g) => g.song === c.song) * PERFORM.length + PERFORM.findIndex(([, id]) => id === metric)]);
   const cut = (r) => ({ ...r, ...(r.orderOf && { orderOf: () => effects(r.orderOf()) }), ...Object.fromEntries(['values', 'click'].map((key) => [key, r[key] && (r.metric ? perform(r[key], r.metric) : effects(r[key]))])) });
   const ofSong = (row) => { const r = cut(row); return r.song ? { ...r, ...Object.fromEntries(['values', 'click'].map((key) => [key, r[key].map((v, i) => (columns[i].song === r.song ? v : null))])) } : r; };
-  return { key: 'music', title: '音樂', columns, ...table, now: effects(table.now), after: effects(table.after), gained: effects(table.gained), sources: table.sources.map(ofSong), rows: table.rows.map(cut),
+  /** For the command of 普洛貓: the gear of each song with the changes on it, like songGears() of view.js. off, raise, more: what no item of that gear has; play: the performance the row of its reforge is about. */
+  const tried = () => ({
+    songs: Object.fromEntries(gears.map((g) => { const { candidate, more: { off, raise, ...more }, part } = madeOf(state, g); return [g.song, { gear: candidate.gear, weaponSet: g.weaponSet, name: g.from, part, off, raise, more, play: g.play }]; })),
+    before: Object.fromEntries(gears.map((g) => [g.song, madeOf({ ...state, on: [], picks: {} }, g).part])),
+    changed: table.sources.filter((r) => r.changed).map(({ id, name, song }) => ({ id: id.replace(/^\w+~|@.*$/g, ''), name: song ? `${SONG_GEARS[song]} ${name}` : name, song })),
+  });
+  return { key: 'music', title: '音樂', tried, columns, ...table, now: effects(table.now), after: effects(table.after), gained: effects(table.gained), sources: table.sources.map(ofSong), rows: table.rows.map(cut),
     perform: PERFORM.map(([name, metric]) => ({ name, metric, after: perform(table.after, metric), gained: perform(table.gained, metric) })), gears: Object.fromEntries(gears.map((g) => [SONG_GEARS[g.song], g.from])), scenes: [], steps: [], plays: [...new Set(taken.map(({ group }) => group.play))], tiles: tilesOf(tilesIn({ ...state, on: [], picks: {} }), tilesIn(state)), missing: [...missing] };
 }
 
@@ -358,7 +368,7 @@ function musicGains(taken, options, typed, trial) {
  * party: of partyOf(); typed: like START_GAINS; trial: like START_TRIAL. gears: of the music, { [kind of the rows of a song]: name of the gear it is of }; such a row has `song`, and no numbers for the others. → null when there is nothing to tell, or a table for each part:
  * [{ key, title, columns: [{ key, skill, name, stat, has: what the gear has of the stats that count for it }], scenes: [{ id, name, text, on }] of SCENES, now: the numbers of the overview, with the scenes that are on, after: with
  * the trial, gained: the difference, tiles: those of the overview, each with now, after and marksAfter, sources: [{ id, name, text, kind: of LIMIT_KINDS, options: for buffs, those of the kind, each with on, group: buffs or top (limits.js, with the place of the step it is on, orderOf() to sort by, details: of withDetails(), and click: what one more click of its arrow gives),
- * atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
+ * tried: only of the music, for the command of 普洛貓, atMost: the gear is at the most of it, or has the buff, on, changed, values: what it is worth }], rows: the same
  * for the amounts [{ …of GAINS, amount, levels: of stepsOf() and runeStep: what a level gives, has: of hasOf(), reforged, click: like that of the sources, values: null for an amount that does not count, and for int: int and
  * magic: what was added, capped }], changes: how many differ from what the player has, steps: of stepOf(), missing }].
  */

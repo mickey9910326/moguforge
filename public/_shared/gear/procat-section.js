@@ -55,7 +55,10 @@ export function fieldsSection(model, ui) {
   const own = split.filter((g) => g.own.length);
   const titles = [...(own.length ? [OWN] : []), ...split.filter((g) => g.rest.length).map((g) => g.title)];
   const all = titles.every((t) => foldOpen(ui, t));
-  return `<div class="g-bar"><button type="button" class="btn line" data-act="fields-${all ? 'close' : 'open'}-all">${all ? '全部收合' : '全部展開'}</button></div>
+  const { canTry, untold } = model;
+  const gears = [['now', '現在的裝備'], ['after', '提升效益修改後']].map(([id, name]) => `<button type="button" class="btn line" data-tried="${id}" aria-pressed="${ui.tried === (id === 'after')}">${name}</button>`).join('');
+  const which = canTry ? `<div class="g-gaintabs" role="group" aria-label="指令用哪個裝備">${gears}</div>${untold.length ? `<small class="g-warn g-untold">指令沒有對應欄位，未完整帶入：${esc(untold.join('、'))}</small>` : ''}` : '';
+  return `<div class="g-bar">${which}<button type="button" class="btn line" data-act="fields-${all ? 'close' : 'open'}-all">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-fieldgroups">${group(OWN, own.flatMap((g) => g.own), () => own.map((g) => `<h4>${g.title}</h4>${cells(g.own)}`).join(''))}${split.map((g) => group(g.title, g.rest, () => cells(g.rest))).join('')}</div>`;
 }
 /** ui.fieldFolds with all groups open or folded. */

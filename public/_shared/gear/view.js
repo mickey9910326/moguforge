@@ -35,7 +35,7 @@ import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, fieldFolds: {}, failed: [], isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', buffs: DEFAULT_BUFFS, gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], isOpen: () => false, img: () => '' });
 
 /** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
 function songGears(party, candidates, options) {
@@ -63,19 +63,25 @@ export function buildModel(gear, data, ui) {
   const best = debuffSets(gear, data, weaken);
   const comparison = compareSets(gear, data, ui);
   const { candidates, options, rates, party, figures } = bestNumbers(gear, data, ui);
-  const auto = procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs: options.buffs, curiosity: ui.curiosity, songs: songGears(party, candidates, options) }) : {};
+  const gains = gainsOf(party, candidates, options, ui.gains, ui.trial);
+  const autoOf = (songs) => (procat ? procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs: options.buffs, curiosity: ui.curiosity, songs }) : {});
+  const now = autoOf(songGears(party, candidates, options));
+  // The command can also be of the gear with what is tried in 提升效益.
+  const changes = procat?.part && gains?.find((p) => p.key === procat.part);
+  const tried = changes && ui.tried ? changes.tried() : null;
+  const auto = tried ? Object.fromEntries(Object.entries(autoOf(tried.songs)).map(([f, a]) => [f, a.value === now[f]?.value ? now[f] : { ...a, detail: `提升效益修改後，原本 ${now[f]?.value ?? '讀不到'}` }])) : now;
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   const wornPart = Object.keys(arcana.party ?? {}).map((key) => numbersOf(candidates.find((c) => c.from.worn && c.weaponSet === weaponSet), options).part(key)).find((p) => p?.column);
   const look = lookedAt({ gear, table, unmet, ui, candidates, options });
   return {
-    gear, data, arcana, weaponSet, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles,
+    gear, data, arcana, weaponSet, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles, canTry: Boolean(changes), untold: tried ? procat.untoldOf(tried) : [],
     ogham: oghamFact(gear, data),
     relics: arcanaRelics(gear, data),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
     rates, party, figures,
-    gains: gainsOf(party, candidates, options, ui.gains, ui.trial),
+    gains,
     partColumn: wornPart?.column ?? null,
     debuffs: best?.rows ?? debuffRows(gear, data, weaken),
     debuffSets: best?.sets ?? 0,

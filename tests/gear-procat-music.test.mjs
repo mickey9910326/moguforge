@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { buildModel, freshUi } from '../public/_shared/gear/view.js';
 import { isOwn } from '../public/_shared/gear/procat-section.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
+import { secondsOf, songsOf } from './fixtures/gear/procat-bot.mjs';
 
 const [WAND, LYRE] = [1650001, 1080048];
 const [MUSIC, TIME] = [113, 114];
@@ -31,21 +32,6 @@ const bard = (more = {}) => {
 };
 const modelOf = (gear, ui = {}) => buildModel(gear, data, { ...freshUi(), ...ui });
 
-/** As the bot works it out, checked with an answer of it (v20261009): the 2% that a dragon adds to its own song is not raised by the performance. */
-function songsOf(values) {
-  const n = (field) => Number(values[field]);
-  const sum = (...fields) => fields.reduce((all, f) => all + n(f), 0);
-  const dragon = n('fireDragon') || n('iceDragon') || n('firstDragon') ? 3 : 0;
-  const all = 30 + sum('playEffect', 'titleMusic', 'upgradeMusic', 'instrumentMusic', 'leftMusic', 'rightMusic', 'headMusic', 'bodyMusic', 'handMusic', 'footMusic', 'wingMusic', 'farmMusic', 'dollMusic', 'moreMusic', 'wings')
-    + 2 * n('cardLovers') + 5 * n('master') + 3 * n('sync') + 2 * n('potion') + 3 * n('smallHorn') + 5 * n('bigHorn');
-  const wonder = (less) => 1 + (30 + n('wonderEffect') - less) / 100;
-  const instrument = 1 + sum('specialUpgrade', 'quality', 'moreAttack') / 100;
-  return [
-    20 * ((1 + (all + n('titleBattle') + 3 * n('dress') + 5 * n('seraphHands') + dragon) / 100) * wonder(0) + 0.02 * n('fireDragon')) * instrument,
-    20 * ((1 + (all - n('lessVivace') + n('titleVivace') + 3 * n('hat') + dragon) / 100) * wonder(n('lessVivaceWonder')) + 0.02 * n('iceDragon')) * instrument,
-    (12 + n('marchSpeed')) * (1 + (all - n('lessMarch') + n('titleMarch') + 3 * n('shoes') + dragon) / 100) * wonder(n('lessMarchWonder')),
-  ];
-}
 const shown = (model) => ['battleMax', 'vivaceMagic', 'marchMove'].map((key) => model.party.find((p) => p.key === 'music').groups.flatMap((g) => g.plain).find((p) => p.key === key).value);
 const same = (model) => songsOf(model.values).forEach((v, i) => assert.ok(Math.abs(v - shown(model)[i]) < 1e-6, `${i}: ${v} is ${shown(model)[i]}`));
 
@@ -64,11 +50,8 @@ test('the lines add up to the numbers of the page, whatever gear each song is of
 
 test('the seconds are those of the page', () => {
   const { values, party } = modelOf(bard());
-  const n = (field) => Number(values[field]);
-  // The bot has 30 for the talent, which this character has not.
-  const shared = 180 * n('sync') + 30 * n('master') + ['titleTime', 'upgradeTime', 'instrumentTime', 'headTime', 'bodyTime', 'wingTime', 'dollTime', 'moreTime'].reduce((all, f) => all + n(f), 0);
   const seconds = party.find((p) => p.key === 'music').groups[0].makeup.find((m) => m.name === '戰場的序曲持續時間').parts.reduce((all, [, v]) => all + v, 0);
-  assert.equal(30 + 5 * n('battleHold') + shared, seconds);
+  assert.equal(secondsOf(values, 'battle'), seconds);
 });
 
 test('the cards of 卡片神諭 are told to the bot, and nothing of them is told twice', () => {
