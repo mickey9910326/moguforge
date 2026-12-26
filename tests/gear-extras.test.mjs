@@ -108,27 +108,22 @@ test('combat traits come from the skill ranks: 58000 to 58018 and 58200 to 58202
   assert.equal(sections({ skillRanks: { 10001: 3 } }).traits, undefined);
 });
 
-test('living traits are shown with their ids until there is a table', () => {
-  assert.match(text(sections({ livingTraits: [[101, 3], [205, 1]] }).living), /#101 Lv\.3 #205 Lv\.1/);
-  assert.equal(sections({ livingTraits: [] }).living, undefined);
-});
-
 test('nothing here changes a number, and a code without these fields has the page it had', async () => {
   const { gear } = await decodeGear(readFileSync(new URL('../public/_shared/gear/examples/bishop.txt', import.meta.url), 'utf8'));
   const data = { ...buildGearData(JSON.parse(readFileSync(new URL('./fixtures/gear/shared/tables.json', import.meta.url), 'utf8'))), extra: buildExtraData(tables) };
   const u = ui();
   const without = renderSections(buildModel(gear, data, u), u);
-  const { astrology, pets, living, ...others } = renderSections(buildModel({ ...gear, astrology: ASTROLOGY, pets: [{ race: 524 }], livingTraits: [[1, 1]] }, data, u), u);
-  assert.ok(astrology && pets && living);
+  const { astrology, pets, ...others } = renderSections(buildModel({ ...gear, astrology: ASTROLOGY, pets: [{ race: 524 }] }, data, u), u);
+  assert.ok(astrology && pets);
   assert.deepEqual(others, without);
   const page = renderPage(buildModel(gear, data, u), u);
-  for (const id of ['astrology', 'pets', 'living']) assert.ok(!page.includes(`gear-${id}`), id);
+  for (const id of ['astrology', 'pets']) assert.ok(!page.includes(`gear-${id}`), id);
   assert.ok(page.includes('id="gear-traits"'));
 });
 
 test('the small cards start folded at every width, the star chart like the other cards', () => {
   const folds = createFolds(null);
-  for (const id of ['pets', 'traits', 'living']) assert.deepEqual([folds.isOpen(id, false), folds.isOpen(id, true)], [false, false], id);
+  for (const id of ['pets', 'traits']) assert.deepEqual([folds.isOpen(id, false), folds.isOpen(id, true)], [false, false], id);
   assert.deepEqual([folds.isOpen('astrology', false), folds.isOpen('astrology', true)], [true, false]);
 });
 
@@ -138,12 +133,12 @@ const loader = (schema, broken = []) => {
 };
 
 test('the new tables are asked for only when the game data has them and the code needs them', async () => {
-  const full = { astrology: ASTROLOGY, pets: [{ race: 524 }], livingTraits: [[1, 1]] };
+  const full = { astrology: ASTROLOGY, pets: [{ race: 524 }] };
   const before = loader(17);
   assert.deepEqual((await loadExtraData(full, before)).failed, []);
   assert.deepEqual(before.asked, []);
   const none = loader(18);
-  await loadExtraData({ pets: [], livingTraits: [], skillRanks: { 58000: 1 } }, none);
+  await loadExtraData({ pets: [], skillRanks: { 58000: 1 } }, none);
   assert.deepEqual(none.asked, []);
   const pets = loader(18);
   assert.equal((await loadExtraData({ pets: full.pets }, pets)).extra.pets[524], '夏瑪拉');

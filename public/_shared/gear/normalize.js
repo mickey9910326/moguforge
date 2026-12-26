@@ -1,7 +1,7 @@
 // A code is text pasted from anyone. Everything after this step may trust the types: ids, levels and values are
 // finite numbers, lists hold only objects of the expected shape. A field of the wrong type is dropped, which
 // the page shows as "not read".
-import { ASTROLOGY_CHARTS, ASTROLOGY_SLOTS, CARD_COUNT, DECK_SIZE, EFFECT_LISTS, PETS_MAX, SOURCE_APP, SOURCE_VERSION, TRAITS_MAX } from './keys.js';
+import { ASTROLOGY_CHARTS, ASTROLOGY_SLOTS, CARD_COUNT, DECK_SIZE, EFFECT_LISTS, PETS_MAX, SOURCE_APP, SOURCE_VERSION } from './keys.js';
 import { isPacked, unpackRanks } from './ranks.js';
 import { SWITCHED } from './stardust.js';
 
@@ -171,15 +171,13 @@ const pets = (v) => (!Array.isArray(v) || v.length > PETS_MAX || !v.every((p) =>
   take(out, p, 'level', whole(65535));
   return out;
 }));
-const traits = (v) => (Array.isArray(v) && v.length <= TRAITS_MAX && v.every((t) => Array.isArray(t) && t.length === 2 && isId(t[0]) && count(t[1]))
-  && new Set(v.map(([id]) => id)).size === v.length ? v.map(([id, level]) => [id, level]) : undefined);
 
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
     v: (v) => (isNumber(v) ? v : undefined), metaRule: whole(99), capturedAt: text, name: text, source,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets, astrology, pets, livingTraits: traits,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets, astrology, pets,
   };
   const from = gear.v === 1 ? { ...gear, source: { app: 'mogugi', version: gear.mogugi } } : gear; // the first version could only be of mogugi
   for (const [key, make] of Object.entries(fields)) take(out, from, key, make);

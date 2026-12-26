@@ -479,7 +479,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
 .g-small > * { min-width: 0; }
 .g-extras { margin: 0; padding: 0; list-style: none; columns: 2 220px; column-gap: 24px; }
 .g-extras li { break-inside: avoid; align-items: center; }
-#gear-traits .g-extras { columns: 2 130px; column-gap: 18px; }
+#gear-traits .g-extras { columns: 3 130px; column-gap: 18px; }
 .g-extras .g-skill { color: var(--ink); }
 #gear-result .g-extras small { display: inline; }
 

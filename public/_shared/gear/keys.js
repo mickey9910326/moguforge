@@ -105,13 +105,6 @@ export const CARD_COUNT = 22;
  */
 export const PETS_MAX = 500;
 
-/**
- * livingTraits: [[effect id, level], ...], the seasonal living traits (季節生活特性); they change nothing in a fight. Left out when they were not read, [] when there
- * are none. One wrong pair, one effect twice or more than TRAITS_MAX pairs, and the whole list counts as not read.
- * The combat traits (戰鬥特性) are skills with a rank and so already in skillRanks.
- */
-export const TRAITS_MAX = 500;
-
 /** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
 export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryMin', 'injuryMax'];
 

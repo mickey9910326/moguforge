@@ -59,11 +59,8 @@ test('pets: only the kind and maybe a level; an empty list is not an unread one'
   for (const bad of [null, {}, 'x', [{ race: 524 }, null], [{ race: '524' }], [{ race: 0 }], [{ level: 5 }], [524], Array(501).fill({ race: 1 })]) assert.equal(pets(bad), undefined, JSON.stringify(bad)?.slice(0, 40));
 });
 
-test('living traits are pairs of an effect and its level; an empty list is not an unread one', () => {
-  const traits = (value) => normalizeGear({ v: 2, livingTraits: value }).livingTraits;
-  assert.deepEqual(traits([[101, 3], [205, 1]]), [[101, 3], [205, 1]]);
-  assert.deepEqual(traits([]), []);
-  for (const bad of [null, {}, [[1]], [[1, 2, 3]], [[1, '2']], [[0, 1]], [[1, -1]], [{ id: 1, level: 1 }], [[1, 2], [1, 3]], Array.from({ length: 501 }, (_, i) => [i + 1, 1])]) assert.equal(traits(bad), undefined, JSON.stringify(bad)?.slice(0, 40));
+test('a field the page does not know is ignored, whatever is in it', () => {
+  for (const value of [[[101, 3]], [], null, 'x', { a: 1 }]) assert.deepEqual(normalizeGear({ v: 2, name: '測試', livingTraits: value, somethingNew: value }), { v: 2, name: '測試' });
 });
 
 const basic = (gear) => { const ui = freshUi(); return renderSections(buildModel(gear, buildGearData({}), ui), ui).basic; };

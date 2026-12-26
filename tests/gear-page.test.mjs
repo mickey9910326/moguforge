@@ -351,7 +351,7 @@ test('each card has a real button that controls its body, with nothing but the t
   Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
   const m = buildModel(g, data, u);
   const html = renderPage(m, u, (id) => id !== 'total');
-  for (const id of CARDS.filter((c) => !['compare', 'unread', 'debug', 'gains', 'astrology', 'pets', 'traits', 'living'].includes(c))) {
+  for (const id of CARDS.filter((c) => !['compare', 'unread', 'debug', 'gains', 'astrology', 'pets', 'traits'].includes(c))) {
     const open = id !== 'total';
     assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);

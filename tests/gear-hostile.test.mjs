@@ -28,7 +28,7 @@ const full = () => ({
 /** The same in the second version of the format. */
 const newer = () => {
   const { mogugi, ...rest } = full();
-  return { ...rest, v: 2, source: { app: 'mogugi', version: mogugi }, astrology: structuredClone(ASTROLOGY), pets: [{ race: 524, level: 3 }, { race: 169 }], livingTraits: [[101, 3]] };
+  return { ...rest, v: 2, source: { app: 'mogugi', version: mogugi }, astrology: structuredClone(ASTROLOGY), pets: [{ race: 524, level: 3 }, { race: 169 }] };
 };
 const render = (gear) => {
   const g = normalizeGear(gear);
@@ -71,18 +71,18 @@ test('any value replaced by the wrong type still renders, and nothing in it beco
   }
 });
 
-test('a wrong source, star chart, pet or trait never costs the rest of the code, and nothing in it becomes HTML', async () => {
+test('a wrong source, star chart or pet never costs the rest of the code, and nothing in it becomes HTML', async () => {
   const wrong = [EVIL, null, {}, [], [null], 5, true, 'constructor', '__proto__', -1, 1.5, 1e300];
-  const { source, astrology, pets, livingTraits } = newer();
+  const { source, astrology, pets } = newer();
   const rest = { v: 2, name: '測試', items: [] };
   const bare = () => ({ ...newer(), panel: undefined, profile: undefined, farm: undefined, ogham: undefined, totems: undefined, skillRanks: undefined, egoWeapons: undefined, capturedAt: undefined, items: [] });
   const u = { ...freshUi(), isOpen: () => true };
-  const inside = paths({ source, astrology, pets, livingTraits }).filter((p) => p[0] !== 'astrology' || p.length < 4 || p[2] === '0');
+  const inside = paths({ source, astrology, pets }).filter((p) => p[0] !== 'astrology' || p.length < 4 || p[2] === '0');
   for (const path of inside) {
     for (const value of wrong) {
       const r = await decodeGear(codeOf(replaced(path, value, bare)));
       assert.ok(r.ok, `${path.join('.')} = ${JSON.stringify(value)}`);
-      const { source: s, astrology: a, pets: p, livingTraits: l, ...others } = r.gear;
+      const { source: s, astrology: a, pets: p, ...others } = r.gear;
       assert.deepEqual(others, rest);
       assert.ok(!renderPage(buildModel(r.gear, data, u), u).includes('<img src=x'), `${path.join('.')} = ${JSON.stringify(value)}`);
     }

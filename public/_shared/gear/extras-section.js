@@ -28,5 +28,3 @@ export function traitsSection({ gear, data }, ui) {
     return [row?.icon ? skillName(ui, id, row.local_name, 20) : esc(row?.local_name ?? `#${id}`), `Lv.${rank}`];
   }));
 }
-
-export const livingSection = ({ gear }) => list((gear.livingTraits ?? []).map(([id, level]) => [`#${esc(id)}`, `Lv.${level}`]));
