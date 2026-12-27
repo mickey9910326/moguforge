@@ -25,6 +25,14 @@ test('a share is read with its adjustments', async () => {
   assert.deepEqual([r.ok, r.code, r.adjust.weaponSet, 'junk' in r.adjust], [true, 'c', 'II', false]);
 });
 
+test('a picture is only drawn when the server says that there is none', async () => {
+  for (const [card, told] of [[false, false], [true, true], [undefined, true]]) {
+    const fetch = async () => json({ id: 'abcdefghij', url: 'u', code: 'c', adjust: { v: 1 }, card });
+    assert.equal((await fetchShare('abcdefghij', { fetch })).card, told);
+    assert.equal((await sendShare(what(), { fetch })).card, told);
+  }
+});
+
 test('gone and not reached are not the same', async () => {
   const of = (answer) => fetchShare('abcdefghij', { fetch: async () => answer() });
   assert.deepEqual(await of(() => json({ error: 'gone' }, 404)), { ok: false, error: 'gone' });
@@ -47,7 +55,7 @@ const what = (more = {}) => ({ gear: GEAR, adjust: ADJUST, anonymous: false, ...
 test('a share is sent and its link handed on', async () => {
   const sent = [];
   const fetch = async (url, { method, body }) => { sent.push([method, url, JSON.parse(body)]); return json({ id: 'abcdefghij', url: 'https://x.test/g/abcdefghij', expiresAt: 1 }, 201); };
-  assert.deepEqual(await sendShare(what(), { fetch }), { ok: true, url: 'https://x.test/g/abcdefghij' });
+  assert.deepEqual(await sendShare(what(), { fetch }), { ok: true, id: 'abcdefghij', url: 'https://x.test/g/abcdefghij', card: true });
   const [[method, url, { gear, ...rest }]] = sent;
   assert.deepEqual([method, url, rest], ['POST', '/api/gear/shares', { adjust: ADJUST, anonymous: false }]);
   assert.deepEqual(gear, { v: 2, name: '某人', items: [] });

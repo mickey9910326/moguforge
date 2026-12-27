@@ -53,7 +53,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 :root[data-theme="mist"] { --gear-title: color-mix(in srgb, var(--gold) 72%, #000); }
 
 .g-actions { display: flex; gap: 8px; }
-.g-actions .btn:disabled { opacity: .5; cursor: not-allowed; }
+:is(.g-actions, .g-shared) .btn:disabled { opacity: .5; cursor: not-allowed; }
 .g-anonymous { display: flex; align-items: center; gap: 6px; }
 .g-anonymous[hidden], .g-shared[hidden] { display: none; }
 .g-shared { display: flex; justify-content: flex-end; gap: 8px; }
