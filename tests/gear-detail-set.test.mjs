@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
-import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi, nextUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, tables } from './fixtures/gear/fake.mjs';
 
 const SWORD = 1000001, SHIELD = 46001, GREATSWORD = 1200001;
@@ -83,7 +83,7 @@ test('a set in use without any equipment is the own gear', () => {
 test('the ranking links to the details of each set, and a new code starts at the worn gear', () => {
   const { s } = page(knight());
   assert.ok(['-1', '1', '3'].every((i) => s.compare.includes(`data-look="${i}"`)));
-  assert.equal(freshUi().detailSet, null);
+  assert.equal(nextUi({ ...freshUi(), detailSet: 1 }, true).detailSet, null);
   const source = readFileSync(new URL('../public/_shared/gear/page.js', import.meta.url), 'utf8');
-  assert.match(source, /ui = \{ \.\.\.freshUi\(\)/);
+  assert.match(source, /ui = \{ \.\.\.nextUi\(ui, keepDolls\)/);
 });

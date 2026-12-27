@@ -3,14 +3,14 @@ import { applyAdjust, packAdjust } from './adjust.js';
 import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { loadDebugData, loadExtraData } from './extra-data.js';
-import { buildModel, DEBUG_CARDS, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
+import { buildModel, DEBUG_CARDS, mergeFormulas, nextUi, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
-import { anonymousChoice, fetchShare, sendShare, shareIdIn } from './share-client.js';
+import { anonymousChoice, fetchShare, isSharePath, sendShare, shareIdIn } from './share-client.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -237,8 +237,8 @@ function markExample(button) {
 
 async function open(run) {
   const classOf = (g) => g?.profile?.multiClass?.currentClassId;
-  const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear); // each arcana wants others
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
+  const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear);
+  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen };
   intro.hidden = true;
   await load(run);
 }
@@ -274,7 +274,7 @@ const TITLE = '裝備模擬‧魔古工坊';
 
 /** Takes the code or the share out of the address bar, which must not name another character than the page. Other anchors stay. keep: the code of the link is the one that is read. */
 function dropHash(keep = false) {
-  const shared = shareIdIn(location.pathname) !== null;
+  const shared = isSharePath(location.pathname);
   const hash = codeInHash(location.hash) !== null && !keep ? '' : location.hash;
   if (!shared && hash === location.hash) return;
   history.replaceState(history.state, '', shared ? `/gear/${hash}` : location.pathname + location.search + hash);
@@ -555,5 +555,4 @@ $('#gear-share-copy').addEventListener('click', async () => {
   }
 });
 
-const sharedId = shareIdIn(location.pathname);
-if (sharedId) openShare(sharedId); else readHash();
+if (isSharePath(location.pathname)) openShare(shareIdIn(location.pathname)); else readHash();

@@ -8,8 +8,12 @@ const NOTHING = { v: 1 };
 /** The id in the path of a shared gear, or null. */
 export const shareIdIn = (pathname) => /^\/g\/([1-9A-HJ-NP-Za-km-z]{10})\/?$/.exec(pathname)?.[1] ?? null;
 
-/** → { ok: true, code, adjust } or { ok: false, error }: gone when the server does not have it, offline when it could not be asked. */
+/** Also of an address that was cut off or mistyped. */
+export const isSharePath = (pathname) => pathname.startsWith('/g/');
+
+/** id: of shareIdIn(). → { ok: true, code, adjust } or { ok: false, error }: gone when the server does not have it, offline when it could not be asked. */
 export async function fetchShare(id, { fetch }) {
+  if (id === null) return { ok: false, error: 'gone' };
   try {
     const res = await fetch(`${API}/${id}`);
     if (res.status === 404) return { ok: false, error: 'gone' };

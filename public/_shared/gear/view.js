@@ -41,6 +41,13 @@ import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.j
 
 export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], debugData: 'all', isOpen: () => false, img: () => '' });
 
+/** For the next gear: the ticked buffs and the like are the player's, not of the code. Those of a share are of who made it, so only the way of looking stays. keepDolls: each arcana wants others. */
+export const nextUi = (ui, keepDolls) => ({
+  ...freshUi(),
+  ...(ui && { gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }),
+  ...(ui && !ui.shared && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null }),
+});
+
 /** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
 function songGears(party, candidates, options) {
   const groups = party?.find((p) => p.key === 'music')?.groups ?? [];

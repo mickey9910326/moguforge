@@ -98,6 +98,27 @@ test('two players with the same gear get the same link, which takes one place', 
   assert.equal(new Set([url, ...others]).size, 3);
 });
 
+test('the order in which things were ticked makes no other link', async () => {
+  const { post } = setup();
+  const step = (id) => ({ id, name: id, place: 1, label: 'x' });
+  const of = async (adjust) => (await (await post(share({ adjust: { v: 1, ...adjust } }))).json()).id;
+  const id = await of({ trial: [step('a'), step('b')], buffs: ['x', 'y'], unmet: ['m', 'n'], dolls: [10, 9] });
+  assert.equal(await of({ trial: [step('b'), step('a')], buffs: ['y', 'x'], unmet: ['n', 'm'], dolls: [9, 10] }), id);
+  for (const other of [{ trial: [step('a')], buffs: ['x', 'y'], unmet: ['m', 'n'], dolls: [9, 10] }, { trial: [step('a'), { ...step('b'), place: 2 }], buffs: ['x', 'y'], unmet: ['m', 'n'], dolls: [9, 10] }]) assert.notEqual(await of(other), id);
+});
+
+test('a share can be read while nothing can be written', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { env, at, call, post } = setup();
+  const { id, expiresAt } = await (await post(share())).json();
+  at.now += DAY;
+  const db = env.GEAR_DB;
+  env.GEAR_DB = { prepare: (sql) => { if (/^UPDATE/.test(sql)) throw new Error('D1_ERROR'); return db.prepare(sql); } };
+  const res = await call(`/api/gear/shares/${id}`);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).expiresAt, expiresAt);
+});
+
 test('the limits have an answer of their own', async () => {
   const { env, at, post } = setup();
   let n = 0;

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyAdjust, packAdjust, readAdjust } from '../public/_shared/gear/adjust.js';
 import { mostOf, pickStep, tryOut } from '../public/_shared/gear/gains.js';
-import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
+import { buildModel, freshUi, nextUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, reforge, tables } from './fixtures/gear/fake.mjs';
 
 const RAW = {
@@ -50,7 +50,7 @@ test('an untouched page stays as it is', () => {
   const start = freshUi();
   const { ui, lost } = applyAdjust(start, overTheWire(packAdjust(start, build(start))), build);
   assert.deepEqual(lost, []);
-  assert.deepEqual(ui, start);
+  assert.deepEqual(ui, { ...start, shared: true });
 });
 
 test('what is tried on another weapon comes back with that weapon', () => {
@@ -121,7 +121,7 @@ test('only an object of this version is read', () => {
 test('a field of the wrong kind is as if nobody had touched it', () => {
   const start = freshUi();
   const bad = { v: 1, weaponSet: 'III', ranks: { 30006: 'x', y: 3, 59000: 101 }, blessing: -1, circles: {}, buffs: 'x', dolls: 'x', gains: { music: 3, nothing: '1' }, unmet: {}, curiosity: 8, trial: {} };
-  assert.deepEqual(applyAdjust(start, readAdjust(bad), build).ui, start);
+  assert.deepEqual(applyAdjust(start, readAdjust(bad), build).ui, { ...start, shared: true });
   for (const circles of ['map', 4, -1, 1.5]) assert.equal(readAdjust({ v: 1, circles }).circles, 'auto', String(circles));
 });
 
@@ -147,4 +147,15 @@ test('long lists and long texts are cut', () => {
   assert.equal('music' in read.gains, false);
   assert.equal(read.trial.length, 200);
   assert.ok(read.trial.every((t) => t.id !== long && t.name.length <= 100));
+});
+
+test('the next gear takes over what the player set, but nothing of a share', () => {
+  const own = { ...freshUi(), buffs: ['potion'], curiosity: 4, dolls: [5], blessing: 2, gainTab: 'music' };
+  const picked = (ui) => [ui.buffs, ui.curiosity, ui.dolls, ui.blessing, ui.gainTab];
+  assert.deepEqual(picked(nextUi(own, true)), [['potion'], 4, [5], 0, 'music']);
+  assert.deepEqual(picked(nextUi(own, false)), [['potion'], 4, null, 0, 'music']);
+  const { ui: shared } = applyAdjust(freshUi(), readAdjust({ v: 1, buffs: [], curiosity: 7, dolls: [298] }), () => ({}));
+  assert.deepEqual([shared.buffs, shared.curiosity, shared.dolls], [[], 7, [298]]);
+  assert.deepEqual(picked(nextUi({ ...shared, gainTab: 'music' }, true)), [freshUi().buffs, 0, null, 0, 'music']);
+  assert.deepEqual(picked(nextUi(null, true)), picked(freshUi()));
 });

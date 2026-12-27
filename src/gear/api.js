@@ -42,6 +42,13 @@ async function readBody(request) {
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
 
+/** The order in which things were ticked does not matter, so it must not make another content. */
+const unordered = (adjust) => ({
+  ...adjust,
+  ...Object.fromEntries(['buffs', 'dolls', 'unmet'].filter((k) => adjust[k]).map((k) => [k, adjust[k].toSorted()])),
+  trial: adjust.trial.toSorted((a, b) => (a.id < b.id ? -1 : 1)),
+});
+
 async function make(request, env, nowMs) {
   const text = await readBody(request);
   if (text === null) return fail(413, 'tooBig');
@@ -57,7 +64,7 @@ async function make(request, env, nowMs) {
 
   if (!env.GEAR_HASH_KEY) throw new Error('no GEAR_HASH_KEY');
   const ipHash = await hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
-  const made = await createShare(env.GEAR_DB, { content: await contentOf([{ ...gear, v: VERSION }, adjust]), code, adjust: changes, name: gear.name ?? null, ipHash, nowMs });
+  const made = await createShare(env.GEAR_DB, { content: await contentOf([{ ...gear, v: VERSION }, unordered(adjust)]), code, adjust: changes, name: gear.name ?? null, ipHash, nowMs });
   if (made.error) return fail(STATUS[made.error], made.error);
   return json({ id: made.id, url: `${new URL(request.url).origin}/g/${made.id}`, expiresAt: made.expiresAt }, 201);
 }
@@ -65,7 +72,10 @@ async function make(request, env, nowMs) {
 async function read(env, id, nowMs, peek) {
   const share = await readShare(env.GEAR_DB, id, nowMs);
   if (!share) return fail(404, 'gone');
-  const expiresAt = peek ? share.expiresAt : await extendShare(env.GEAR_DB, id, nowMs);
+  let { expiresAt } = share;
+  if (!peek) {
+    try { expiresAt = await extendShare(env.GEAR_DB, id, nowMs); } catch (err) { console.error('gear extend:', err?.name ?? 'error'); } // it can be read all the same
+  }
   return json({ code: FRONT + toText(share.code), adjust: JSON.parse(share.adjust), expiresAt });
 }
 

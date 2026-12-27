@@ -69,7 +69,7 @@ const placeIn = (row, { place, label }) => (row.steps[place]?.label === label ? 
 export function applyAdjust(ui, adjust, build) {
   const { weaponSet, ranks, blessing, circles, buffs, dolls, dollsAll = null, gains, unmet, curiosity } = adjust;
   let next = {
-    ...ui, weaponSet, selected: `p:${weaponPockets(weaponSet)[0]}`, ranks, blessing, circles, dolls, dollsAll, curiosity, unmet: new Set(unmet), gains: { ...START_GAINS, ...gains }, trial: { on: [], picks: {} },
+    ...ui, shared: true, weaponSet, selected: `p:${weaponPockets(weaponSet)[0]}`, ranks, blessing, circles, dolls, dollsAll, curiosity, unmet: new Set(unmet), gains: { ...START_GAINS, ...gains }, trial: { on: [], picks: {} },
     ...(buffs && { buffs: buffs.filter((id) => BUFFS.some((b) => b.id === id)) }),
   };
   let left = adjust.trial;

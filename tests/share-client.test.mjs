@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeGear } from '../public/_shared/gear/codec.js';
-import { anonymousChoice, fetchShare, sendShare, shareIdIn } from '../public/_shared/gear/share-client.js';
+import { anonymousChoice, fetchShare, isSharePath, sendShare, shareIdIn } from '../public/_shared/gear/share-client.js';
 import { freshUi, buildModel, renderPage } from '../public/_shared/gear/view.js';
 import { character, tables } from './fixtures/gear/fake.mjs';
 import { fakeStorage, throwingStorage } from './helpers.mjs';
@@ -11,6 +11,12 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 test('the id is only in the address of a share', () => {
   for (const path of ['/g/abcdefghij', '/g/abcdefghij/']) assert.equal(shareIdIn(path), 'abcdefghij');
   for (const path of ['/g/', '/g/short', '/g/abcdefghi0', '/g/abcdefghijk', '/gear/', '/x/g/abcdefghij', '/g/abcdefghij/more']) assert.equal(shareIdIn(path), null, path);
+});
+
+test('an address that was cut off is a share that is not there', async () => {
+  for (const path of ['/g/', '/g/short', '/g/abcdefghi0', '/g/abcdefghij']) assert.equal(isSharePath(path), true, path);
+  for (const path of ['/gear/', '/g', '/x/g/abcdefghij']) assert.equal(isSharePath(path), false, path);
+  assert.deepEqual(await fetchShare(shareIdIn('/g/short'), { fetch: () => assert.fail('there is nothing to ask for') }), { ok: false, error: 'gone' });
 });
 
 test('a share is read with its adjustments', async () => {
