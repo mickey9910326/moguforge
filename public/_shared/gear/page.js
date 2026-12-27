@@ -222,7 +222,7 @@ async function load(run = ++reading) {
     return;
   }
   loadDebug();
-  countUsage(gear, Boolean(example));
+  countUsage(gear, example ? 'example' : isSharePath(location.pathname) ? 'shared' : 'own');
   say(example ? '' : `已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
