@@ -31,10 +31,10 @@ test('a share is made and read, and nothing removes it', async () => {
   const res = await post(share({ adjust: { v: 1, weaponSet: 'II', junk: 'x' } }));
   assert.equal(res.status, 201);
   const made = await res.json();
-  assert.deepEqual(Object.keys(made).sort(), ['expiresAt', 'id', 'url']);
+  assert.deepEqual(Object.keys(made).sort(), ['card', 'expiresAt', 'id', 'url']);
   assert.equal(made.url, `${HOST}/g/${made.id}`);
   const read = await (await call(`/api/gear/shares/${made.id}`)).json();
-  assert.deepEqual(Object.keys(read).sort(), ['adjust', 'code', 'expiresAt']);
+  assert.deepEqual(Object.keys(read).sort(), ['adjust', 'card', 'code', 'expiresAt']);
   assert.equal(read.adjust.weaponSet, 'II');
   assert.equal('junk' in read.adjust, false);
   const { ok, gear } = await decodeGear(read.code);
@@ -173,7 +173,7 @@ test('the usage is only for who has the key, and starts anew each day', async ()
 test('other paths, methods and hosts have nothing here', async () => {
   const { call, post } = setup();
   for (const path of ['/api/gear/', '/api/gear/nothing', '/api/gear/shares/short', '/api/gear/shares/0000000000', '/api/gear/shares/1111111111/more']) assert.equal((await call(path)).status, 404, path);
-  assert.equal((await call('/api/gear/shares')).status, 405);
+  assert.equal((await call('/api/gear/shares', { method: 'PUT' })).status, 405);
   assert.equal((await call('/api/gear/shares/1111111111', { method: 'PUT' })).status, 405);
   for (const host of ['https://mabinogi.elden-mogu.com', 'https://moguworkshop.someone.workers.dev', 'https://localhost.example.com']) {
     assert.equal((await call('/api/gear/usage', { host, headers: { 'x-usage-key': 'usage-key' } })).status, 404, host);

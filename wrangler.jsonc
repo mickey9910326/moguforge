@@ -18,6 +18,9 @@
     { "binding": "DB", "database_name": "moguworkshop-drops", "database_id": "6f0f89cb-55aa-42b5-b07c-f4f1b434976f", "migrations_dir": "migrations" },
     { "binding": "GEAR_DB", "database_name": "moguforge-gear", "database_id": "deab1918-31d6-44f7-9779-011be1cc3617", "migrations_dir": "migrations-gear" }
   ],
+  "r2_buckets": [
+    { "binding": "GEAR_CARDS", "bucket_name": "moguforge-gear-cards" }
+  ],
   "vars": {
     "MOGUGI_PUBKEY_HEX": "4f9931150994cd82c5e1fbbd823047e674318074c90115167eb80f13eac3ef1d",
     "UPLOAD_INTERVAL_SEC": "30",

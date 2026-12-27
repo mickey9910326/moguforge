@@ -28,6 +28,12 @@ const FIELDS = {
 const cleanName = (name) => [...name.replace(/\p{C}/gu, '').trim()].slice(0, MAX_NAME).join('');
 const isTime = (text) => TIME.test(text) && !Number.isNaN(Date.parse(text));
 
+/** class_id of the arcana that is worn, or null. */
+export function arcanaIdOf(gear) {
+  const id = gear.profile?.multiClass?.currentClassId;
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 /** gear: as decodeGear() gives it; it is not changed. */
 export function cleanGear(gear, { anonymous }) {
   const { pets, source, name, capturedAt, ...rest } = gear;

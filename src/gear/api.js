@@ -3,16 +3,17 @@ import { PREFIX, VERSION } from '../../public/_shared/gear/codec.js';
 import { normalizeGear } from '../../public/_shared/gear/normalize.js';
 import { isPacked, packRanks } from '../../public/_shared/gear/ranks.js';
 import { readAdjust } from '../../public/_shared/gear/adjust.js';
-import { cleanGear } from './clean.js';
+import { arcanaIdOf, cleanGear } from './clean.js';
+import { CARD_LIMITS, dropCards, keepCard, removeCard, wantsCard } from './cards.js';
 import { siteOf } from './site.js';
 import { WARM } from './warm.js';
-import { ID, contentOf, createShare, dayOf, extendShare, hashIp, readShare, sweepShares, usageOf } from './shares.js';
+import { ID, contentOf, createShare, dayOf, extendShare, hashIp, listShares, readShare, sweepShares, usageOf } from './shares.js';
 
 const MAX_BODY = 64 * 1024;
 const MAX_ADJUST = 16 * 1024;
 const FRONT = `${PREFIX}${VERSION}:`;
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'x-robots-tag': 'noindex', 'cache-control': 'no-store' };
-const STATUS = { perHour: 429, perDay: 429, today: 429, full: 503 };
+const STATUS = { perHour: 429, perDay: 429, today: 429, full: 503, tooBig: 413, bad: 400, gone: 404, done: 409 };
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 const fail = (status, error) => json({ error }, status);
@@ -63,7 +64,7 @@ const unordered = (adjust) => ({
   trial: adjust.trial.toSorted((a, b) => (a.id < b.id ? -1 : 1)),
 });
 
-/** All of a new share that needs no other part of the world: { kept: the gear as text, adjust: text, content: what contentOf() is asked for, name }, or { error }. */
+/** All of a new share that needs no other part of the world: { kept: the gear as text, adjust: text, content: what contentOf() is asked for, name, arcana }, or { error }. */
 function readyOf(text) {
   const body = parse(text);
   const adjust = readAdjust(body?.adjust);
@@ -72,11 +73,16 @@ function readyOf(text) {
   const kept = JSON.stringify(gear);
   const changes = JSON.stringify(adjust);
   if (new TextEncoder().encode(changes).length > MAX_ADJUST) return { error: [413, 'tooBig'] };
-  return { kept, adjust: changes, content: `${kept}\n${JSON.stringify(unordered(adjust))}`, name: gear.name ?? null };
+  return { kept, adjust: changes, content: `${kept}\n${JSON.stringify(unordered(adjust))}`, name: gear.name ?? null, arcana: arcanaIdOf(gear) };
 }
 
 // While the worker starts, see warm.js. More rounds do not help.
 for (let i = 0; i < 3; i++) { readyOf(JSON.stringify(WARM)); dayOf(i); }
+
+async function hashOf(request, env, nowMs) {
+  if (!env.GEAR_HASH_KEY) throw new Error('no GEAR_HASH_KEY');
+  return hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
+}
 
 async function make(request, env, nowMs, site) {
   const text = await readBody(request);
@@ -84,11 +90,10 @@ async function make(request, env, nowMs, site) {
   const ready = readyOf(text);
   if (ready.error) return fail(...ready.error);
 
-  if (!env.GEAR_HASH_KEY) throw new Error('no GEAR_HASH_KEY');
-  const ipHash = await hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
-  const made = await createShare(env.GEAR_DB, { content: await contentOf(ready.content), code: () => deflate(ready.kept), adjust: ready.adjust, name: ready.name, ipHash, nowMs });
+  const ipHash = await hashOf(request, env, nowMs);
+  const made = await createShare(env.GEAR_DB, { content: await contentOf(ready.content), code: () => deflate(ready.kept), adjust: ready.adjust, name: ready.name, arcana: ready.arcana, ipHash, nowMs });
   if (made.error) return fail(STATUS[made.error], made.error);
-  return json({ id: made.id, url: `${site}/g/${made.id}`, expiresAt: made.expiresAt }, 201);
+  return json({ id: made.id, url: `${site}/g/${made.id}`, expiresAt: made.expiresAt, card: !wantsCard(env, made.card, nowMs) }, 201);
 }
 
 async function read(env, id, nowMs, peek) {
@@ -98,7 +103,43 @@ async function read(env, id, nowMs, peek) {
   if (!peek) {
     try { expiresAt = await extendShare(env.GEAR_DB, id, nowMs); } catch (err) { console.error('gear extend:', err?.name ?? 'error'); } // it can be read all the same
   }
-  return json({ code: FRONT + toText(share.code), adjust: JSON.parse(share.adjust), expiresAt });
+  return json({ code: FRONT + toText(share.code), adjust: JSON.parse(share.adjust), expiresAt, card: !wantsCard(env, share.card, nowMs) }); // card: false asks the browser for a picture
+}
+
+/** The bytes of a picture, or null when it is too long; the rest is then not read. */
+async function readCardBody(request) {
+  const told = request.headers.get('content-length');
+  if (told !== null) return Number(told) > CARD_LIMITS.bytes ? null : new Uint8Array(await request.arrayBuffer());
+  const chunks = [];
+  let total = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > CARD_LIMITS.bytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { bytes.set(c, at); at += c.length; }
+  return bytes;
+}
+
+async function card(request, env, id, now) {
+  if (request.method === 'DELETE') {
+    if (!await isKey(request.headers.get('x-usage-key'), env.GEAR_USAGE_KEY)) return fail(403, 'key');
+    return ID.test(id) && await removeCard(env, id) ? new Response(null, { status: 204, headers: HEADERS }) : fail(404, 'gone');
+  }
+  if (!ID.test(id)) return fail(404, 'gone');
+  if (request.method !== 'PUT') return fail(405, 'method');
+  const bytes = await readCardBody(request);
+  const nowMs = now(); // after a slow upload its place would be too old already
+  const { error } = await keepCard(env, id, { bytes, ipHash: await hashOf(request, env, nowMs), nowMs });
+  return error ? fail(STATUS[error], error) : json({ card: true }, 201);
 }
 
 const digest = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -109,7 +150,8 @@ async function isKey(given, key) {
   return a.reduce((n, byte, i) => n | (byte ^ b[i]), 0) === 0;
 }
 
-async function route(request, env, nowMs) {
+async function route(request, env, now) {
+  const nowMs = now();
   const url = new URL(request.url);
   const site = siteOf(url);
   if (!site) return fail(404, 'not found');
@@ -119,7 +161,9 @@ async function route(request, env, nowMs) {
     if (method !== 'GET') return fail(405, 'method');
     return await isKey(request.headers.get('x-usage-key'), env.GEAR_USAGE_KEY) ? json(await usageOf(env.GEAR_DB, nowMs)) : fail(403, 'key');
   }
+  if (kind === 'shares' && more.length === 1 && more[0] === 'card') return card(request, env, id, now);
   if (kind !== 'shares' || more.length) return fail(404, 'not found');
+  if (id === undefined && method === 'GET') return await isKey(request.headers.get('x-usage-key'), env.GEAR_USAGE_KEY) ? json(await listShares(env.GEAR_DB, nowMs)) : fail(403, 'key');
   if (id === undefined) return method === 'POST' ? make(request, env, nowMs, site) : fail(405, 'method');
   if (!ID.test(id)) return fail(404, 'gone');
   return method === 'GET' ? read(env, id, nowMs, url.searchParams.has('peek')) : fail(405, 'method');
@@ -127,7 +171,7 @@ async function route(request, env, nowMs) {
 
 export async function handleGear(request, env, ctx, { now = Date.now } = {}) {
   try {
-    return await route(request, env, now());
+    return await route(request, env, now);
   } catch (err) {
     console.error('gear api:', err?.name ?? 'error'); // not the message: it can hold what was asked for
     return fail(503, 'unavailable');
@@ -135,4 +179,4 @@ export async function handleGear(request, env, ctx, { now = Date.now } = {}) {
 }
 
 /** Once a day, by the clock of wrangler.jsonc. */
-export const sweep = (env, nowMs) => sweepShares(env.GEAR_DB, nowMs);
+export const sweep = (env, nowMs) => sweepShares(env.GEAR_DB, nowMs, (ids) => dropCards(env, ids));

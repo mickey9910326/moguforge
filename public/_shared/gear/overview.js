@@ -117,7 +117,7 @@ export function renderOverview(model, ui) {
   const partyPart = ({ title, groups, reason }) => part(title, groups.length ? `<ul class="g-tiles">${groups.flatMap((g) => g.tiles).map((t) => tile(t.skill, t.name, valueText(t.value, t), t.marks)).join('')}</ul>
     ${groups.some((g) => g.missing.length) ? `<p class="g-note g-warn">不完整，缺：${esc([...new Set(groups.flatMap((g) => g.missing))].join('、'))}</p>` : ''}` : `<p class="g-dim">${esc(reason)}</p>`);
   const sub = (texts, cls = '') => `<div class="g-sub${cls}">${texts.map((t) => `<span>${esc(t)}</span>`).join('<i>・</i>')}</div>`;
-  return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title${o.color && isBright(o.color) ? ' g-bright' : ''}">${emblem()}<div><div class="g-name">${esc(o.name)}</div>
+  return `<div class="g-overview"${o.color ? ` style="--arcana: ${o.color}"` : ''}><div class="g-title${o.color && isBright(o.color) ? ' g-bright' : ''}">${emblem()}<div><div class="g-name">${esc(ui.shareName || o.name)}</div>
       ${sub([o.arcana, o.race])}${o.levels.length ? sub(o.levels, ' g-levels') : ''}</div></div>
     <div class="g-main${o.cells.length ? '' : ' g-figures'}">${o.main.map(cell).join('')}</div>
     ${o.cells.length ? `<div class="g-cells">${o.cells.map(cell).join('')}</div>` : ''}

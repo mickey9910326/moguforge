@@ -1,5 +1,5 @@
 import { codeInHash, decodeGear, ERROR_TEXT } from './codec.js';
-import { applyAdjust, packAdjust } from './adjust.js';
+import { applyAdjust, packAdjust, readAdjust } from './adjust.js';
 import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { loadDebugData, loadExtraData } from './extra-data.js';
@@ -11,6 +11,7 @@ import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
 import { anonymousChoice, fetchShare, isSharePath, sendShare, shareIdIn } from './share-client.js';
+import { anonymousName } from './share-name.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -222,7 +223,7 @@ async function load(run = ++reading) {
     return;
   }
   loadDebug();
-  countUsage(gear, Boolean(example));
+  countUsage(gear, example ? 'example' : isSharePath(location.pathname) ? 'shared' : 'own');
   say(example ? '' : `已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
@@ -235,10 +236,11 @@ function markExample(button) {
   exampleNote.textContent = button ? `目前顯示的是範例角色（${button.textContent}），不是你的角色。貼上自己的代碼後按「讀取」就會換掉。` : '';
 }
 
-async function open(run) {
+/** id: of a share. */
+async function open(run, id) {
   const classOf = (g) => g?.profile?.multiClass?.currentClassId;
   const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear);
-  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen };
+  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen, shareName: id && !gear.name ? anonymousName(id, classOf(gear)) : '' };
   intro.hidden = true;
   await load(run);
 }
@@ -316,6 +318,12 @@ addEventListener('hashchange', readHash);
 
 const SHARE_ERRORS = { gone: '這個分享不存在或已過期', offline: '目前連不上，請稍後再試' };
 
+/** In the background, the picture of a share that has none: drawn from what is shared, so nothing that is changed on the page gets into it. */
+async function givePicture(id, shared) {
+  if (ui.failed.length) return; // not all numbers are there
+  await import('./card-image.js').then(({ giveCard }) => giveCard(id, { ...shared, data }), () => {});
+}
+
 /** What the link of a share stands for. The code stays out of the input, which is for the player's own. */
 async function openShare(id) {
   const run = ++reading;
@@ -339,7 +347,8 @@ async function openShare(id) {
   adjust = share.adjust;
   markExample(null);
   ui = null; // nothing of what was on the page before
-  await open(run);
+  await open(run, id);
+  if (run === reading && !share.card && !result.hidden) givePicture(id, { gear: r.gear, adjust: share.adjust });
 }
 
 const ACTIONS = {
@@ -522,6 +531,9 @@ result.addEventListener('input', (e) => {
 });
 
 const choice = anonymousChoice((() => { try { return localStorage; } catch { return null; } })());
+/** Before that a link that is pasted would be kept without its picture, by Discord for one. */
+const COPY_WAIT = 10_000;
+const copyButton = $('#gear-share-copy');
 const NOT_SHARED = {
   perHour: '你分享得太頻繁，請稍後再試', perDay: '你分享得太頻繁，請稍後再試',
   today: '今天的分享名額已用完，請明天早上 8 點後再試', full: '目前無法建立新的分享', tooBig: '這份裝備的內容太大，無法分享',
@@ -534,18 +546,24 @@ shareButton.addEventListener('click', async () => {
   const [run, state] = [reading, stateNow()];
   shareButton.disabled = true;
   say('');
-  const made = await sendShare({ gear, adjust: packAdjust(ui, model), anonymous: anonymous.checked }, { fetch });
+  const adjust = packAdjust(ui, model);
+  const shared = { gear: anonymous.checked ? { ...gear, name: undefined } : gear, adjust: readAdjust(JSON.parse(JSON.stringify(adjust))) };
+  const made = await sendShare({ gear, adjust, anonymous: anonymous.checked }, { fetch });
   shareButton.disabled = false;
   if (run !== reading || state !== stateNow()) return; // something else is on the page by now
   if (!made.ok) { hideShared(); say(NOT_SHARED[made.error] ?? '分享失敗，請稍後再試'); return; }
   onShow = state;
   sharedUrl.value = made.url;
   sharedRow.hidden = false;
+  copyButton.disabled = !made.card;
+  if (made.card) return;
+  await Promise.race([givePicture(made.id, shared), new Promise((r) => setTimeout(r, COPY_WAIT))]);
+  if (onShow === state && sharedUrl.value === made.url) copyButton.disabled = false;
 });
 
 sharedUrl.addEventListener('focus', () => sharedUrl.select());
 
-$('#gear-share-copy').addEventListener('click', async () => {
+copyButton.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(sharedUrl.value);
     say('已複製短網址');

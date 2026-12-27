@@ -103,7 +103,7 @@ test('the same content is one share, whoever makes it, and takes one place', asy
   const db = open();
   const first = await make(db, { content: 'same' });
   const later = NOW + 2 * DAY;
-  assert.deepEqual(await make(db, { content: 'same', ipHash: 'b', nowMs: later }), { id: first.id, expiresAt: later + 180 * DAY });
+  assert.deepEqual(await make(db, { content: 'same', ipHash: 'b', nowMs: later }), { id: first.id, expiresAt: later + 180 * DAY, card: 'none' });
   assert.equal(await count(db), 1);
   assert.deepEqual(await usedBy(db), [1, 1]);
   assert.equal((await usageOf(db, later)).shares.used, 0);
@@ -157,7 +157,7 @@ test('the usage is what the other programs expect', async () => {
   assert.deepEqual(await usageOf(db, NOW), {
     v: 1, day: '2026-12-27', resetsAt: '2026-12-28T00:00:00.000Z',
     shares: { used: 1, limit: 300 },
-    cards: { renderer: 'off', done: 0, failed: 0, skipped: 0 },
+    cards: { renderer: 'client', done: 0, failed: 0, skipped: 0 },
     browser: { usedMs: 0, limitMs: 600_000, exhausted: false },
     database: { bytes: 123_456, limit: 450_000_000 },
     images: { bytes: 0, limit: 3_000_000_000 },
