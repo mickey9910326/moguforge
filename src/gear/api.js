@@ -1,8 +1,8 @@
-// HTTP API for /api/gear/*: makes, reads and removes shared gears. docs/gear-code.md tells what is kept of a code.
+// HTTP API for /api/gear/*: makes and reads shared gears. docs/gear-code.md tells what is kept of a code.
 import { PREFIX, VERSION, decodeGear, encodeGear } from '../../public/_shared/gear/codec.js';
 import { readAdjust } from '../../public/_shared/gear/adjust.js';
 import { cleanGear } from './clean.js';
-import { ID, createShare, dayOf, extendShare, hashIp, readShare, removeShare, sweepShares, usageOf } from './shares.js';
+import { ID, contentOf, createShare, dayOf, extendShare, hashIp, readShare, sweepShares, usageOf } from './shares.js';
 
 const OLD_HOST = 'mabinogi.elden-mogu.com';
 const MAX_BODY = 64 * 1024;
@@ -57,9 +57,9 @@ async function make(request, env, nowMs) {
 
   if (!env.GEAR_HASH_KEY) throw new Error('no GEAR_HASH_KEY');
   const ipHash = await hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
-  const made = await createShare(env.GEAR_DB, { code, adjust: changes, name: gear.name ?? null, ipHash, nowMs });
+  const made = await createShare(env.GEAR_DB, { content: await contentOf([{ ...gear, v: VERSION }, adjust]), code, adjust: changes, name: gear.name ?? null, ipHash, nowMs });
   if (made.error) return fail(STATUS[made.error], made.error);
-  return json({ id: made.id, url: `${new URL(request.url).origin}/g/${made.id}`, key: made.key, expiresAt: made.expiresAt }, 201);
+  return json({ id: made.id, url: `${new URL(request.url).origin}/g/${made.id}`, expiresAt: made.expiresAt }, 201);
 }
 
 async function read(env, id, nowMs, peek) {
@@ -67,11 +67,6 @@ async function read(env, id, nowMs, peek) {
   if (!share) return fail(404, 'gone');
   const expiresAt = peek ? share.expiresAt : await extendShare(env.GEAR_DB, id, nowMs);
   return json({ code: FRONT + toText(share.code), adjust: JSON.parse(share.adjust), expiresAt });
-}
-
-async function remove(request, env, id) {
-  const removed = await removeShare(env.GEAR_DB, id, request.headers.get('x-share-key') ?? '');
-  return removed ? new Response(null, { status: 204, headers: HEADERS }) : fail(403, 'key');
 }
 
 const digest = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -94,8 +89,7 @@ async function route(request, env, nowMs) {
   if (kind !== 'shares' || more.length) return fail(404, 'not found');
   if (id === undefined) return method === 'POST' ? make(request, env, nowMs) : fail(405, 'method');
   if (!ID.test(id)) return fail(404, 'gone');
-  if (method === 'GET') return read(env, id, nowMs, url.searchParams.has('peek'));
-  return method === 'DELETE' ? remove(request, env, id) : fail(405, 'method');
+  return method === 'GET' ? read(env, id, nowMs, url.searchParams.has('peek')) : fail(405, 'method');
 }
 
 export async function handleGear(request, env, ctx, { now = Date.now } = {}) {

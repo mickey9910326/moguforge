@@ -14,7 +14,15 @@ export const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const startOf = (day) => Date.parse(`${day}T00:00:00Z`);
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const encoder = new TextEncoder();
-const digest = async (text) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
+
+/** JSON with the fields of every object in the order of their names. */
+function ordered(v) {
+  if (typeof v !== 'object' || v === null) return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map((x) => ordered(x) ?? 'null').join()}]`;
+  return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${ordered(v[k])}`).join()}}`;
+}
+/** What tells one content from another: a hash of what is kept, not of its compressed bytes, which another zlib makes differently. */
+export const contentOf = async (value) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(ordered(value))));
 
 function newId() {
   let id = '';
@@ -59,26 +67,50 @@ async function takeToday(db, nowMs) {
   return Boolean(taken);
 }
 
-const giveBack = (db, ipHash, nowMs) => db.prepare('UPDATE makers SET n = n - 1 WHERE day = ? AND ip_hash = ? AND hour = ?').bind(dayOf(nowMs), ipHash, new Date(nowMs).getUTCHours()).run();
+const giveBackTurn = (db, ipHash, nowMs) => db.prepare('UPDATE makers SET n = n - 1 WHERE day = ? AND ip_hash = ? AND hour = ?').bind(dayOf(nowMs), ipHash, new Date(nowMs).getUTCHours()).run();
 
-/** share: { code: bytes, adjust: text, name: text or null, ipHash, nowMs } → { id, key, expiresAt }, or { error }: perHour, perDay, today, full. */
-export async function createShare(db, { code, adjust, name, ipHash, nowMs }) {
+const giveBackToday = (db, nowMs) => db.prepare("UPDATE usage SET n = n - 1 WHERE day = ? AND key = 'shares'").bind(dayOf(nowMs)).run();
+
+/** The share with this content, kept for the full time again, or null. */
+async function sameShare(db, content, nowMs) {
+  const row = await db.prepare('SELECT id FROM shares WHERE content = ? AND expires_at > ?').bind(content, nowMs).first();
+  const expiresAt = row && await extendShare(db, row.id, nowMs);
+  return expiresAt ? { id: row.id, expiresAt } : null;
+}
+
+/**
+ * share: { content: of contentOf(), code: bytes, adjust: text, name: text or null, ipHash, nowMs } → { id, expiresAt }, or { error }: perHour, perDay, today, full.
+ * A content that is there already gives that share. It takes no place, so no limit is in its way.
+ */
+export async function createShare(db, share) {
+  const { content, nowMs } = share;
+  const made = await sameShare(db, content, nowMs) ?? await newShare(db, share);
+  return (made.error && await sameShare(db, content, nowMs)) || made; // another one may have made it with the last place
+}
+
+async function newShare(db, { content, code, adjust, name, ipHash, nowMs }) {
   const { meta } = await db.prepare('SELECT 1 AS x').all();
   if (meta.size_after >= LIMITS.dbBytes) return { error: 'full' };
   const error = await takeTurn(db, ipHash, nowMs);
   if (error) return { error };
   if (!await takeToday(db, nowMs)) {
-    await giveBack(db, ipHash, nowMs);
+    await giveBackTurn(db, ipHash, nowMs);
     return { error: 'today' };
   }
-  const key = hex(crypto.getRandomValues(new Uint8Array(24)));
-  const deleteHash = await digest(key);
   const expiresAt = nowMs + LIMITS.days * DAY;
   for (let i = 0; i < 3; i++) {
-    const id = newId();
-    const { meta: { changes } } = await db.prepare(`INSERT INTO shares (id, code, adjust, name, created_at, expires_at, extended_day, delete_hash)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).bind(id, code, adjust, name, nowMs, expiresAt, dayOf(nowMs), deleteHash).run();
-    if (changes) return { id, key, expiresAt };
+    // An old one that is not swept yet comes back with its id: the content is the same.
+    const { results: [row] } = await db.prepare(`INSERT INTO shares (id, content, code, adjust, name, created_at, expires_at, extended_day)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (content) DO UPDATE SET created_at = excluded.created_at, expires_at = excluded.expires_at, extended_day = excluded.extended_day WHERE expires_at <= excluded.created_at
+      ON CONFLICT (id) DO NOTHING RETURNING id`).bind(newId(), content, code, adjust, name, nowMs, expiresAt, dayOf(nowMs)).all();
+    if (row) return { id: row.id, expiresAt };
+    const same = await sameShare(db, content, nowMs); // made by another one at the same moment
+    if (same) {
+      await giveBackTurn(db, ipHash, nowMs);
+      await giveBackToday(db, nowMs);
+      return same;
+    }
   }
   throw new Error('no free id');
 }
@@ -94,11 +126,6 @@ export async function extendShare(db, id, nowMs) {
   await db.prepare('UPDATE shares SET expires_at = ?, extended_day = ? WHERE id = ? AND extended_day <> ? AND expires_at > ?')
     .bind(nowMs + LIMITS.days * DAY, dayOf(nowMs), id, dayOf(nowMs), nowMs).run();
   return (await db.prepare('SELECT expires_at FROM shares WHERE id = ?').bind(id).first())?.expires_at ?? null;
-}
-
-export async function removeShare(db, id, key) {
-  const { meta } = await db.prepare('DELETE FROM shares WHERE id = ? AND delete_hash = ?').bind(id, await digest(key)).run();
-  return meta.changes > 0;
 }
 
 /** Removes what is too old → the ids of the shares, 500 at most. */

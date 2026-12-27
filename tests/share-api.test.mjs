@@ -23,12 +23,12 @@ function setup(more = {}) {
 const share = (more = {}) => ({ code: SAMPLE, adjust: { v: 1 }, anonymous: false, ...more });
 const errorOf = async (res) => [res.status, (await res.json()).error];
 
-test('a share is made, read and removed', async () => {
+test('a share is made and read, and nothing removes it', async () => {
   const { call, post } = setup();
   const res = await post(share({ adjust: { v: 1, weaponSet: 'II', junk: 'x' } }));
   assert.equal(res.status, 201);
   const made = await res.json();
-  assert.deepEqual(Object.keys(made).sort(), ['expiresAt', 'id', 'key', 'url']);
+  assert.deepEqual(Object.keys(made).sort(), ['expiresAt', 'id', 'url']);
   assert.equal(made.url, `${HOST}/g/${made.id}`);
   const read = await (await call(`/api/gear/shares/${made.id}`)).json();
   assert.deepEqual(Object.keys(read).sort(), ['adjust', 'code', 'expiresAt']);
@@ -37,10 +37,8 @@ test('a share is made, read and removed', async () => {
   const { ok, gear } = await decodeGear(read.code);
   assert.ok(ok);
   assert.equal(gear.name, '聖詠者Demo');
-  assert.deepEqual(await errorOf(await call(`/api/gear/shares/${made.id}`, { method: 'DELETE', headers: { 'x-share-key': 'wrong' } })), [403, 'key']);
-  assert.deepEqual(await errorOf(await call(`/api/gear/shares/${made.id}`, { method: 'DELETE' })), [403, 'key']);
-  assert.equal((await call(`/api/gear/shares/${made.id}`, { method: 'DELETE', headers: { 'x-share-key': made.key } })).status, 204);
-  assert.deepEqual(await errorOf(await call(`/api/gear/shares/${made.id}`)), [404, 'gone']);
+  assert.deepEqual(await errorOf(await call(`/api/gear/shares/${made.id}`, { method: 'DELETE' })), [405, 'method']);
+  assert.equal((await call(`/api/gear/shares/${made.id}`)).status, 200);
 });
 
 test('every reply stays out of search engines and caches', async () => {
@@ -85,8 +83,25 @@ test('what is too large is refused, also when the length is not told', async () 
   assert.deepEqual(await errorOf(await post(share({ adjust: { v: 1, unmet } }))), [413, 'tooBig']);
 });
 
+test('two players with the same gear get the same link, which takes one place', async () => {
+  const { env, call, post } = setup();
+  const of = async (ip, more) => (await (await post(share(more), { headers: { 'cf-connecting-ip': ip } })).json()).url;
+  const url = await of('203.0.113.7');
+  assert.equal(await of('203.0.113.8'), url);
+  const { gear } = await decodeGear(SAMPLE);
+  const turned = await encodeGear(Object.fromEntries(Object.entries({ ...gear, pets: [{ race: 1 }] }).reverse()));
+  assert.equal(await of('203.0.113.9', { code: turned }), url, 'what is not kept does not count, nor the order');
+  const usage = await (await call('/api/gear/usage', { headers: { 'x-usage-key': 'usage-key' } })).json();
+  assert.equal(usage.shares.used, 1);
+  assert.equal((await env.GEAR_DB.prepare('SELECT sum(n) AS n FROM makers').first()).n, 1);
+  const others = [await of('203.0.113.7', { anonymous: true }), await of('203.0.113.7', { adjust: { v: 1, weaponSet: 'II' } })];
+  assert.equal(new Set([url, ...others]).size, 3);
+});
+
 test('the limits have an answer of their own', async () => {
   const { env, at, post } = setup();
+  let n = 0;
+  const share = () => ({ code: SAMPLE, adjust: { v: 1, ranks: { 1: n++ } }, anonymous: false });
   for (let i = 0; i < 10; i++) assert.equal((await post(share())).status, 201);
   assert.deepEqual(await errorOf(await post(share())), [429, 'perHour']);
   await addUsage(env.GEAR_DB, NOW, 'shares', LIMITS.today);

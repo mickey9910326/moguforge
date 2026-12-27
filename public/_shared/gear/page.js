@@ -10,7 +10,7 @@ import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTri
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
-import { createShares, fetchShare, shareIdIn } from './share-client.js';
+import { anonymousChoice, fetchShare, sendShare, shareIdIn } from './share-client.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -107,7 +107,7 @@ function draw(id, html) {
   shown[id] = html;
 }
 
-/** The link on show, as { id, state }: it goes when the page no longer shows what it stands for. */
+/** What the link on show stands for: the link goes when the page no longer shows that. */
 let onShow = null;
 const stateNow = () => JSON.stringify([packAdjust(ui, model), anonymous.checked]);
 function hideShared() {
@@ -118,7 +118,7 @@ function hideShared() {
 /** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
 function update(keep) {
   model = buildModel(gear, data, ui);
-  if (onShow && onShow.state !== stateNow()) hideShared();
+  if (onShow && onShow !== stateNow()) hideShared();
   const next = renderSections(model, ui);
   for (const [id, html] of Object.entries(next)) {
     if (id === keep) { shown[id] = null; continue; } // what is typed is in the page only, so it is drawn anew next time, whatever it was before
@@ -521,24 +521,24 @@ result.addEventListener('input', (e) => {
   }
 });
 
-const shares = createShares({ fetch: (...args) => fetch(...args), storage: (() => { try { return localStorage; } catch { return null; } })() });
+const choice = anonymousChoice((() => { try { return localStorage; } catch { return null; } })());
 const NOT_SHARED = {
   perHour: '你分享得太頻繁，請稍後再試', perDay: '你分享得太頻繁，請稍後再試',
   today: '今天的分享名額已用完，請明天早上 8 點後再試', full: '目前無法建立新的分享',
 };
 
-anonymous.checked = shares.anonymous.get();
-anonymous.addEventListener('change', () => { shares.anonymous.set(anonymous.checked); hideShared(); });
+anonymous.checked = choice.get();
+anonymous.addEventListener('change', () => { choice.set(anonymous.checked); hideShared(); });
 
 shareButton.addEventListener('click', async () => {
   const [run, state] = [reading, stateNow()];
   shareButton.disabled = true;
   say('');
-  const made = await shares.share({ gear, adjust: packAdjust(ui, model), anonymous: anonymous.checked });
+  const made = await sendShare({ gear, adjust: packAdjust(ui, model), anonymous: anonymous.checked }, { fetch });
   shareButton.disabled = false;
   if (run !== reading || state !== stateNow()) return; // something else is on the page by now
   if (!made.ok) { hideShared(); say(NOT_SHARED[made.error] ?? '分享失敗，請稍後再試'); return; }
-  onShow = { id: made.id, state };
+  onShow = state;
   sharedUrl.value = made.url;
   sharedRow.hidden = false;
 });
@@ -553,15 +553,6 @@ $('#gear-share-copy').addEventListener('click', async () => {
     sharedUrl.select();
     say('瀏覽器不讓網頁複製。短網址已選取，請按 Ctrl+C 複製。');
   }
-});
-
-$('#gear-share-remove').addEventListener('click', async ({ currentTarget: button }) => {
-  const { id } = onShow;
-  button.disabled = true;
-  const removed = await shares.remove(id);
-  button.disabled = false;
-  if (removed && onShow?.id === id) hideShared();
-  say(removed ? '已刪除分享' : '刪除失敗，請稍後再試');
 });
 
 const sharedId = shareIdIn(location.pathname);

@@ -1,13 +1,13 @@
 -- Shared gears. A database of their own (moguforge-gear), so the drops keep theirs.
 CREATE TABLE shares (
   id TEXT PRIMARY KEY,
+  content TEXT NOT NULL UNIQUE, -- hash of the gear and the adjustments: the same content is one share
   code BLOB NOT NULL,
   adjust TEXT NOT NULL,
   name TEXT,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   extended_day TEXT NOT NULL,
-  delete_hash TEXT NOT NULL,
   card TEXT NOT NULL DEFAULT 'none',
   card_tries INTEGER NOT NULL DEFAULT 0,
   card_bytes INTEGER NOT NULL DEFAULT 0

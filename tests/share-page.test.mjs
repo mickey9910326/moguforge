@@ -16,7 +16,7 @@ const ASSETS = { fetch: async (r) => (new URL(r.url).pathname === '/gear/' ? new
 
 async function setup(name = null) {
   const env = { GEAR_DB: openTestDb({ dir: 'migrations-gear' }), ASSETS };
-  const { id } = await createShare(env.GEAR_DB, { code: new Uint8Array([1]), adjust: '{}', name, ipHash: 'a', nowMs: NOW });
+  const { id } = await createShare(env.GEAR_DB, { content: 'c', code: new Uint8Array([1]), adjust: '{}', name, ipHash: 'a', nowMs: NOW });
   const get = async (path, now = NOW) => { const res = await handleSharePage(new Request(HOST + path), env, { now: () => now }); return { res, html: await res.text() }; };
   return { env, id, get };
 }

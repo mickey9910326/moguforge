@@ -1,34 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openTestDb } from './d1.mjs';
-import { LIMITS, addUsage, createShare, extendShare, hashIp, readShare, removeShare, sweepShares, usageOf } from '../src/gear/shares.js';
+import { LIMITS, addUsage, contentOf, createShare, extendShare, hashIp, readShare, sweepShares, usageOf } from '../src/gear/shares.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const NOW = Date.parse('2026-12-27T03:00:00Z');
 const code = Uint8Array.from({ length: 300 }, (_, i) => i % 256);
 const open = (more) => openTestDb({ dir: 'migrations-gear', ...more });
-const make = (db, more = {}) => createShare(db, { code, adjust: '{"v":1}', name: null, ipHash: 'a', nowMs: NOW, ...more });
+let made = 0;
+/** Each of another content, unless one is given. */
+const make = (db, more = {}) => createShare(db, { content: `c${made++}`, code, adjust: '{"v":1}', name: null, ipHash: 'a', nowMs: NOW, ...more });
 const count = async (db) => (await db.prepare('SELECT count(*) AS n FROM shares').first()).n;
 
 test('what goes in comes out, byte for byte', async () => {
   const db = open();
-  const { id, key, expiresAt } = await make(db, { name: '某人' });
+  const { id, expiresAt } = await make(db, { name: '某人' });
   assert.match(id, /^[1-9A-HJ-NP-Za-km-z]{10}$/);
   assert.equal(expiresAt, NOW + 180 * DAY);
   const share = await readShare(db, id, NOW);
   assert.ok(share.code instanceof Uint8Array);
   assert.deepEqual({ ...share, code: [...share.code] }, { code: [...code], adjust: '{"v":1}', name: '某人', expiresAt, card: 'none' });
-  const row = JSON.stringify(await db.prepare('SELECT * FROM shares').first());
-  assert.ok(key.length >= 32 && !row.includes(key), 'the key itself is not kept');
 });
 
-test('every share has an id and a key of its own', async () => {
+test('every share has an id of its own', async () => {
   const db = open();
   const made = [];
   for (let i = 0; i < 25; i++) made.push(await make(db, { ipHash: `ip${i}` }));
   assert.equal(new Set(made.map((m) => m.id)).size, 25);
-  assert.equal(new Set(made.map((m) => m.key)).size, 25);
 });
 
 test('one address makes 10 an hour and 30 a day', async () => {
@@ -98,14 +97,58 @@ test('the sweep forgets the addresses of yesterday and the usage of a month ago'
   assert.equal((await usageOf(db, NOW)).shares.used, 0);
 });
 
-test('only the key of the share removes it', async () => {
+const usedBy = async (db) => [(await usageOf(db, NOW)).shares.used, (await db.prepare('SELECT coalesce(sum(n), 0) AS n FROM makers').first()).n];
+
+test('the same content is one share, whoever makes it, and takes one place', async () => {
   const db = open();
-  const [a, b] = [await make(db), await make(db)];
-  for (const key of [b.key, '', 'x', a.key.slice(0, -1)]) assert.equal(await removeShare(db, a.id, key), false);
-  assert.ok(await readShare(db, a.id, NOW));
-  assert.equal(await removeShare(db, a.id, a.key), true);
-  assert.equal(await readShare(db, a.id, NOW), null);
-  assert.ok(await readShare(db, b.id, NOW));
+  const first = await make(db, { content: 'same' });
+  const later = NOW + 2 * DAY;
+  assert.deepEqual(await make(db, { content: 'same', ipHash: 'b', nowMs: later }), { id: first.id, expiresAt: later + 180 * DAY });
+  assert.equal(await count(db), 1);
+  assert.deepEqual(await usedBy(db), [1, 1]);
+  assert.equal((await usageOf(db, later)).shares.used, 0);
+});
+
+test('the same content made at once is one share and takes one place', async () => {
+  const db = open();
+  const all = await Promise.all(['a', 'b', 'c', 'a', 'b'].map((ipHash) => make(db, { content: 'same', ipHash })));
+  assert.deepEqual(all, Array(5).fill(all[0]));
+  assert.ok(all[0].id);
+  assert.equal(await count(db), 1);
+  assert.deepEqual(await usedBy(db), [1, 1]);
+});
+
+test('what is there can be had when nothing new can be made', async () => {
+  const db = open();
+  const { id } = await make(db, { content: 'same' });
+  for (let i = 1; i < 10; i++) await make(db);
+  assert.equal((await make(db)).error, 'perHour');
+  assert.equal((await make(db, { content: 'same' })).id, id);
+  await addUsage(db, NOW, 'shares', LIMITS.today);
+  assert.equal((await make(db, { ipHash: 'b' })).error, 'today');
+  assert.equal((await make(db, { content: 'same', ipHash: 'b' })).id, id);
+  const full = open({ sizeAfter: LIMITS.dbBytes });
+  await full.prepare("INSERT INTO shares (id, content, code, adjust, created_at, expires_at, extended_day) VALUES ('1111111111', 'same', x'00', '{}', 0, ?, '')").bind(NOW + DAY).run();
+  assert.equal((await make(full, { content: 'same' })).id, '1111111111');
+  assert.equal((await make(full)).error, 'full');
+});
+
+test('an old one that is not swept yet does not stand in the way', async () => {
+  const db = open();
+  const { expiresAt: end } = await make(db, { content: 'same' });
+  const again = await make(db, { content: 'same', nowMs: end });
+  assert.equal(again.expiresAt, end + 180 * DAY);
+  assert.ok(await readShare(db, again.id, end));
+  assert.equal(await count(db), 1);
+  assert.equal((await usageOf(db, end)).shares.used, 1, 'it counts as a new one');
+  assert.deepEqual(await sweepShares(db, end), []);
+});
+
+test('the content does not depend on the order of the fields, but on everything else', async () => {
+  const one = await contentOf([{ v: 2, items: [{ id: 1, level: 2 }] }, { v: 1 }]);
+  assert.match(one, /^[0-9a-f]{64}$/);
+  assert.equal(await contentOf([{ items: [{ level: 2, id: 1 }], v: 2, name: undefined }, { v: 1 }]), one);
+  for (const other of [[{ v: 2, items: [{ id: 1, level: 3 }] }, { v: 1 }], [{ v: 2, items: [{ id: 1, level: 2 }], name: 'x' }, { v: 1 }], [{ v: 2, items: [{ id: 1, level: 2 }] }, { v: 1, trial: [] }], [{ v: 2, items: { 0: { id: 1, level: 2 } } }, { v: 1 }]]) assert.notEqual(await contentOf(other), one);
 });
 
 test('the usage is what the other programs expect', async () => {
