@@ -1,5 +1,5 @@
 // The database of shared gears: who may make one, how long it is kept, and what was used today. Days are those of UTC.
-// Every limit is taken with one statement, so that several at once cannot all take the last place.
+// Every place is taken in the same transaction as the share, so that several at once cannot all take the last one.
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -11,18 +11,13 @@ const USAGE_DAYS = 31;
 export const LIMITS = { perHour: 10, perDay: 30, today: 300, dbBytes: 450_000_000, imageBytes: 3_000_000_000, browserMs: 600_000, days: 180 };
 
 export const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+const hourOf = (ms) => new Date(ms).getUTCHours();
 const startOf = (day) => Date.parse(`${day}T00:00:00Z`);
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const encoder = new TextEncoder();
 
-/** JSON with the fields of every object in the order of their names. */
-function ordered(v) {
-  if (typeof v !== 'object' || v === null) return JSON.stringify(v);
-  if (Array.isArray(v)) return `[${v.map((x) => ordered(x) ?? 'null').join()}]`;
-  return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${ordered(v[k])}`).join()}}`;
-}
-/** What tells one content from another: a hash of what is kept, not of its compressed bytes, which another zlib makes differently. */
-export const contentOf = async (value) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(ordered(value))));
+/** What tells one content from another: a hash of the text that is kept, not of its compressed bytes, which another zlib makes differently. */
+export const contentOf = async (text) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
 
 function newId() {
   let id = '';
@@ -50,67 +45,54 @@ export async function addUsage(db, nowMs, key, n) {
   await db.prepare('INSERT INTO usage (day, key, n) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET n = n + excluded.n').bind(dayOf(nowMs), key, n).run();
 }
 
-/** One turn of an address: null, or the limit it is at. */
-async function takeTurn(db, ipHash, nowMs) {
-  const [day, hour] = [dayOf(nowMs), new Date(nowMs).getUTCHours()];
-  const { results: [taken] } = await db.prepare(`INSERT INTO makers (day, ip_hash, hour, n)
-    SELECT ?1, ?2, ?3, 1 WHERE (SELECT coalesce(sum(n), 0) FROM makers WHERE day = ?1 AND ip_hash = ?2) < ?4
-    ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ?5 RETURNING n`).bind(day, ipHash, hour, LIMITS.perDay, LIMITS.perHour).all();
-  if (taken) return null;
-  const now = await db.prepare('SELECT n FROM makers WHERE day = ? AND ip_hash = ? AND hour = ?').bind(day, ipHash, hour).first();
-  return now?.n >= LIMITS.perHour ? 'perHour' : 'perDay';
+/** Which limit the address or the day is at, or null. */
+async function limitAt(db, ipHash, nowMs) {
+  const day = dayOf(nowMs);
+  const row = await db.prepare(`SELECT (SELECT n FROM makers WHERE day = ?1 AND ip_hash = ?2 AND hour = ?3) AS hour,
+    (SELECT sum(n) FROM makers WHERE day = ?1 AND ip_hash = ?2) AS day, (SELECT n FROM usage WHERE day = ?1 AND key = 'shares') AS today`).bind(day, ipHash, hourOf(nowMs)).first();
+  return row.hour >= LIMITS.perHour ? 'perHour' : row.day >= LIMITS.perDay ? 'perDay' : row.today >= LIMITS.today ? 'today' : null;
 }
 
-async function takeToday(db, nowMs) {
-  const { results: [taken] } = await db.prepare(`INSERT INTO usage (day, key, n) VALUES (?, 'shares', 1)
-    ON CONFLICT DO UPDATE SET n = n + 1 WHERE n < ? RETURNING n`).bind(dayOf(nowMs), LIMITS.today).all();
-  return Boolean(taken);
-}
+/** Whether there is a place left: ?1 day, ?2 address, ?3 hour. */
+const HAS_PLACE = `coalesce((SELECT n FROM makers WHERE day = ?1 AND ip_hash = ?2 AND hour = ?3), 0) < ${LIMITS.perHour}
+  AND (SELECT coalesce(sum(n), 0) FROM makers WHERE day = ?1 AND ip_hash = ?2) < ${LIMITS.perDay}
+  AND coalesce((SELECT n FROM usage WHERE day = ?1 AND key = 'shares'), 0) < ${LIMITS.today}`;
+const INSERT = `INSERT INTO shares (id, content, code, adjust, name, created_at, expires_at, extended_day)
+  SELECT ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?1 WHERE ${HAS_PLACE} ON CONFLICT DO NOTHING RETURNING id`;
+/** An old one that is not swept yet comes back with its id: the content is the same. */
+const REVIVE = `UPDATE shares SET created_at = ?5, expires_at = ?6, extended_day = ?1 WHERE id = ?4 AND expires_at <= ?5 AND ${HAS_PLACE} RETURNING id`;
+const TAKE_TURN = `INSERT INTO makers (day, ip_hash, hour, n) SELECT ?1, ?2, ?3, 1 WHERE EXISTS (SELECT 1 FROM shares WHERE id = ?4 AND created_at = ?5) ON CONFLICT DO UPDATE SET n = n + 1`;
+const TAKE_TODAY = `INSERT INTO usage (day, key, n) SELECT ?1, 'shares', 1 WHERE EXISTS (SELECT 1 FROM shares WHERE id = ?2 AND created_at = ?3) ON CONFLICT DO UPDATE SET n = n + 1`;
 
-const giveBackTurn = (db, ipHash, nowMs) => db.prepare('UPDATE makers SET n = n - 1 WHERE day = ? AND ip_hash = ? AND hour = ?').bind(dayOf(nowMs), ipHash, new Date(nowMs).getUTCHours()).run();
-
-const giveBackToday = (db, nowMs) => db.prepare("UPDATE usage SET n = n - 1 WHERE day = ? AND key = 'shares'").bind(dayOf(nowMs)).run();
-
-/** The share with this content, kept for the full time again, or null. */
-async function sameShare(db, content, nowMs) {
-  const row = await db.prepare('SELECT id FROM shares WHERE content = ? AND expires_at > ?').bind(content, nowMs).first();
-  const expiresAt = row && await extendShare(db, row.id, nowMs);
-  return expiresAt ? { id: row.id, expiresAt } : null;
-}
+const FIND = 'SELECT id, expires_at FROM shares WHERE content = ?';
 
 /**
- * share: { content: of contentOf(), code: bytes, adjust: text, name: text or null, ipHash, nowMs } → { id, expiresAt }, or { error }: perHour, perDay, today, full.
+ * share: { content: of contentOf(), code: () => bytes, asked for a new share only, adjust: text, name: text or null, ipHash, nowMs } → { id, expiresAt }, or { error }: perHour, perDay, today, full.
  * A content that is there already gives that share. It takes no place, so no limit is in its way.
+ * One question and one batch, which is one transaction: each trip to the database costs time of the 10 ms.
  */
-export async function createShare(db, share) {
-  const { content, nowMs } = share;
-  const made = await sameShare(db, content, nowMs) ?? await newShare(db, share);
-  return (made.error && await sameShare(db, content, nowMs)) || made; // another one may have made it with the last place
-}
-
-async function newShare(db, { content, code, adjust, name, ipHash, nowMs }) {
-  const { meta } = await db.prepare('SELECT 1 AS x').all();
-  if (meta.size_after >= LIMITS.dbBytes) return { error: 'full' };
-  const error = await takeTurn(db, ipHash, nowMs);
-  if (error) return { error };
-  if (!await takeToday(db, nowMs)) {
-    await giveBackTurn(db, ipHash, nowMs);
-    return { error: 'today' };
-  }
-  const expiresAt = nowMs + LIMITS.days * DAY;
+export async function createShare(db, { content, code, adjust, name, ipHash, nowMs }) {
+  let bytes;
   for (let i = 0; i < 3; i++) {
-    // An old one that is not swept yet comes back with its id: the content is the same.
-    const { results: [row] } = await db.prepare(`INSERT INTO shares (id, content, code, adjust, name, created_at, expires_at, extended_day)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (content) DO UPDATE SET created_at = excluded.created_at, expires_at = excluded.expires_at, extended_day = excluded.extended_day WHERE expires_at <= excluded.created_at
-      ON CONFLICT (id) DO NOTHING RETURNING id`).bind(newId(), content, code, adjust, name, nowMs, expiresAt, dayOf(nowMs)).all();
-    if (row) return { id: row.id, expiresAt };
-    const same = await sameShare(db, content, nowMs); // made by another one at the same moment
-    if (same) {
-      await giveBackTurn(db, ipHash, nowMs);
-      await giveBackToday(db, nowMs);
-      return same;
+    const { results: [row], meta } = await db.prepare(FIND).bind(content).all();
+    if (row?.expires_at > nowMs) {
+      const kept = await extendShare(db, row.id, nowMs);
+      if (kept) return { id: row.id, expiresAt: kept };
+      continue;
     }
+    if (meta.size_after >= LIMITS.dbBytes) return { error: 'full' };
+    const [day, hour, expiresAt] = [dayOf(nowMs), hourOf(nowMs), nowMs + LIMITS.days * DAY];
+    const id = row?.id ?? newId();
+    const [{ results: [made] }] = await db.batch([
+      row ? db.prepare(REVIVE).bind(day, ipHash, hour, id, nowMs, expiresAt) : db.prepare(INSERT).bind(day, ipHash, hour, id, content, bytes ??= await code(), adjust, name, nowMs, expiresAt),
+      db.prepare(TAKE_TURN).bind(day, ipHash, hour, id, nowMs),
+      db.prepare(TAKE_TODAY).bind(day, id, nowMs),
+    ]);
+    if (made) return { id, expiresAt };
+    // No place, or another one made the same at the same moment; then the next round finds it.
+    const same = await db.prepare(FIND).bind(content).first();
+    const error = !(same?.expires_at > nowMs) && await limitAt(db, ipHash, nowMs);
+    if (error) return { error };
   }
   throw new Error('no free id');
 }

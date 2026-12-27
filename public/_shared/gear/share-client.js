@@ -1,6 +1,8 @@
 // The page's side of a shared gear: asks the server, knows no element of the page.
 import { readAdjust } from './adjust.js';
-import { encodeGear } from './codec.js';
+import { VERSION } from './codec.js';
+import { normalizeGear } from './normalize.js';
+import { packRanks } from './ranks.js';
 
 const API = '/api/gear/shares';
 const NOTHING = { v: 1 };
@@ -23,12 +25,12 @@ export async function fetchShare(id, { fetch }) {
   return { ok: false, error: 'offline' };
 }
 
-/** → { ok: true, url } or { ok: false, error }: what the server said, offline when it said nothing. The same content gets the same link from the server. */
+/** The gear goes as JSON in the order of normalizeGear(), not as a code: the server has 10 ms for all of it. → { ok: true, url } or { ok: false, error }: what the server said, offline when it said nothing. The same content gets the same link from the server. */
 export async function sendShare({ gear, adjust, anonymous }, { fetch }) {
-  const { pets, name, ...rest } = gear;
-  const sent = anonymous || name === undefined ? rest : { ...rest, name };
+  const { pets, source, name, skillRanks, ...rest } = gear;
+  const sent = { ...normalizeGear(rest), v: VERSION, ...(skillRanks && { skillRanks: packRanks(skillRanks) }), ...(!anonymous && name !== undefined && { name }) };
   try {
-    const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: await encodeGear(sent), adjust, anonymous }) });
+    const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ gear: sent, adjust, anonymous }) });
     const { error, url } = await res.json();
     if (res.ok && typeof url === 'string') return { ok: true, url };
     if (!res.ok && typeof error === 'string') return { ok: false, error };

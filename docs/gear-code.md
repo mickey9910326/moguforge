@@ -36,7 +36,7 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 
 貼上代碼或打開 `/gear/#…` 時，代碼不會送到伺服器。玩家在頁面上按「分享」時才會送出，換成 `https://mabinogi.moguforge.com/g/<短碼>`，知道網址的人都看得到內容。
 
-伺服器不直接存送來的代碼，會先解開、檢查、過濾再重新編碼（`src/gear/clean.js`）：
+頁面送出的是解開後的 JSON。伺服器不直接存送來的內容，會逐欄檢查、過濾，再自己產生代碼（`src/gear/clean.js`）：
 
 - 只留 `normalize.js` 認得的欄位，metadata 再過一次白名單。
 - 不存 `pets` 與 `source`；`capturedAt` 不是正確時間就拿掉。
