@@ -31,10 +31,10 @@ test('a share is made and read, and nothing removes it', async () => {
   const res = await post(share({ adjust: { v: 1, weaponSet: 'II', junk: 'x' } }));
   assert.equal(res.status, 201);
   const made = await res.json();
-  assert.deepEqual(Object.keys(made).sort(), ['expiresAt', 'id', 'url']);
+  assert.deepEqual(Object.keys(made).sort(), ['card', 'expiresAt', 'id', 'url']);
   assert.equal(made.url, `${HOST}/g/${made.id}`);
   const read = await (await call(`/api/gear/shares/${made.id}`)).json();
-  assert.deepEqual(Object.keys(read).sort(), ['adjust', 'code', 'expiresAt']);
+  assert.deepEqual(Object.keys(read).sort(), ['adjust', 'card', 'code', 'expiresAt']);
   assert.equal(read.adjust.weaponSet, 'II');
   assert.equal('junk' in read.adjust, false);
   const { ok, gear } = await decodeGear(read.code);

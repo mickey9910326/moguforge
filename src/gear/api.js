@@ -4,6 +4,7 @@ import { normalizeGear } from '../../public/_shared/gear/normalize.js';
 import { isPacked, packRanks } from '../../public/_shared/gear/ranks.js';
 import { readAdjust } from '../../public/_shared/gear/adjust.js';
 import { cleanGear } from './clean.js';
+import { CARD_LIMITS, dropCards, keepCard, removeCard, wantsCard } from './cards.js';
 import { siteOf } from './site.js';
 import { WARM } from './warm.js';
 import { ID, contentOf, createShare, dayOf, extendShare, hashIp, readShare, sweepShares, usageOf } from './shares.js';
@@ -12,7 +13,7 @@ const MAX_BODY = 64 * 1024;
 const MAX_ADJUST = 16 * 1024;
 const FRONT = `${PREFIX}${VERSION}:`;
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'x-robots-tag': 'noindex', 'cache-control': 'no-store' };
-const STATUS = { perHour: 429, perDay: 429, today: 429, full: 503 };
+const STATUS = { perHour: 429, perDay: 429, today: 429, full: 503, tooBig: 413, bad: 400, gone: 404, done: 409 };
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 const fail = (status, error) => json({ error }, status);
@@ -78,17 +79,21 @@ function readyOf(text) {
 // While the worker starts, see warm.js. More rounds do not help.
 for (let i = 0; i < 3; i++) { readyOf(JSON.stringify(WARM)); dayOf(i); }
 
+async function hashOf(request, env, nowMs) {
+  if (!env.GEAR_HASH_KEY) throw new Error('no GEAR_HASH_KEY');
+  return hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
+}
+
 async function make(request, env, nowMs, site) {
   const text = await readBody(request);
   if (text === null) return fail(413, 'tooBig');
   const ready = readyOf(text);
   if (ready.error) return fail(...ready.error);
 
-  if (!env.GEAR_HASH_KEY) throw new Error('no GEAR_HASH_KEY');
-  const ipHash = await hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
+  const ipHash = await hashOf(request, env, nowMs);
   const made = await createShare(env.GEAR_DB, { content: await contentOf(ready.content), code: () => deflate(ready.kept), adjust: ready.adjust, name: ready.name, ipHash, nowMs });
   if (made.error) return fail(STATUS[made.error], made.error);
-  return json({ id: made.id, url: `${site}/g/${made.id}`, expiresAt: made.expiresAt }, 201);
+  return json({ id: made.id, url: `${site}/g/${made.id}`, expiresAt: made.expiresAt, card: !wantsCard(env, made.card, nowMs) }, 201);
 }
 
 async function read(env, id, nowMs, peek) {
@@ -98,7 +103,41 @@ async function read(env, id, nowMs, peek) {
   if (!peek) {
     try { expiresAt = await extendShare(env.GEAR_DB, id, nowMs); } catch (err) { console.error('gear extend:', err?.name ?? 'error'); } // it can be read all the same
   }
-  return json({ code: FRONT + toText(share.code), adjust: JSON.parse(share.adjust), expiresAt });
+  return json({ code: FRONT + toText(share.code), adjust: JSON.parse(share.adjust), expiresAt, card: !wantsCard(env, share.card, nowMs) }); // card: false asks the browser for a picture
+}
+
+/** The bytes of a picture, or null when it is too long; the rest is then not read. */
+async function readCardBody(request) {
+  const told = request.headers.get('content-length');
+  if (told !== null) return Number(told) > CARD_LIMITS.bytes ? null : new Uint8Array(await request.arrayBuffer());
+  const chunks = [];
+  let total = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > CARD_LIMITS.bytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { bytes.set(c, at); at += c.length; }
+  return bytes;
+}
+
+async function card(request, env, id, nowMs) {
+  if (request.method === 'DELETE') {
+    if (!await isKey(request.headers.get('x-usage-key'), env.GEAR_USAGE_KEY)) return fail(403, 'key');
+    return ID.test(id) && await removeCard(env, id) ? new Response(null, { status: 204, headers: HEADERS }) : fail(404, 'gone');
+  }
+  if (!ID.test(id)) return fail(404, 'gone');
+  if (request.method !== 'PUT') return fail(405, 'method');
+  const { error } = await keepCard(env, id, { bytes: await readCardBody(request), ipHash: await hashOf(request, env, nowMs), nowMs });
+  return error ? fail(STATUS[error], error) : json({ card: true }, 201);
 }
 
 const digest = async (text) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -119,6 +158,7 @@ async function route(request, env, nowMs) {
     if (method !== 'GET') return fail(405, 'method');
     return await isKey(request.headers.get('x-usage-key'), env.GEAR_USAGE_KEY) ? json(await usageOf(env.GEAR_DB, nowMs)) : fail(403, 'key');
   }
+  if (kind === 'shares' && more.length === 1 && more[0] === 'card') return card(request, env, id, nowMs);
   if (kind !== 'shares' || more.length) return fail(404, 'not found');
   if (id === undefined) return method === 'POST' ? make(request, env, nowMs, site) : fail(405, 'method');
   if (!ID.test(id)) return fail(404, 'gone');
@@ -135,4 +175,4 @@ export async function handleGear(request, env, ctx, { now = Date.now } = {}) {
 }
 
 /** Once a day, by the clock of wrangler.jsonc. */
-export const sweep = (env, nowMs) => sweepShares(env.GEAR_DB, nowMs);
+export const sweep = (env, nowMs) => sweepShares(env.GEAR_DB, nowMs, (ids) => dropCards(env, ids));
