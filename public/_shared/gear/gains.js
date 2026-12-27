@@ -123,7 +123,7 @@ export function pickStep(trial, { id, at }, place) {
   return place === at ? moved : { ...moved, picks: { ...moved.picks, [id]: place } };
 }
 /** What is on for a while: no change of the gear, but all numbers are then those with it, the ones of the gear as it is too. */
-const SCENES = ['pulse', 'ego'];
+export const SCENES = ['pulse', 'ego'];
 /** The trial without what was changed in one part. */
 export function undoTrial(trial, part) {
   const rest = (list) => list.filter((id) => SCENES.includes(id) || partOfId(id) !== part);

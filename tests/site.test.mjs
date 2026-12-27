@@ -299,14 +299,15 @@ test('/drops/ is owned as a prefix so links with a query (?fbclid=…) reach the
   assert.ok(routeProblems([...base, `${HOST}/gear*`], ['/', '/gear/']).length > 0, 'other pages stay exact');
 });
 
-test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/*, on both hosts', () => {
+test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/* on both hosts, and the shared gears on the new one', () => {
   const routes = readRoutes();
   assert.deepEqual(routeProblems(routes, pages.map((p) => p.path), HOSTS), []);
   for (const h of HOSTS) assert.ok(routes.some((r) => r.pattern === `${h}/api/drops/*`), h);
+  assert.deepEqual(routes.map((r) => r.pattern).filter((p) => /\/(g|api\/gear)\//.test(p)), [`${NEW_HOST}/api/gear/*`, `${NEW_HOST}/g/*`]);
 });
 
 test('routeProblems rejects a route filed under the other host\'s zone', () => {
-  const r = [`${NEW_HOST}/`, `${NEW_HOST}/_shared/*`, `${NEW_HOST}/api/drops/*`];
+  const r = [`${NEW_HOST}/`, `${NEW_HOST}/_shared/*`, `${NEW_HOST}/api/drops/*`, `${NEW_HOST}/api/gear/*`, `${NEW_HOST}/g/*`];
   assert.deepEqual(routeProblems(r.map((pattern) => ({ pattern, zone_name: 'moguforge.com' })), ['/'], [NEW_HOST]), []);
   assert.ok(routeProblems(r.map((pattern) => ({ pattern, zone_name: 'elden-mogu.com' })), ['/'], [NEW_HOST]).length > 0);
 });
@@ -352,8 +353,8 @@ test('mabilat page has the control card and split sampling notes', () => {
 
 const UMAMI_SCRIPT = '<script defer src="https://moguumami.moguforge.com/mw.js" ' +
   'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>';
-// The # of the gear page can hold the code of a character, which the tracker would send with the URL.
-const umamiScript = (path) => (/gear/.test(path) ? UMAMI_SCRIPT.replace('></script>', ' data-exclude-hash="true"></script>') : UMAMI_SCRIPT);
+// The # of the gear page can hold the code of a character, and its path the id of a share, which the tracker would send with the URL.
+const umamiScript = (path) => (/gear/.test(path) ? UMAMI_SCRIPT.replace('></script>', ' data-exclude-hash="true" data-before-send="moguTrack"></script>') : UMAMI_SCRIPT);
 
 test('every page loads the Umami tracker once, in <head>, only counting the real host', () => {
   for (const { path, html } of pages) {

@@ -1,14 +1,16 @@
 import { codeInHash, decodeGear, ERROR_TEXT } from './codec.js';
+import { applyAdjust, packAdjust } from './adjust.js';
 import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { loadDebugData, loadExtraData } from './extra-data.js';
-import { buildModel, DEBUG_CARDS, freshUi, mergeFormulas, rateFormulas, renderPage, renderSections } from './view.js';
+import { buildModel, DEBUG_CARDS, mergeFormulas, nextUi, rateFormulas, renderPage, renderSections } from './view.js';
 import { CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
+import { anonymousChoice, fetchShare, isSharePath, sendShare, shareIdIn } from './share-client.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -22,6 +24,10 @@ const result = $('#gear-result');
 const exampleNote = $('#gear-example-note');
 const examples = [...document.querySelectorAll('[data-example]')];
 const actions = [...document.querySelectorAll('[data-procat]')];
+const shareButton = $('#gear-share');
+const anonymous = $('#gear-anonymous');
+const sharedRow = $('#gear-shared');
+const sharedUrl = $('#gear-share-url');
 
 const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
 const folds = createFolds((() => { try { return localStorage; } catch { return null; } })());
@@ -35,6 +41,7 @@ let model = null;
 let shown = {};
 let reading = 0;
 let example = null; // the button of the sample on show
+let adjust = null; // of a shared gear, until all of it is on the page
 
 const support = $('#gear-support');
 support.innerHTML = renderSupport();
@@ -69,6 +76,8 @@ function renderAll() {
   result.hidden = false;
   readImages(result);
   for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.noProcat; }
+  for (const el of [shareButton, anonymous.closest('label')]) el.hidden = false;
+  hideShared();
 }
 
 /** Folding only hides: typed values and scroll positions stay in the page. */
@@ -98,9 +107,18 @@ function draw(id, html) {
   shown[id] = html;
 }
 
+/** What the link on show stands for: the link goes when the page no longer shows that. */
+let onShow = null;
+const stateNow = () => JSON.stringify([packAdjust(ui, model), anonymous.checked]);
+function hideShared() {
+  onShow = null;
+  sharedRow.hidden = true;
+}
+
 /** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
 function update(keep) {
   model = buildModel(gear, data, ui);
+  if (onShow && onShow !== stateNow()) hideShared();
   const next = renderSections(model, ui);
   for (const [id, html] of Object.entries(next)) {
     if (id === keep) { shown[id] = null; continue; } // what is typed is in the page only, so it is drawn anew next time, whatever it was before
@@ -187,11 +205,17 @@ async function load(run = ++reading) {
   ui.failed = [...loaded.failed, ...more.failed];
   ui.debugData = false;
   try {
+    if (adjust) {
+      const { ui: next, lost } = applyAdjust(ui, adjust, (u) => buildModel(gear, data, u));
+      ui = { ...next, lost };
+      if (!lost.length || !ui.failed.length) adjust = null; // a table that did not load may be why, so 重新載入 tries again
+    }
     renderAll();
   } catch (e) {
     console.error(e);
     result.hidden = true;
-    for (const b of actions) b.hidden = true;
+    for (const b of [...actions, shareButton, anonymous.closest('label')]) b.hidden = true;
+    hideShared();
     error.textContent = '這份代碼的內容有問題，無法顯示';
     error.hidden = false;
     say('');
@@ -213,8 +237,8 @@ function markExample(button) {
 
 async function open(run) {
   const classOf = (g) => g?.profile?.multiClass?.currentClassId;
-  const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear); // each arcana wants others
-  ui = { ...freshUi(), ...(ui && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null, gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }), img: imageUrl, isOpen }; // the ticked buffs are the player's, not of the code
+  const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear);
+  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen };
   intro.hidden = true;
   await load(run);
 }
@@ -238,6 +262,7 @@ async function openExample(button) {
     return;
   }
   gear = r.gear;
+  adjust = null;
   markExample(button);
   dropHash();
   await open(run);
@@ -245,9 +270,15 @@ async function openExample(button) {
 
 for (const b of examples) b.addEventListener('click', () => openExample(b));
 
-/** Takes the code out of the address bar, which must not name another character than the page. Other anchors stay. */
-function dropHash() {
-  if (codeInHash(location.hash) !== null) history.replaceState(history.state, '', location.pathname + location.search);
+const TITLE = '裝備模擬‧魔古工坊';
+
+/** Takes the code or the share out of the address bar, which must not name another character than the page. Other anchors stay. keep: the code of the link is the one that is read. */
+function dropHash(keep = false) {
+  const shared = isSharePath(location.pathname);
+  const hash = codeInHash(location.hash) !== null && !keep ? '' : location.hash;
+  if (!shared && hash === location.hash) return;
+  history.replaceState(history.state, '', shared ? `/gear/${hash}` : location.pathname + location.search + hash);
+  document.title = TITLE;
 }
 
 async function readCode() {
@@ -262,8 +293,9 @@ async function readCode() {
     return;
   }
   gear = r.gear;
+  adjust = null;
   markExample(null);
-  if (code.value !== codeInHash(location.hash)) dropHash(); // the code of the link itself stays, for a reload or a bookmark
+  dropHash(code.value === codeInHash(location.hash)); // the code of the link itself stays, for a reload or a bookmark
   await open(run);
 }
 
@@ -281,6 +313,34 @@ function readHash() {
 }
 
 addEventListener('hashchange', readHash);
+
+const SHARE_ERRORS = { gone: '這個分享不存在或已過期', offline: '目前連不上，請稍後再試' };
+
+/** What the link of a share stands for. The code stays out of the input, which is for the player's own. */
+async function openShare(id) {
+  const run = ++reading;
+  error.hidden = true;
+  say('正在載入分享…');
+  const share = await fetchShare(id, { fetch: (...args) => fetch(...args) });
+  const r = share.ok ? await decodeGear(share.code) : null;
+  if (run !== reading) return;
+  if (!r?.ok) {
+    error.textContent = share.ok ? ERROR_TEXT[r.error] : SHARE_ERRORS[share.error];
+    if (share.error === 'offline') {
+      const retry = Object.assign(document.createElement('button'), { type: 'button', className: 'btn line', textContent: '重試' });
+      retry.addEventListener('click', () => openShare(id));
+      error.append(' ', retry);
+    }
+    error.hidden = false;
+    say('');
+    return;
+  }
+  gear = r.gear;
+  adjust = share.adjust;
+  markExample(null);
+  ui = null; // nothing of what was on the page before
+  await open(run);
+}
 
 const ACTIONS = {
   retry: () => load(),
@@ -461,4 +521,38 @@ result.addEventListener('input', (e) => {
   }
 });
 
-readHash();
+const choice = anonymousChoice((() => { try { return localStorage; } catch { return null; } })());
+const NOT_SHARED = {
+  perHour: '你分享得太頻繁，請稍後再試', perDay: '你分享得太頻繁，請稍後再試',
+  today: '今天的分享名額已用完，請明天早上 8 點後再試', full: '目前無法建立新的分享',
+};
+
+anonymous.checked = choice.get();
+anonymous.addEventListener('change', () => { choice.set(anonymous.checked); hideShared(); });
+
+shareButton.addEventListener('click', async () => {
+  const [run, state] = [reading, stateNow()];
+  shareButton.disabled = true;
+  say('');
+  const made = await sendShare({ gear, adjust: packAdjust(ui, model), anonymous: anonymous.checked }, { fetch });
+  shareButton.disabled = false;
+  if (run !== reading || state !== stateNow()) return; // something else is on the page by now
+  if (!made.ok) { hideShared(); say(NOT_SHARED[made.error] ?? '分享失敗，請稍後再試'); return; }
+  onShow = state;
+  sharedUrl.value = made.url;
+  sharedRow.hidden = false;
+});
+
+sharedUrl.addEventListener('focus', () => sharedUrl.select());
+
+$('#gear-share-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(sharedUrl.value);
+    say('已複製短網址');
+  } catch {
+    sharedUrl.select();
+    say('瀏覽器不讓網頁複製。短網址已選取，請按 Ctrl+C 複製。');
+  }
+});
+
+if (isSharePath(location.pathname)) openShare(shareIdIn(location.pathname)); else readHash();

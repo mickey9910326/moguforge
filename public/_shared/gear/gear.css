@@ -29,7 +29,7 @@ main.gear { max-width: 1272px; gap: 14px; }
 :root[data-theme="mist"] { --gear-value: color-mix(in srgb, var(--accent) 75%, #000); }
 
 #gear-form { display: flex; gap: 8px; }
-#gear-code {
+#gear-code, .g-shared input {
   flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px;
   font: 16px var(--font-num); color: var(--ink);
   background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px;
@@ -54,6 +54,10 @@ main.gear { max-width: 1272px; gap: 14px; }
 
 .g-actions { display: flex; gap: 8px; }
 .g-actions .btn:disabled { opacity: .5; cursor: not-allowed; }
+.g-anonymous { display: flex; align-items: center; gap: 6px; }
+.g-anonymous[hidden], .g-shared[hidden] { display: none; }
+.g-shared { display: flex; justify-content: flex-end; gap: 8px; }
+.g-shared input { flex: 0 1 420px; min-width: 0; }
 #gear-result, #gear-result .card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 #gear-result { gap: 14px; }
 #gear-result .card { scroll-margin-top: 12px; }
@@ -604,6 +608,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-actions { flex: 1; }
   .g-actions:has(> [hidden]) { display: none; }
   .g-actions .btn.primary { flex: 1; }
+  .g-shared input { flex: 1; width: 0; }
   .g-rates .g-wide { display: none; }
   #gear-result .g-phone { display: block; }
   .g-table th, .g-table td { padding-inline: 7px; }

@@ -9,10 +9,14 @@
     "binding": "ASSETS",
     "run_worker_first": ["/*", "!/_shared/*"]
   },
-  "observability": { "enabled": true },
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "triggers": { "crons": ["30 20 * * *"] },
   "workers_dev": true,
+  // Otherwise wrangler dev gives every request the host of the first route.
+  "dev": { "host": "localhost:8787" },
   "d1_databases": [
-    { "binding": "DB", "database_name": "moguworkshop-drops", "database_id": "6f0f89cb-55aa-42b5-b07c-f4f1b434976f", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "moguworkshop-drops", "database_id": "6f0f89cb-55aa-42b5-b07c-f4f1b434976f", "migrations_dir": "migrations" },
+    { "binding": "GEAR_DB", "database_name": "moguforge-gear", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations-gear" }
   ],
   "vars": {
     "MOGUGI_PUBKEY_HEX": "4f9931150994cd82c5e1fbbd823047e674318074c90115167eb80f13eac3ef1d",
@@ -39,6 +43,8 @@
     { "pattern": "mabinogi.moguforge.com/mogugi", "zone_name": "moguforge.com" },
     { "pattern": "mabinogi.moguforge.com/mogugi/", "zone_name": "moguforge.com" },
     { "pattern": "mabinogi.moguforge.com/_shared/*", "zone_name": "moguforge.com" },
-    { "pattern": "mabinogi.moguforge.com/api/drops/*", "zone_name": "moguforge.com" }
+    { "pattern": "mabinogi.moguforge.com/api/drops/*", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/api/gear/*", "zone_name": "moguforge.com" },
+    { "pattern": "mabinogi.moguforge.com/g/*", "zone_name": "moguforge.com" }
   ]
 }
