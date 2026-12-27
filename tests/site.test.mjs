@@ -266,37 +266,39 @@ test('drops is listed: in the nav, linked from home, indexable', () => {
 
 test('routeProblems rejects a wildcard under /mabilat/', () => {
   const pg = ['/', '/gear/', '/mabilat/', '/mogugi/'];
-  const base = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/mabilat`, `${HOST}/mabilat/`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
+  const base = [`${HOST}/`, `${HOST}/gear*`, `${HOST}/mabilat`, `${HOST}/mabilat/`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
   assert.deepEqual(routeProblems(base, pg), []);
   assert.ok(routeProblems([...base, `${HOST}/mabilat/*`], pg).length > 0);
 });
 
 test('routeProblems rejects a wildcard under /mogugi/', () => {
   const pagesWithMogugi = ['/', '/gear/', '/mogugi/'];
-  const base = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
+  const base = [`${HOST}/`, `${HOST}/gear*`, `${HOST}/mogugi`, `${HOST}/mogugi/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
   assert.deepEqual(routeProblems(base, pagesWithMogugi), []);
   assert.ok(routeProblems([...base, `${HOST}/mogugi/*`], pagesWithMogugi).length > 0);
 });
 
 test('routeProblems accepts exactly the expected route set', () => {
-  const ok = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`].map((pattern) => ({ pattern, zone_name: 'elden-mogu.com' }));
-  assert.deepEqual(routeProblems(ok, ['/', '/gear/']), []);
+  const ok = [`${HOST}/`, `${HOST}/mabilat`, `${HOST}/mabilat/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`].map((pattern) => ({ pattern, zone_name: 'elden-mogu.com' }));
+  assert.deepEqual(routeProblems(ok, ['/', '/mabilat/']), []);
 });
 
 test('routeProblems rejects custom domains, extra paths and missing ones', () => {
-  const base = [`${HOST}/`, `${HOST}/gear`, `${HOST}/gear/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
-  assert.ok(routeProblems([...base, { pattern: HOST, custom_domain: true }], ['/', '/gear/']).length > 0);
-  assert.ok(routeProblems([...base, `${HOST}/health`], ['/', '/gear/']).length > 0);
-  assert.ok(routeProblems([...base, `${HOST}/*`], ['/', '/gear/']).length > 0);
-  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/gear`), ['/', '/gear/']).length > 0);
-  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/_shared/*`), ['/', '/gear/']).length > 0);
+  const base = [`${HOST}/`, `${HOST}/mabilat`, `${HOST}/mabilat/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
+  assert.ok(routeProblems([...base, { pattern: HOST, custom_domain: true }], ['/', '/mabilat/']).length > 0);
+  assert.ok(routeProblems([...base, `${HOST}/health`], ['/', '/mabilat/']).length > 0);
+  assert.ok(routeProblems([...base, `${HOST}/*`], ['/', '/mabilat/']).length > 0);
+  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/mabilat`), ['/', '/mabilat/']).length > 0);
+  assert.ok(routeProblems(base.filter((r) => r !== `${HOST}/_shared/*`), ['/', '/mabilat/']).length > 0);
 });
 
-test('/drops/ is owned as a prefix so links with a query (?fbclid=…) reach the Worker', () => {
+test('pages the tunnel has nothing under are owned as a prefix, so links with a query (?fbclid=…) reach the Worker', () => {
   const base = [`${HOST}/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
-  assert.deepEqual(routeProblems([...base, `${HOST}/drops*`], ['/', '/drops/']), []);
-  assert.ok(routeProblems([...base, `${HOST}/drops`, `${HOST}/drops/`], ['/', '/drops/']).length > 0, 'exact routes miss ?query');
-  assert.ok(routeProblems([...base, `${HOST}/gear*`], ['/', '/gear/']).length > 0, 'other pages stay exact');
+  for (const page of ['/drops', '/gear', '/starchart']) {
+    assert.deepEqual(routeProblems([...base, `${HOST}${page}*`], ['/', `${page}/`]), []);
+    assert.ok(routeProblems([...base, `${HOST}${page}`, `${HOST}${page}/`], ['/', `${page}/`]).length > 0, 'exact routes miss ?query');
+  }
+  assert.ok(routeProblems([...base, `${HOST}/mabilat*`], ['/', '/mabilat/']).length > 0, 'other pages stay exact');
 });
 
 test('wrangler routes are exactly the pages plus /_shared/* and /api/drops/* on both hosts, and the shared gears on the new one', () => {
