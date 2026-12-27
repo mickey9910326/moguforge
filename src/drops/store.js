@@ -4,7 +4,11 @@ import { classify, SERVERS } from './parse.js';
 import { boxOf, UNGROUPED } from './gacha.js';
 import { craftSeries } from './craft.js';
 
+// Same text from the same uploader this close is one drop sent again.
 const WINDOW = 2000;
+// Same text from different uploaders this close is one drop: mogugi up to 0.8.2 sends the capture
+// driver's time, which drifts seconds per day while it stays open (19 s seen).
+const SKEW = 30_000;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 const MAX_TEXT = 200;
@@ -35,11 +39,16 @@ const CANDIDATES = `SELECT NULL AS id, server AS text, last_at AS at, NULL AS re
   UNION ALL SELECT d.id, d.text, d.at, d.reporters, (? IS d.by1 OR ? IS d.by2) AS mine, NULL, NULL, NULL, NULL
   FROM drops d WHERE d.server = ? AND d.text IN (SELECT value FROM json_each(?)) AND d.at BETWEEN ? AND ?`;
 
-// A row inside the window that the read did not see and this upload has not reported:
-// another uploader inserted it after our read. Binds: server, text, lo, hi, seenIdsJson, user, user.
+// A row another uploader inserted after our read, which this upload has not reported.
+// Binds: server, text, lo, hi, seenIdsJson, user, user.
 const FRESH = `d.server = ? AND d.text = ? AND d.at BETWEEN ? AND ?
   AND d.id NOT IN (SELECT value FROM json_each(?))
   AND d.by1 IS NOT ? AND d.by2 IS NOT ?`;
+// A row this uploader's own concurrent upload inserted after our read. Rows this batch inserted for
+// the same text are told apart by their at. Binds: user, server, text, lo, hi, seenIdsJson, ownAtsJson.
+const FRESH_OWN = `d.by1 = ? AND d.server = ? AND d.text = ? AND d.at BETWEEN ? AND ?
+  AND d.id NOT IN (SELECT value FROM json_each(?))
+  AND d.at NOT IN (SELECT value FROM json_each(?))`;
 
 export async function ingest(db, { server, userId, items, offsetMs, nowMs, gacha, perHour = NEW_PER_HOUR }) {
   // items: [] is a heartbeat from a contributor that saw no 上廣: it only marks them present
@@ -71,7 +80,7 @@ export async function ingest(db, { server, userId, items, offsetMs, nowMs, gacha
   const day = utcDay(nowMs);
   const { results } = await db.prepare(CANDIDATES)
     .bind(userId, userId, day, userId, userId, server, JSON.stringify(texts),
-      rows[0].at - WINDOW, rows[rows.length - 1].at + WINDOW)
+      rows[0].at - SKEW, rows[rows.length - 1].at + SKEW)
     .all();
   let hourUsed = 0;
   let dayUsed = 0;
@@ -102,7 +111,7 @@ export async function ingest(db, { server, userId, items, offsetMs, nowMs, gacha
     let best = null;
     for (const d of cands) {
       const dt = Math.abs(d.at - at);
-      if (!d.used && dt <= WINDOW && (!best || dt < Math.abs(best.at - at))) best = d;
+      if (!d.used && dt <= (d.mine ? WINDOW : SKEW) && (!best || dt < Math.abs(best.at - at))) best = d;
     }
     if (best) {
       best.used = true;
@@ -118,12 +127,16 @@ export async function ingest(db, { server, userId, items, offsetMs, nowMs, gacha
     created++;
     const sub = c.kind === '副本' ? c.boss : c.kind === '轉蛋' ? boxOf(gacha, c.item, at)
       : c.kind === '製作' ? craftSeries(c.item) : '';
-    const fresh = [server, text, at - WINDOW, at + WINDOW, JSON.stringify(cands.filter((d) => d.id).map((d) => d.id)), userId, userId];
+    const seen = JSON.stringify(cands.filter((d) => d.id).map((d) => d.id));
+    const ownAts = JSON.stringify(cands.filter((d) => !d.id).map((d) => d.at));
+    const fresh = [server, text, at - SKEW, at + SKEW, seen, userId, userId];
+    const freshOwn = [userId, server, text, at - WINDOW, at + WINDOW, seen, ownAts];
     // One D1 batch is one transaction: the insert is skipped if a concurrent upload already wrote
     // this drop, and changes() = 1 chains the daily/totals writes to that insert only.
     q(`INSERT INTO drops (server, kind, sub, name, item, channel, at, text, by1)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM drops d WHERE ${FRESH})`,
-    server, c.kind, sub, c.name, c.item, c.channel ?? null, at, text, userId, ...fresh);
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM drops d WHERE ${FRESH})
+        AND NOT EXISTS (SELECT 1 FROM drops d WHERE ${FRESH_OWN})`,
+    server, c.kind, sub, c.name, c.item, c.channel ?? null, at, text, userId, ...fresh, ...freshOwn);
     q(`INSERT INTO daily (server, kind, sub, item, day, n, last_at) SELECT ?, ?, ?, ?, ?, 1, ? WHERE changes() = 1
       ON CONFLICT (server, kind, sub, item, day) DO UPDATE SET n = n + 1, last_at = max(last_at, excluded.last_at)`,
     server, c.kind, sub, c.item, taipeiDay(at), at);
