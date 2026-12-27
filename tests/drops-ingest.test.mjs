@@ -93,10 +93,32 @@ test('two reporters 1.5s apart merge', async () => {
   assert.equal(d[0].by2, 'B');
 });
 
-test('2.5s apart is a different drop', async () => {
+// A capture clock drifts while mogugi stays open; 19 s was seen in production.
+test('two reporters up to 30s apart merge, further apart do not', async () => {
   const db = openTestDb();
   await up(db, 'A', [{ at: T, text: GACHA }]);
-  await up(db, 'B', [{ at: T + 2500, text: GACHA }]);
+  await up(db, 'B', [{ at: T + 19_400, text: GACHA }]);
+  await up(db, 'C', [{ at: T - 10_800, text: GACHA }]);
+  assert.deepEqual(await one(db, 'SELECT COUNT(*) c, by1, by2 FROM drops'), { c: 1, by1: 'A', by2: 'B' });
+  await up(db, 'D', [{ at: T + 30_001, text: GACHA }]);
+  assert.equal((await one(db, 'SELECT COUNT(*) c FROM drops')).c, 2);
+  assert.equal((await one(db, 'SELECT SUM(n) n FROM daily')).n, 2);
+});
+
+test('a real repeat stays two drops when a drifted clock reports both', async () => {
+  for (const batches of [[[0, 8000]], [[0], [8000]]]) {
+    const db = openTestDb();
+    await up(db, 'A', [{ at: T, text: GACHA }, { at: T + 8000, text: GACHA }]);
+    for (const b of batches) await up(db, 'B', b.map((d) => ({ at: T + 6000 + d, text: GACHA })));
+    const { results } = await db.prepare('SELECT by1, by2 FROM drops').all();
+    assert.deepEqual(results.map((x) => ({ ...x })), [{ by1: 'A', by2: 'B' }, { by1: 'A', by2: 'B' }]);
+  }
+});
+
+test('the same uploader 2.5s apart is a different drop', async () => {
+  const db = openTestDb();
+  await up(db, 'A', [{ at: T, text: GACHA }]);
+  await up(db, 'A', [{ at: T + 2500, text: GACHA }]);
   assert.equal((await one(db, 'SELECT COUNT(*) c FROM drops')).c, 2);
 });
 
@@ -300,6 +322,21 @@ test('interleaved uploads of one drop insert it once', async () => {
     { text: DUNGEON, reporters: 1, confirmed: 0, by1: 'B', by2: null },
     { text: GACHA, reporters: 2, confirmed: 1, by1: 'A', by2: 'B' },
   ]);
+  assert.equal((await one(raw, 'SELECT SUM(n) n FROM daily')).n, 3);
+  assert.equal((await one(raw, 'SELECT SUM(n) n FROM totals')).n, 3);
+});
+
+// Two copies of one batch from one user, both read before either is written (seen in production:
+// every pair about 120 ms apart).
+test('interleaved uploads of one user insert each drop once', async () => {
+  const raw = openTestDb();
+  const g = gated(raw);
+  const items = [{ at: T, text: GACHA }, { at: T + 800, text: GACHA }, { at: T, text: DUNGEON }];
+  const ups = [0, 120, 0].map((offsetMs) => up(g.db, 'A', items, { offsetMs }));
+  await flush();
+  await g.release();
+  await Promise.all(ups);
+  assert.deepEqual(await one(raw, 'SELECT COUNT(*) c, SUM(reporters) r FROM drops'), { c: 3, r: 3 });
   assert.equal((await one(raw, 'SELECT SUM(n) n FROM daily')).n, 3);
   assert.equal((await one(raw, 'SELECT SUM(n) n FROM totals')).n, 3);
 });
