@@ -1,4 +1,5 @@
 import { codeInHash, decodeGear, ERROR_TEXT } from './codec.js';
+import { applyAdjust } from './adjust.js';
 import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { loadDebugData, loadExtraData } from './extra-data.js';
@@ -9,6 +10,7 @@ import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTri
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
+import { fetchShare, shareIdIn } from './share-client.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -35,6 +37,7 @@ let model = null;
 let shown = {};
 let reading = 0;
 let example = null; // the button of the sample on show
+let adjust = null; // of a shared gear, until all of it is on the page
 
 const support = $('#gear-support');
 support.innerHTML = renderSupport();
@@ -187,6 +190,11 @@ async function load(run = ++reading) {
   ui.failed = [...loaded.failed, ...more.failed];
   ui.debugData = false;
   try {
+    if (adjust) {
+      const { ui: next, lost } = applyAdjust(ui, adjust, (u) => buildModel(gear, data, u));
+      ui = { ...next, lost };
+      if (!lost.length || !ui.failed.length) adjust = null; // a table that did not load may be why, so 重新載入 tries again
+    }
     renderAll();
   } catch (e) {
     console.error(e);
@@ -238,6 +246,7 @@ async function openExample(button) {
     return;
   }
   gear = r.gear;
+  adjust = null;
   markExample(button);
   dropHash();
   await open(run);
@@ -245,9 +254,15 @@ async function openExample(button) {
 
 for (const b of examples) b.addEventListener('click', () => openExample(b));
 
-/** Takes the code out of the address bar, which must not name another character than the page. Other anchors stay. */
-function dropHash() {
-  if (codeInHash(location.hash) !== null) history.replaceState(history.state, '', location.pathname + location.search);
+const TITLE = '裝備模擬‧魔古工坊';
+
+/** Takes the code or the share out of the address bar, which must not name another character than the page. Other anchors stay. keep: the code of the link is the one that is read. */
+function dropHash(keep = false) {
+  const shared = shareIdIn(location.pathname) !== null;
+  const hash = codeInHash(location.hash) !== null && !keep ? '' : location.hash;
+  if (!shared && hash === location.hash) return;
+  history.replaceState(history.state, '', shared ? `/gear/${hash}` : location.pathname + location.search + hash);
+  document.title = TITLE;
 }
 
 async function readCode() {
@@ -262,8 +277,9 @@ async function readCode() {
     return;
   }
   gear = r.gear;
+  adjust = null;
   markExample(null);
-  if (code.value !== codeInHash(location.hash)) dropHash(); // the code of the link itself stays, for a reload or a bookmark
+  dropHash(code.value === codeInHash(location.hash)); // the code of the link itself stays, for a reload or a bookmark
   await open(run);
 }
 
@@ -281,6 +297,34 @@ function readHash() {
 }
 
 addEventListener('hashchange', readHash);
+
+const SHARE_ERRORS = { gone: '這個分享不存在或已過期', offline: '目前連不上，請稍後再試' };
+
+/** What the link of a share stands for. The code stays out of the input, which is for the player's own. */
+async function openShare(id) {
+  const run = ++reading;
+  error.hidden = true;
+  say('正在載入分享…');
+  const share = await fetchShare(id, { fetch: (...args) => fetch(...args) });
+  const r = share.ok ? await decodeGear(share.code) : null;
+  if (run !== reading) return;
+  if (!r?.ok) {
+    error.textContent = share.ok ? ERROR_TEXT[r.error] : SHARE_ERRORS[share.error];
+    if (share.error === 'offline') {
+      const retry = Object.assign(document.createElement('button'), { type: 'button', className: 'btn line', textContent: '重試' });
+      retry.addEventListener('click', () => openShare(id));
+      error.append(' ', retry);
+    }
+    error.hidden = false;
+    say('');
+    return;
+  }
+  gear = r.gear;
+  adjust = share.adjust;
+  markExample(null);
+  ui = null; // nothing of what was on the page before
+  await open(run);
+}
 
 const ACTIONS = {
   retry: () => load(),
@@ -461,4 +505,5 @@ result.addEventListener('input', (e) => {
   }
 });
 
-readHash();
+const sharedId = shareIdIn(location.pathname);
+if (sharedId) openShare(sharedId); else readHash();

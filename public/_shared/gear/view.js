@@ -338,7 +338,8 @@ function commandSection({ procat, command, noProcat: why }) {
 }
 
 function noticeSection(ui) {
-  return ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '';
+  const lost = ui.lost?.length ? `<p>這些調整無法還原：${ui.lost.map(esc).join('、')}</p>` : '';
+  return lost + (ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '');
 }
 
 /** The cards behind 除錯 whose game data page.js loads only once that is open; ui.debugData is false until then. */
