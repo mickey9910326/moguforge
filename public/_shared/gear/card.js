@@ -3,6 +3,7 @@
 import { applyAdjust } from './adjust.js';
 import { isBright, overviewOf } from './overview.js';
 import { valueText } from './party-section.js';
+import { anonymousName } from './share-name.js';
 import { buildModel, freshUi } from './view.js';
 
 export const WIDTH = 1200;
@@ -12,19 +13,23 @@ const INNER = WIDTH - 2 * EDGE;
 /** Up to this many skills stand in one row, more in two. */
 const ONE_ROW = 6;
 const [PANEL, INK, MUTED, VALUE, GOLD, GREEN] = ['#0e1c13', '#dcefe3', '#a3bfae', '#ffe08a', '#d4a94a', '#1f9e5c'];
+const BACK = [3, 8, 5];
 const REST = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
 /** The font for ctx.font, by use. */
 export const FONTS = { display: (size) => `400 ${size}px Huninn, ${REST}`, body: (size) => `500 ${size}px ${REST}`, number: (size) => `600 ${size}px "Chakra Petch", ${REST}` };
 
-/** What is on the card, as plain data: what somebody sees who opens the share, whatever else is typed on this page. adjust: of readAdjust(). null when not all of it can be restored. */
-export function cardOf(gear, adjust, data) {
+/** What is on the card, as plain data: what somebody sees who opens the share, whatever else is typed on this page. adjust: of readAdjust(), id: of the share. null when not all of it can be restored. */
+export function cardOf(gear, adjust, data, id) {
   const build = (ui) => buildModel(gear, data, ui);
   const { ui, lost } = applyAdjust(freshUi(), adjust, build);
   if (lost.length) return null;
   const o = overviewOf(build(ui));
   const party = (o.party ?? []).flatMap((p) => p.groups.flatMap((g) => g.tiles));
-  return { ...o, name: gear.name ?? '', tiles: [...(o.rates ?? []), ...party.map((t) => ({ ...t, value: valueText(t.value, t) }))] };
+  return { ...o, name: gear.name || (id ? anonymousName(id, gear.profile?.multiClass?.currentClassId) : ''), tiles: [...(o.rates ?? []), ...party.map((t) => ({ ...t, value: valueText(t.value, t) }))] };
 }
+
+/** Whether the canvas gives back what drawCard() put there. Some browsers give noise instead, so that nobody is known by their canvas; the server would keep that for good. */
+export const isAsDrawn = (ctx) => ctx.getImageData(0, 0, 8, 8).data.every((v, i) => i % 4 === 3 || Math.abs(v - BACK[i % 4]) <= 8);
 
 /** The pictures drawCard() can use: [{ kind, id }] of gamedata.js. */
 export function picturesOf(card) {
@@ -70,7 +75,7 @@ export function drawCard(ctx, card, pictures) {
     ctx.fillText(said, center ? x - width / 2 : x, y);
   }
 
-  ctx.fillStyle = '#030805';
+  ctx.fillStyle = `rgb(${BACK})`;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   let y = 22;
 

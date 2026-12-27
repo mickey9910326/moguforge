@@ -236,6 +236,63 @@ test('the sweep takes the pictures of old shares along and counts anew', async (
   assert.equal((await usage()).images.bytes, 5000);
 });
 
+test('an upload that took long counts from when it is there', async () => {
+  const { at, call, make, put, shown, env } = setup();
+  const { id } = await make();
+  const slow = new ReadableStream({ async pull(c) { at.now += CARD_LIMITS.stuckMs + 1000; c.enqueue(jpeg({ mark: 1 })); c.close(); } }, { highWaterMark: 0 });
+  const store = env.GEAR_CARDS.put;
+  let second;
+  env.GEAR_CARDS.put = async (...args) => { env.GEAR_CARDS.put = store; second = await put(id, jpeg({ mark: 2 }), '203.0.113.8'); return store(...args); };
+  const first = await call(`/api/gear/shares/${id}/card`, { method: 'PUT', body: slow, duplex: 'half', headers: { 'cf-connecting-ip': '203.0.113.7' } });
+  assert.deepEqual([first.status, second.status], [201, 409]);
+  assert.deepEqual((await shown(id)).text, jpeg({ mark: 1 }));
+});
+
+test('what is shared again while the sweep runs can get a new picture', async () => {
+  const { env, at, make, put, usage } = setup();
+  const { id } = await make(1);
+  await put(id);
+  at.now += 181 * DAY;
+  const drop = env.GEAR_CARDS.delete;
+  env.GEAR_CARDS.delete = async (keys) => { await drop(keys); await make(1); };
+  assert.deepEqual(await sweep(env, at.now), []);
+  assert.equal((await make(1)).card, false);
+  assert.equal((await usage()).images.bytes, 0);
+  assert.equal((await put(id)).status, 201);
+});
+
+test('the sweep also takes pictures that were left behind', async () => {
+  const { env, at, make, put, remove } = setup();
+  const [a, b] = [await make(1), await make(2)];
+  await put(a.id);
+  const drop = env.GEAR_CARDS.delete;
+  env.GEAR_CARDS.delete = async () => { throw new Error('x'); };
+  assert.equal((await remove(a.id)).status, 503);
+  env.GEAR_CARDS.delete = drop;
+  const store = env.GEAR_CARDS.put;
+  env.GEAR_CARDS.put = async (...args) => { await store(...args); throw new Error('x'); };
+  assert.equal((await put(b.id)).status, 503);
+  assert.equal(env.GEAR_CARDS.kept.size, 2);
+  at.now += 181 * DAY;
+  await sweep(env, at.now);
+  assert.equal(env.GEAR_CARDS.kept.size, 0);
+});
+
+test('while pictures cannot be deleted, the sweep does the rest and comes back for them', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { env, at, make, put } = setup();
+  const [a, b] = [await make(1), await make(2)];
+  await put(a.id);
+  const drop = env.GEAR_CARDS.delete;
+  env.GEAR_CARDS.delete = async () => { throw new Error('x'); };
+  at.now += 181 * DAY;
+  assert.deepEqual(await sweep(env, at.now), [b.id]);
+  assert.equal((await env.GEAR_DB.prepare('SELECT count(*) AS n FROM makers').first()).n, 0);
+  env.GEAR_CARDS.delete = drop;
+  assert.deepEqual(await sweep(env, at.now), [a.id]);
+  assert.equal(env.GEAR_CARDS.kept.size, 0);
+});
+
 test('without a place for pictures nobody is asked for one', async () => {
   const { env, make, put, read, shown } = setup({ GEAR_CARDS: undefined });
   const { id, card } = await make();

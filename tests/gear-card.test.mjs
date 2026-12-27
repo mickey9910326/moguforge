@@ -6,7 +6,7 @@ import { decodeGear } from '../public/_shared/gear/codec.js';
 import { overviewOf } from '../public/_shared/gear/overview.js';
 import { packAdjust, readAdjust } from '../public/_shared/gear/adjust.js';
 import { buildModel, freshUi } from '../public/_shared/gear/view.js';
-import { cardOf, drawCard, picturesOf } from '../public/_shared/gear/card.js';
+import { cardOf, drawCard, isAsDrawn, picturesOf } from '../public/_shared/gear/card.js';
 import { sendCard } from '../public/_shared/gear/share-client.js';
 
 const rank = (skill_id, vars, effect_description) => ({ skill_id, skill_level: 15, race: 'base', ...vars, effect_description });
@@ -111,6 +111,14 @@ test('a name of a skill gets smaller before it is cut', () => {
 test('signs that would hide or turn the text are left out', () => {
   assert.equal(draw(gear(7, { name: '甲\u0000\u202e\u200b乙' })).texts[0], '甲乙');
   assert.equal(draw(gear(7, { name: '\u202e\u200b' })).texts[0], '幻變槍手', 'nothing is left of it');
+});
+
+test('a browser that gives other colours than were drawn is found out', () => {
+  const giving = (...rgba) => ({ getImageData: (x, y, w, h) => ({ data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => rgba[i % 4]) }) });
+  assert.equal(isAsDrawn(giving(3, 8, 5, 255)), true);
+  assert.equal(isAsDrawn(giving(4, 7, 5, 255)), true, 'one step is no harm');
+  assert.equal(isAsDrawn(giving(255, 255, 255, 255)), false);
+  assert.equal(isAsDrawn({ getImageData: () => ({ data: Uint8ClampedArray.from({ length: 256 }, (_, i) => (i * 97) % 256) }) }), false);
 });
 
 test('a gear with nothing to show has a card too', () => {

@@ -173,7 +173,7 @@ test('the usage is only for who has the key, and starts anew each day', async ()
 test('other paths, methods and hosts have nothing here', async () => {
   const { call, post } = setup();
   for (const path of ['/api/gear/', '/api/gear/nothing', '/api/gear/shares/short', '/api/gear/shares/0000000000', '/api/gear/shares/1111111111/more']) assert.equal((await call(path)).status, 404, path);
-  assert.equal((await call('/api/gear/shares')).status, 405);
+  assert.equal((await call('/api/gear/shares', { method: 'PUT' })).status, 405);
   assert.equal((await call('/api/gear/shares/1111111111', { method: 'PUT' })).status, 405);
   for (const host of ['https://mabinogi.elden-mogu.com', 'https://moguworkshop.someone.workers.dev', 'https://localhost.example.com']) {
     assert.equal((await call('/api/gear/usage', { host, headers: { 'x-usage-key': 'usage-key' } })).status, 404, host);

@@ -11,6 +11,7 @@ import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
 import { anonymousChoice, fetchShare, isSharePath, sendShare, shareIdIn } from './share-client.js';
+import { anonymousName } from './share-name.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -235,10 +236,11 @@ function markExample(button) {
   exampleNote.textContent = button ? `目前顯示的是範例角色（${button.textContent}），不是你的角色。貼上自己的代碼後按「讀取」就會換掉。` : '';
 }
 
-async function open(run) {
+/** id: of a share. */
+async function open(run, id) {
   const classOf = (g) => g?.profile?.multiClass?.currentClassId;
   const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear);
-  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen };
+  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen, shareName: id && !gear.name ? anonymousName(id, classOf(gear)) : '' };
   intro.hidden = true;
   await load(run);
 }
@@ -345,7 +347,7 @@ async function openShare(id) {
   adjust = share.adjust;
   markExample(null);
   ui = null; // nothing of what was on the page before
-  await open(run);
+  await open(run, id);
   if (run === reading && !share.card && !result.hidden) givePicture(id, { gear: r.gear, adjust: share.adjust });
 }
 

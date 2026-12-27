@@ -8,8 +8,8 @@ const esc = (text) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt
 
 /** Functions as replacements: a $ in a name would mean something in a text. */
 function withShare(html, url, { name, card }) {
-  const title = name && esc(`${name}的裝備‧魔古工坊`);
-  const titled = title ? html.replace(/(<title>)[^<]*/, (_, tag) => tag + title).replace(/(<meta property="og:title" content=")[^"]*/, (_, tag) => tag + title) : html;
+  const title = esc(`${name}的裝備‧魔古工坊`);
+  const titled = html.replace(/(<title>)[^<]*/, (_, tag) => tag + title).replace(/(<meta property="og:title" content=")[^"]*/, (_, tag) => tag + title);
   const pictured = card !== 'done' ? titled : titled.replace(/<meta property="og:image"[^>]*>/, () => `<meta property="og:image" content="${esc(url)}/card">
 <meta property="og:image:width" content="${CARD.width}">
 <meta property="og:image:height" content="${CARD.height}">

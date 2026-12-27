@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { openTestDb } from './d1.mjs';
 import worker from '../src/worker.js';
+import { anonymousName } from '../public/_shared/gear/share-name.js';
 import { handleSharePage } from '../src/gear/page.js';
 import { createShare, readShare } from '../src/gear/shares.js';
 
@@ -23,14 +24,15 @@ async function setup(name = null) {
 const titleOf = (html) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
 const metaOf = (html, property) => [...html.matchAll(/<meta property="([^"]+)" content="([^"]*)">/g)].filter((m) => m[1] === property).map((m) => m[2]);
 
-test('a share has the name of the character in its titles, an anonymous one has not', async () => {
-  for (const [name, title] of [['某人', '某人的裝備‧魔古工坊'], [null, DEFAULT]]) {
+test('a share has the name of the character in its titles, an anonymous one a made-up name', async () => {
+  for (const [name, title] of [['某人', '某人的裝備‧魔古工坊'], [null]]) {
     const { id, get } = await setup(name);
     const { res, html } = await get(`/g/${id}`);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type'), /^text\/html; charset=utf-8$/);
-    assert.equal(titleOf(html), title);
-    assert.deepEqual(metaOf(html, 'og:title'), [title]);
+    const told = title ?? `${anonymousName(id, null)}的裝備‧魔古工坊`;
+    assert.equal(titleOf(html), told);
+    assert.deepEqual(metaOf(html, 'og:title'), [told]);
     assert.deepEqual(metaOf(html, 'og:url'), [`${HOST}/g/${id}`]);
     assert.deepEqual(metaOf(html, 'og:image'), metaOf(GEAR_HTML, 'og:image'));
   }
@@ -39,7 +41,7 @@ test('a share has the name of the character in its titles, an anonymous one has 
 test('apart from that it is the page itself', async () => {
   const { id, get } = await setup();
   const { html } = await get(`/g/${id}`);
-  assert.equal(html.replace(/\s*<meta property="og:url"[^>]*>/, ''), GEAR_HTML);
+  assert.equal(html.replace(/\s*<meta property="og:url"[^>]*>/, '').replaceAll(`${anonymousName(id, null)}的裝備‧魔古工坊`, DEFAULT), GEAR_HTML);
 });
 
 test('a name is text and nothing else', async () => {
@@ -114,6 +116,7 @@ test('the statistics get neither the id nor the name', () => {
     const out = track({ website: 'w', url, title, referrer: `${HOST}/g/abcdefghij`, data: { arcana: '聖詠者' } });
     assert.deepEqual(out, { website: 'w', url: url.startsWith('/') ? '/g/' : `${HOST}/g/`, title: DEFAULT, referrer: `${HOST}/g/`, data: { arcana: '聖詠者' } });
   }
+  assert.equal(track({ url: '/g/abcdefghij', title: `${anonymousName('abcdefghij', 2)}的裝備‧魔古工坊` }).title, DEFAULT);
   assert.equal(track({ url: '/gear/', title }).title, DEFAULT, 'the title can still be that of the share that was left');
 });
 
