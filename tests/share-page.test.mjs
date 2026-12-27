@@ -86,8 +86,19 @@ test('without the database the page still comes, and asks again itself', async (
 test('the worker hands /g/ on, on the new host', async () => {
   const { env, id } = await setup();
   assert.equal((await worker.fetch(new Request(`${HOST}/g/1111111111`), env, {})).status, 404);
-  const old = await worker.fetch(new Request(`https://mabinogi.elden-mogu.com/g/${id}`), env, {});
-  assert.deepEqual([old.status, old.headers.get('location')], [301, `${HOST}/g/${id}`]);
+  for (const host of ['https://mabinogi.elden-mogu.com', 'https://moguworkshop.someone.workers.dev', 'https://localhost.example.com']) {
+    for (const path of [`/g/${id}`, `/g/${id}/`, '/g/']) {
+      const res = await worker.fetch(new Request(host + path), env, {});
+      assert.deepEqual([res.status, res.headers.get('location'), res.headers.get('x-robots-tag')], [404, null, 'noindex'], host + path);
+      assert.doesNotMatch(await res.text(), /某人/);
+    }
+  }
+  for (const host of ['http://localhost:8787', 'http://127.0.0.1:8787']) {
+    const res = await worker.fetch(new Request(`${host}/g/${id}`), env, {});
+    assert.equal(res.status, 200);
+    assert.deepEqual(metaOf(await res.text(), 'og:url'), [`${host}/g/${id}`]);
+  }
+  assert.deepEqual(metaOf(await (await worker.fetch(new Request(`http://mabinogi.moguforge.com/g/${id}`), env, {})).text(), 'og:url'), [`${HOST}/g/${id}`]);
 });
 
 function tracker() {

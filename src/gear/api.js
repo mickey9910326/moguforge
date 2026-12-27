@@ -2,9 +2,9 @@
 import { PREFIX, VERSION, decodeGear, encodeGear } from '../../public/_shared/gear/codec.js';
 import { readAdjust } from '../../public/_shared/gear/adjust.js';
 import { cleanGear } from './clean.js';
+import { siteOf } from './site.js';
 import { ID, contentOf, createShare, dayOf, extendShare, hashIp, readShare, sweepShares, usageOf } from './shares.js';
 
-const OLD_HOST = 'mabinogi.elden-mogu.com';
 const MAX_BODY = 64 * 1024;
 const MAX_ADJUST = 16 * 1024;
 const FRONT = `${PREFIX}${VERSION}:`;
@@ -49,7 +49,7 @@ const unordered = (adjust) => ({
   trial: adjust.trial.toSorted((a, b) => (a.id < b.id ? -1 : 1)),
 });
 
-async function make(request, env, nowMs) {
+async function make(request, env, nowMs, site) {
   const text = await readBody(request);
   if (text === null) return fail(413, 'tooBig');
   const body = parse(text);
@@ -66,7 +66,7 @@ async function make(request, env, nowMs) {
   const ipHash = await hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
   const made = await createShare(env.GEAR_DB, { content: await contentOf([{ ...gear, v: VERSION }, unordered(adjust)]), code, adjust: changes, name: gear.name ?? null, ipHash, nowMs });
   if (made.error) return fail(STATUS[made.error], made.error);
-  return json({ id: made.id, url: `${new URL(request.url).origin}/g/${made.id}`, expiresAt: made.expiresAt }, 201);
+  return json({ id: made.id, url: `${site}/g/${made.id}`, expiresAt: made.expiresAt }, 201);
 }
 
 async function read(env, id, nowMs, peek) {
@@ -89,7 +89,8 @@ async function isKey(given, key) {
 
 async function route(request, env, nowMs) {
   const url = new URL(request.url);
-  if (url.hostname === OLD_HOST) return fail(404, 'not found');
+  const site = siteOf(url);
+  if (!site) return fail(404, 'not found');
   const [kind, id, ...more] = url.pathname.replace(/^\/api\/gear\//, '').split('/');
   const { method } = request;
   if (kind === 'usage' && id === undefined) {
@@ -97,7 +98,7 @@ async function route(request, env, nowMs) {
     return await isKey(request.headers.get('x-usage-key'), env.GEAR_USAGE_KEY) ? json(await usageOf(env.GEAR_DB, nowMs)) : fail(403, 'key');
   }
   if (kind !== 'shares' || more.length) return fail(404, 'not found');
-  if (id === undefined) return method === 'POST' ? make(request, env, nowMs) : fail(405, 'method');
+  if (id === undefined) return method === 'POST' ? make(request, env, nowMs, site) : fail(405, 'method');
   if (!ID.test(id)) return fail(404, 'gone');
   return method === 'GET' ? read(env, id, nowMs, url.searchParams.has('peek')) : fail(405, 'method');
 }

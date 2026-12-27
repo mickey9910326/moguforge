@@ -41,6 +41,16 @@ test('a share is made and read, and nothing removes it', async () => {
   assert.equal((await call(`/api/gear/shares/${made.id}`)).status, 200);
 });
 
+test('the link is that of the site, or of the computer it is developed on', async () => {
+  for (const [host, site] of [[HOST, HOST], ['http://mabinogi.moguforge.com', HOST], ['http://localhost:8787', 'http://localhost:8787'], ['http://127.0.0.1:8795', 'http://127.0.0.1:8795']]) {
+    const { id, url } = await (await setup().post(share(), { host })).json();
+    assert.equal(url, `${site}/g/${id}`);
+  }
+  // With routes, wrangler dev gives every request the host of the first one, unless it is told another.
+  const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  assert.equal(JSON.parse(config.replace(/^\s*\/\/.*$/gm, '')).dev?.host, 'localhost:8787');
+});
+
 test('every reply stays out of search engines and caches', async () => {
   const { call, post } = setup();
   for (const res of [await post(share()), await post('x'), await call('/api/gear/shares/1111111111'), await call('/api/gear/nothing'), await call('/api/gear/usage')]) {
@@ -152,12 +162,15 @@ test('the usage is only for who has the key, and starts anew each day', async ()
   assert.equal((await none.call('/api/gear/usage', { headers: { 'x-usage-key': 'undefined' } })).status, 403);
 });
 
-test('other paths, methods and the old host have nothing here', async () => {
-  const { call } = setup();
+test('other paths, methods and hosts have nothing here', async () => {
+  const { call, post } = setup();
   for (const path of ['/api/gear/', '/api/gear/nothing', '/api/gear/shares/short', '/api/gear/shares/0000000000', '/api/gear/shares/1111111111/more']) assert.equal((await call(path)).status, 404, path);
   assert.equal((await call('/api/gear/shares')).status, 405);
   assert.equal((await call('/api/gear/shares/1111111111', { method: 'PUT' })).status, 405);
-  assert.equal((await call('/api/gear/usage', { host: 'https://mabinogi.elden-mogu.com', headers: { 'x-usage-key': 'usage-key' } })).status, 404);
+  for (const host of ['https://mabinogi.elden-mogu.com', 'https://moguworkshop.someone.workers.dev', 'https://localhost.example.com']) {
+    assert.equal((await call('/api/gear/usage', { host, headers: { 'x-usage-key': 'usage-key' } })).status, 404, host);
+    assert.deepEqual(await errorOf(await post(share(), { host })), [404, 'not found'], host);
+  }
 });
 
 test('a failing database is told without a word about the share', async (t) => {

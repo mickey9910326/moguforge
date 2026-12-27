@@ -14,10 +14,10 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/drops/')) return handleDrops(request, env, ctx);
     if (url.pathname.startsWith('/api/gear/')) return handleGear(request, env, ctx);
+    if (url.pathname.startsWith('/g/')) return handleSharePage(request, env);
     if (url.hostname === OLD_HOST && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/_shared/')) {
       return Response.redirect(`https://${NEW_HOST}${url.pathname}${url.search}`, 301);
     }
-    if (url.pathname.startsWith('/g/')) return handleSharePage(request, env);
     return env.ASSETS.fetch(request);
   },
   async scheduled(event, env, ctx) {
