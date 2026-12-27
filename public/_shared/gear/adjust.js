@@ -3,6 +3,7 @@
 // tells which step was meant. place and label are only there for a row with steps. The server and the page both read it with readAdjust().
 import { GAINS, SCENES, START_GAINS } from './gains.js';
 import { BUFFS } from './song-buffs.js';
+import { weaponPockets } from './sources.js';
 
 const VERSION = 1;
 const MOST = { text: 100, list: 200, dolls: 500, ranks: 500, rank: 100, stage: 100, curiosity: 7, circles: 3 };
@@ -68,7 +69,7 @@ const placeIn = (row, { place, label }) => (row.steps[place]?.label === label ? 
 export function applyAdjust(ui, adjust, build) {
   const { weaponSet, ranks, blessing, circles, buffs, dolls, dollsAll = null, gains, unmet, curiosity } = adjust;
   let next = {
-    ...ui, weaponSet, ranks, blessing, circles, dolls, dollsAll, curiosity, unmet: new Set(unmet), gains: { ...START_GAINS, ...gains }, trial: { on: [], picks: {} },
+    ...ui, weaponSet, selected: `p:${weaponPockets(weaponSet)[0]}`, ranks, blessing, circles, dolls, dollsAll, curiosity, unmet: new Set(unmet), gains: { ...START_GAINS, ...gains }, trial: { on: [], picks: {} },
     ...(buffs && { buffs: buffs.filter((id) => BUFFS.some((b) => b.id === id)) }),
   };
   let left = adjust.trial;

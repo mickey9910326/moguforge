@@ -37,8 +37,9 @@
       <span id="gear-examples-label" class="g-dim">看範例</span>
       <button type="button" class="btn line" data-example="bishop" aria-pressed="false">聖詠者</button>
     </div>
-    <div class="g-actions"><button type="button" class="btn primary" data-procat="copy" hidden>匯出普洛貓指令</button><button type="button" class="btn line" data-procat="edit" hidden>編輯</button></div>
+    <div class="g-actions"><label class="g-anonymous" hidden><input type="checkbox" id="gear-anonymous">匿名</label><button type="button" class="btn line" id="gear-share" hidden>分享</button><button type="button" class="btn primary" data-procat="copy" hidden>匯出普洛貓指令</button><button type="button" class="btn line" data-procat="edit" hidden>編輯</button></div>
   </div>
+  <div id="gear-shared" class="g-shared" hidden><input id="gear-share-url" type="text" aria-label="短網址" readonly><button type="button" class="btn primary" id="gear-share-copy">複製</button><button type="button" class="btn line" id="gear-share-remove">刪除</button></div>
   <p id="gear-example-note" class="g-example-note" hidden></p>
   <p id="gear-error" role="alert" hidden></p>
   <p id="gear-status" role="status" hidden></p>

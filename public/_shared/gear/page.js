@@ -1,5 +1,5 @@
 import { codeInHash, decodeGear, ERROR_TEXT } from './codec.js';
-import { applyAdjust } from './adjust.js';
+import { applyAdjust, packAdjust } from './adjust.js';
 import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { loadDebugData, loadExtraData } from './extra-data.js';
@@ -10,7 +10,7 @@ import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTri
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
 import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
-import { fetchShare, shareIdIn } from './share-client.js';
+import { createShares, fetchShare, shareIdIn } from './share-client.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -24,6 +24,10 @@ const result = $('#gear-result');
 const exampleNote = $('#gear-example-note');
 const examples = [...document.querySelectorAll('[data-example]')];
 const actions = [...document.querySelectorAll('[data-procat]')];
+const shareButton = $('#gear-share');
+const anonymous = $('#gear-anonymous');
+const sharedRow = $('#gear-shared');
+const sharedUrl = $('#gear-share-url');
 
 const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
 const folds = createFolds((() => { try { return localStorage; } catch { return null; } })());
@@ -72,6 +76,8 @@ function renderAll() {
   result.hidden = false;
   readImages(result);
   for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.noProcat; }
+  for (const el of [shareButton, anonymous.closest('label')]) el.hidden = false;
+  hideShared();
 }
 
 /** Folding only hides: typed values and scroll positions stay in the page. */
@@ -101,9 +107,18 @@ function draw(id, html) {
   shown[id] = html;
 }
 
+/** The link on show, as { id, state }: it goes when the page no longer shows what it stands for. */
+let onShow = null;
+const stateNow = () => JSON.stringify([packAdjust(ui, model), anonymous.checked]);
+function hideShared() {
+  onShow = null;
+  sharedRow.hidden = true;
+}
+
 /** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
 function update(keep) {
   model = buildModel(gear, data, ui);
+  if (onShow && onShow.state !== stateNow()) hideShared();
   const next = renderSections(model, ui);
   for (const [id, html] of Object.entries(next)) {
     if (id === keep) { shown[id] = null; continue; } // what is typed is in the page only, so it is drawn anew next time, whatever it was before
@@ -199,7 +214,8 @@ async function load(run = ++reading) {
   } catch (e) {
     console.error(e);
     result.hidden = true;
-    for (const b of actions) b.hidden = true;
+    for (const b of [...actions, shareButton, anonymous.closest('label')]) b.hidden = true;
+    hideShared();
     error.textContent = '這份代碼的內容有問題，無法顯示';
     error.hidden = false;
     say('');
@@ -503,6 +519,49 @@ result.addEventListener('input', (e) => {
     ui.ranks[rank] = Number(e.target.value);
     update();
   }
+});
+
+const shares = createShares({ fetch: (...args) => fetch(...args), storage: (() => { try { return localStorage; } catch { return null; } })() });
+const NOT_SHARED = {
+  perHour: '你分享得太頻繁，請稍後再試', perDay: '你分享得太頻繁，請稍後再試',
+  today: '今天的分享名額已用完，請明天早上 8 點後再試', full: '目前無法建立新的分享',
+};
+
+anonymous.checked = shares.anonymous.get();
+anonymous.addEventListener('change', () => { shares.anonymous.set(anonymous.checked); hideShared(); });
+
+shareButton.addEventListener('click', async () => {
+  const [run, state] = [reading, stateNow()];
+  shareButton.disabled = true;
+  say('');
+  const made = await shares.share({ gear, adjust: packAdjust(ui, model), anonymous: anonymous.checked });
+  shareButton.disabled = false;
+  if (run !== reading || state !== stateNow()) return; // something else is on the page by now
+  if (!made.ok) { hideShared(); say(NOT_SHARED[made.error] ?? '分享失敗，請稍後再試'); return; }
+  onShow = { id: made.id, state };
+  sharedUrl.value = made.url;
+  sharedRow.hidden = false;
+});
+
+sharedUrl.addEventListener('focus', () => sharedUrl.select());
+
+$('#gear-share-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(sharedUrl.value);
+    say('已複製短網址');
+  } catch {
+    sharedUrl.select();
+    say('瀏覽器不讓網頁複製。短網址已選取，請按 Ctrl+C 複製。');
+  }
+});
+
+$('#gear-share-remove').addEventListener('click', async ({ currentTarget: button }) => {
+  const { id } = onShow;
+  button.disabled = true;
+  const removed = await shares.remove(id);
+  button.disabled = false;
+  if (removed && onShow?.id === id) hideShared();
+  say(removed ? '已刪除分享' : '刪除失敗，請稍後再試');
 });
 
 const sharedId = shareIdIn(location.pathname);

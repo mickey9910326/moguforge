@@ -106,6 +106,7 @@ test('a gear without the card of the gains keeps the rest', () => {
   assert.deepEqual([packed.weaponSet, packed.trial], ['II', []]);
   const { ui, lost } = applyAdjust(freshUi(), readAdjust({ v: 1, weaponSet: 'II', trial: [{ id: 'top:weapon', name: '武器', place: 1, label: 'x' }] }), other);
   assert.deepEqual([ui.weaponSet, lost], ['II', ['武器']]);
+  assert.equal(ui.selected, 'p:11', 'the details are of the weapon in use');
 });
 
 test('dolls chosen from all of them are listed again', () => {
