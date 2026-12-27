@@ -5,6 +5,7 @@ import {
   SHARE_COLS, FEED_COLS, DEFAULT_FEED_SORT, defaultShareSort, nextSort, sortShare, sortFeed, sortTh,
   contribLine, defaultStatSub, feedSubs, CRAFT_SERIES,
 } from './model.js';
+import { pauseLeft } from '../gear/share-pause.js'; // the same daily allowance as short links
 
 const SERVERS = ['全部', '娜歐', '貝婷', '愛麗沙'];
 const FEED_KINDS = ['全部', '副本', '轉蛋', '製作', '其他'];
@@ -49,6 +50,7 @@ function api(path, params) {
 // Recent contributors per server; null when unknown (the page then just shows no counts).
 let contrib = null;
 async function loadContrib() {
+  if (pauseLeft()) return;
   try { contrib = await api('contributors', {}); } catch { contrib = null; }
 }
 
@@ -90,6 +92,7 @@ function feedTable(rows, { noKind = false, noItem = false, table = 'feed' } = {}
 }
 
 const card = (inner) => `<div class="card">${inner}</div>`;
+const PAUSED = '<div class="empty">出貨紀錄暫停顯示，12/28（一）早上 8 點恢復。先前的紀錄都還在。</div>';
 const failHtml = () => card('<div class="empty">暫時讀不到資料，請稍後再試。</div>');
 
 // ---- views ----
@@ -255,6 +258,7 @@ async function render() {
   view().hidden = howto;
   const my = ++token;
   if (howto) { loadContrib().then(() => { if (my === token) paintContrib(); }); return; }
+  if (pauseLeft()) { view().innerHTML = card(PAUSED); return; }
   const slow = setTimeout(() => { if (my === token) view().innerHTML = card('<div class="empty">載入中…</div>'); }, 200);
   // In parallel with the view and never awaited by it: a slow or stuck counts request must not
   // hold the page on 載入中; the counts are painted in place whenever they arrive.
@@ -365,3 +369,4 @@ document.addEventListener('compositionend', search);
 
 window.addEventListener('hashchange', () => { sorts = {}; render(); window.scrollTo(0, 0); });
 render();
+if (pauseLeft()) setTimeout(render, pauseLeft() + 1000);
