@@ -353,8 +353,8 @@ test('mabilat page has the control card and split sampling notes', () => {
 
 const UMAMI_SCRIPT = '<script defer src="https://moguumami.moguforge.com/mw.js" ' +
   'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>';
-// The # of the gear page can hold the code of a character, which the tracker would send with the URL.
-const umamiScript = (path) => (/gear/.test(path) ? UMAMI_SCRIPT.replace('></script>', ' data-exclude-hash="true"></script>') : UMAMI_SCRIPT);
+// The # of the gear page can hold the code of a character, and its path the id of a share, which the tracker would send with the URL.
+const umamiScript = (path) => (/gear/.test(path) ? UMAMI_SCRIPT.replace('></script>', ' data-exclude-hash="true" data-before-send="moguTrack"></script>') : UMAMI_SCRIPT);
 
 test('every page loads the Umami tracker once, in <head>, only counting the real host', () => {
   for (const { path, html } of pages) {
