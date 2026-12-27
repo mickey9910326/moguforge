@@ -10,8 +10,20 @@ const MAX_RANK = 100; // skills end at 18; loops run up to the rank
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNumber = Number.isFinite;
 
-/** Only the numbers and booleans directly in an object. */
-const scalars = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => isNumber(v) || typeof v === 'boolean'));
+/** Only the numbers and booleans directly in an object, by name, so that the same gear always makes the same text. In a loop, because the server does this with little time. */
+function scalars(o) {
+  const out = {};
+  for (const key of sorted(Object.keys(o))) {
+    const v = o[key];
+    if (isNumber(v) || typeof v === 'boolean') out[key] = v;
+  }
+  return out;
+}
+/** The page sends them in order already, and then there is nothing to sort. */
+function sorted(keys) {
+  for (let i = 1; i < keys.length; i++) if (keys[i] < keys[i - 1]) return keys.sort();
+  return keys;
+}
 
 /** Sets out[key] to what make() accepts, or removes it: scalars() may have copied a number that belongs to a list. */
 function take(out, from, key, make) {
@@ -32,11 +44,11 @@ const panel = object((v) => {
   take(out, v, 'limits', object(scalars));
   take(out, v, 'parts', object((parts) => {
     const p = {};
-    for (const key of Object.keys(parts)) take(p, parts, key, (x) => (Array.isArray(x) ? positions(x) : undefined));
+    for (const key of sorted(Object.keys(parts))) take(p, parts, key, (x) => (Array.isArray(x) ? positions(x) : undefined));
     take(p, parts, 'base', object(scalars));
     take(p, parts, 'weaponAttack', object((w) => {
       const kinds = {};
-      for (const key of Object.keys(w)) take(kinds, w, key, positions);
+      for (const key of sorted(Object.keys(w))) take(kinds, w, key, positions);
       return kinds;
     }));
     return p;

@@ -1,8 +1,11 @@
 // HTTP API for /api/gear/*: makes and reads shared gears. docs/gear-code.md tells what is kept of a code.
-import { PREFIX, VERSION, decodeGear, encodeGear } from '../../public/_shared/gear/codec.js';
+import { PREFIX, VERSION } from '../../public/_shared/gear/codec.js';
+import { normalizeGear } from '../../public/_shared/gear/normalize.js';
+import { isPacked, packRanks } from '../../public/_shared/gear/ranks.js';
 import { readAdjust } from '../../public/_shared/gear/adjust.js';
 import { cleanGear } from './clean.js';
 import { siteOf } from './site.js';
+import { WARM } from './warm.js';
 import { ID, contentOf, createShare, dayOf, extendShare, hashIp, readShare, sweepShares, usageOf } from './shares.js';
 
 const MAX_BODY = 64 * 1024;
@@ -14,7 +17,7 @@ const STATUS = { perHour: 429, perDay: 429, today: 429, full: 503 };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 const fail = (status, error) => json({ error }, status);
 
-const toBytes = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const deflate = async (text) => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
 function toText(bytes) {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -23,7 +26,8 @@ function toText(bytes) {
 
 /** The text of the body, or null when it is too long; the rest is then not read. */
 async function readBody(request) {
-  if (Number(request.headers.get('content-length')) > MAX_BODY) return null;
+  const told = request.headers.get('content-length');
+  if (told !== null) return Number(told) > MAX_BODY ? null : request.text(); // nobody can send more than was told
   if (!request.body) return '';
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
@@ -42,6 +46,16 @@ async function readBody(request) {
 
 const parse = (text) => { try { return JSON.parse(text); } catch { return null; } };
 
+/** What is kept of the gear in a request, made anew field by field, or null when it is none. */
+function keptOf({ gear: sent, anonymous }) {
+  if (typeof sent !== 'object' || sent?.v !== VERSION) return null;
+  let gear;
+  try { gear = cleanGear(normalizeGear(sent), { anonymous }); } catch { return null; }
+  // normalizeGear() has read the short form of the ranks, so it is right; only a list without a rank is of no use.
+  if (gear.skillRanks) gear.skillRanks = isPacked(sent.skillRanks) ? Object.fromEntries(Object.entries(sent.skillRanks).filter(([, steps]) => steps.length)) : packRanks(gear.skillRanks);
+  return gear;
+}
+
 /** The order in which things were ticked does not matter, so it must not make another content. */
 const unordered = (adjust) => ({
   ...adjust,
@@ -49,22 +63,30 @@ const unordered = (adjust) => ({
   trial: adjust.trial.toSorted((a, b) => (a.id < b.id ? -1 : 1)),
 });
 
+/** All of a new share that needs no other part of the world: { kept: the gear as text, adjust: text, content: what contentOf() is asked for, name }, or { error }. */
+function readyOf(text) {
+  const body = parse(text);
+  const adjust = readAdjust(body?.adjust);
+  const gear = typeof body?.anonymous === 'boolean' && adjust && keptOf(body);
+  if (!gear) return { error: [400, 'bad'] };
+  const kept = JSON.stringify(gear);
+  const changes = JSON.stringify(adjust);
+  if (new TextEncoder().encode(changes).length > MAX_ADJUST) return { error: [413, 'tooBig'] };
+  return { kept, adjust: changes, content: `${kept}\n${JSON.stringify(unordered(adjust))}`, name: gear.name ?? null };
+}
+
+// While the worker starts, see warm.js. More rounds do not help.
+for (let i = 0; i < 3; i++) { readyOf(JSON.stringify(WARM)); dayOf(i); }
+
 async function make(request, env, nowMs, site) {
   const text = await readBody(request);
   if (text === null) return fail(413, 'tooBig');
-  const body = parse(text);
-  const adjust = readAdjust(body?.adjust);
-  if (typeof body?.code !== 'string' || typeof body.anonymous !== 'boolean' || !adjust) return fail(400, 'bad');
-  const read = await decodeGear(body.code);
-  if (!read.ok) return read.error === 'tooBig' ? fail(413, 'tooBig') : fail(400, 'bad');
-  const gear = cleanGear(read.gear, body);
-  const code = toBytes((await encodeGear(gear)).slice(FRONT.length));
-  const changes = JSON.stringify(adjust);
-  if (code.length > MAX_BODY || new TextEncoder().encode(changes).length > MAX_ADJUST) return fail(413, 'tooBig');
+  const ready = readyOf(text);
+  if (ready.error) return fail(...ready.error);
 
   if (!env.GEAR_HASH_KEY) throw new Error('no GEAR_HASH_KEY');
   const ipHash = await hashIp(env.GEAR_HASH_KEY, request.headers.get('cf-connecting-ip') ?? '', dayOf(nowMs));
-  const made = await createShare(env.GEAR_DB, { content: await contentOf([{ ...gear, v: VERSION }, unordered(adjust)]), code, adjust: changes, name: gear.name ?? null, ipHash, nowMs });
+  const made = await createShare(env.GEAR_DB, { content: await contentOf(ready.content), code: () => deflate(ready.kept), adjust: ready.adjust, name: ready.name, ipHash, nowMs });
   if (made.error) return fail(STATUS[made.error], made.error);
   return json({ id: made.id, url: `${site}/g/${made.id}`, expiresAt: made.expiresAt }, 201);
 }

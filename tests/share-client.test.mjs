@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeGear } from '../public/_shared/gear/codec.js';
 import { anonymousChoice, fetchShare, isSharePath, sendShare, shareIdIn } from '../public/_shared/gear/share-client.js';
 import { freshUi, buildModel, renderPage } from '../public/_shared/gear/view.js';
 import { character, tables } from './fixtures/gear/fake.mjs';
@@ -49,23 +48,29 @@ test('a share is sent and its link handed on', async () => {
   const sent = [];
   const fetch = async (url, { method, body }) => { sent.push([method, url, JSON.parse(body)]); return json({ id: 'abcdefghij', url: 'https://x.test/g/abcdefghij', expiresAt: 1 }, 201); };
   assert.deepEqual(await sendShare(what(), { fetch }), { ok: true, url: 'https://x.test/g/abcdefghij' });
-  const [[method, url, { code, ...rest }]] = sent;
+  const [[method, url, { gear, ...rest }]] = sent;
   assert.deepEqual([method, url, rest], ['POST', '/api/gear/shares', { adjust: ADJUST, anonymous: false }]);
-  assert.ok((await decodeGear(code)).ok);
+  assert.deepEqual(gear, { v: 2, name: '某人', items: [] });
 });
 
 test('pets are never sent, the name only when it is wanted', async () => {
   const sent = async (anonymous) => {
     let got;
     await sendShare(what({ anonymous }), { fetch: async (url, { body }) => { got = JSON.parse(body); return json({}); } });
-    return [got.anonymous, (await decodeGear(got.code)).gear];
+    return [got.anonymous, got.gear];
   };
   assert.deepEqual(await sent(false), [false, { v: 2, name: '某人', items: [] }]);
   assert.deepEqual(await sent(true), [true, { v: 2, items: [] }]);
 });
 
+test('a gear of an older code is sent as one of now, with its ranks short', async () => {
+  let got;
+  await sendShare(what({ gear: { v: 1, skillRanks: { 10001: 5, 10003: 5 } } }), { fetch: async (url, { body }) => { got = JSON.parse(body); return json({}); } });
+  assert.deepEqual(got.gear, { v: 2, skillRanks: { 5: [10001, 2] } });
+});
+
 test('the answers of the server are handed on', async () => {
-  for (const [status, error] of [[429, 'perHour'], [429, 'today'], [503, 'full']]) {
+  for (const [status, error] of [[429, 'perHour'], [429, 'today'], [503, 'full'], [413, 'tooBig']]) {
     assert.deepEqual(await sendShare(what(), { fetch: async () => json({ error }, status) }), { ok: false, error });
   }
   for (const answer of [() => new Response('<html>', { status: 502 }), () => json({ id: 1 }, 201), () => json(null), () => { throw new TypeError('offline'); }]) {

@@ -524,7 +524,7 @@ result.addEventListener('input', (e) => {
 const choice = anonymousChoice((() => { try { return localStorage; } catch { return null; } })());
 const NOT_SHARED = {
   perHour: '你分享得太頻繁，請稍後再試', perDay: '你分享得太頻繁，請稍後再試',
-  today: '今天的分享名額已用完，請明天早上 8 點後再試', full: '目前無法建立新的分享',
+  today: '今天的分享名額已用完，請明天早上 8 點後再試', full: '目前無法建立新的分享', tooBig: '這份裝備的內容太大，無法分享',
 };
 
 anonymous.checked = choice.get();

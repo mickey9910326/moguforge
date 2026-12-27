@@ -37,7 +37,7 @@ export function readAdjust(v) {
     ...(buffs && { buffs }),
     dolls: listOf(whole(2 ** 32), MOST.dolls)(v.dolls),
     ...(v.dollsAll === true && { dollsAll: true }),
-    gains: mapOf(v.gains, ([id, text]) => GAIN_IDS.includes(id) && isText(text), GAIN_IDS.length),
+    gains: isObject(v.gains) ? Object.fromEntries(GAIN_IDS.filter((id) => Object.hasOwn(v.gains, id) && isText(v.gains[id])).map((id) => [id, v.gains[id]])) : {},
     unmet: listOf(isText, MOST.list)(v.unmet) ?? [],
     curiosity: whole(MOST.curiosity)(v.curiosity) ? v.curiosity : 0,
     trial: Array.isArray(v.trial) ? once(v.trial.map(stepOf).filter(Boolean)).slice(0, MOST.list) : [],

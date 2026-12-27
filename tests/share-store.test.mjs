@@ -10,7 +10,7 @@ const code = Uint8Array.from({ length: 300 }, (_, i) => i % 256);
 const open = (more) => openTestDb({ dir: 'migrations-gear', ...more });
 let made = 0;
 /** Each of another content, unless one is given. */
-const make = (db, more = {}) => createShare(db, { content: `c${made++}`, code, adjust: '{"v":1}', name: null, ipHash: 'a', nowMs: NOW, ...more });
+const make = (db, more = {}) => createShare(db, { content: `c${made++}`, code: () => code, adjust: '{"v":1}', name: null, ipHash: 'a', nowMs: NOW, ...more });
 const count = async (db) => (await db.prepare('SELECT count(*) AS n FROM shares').first()).n;
 
 test('what goes in comes out, byte for byte', async () => {
@@ -144,11 +144,11 @@ test('an old one that is not swept yet does not stand in the way', async () => {
   assert.deepEqual(await sweepShares(db, end), []);
 });
 
-test('the content does not depend on the order of the fields, but on everything else', async () => {
-  const one = await contentOf([{ v: 2, items: [{ id: 1, level: 2 }] }, { v: 1 }]);
+test('the content is told by a hash of its text', async () => {
+  const one = await contentOf('{"v":2}');
   assert.match(one, /^[0-9a-f]{64}$/);
-  assert.equal(await contentOf([{ items: [{ level: 2, id: 1 }], v: 2, name: undefined }, { v: 1 }]), one);
-  for (const other of [[{ v: 2, items: [{ id: 1, level: 3 }] }, { v: 1 }], [{ v: 2, items: [{ id: 1, level: 2 }], name: 'x' }, { v: 1 }], [{ v: 2, items: [{ id: 1, level: 2 }] }, { v: 1, trial: [] }], [{ v: 2, items: { 0: { id: 1, level: 2 } } }, { v: 1 }]]) assert.notEqual(await contentOf(other), one);
+  assert.equal(await contentOf('{"v":2}'), one);
+  assert.notEqual(await contentOf('{"v":2} '), one);
 });
 
 test('the usage is what the other programs expect', async () => {
