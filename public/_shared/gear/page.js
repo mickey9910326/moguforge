@@ -12,6 +12,7 @@ import { pickDoll, stepDoll } from './dolls.js';
 import { tickBuff } from './song-buffs.js';
 import { anonymousChoice, fetchShare, isSharePath, sendShare, shareIdIn } from './share-client.js';
 import { anonymousName } from './share-name.js';
+import { pauseLeft } from './share-pause.js';
 import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
@@ -77,7 +78,7 @@ function renderAll() {
   result.hidden = false;
   readImages(result);
   for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.noProcat; }
-  for (const el of [shareButton, anonymous.closest('label')]) el.hidden = false;
+  for (const el of [shareButton, anonymous.closest('label')]) el.hidden = pauseLeft() > 0;
   hideShared();
 }
 
@@ -328,6 +329,7 @@ async function givePicture(id, shared) {
 async function openShare(id) {
   const run = ++reading;
   error.hidden = true;
+  if (pauseLeft()) { say('短網址暫停服務，12/28（一）早上 8 點恢復。分享的裝備都還在，到時用同一個網址就能打開。'); return; }
   say('正在載入分享…');
   const share = await fetchShare(id, { fetch: (...args) => fetch(...args) });
   const r = share.ok ? await decodeGear(share.code) : null;
