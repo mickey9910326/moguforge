@@ -12,4 +12,5 @@
 ## 其他工具
 
 - **[裝備模擬](https://mabinogi.moguforge.com/gear/)**　貼上 mogugi 的裝備代碼，或開啟分享連結，就能查看角色素質、技能倍率，以及各項加成來自哪件裝備。
+- **[星盤模擬](https://mabinogi.moguforge.com/starchart/)**　在命運星盤上配置效果，查看整體風格與各技能的加成；也能載入 mogugi 裝備代碼裡的星盤，或用連結分享。
 - **[出貨紀錄](https://mabinogi.moguforge.com/drops/)** 收錄玩家透過 mogugi 自願回報的全服公告，紀錄可能不完整。

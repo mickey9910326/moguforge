@@ -47,7 +47,7 @@ function readRoutes() {
 }
 
 test('there are pages to check', () => {
-  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/drops/', '/gear/', '/mabilat/', '/mogugi/']);
+  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/drops/', '/gear/', '/mabilat/', '/mogugi/', '/starchart/']);
 });
 
 test('every page loads theme.js synchronously before site.css, and nav.js as module', () => {
@@ -354,7 +354,11 @@ test('mabilat page has the control card and split sampling notes', () => {
 const UMAMI_SCRIPT = '<script defer src="https://moguumami.moguforge.com/mw.js" ' +
   'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>';
 // The # of the gear page can hold the code of a character, and its path the id of a share, which the tracker would send with the URL.
-const umamiScript = (path) => (/gear/.test(path) ? UMAMI_SCRIPT.replace('></script>', ' data-exclude-hash="true" data-before-send="moguTrack"></script>') : UMAMI_SCRIPT);
+// The # of the star chart can hold a whole chart.
+const umamiScript = (path) => {
+  const extra = /gear/.test(path) ? ' data-exclude-hash="true" data-before-send="moguTrack"' : /starchart/.test(path) ? ' data-exclude-hash="true"' : '';
+  return UMAMI_SCRIPT.replace('></script>', `${extra}></script>`);
+};
 
 test('every page loads the Umami tracker once, in <head>, only counting the real host', () => {
   for (const { path, html } of pages) {
