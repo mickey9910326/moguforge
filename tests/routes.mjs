@@ -11,12 +11,13 @@ export const zoneOf = (host) => host.split('.').slice(-2).join('.');
 const PREFIX_PAGES = new Set(['/drops/']);
 
 // The Worker may only own the site's own pages (with and without the trailing
-// slash) plus /_shared/* and /api/drops/*; everything else on the host belongs to the tunnel.
+// slash) plus /_shared/* and /api/drops/*, and on the new host the shared gears; everything else on the host belongs to the tunnel.
 export function expectedRoutes(pagePaths, hosts = [HOST]) {
   const set = new Set();
   for (const host of hosts) {
     set.add(`${host}/_shared/*`);
     set.add(`${host}/api/drops/*`);
+    if (host === NEW_HOST) { set.add(`${host}/api/gear/*`); set.add(`${host}/g/*`); }
     for (const p of pagePaths) {
       if (PREFIX_PAGES.has(p)) { set.add(`${host}${p.slice(0, -1)}*`); continue; }
       set.add(host + p);

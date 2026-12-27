@@ -1,0 +1,158 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { openTestDb } from './d1.mjs';
+import worker from '../src/worker.js';
+import { handleGear, sweep } from '../src/gear/api.js';
+import { LIMITS, addUsage } from '../src/gear/shares.js';
+import { decodeGear, encodeGear } from '../public/_shared/gear/codec.js';
+import { placeholders } from '../tools/check-deploy.mjs';
+
+const NOW = Date.parse('2026-12-27T03:00:00Z');
+const DAY = 86_400_000;
+const HOST = 'https://mabinogi.moguforge.com';
+const SAMPLE = readFileSync(new URL('../public/_shared/gear/examples/bishop.txt', import.meta.url), 'utf8').trim();
+
+function setup(more = {}) {
+  const env = { GEAR_DB: openTestDb({ dir: 'migrations-gear' }), GEAR_HASH_KEY: 'hash', GEAR_USAGE_KEY: 'usage-key', ...more };
+  const at = { now: NOW };
+  const call = (path, { host = HOST, ...init } = {}) => handleGear(new Request(host + path, init), env, {}, { now: () => at.now });
+  const post = (body, init = {}) => call('/api/gear/shares', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'cf-connecting-ip': '203.0.113.7' }, ...init });
+  return { env, at, call, post };
+}
+const share = (more = {}) => ({ code: SAMPLE, adjust: { v: 1 }, anonymous: false, ...more });
+const errorOf = async (res) => [res.status, (await res.json()).error];
+
+test('a share is made, read and removed', async () => {
+  const { call, post } = setup();
+  const res = await post(share({ adjust: { v: 1, weaponSet: 'II', junk: 'x' } }));
+  assert.equal(res.status, 201);
+  const made = await res.json();
+  assert.deepEqual(Object.keys(made).sort(), ['expiresAt', 'id', 'key', 'url']);
+  assert.equal(made.url, `${HOST}/g/${made.id}`);
+  const read = await (await call(`/api/gear/shares/${made.id}`)).json();
+  assert.deepEqual(Object.keys(read).sort(), ['adjust', 'code', 'expiresAt']);
+  assert.equal(read.adjust.weaponSet, 'II');
+  assert.equal('junk' in read.adjust, false);
+  const { ok, gear } = await decodeGear(read.code);
+  assert.ok(ok);
+  assert.equal(gear.name, '聖詠者Demo');
+  assert.deepEqual(await errorOf(await call(`/api/gear/shares/${made.id}`, { method: 'DELETE', headers: { 'x-share-key': 'wrong' } })), [403, 'key']);
+  assert.deepEqual(await errorOf(await call(`/api/gear/shares/${made.id}`, { method: 'DELETE' })), [403, 'key']);
+  assert.equal((await call(`/api/gear/shares/${made.id}`, { method: 'DELETE', headers: { 'x-share-key': made.key } })).status, 204);
+  assert.deepEqual(await errorOf(await call(`/api/gear/shares/${made.id}`)), [404, 'gone']);
+});
+
+test('every reply stays out of search engines and caches', async () => {
+  const { call, post } = setup();
+  for (const res of [await post(share()), await post('x'), await call('/api/gear/shares/1111111111'), await call('/api/gear/nothing'), await call('/api/gear/usage')]) {
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+  }
+});
+
+test('the server cleans the code itself, whatever the page sent', async () => {
+  const { env, call, post } = setup();
+  const code = await encodeGear({ v: 2, name: '某人', pets: [{ race: 1 }], items: [{ pocket: 10, item: { id: 1, metadata: 'OWNER:s:SomePlayer;MDEF:f:10;' } }] });
+  const { id } = await (await post(share({ code, anonymous: true }))).json();
+  const { gear } = await decodeGear((await (await call(`/api/gear/shares/${id}`)).json()).code);
+  assert.deepEqual(gear, { v: 2, items: [{ pocket: 10, item: { id: 1, metadata: 'MDEF:f:10;' } }] });
+  assert.equal((await env.GEAR_DB.prepare('SELECT name FROM shares').first()).name, null);
+  const { id: named } = await (await post(share({ code }))).json();
+  assert.equal((await env.GEAR_DB.prepare('SELECT name FROM shares WHERE id = ?').bind(named).first()).name, '某人');
+});
+
+test('a code with words around it is taken', async () => {
+  const { post } = setup();
+  assert.equal((await post(share({ code: `看我的裝備 ${SAMPLE} 謝謝` }))).status, 201);
+});
+
+test('what is no share is refused', async () => {
+  const { post } = setup();
+  for (const body of ['', 'x', '[]', 'null', share({ code: undefined }), share({ code: 1 }), share({ code: 'mogugi-gear:1:abc' }), share({ code: 'https://example.com' }),
+    share({ adjust: undefined }), share({ adjust: { v: 2 } }), share({ anonymous: undefined }), share({ anonymous: 'no' })]) {
+    assert.deepEqual(await errorOf(await post(body)), [400, 'bad'], JSON.stringify(body)?.slice(-60));
+  }
+});
+
+test('what is too large is refused, also when the length is not told', async () => {
+  const { post } = setup();
+  const large = JSON.stringify(share({ more: 'x'.repeat(65_536) }));
+  assert.deepEqual(await errorOf(await post(large)), [413, 'tooBig']);
+  const stream = new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(30_000)); } }); // without an end
+  assert.deepEqual(await errorOf(await post(null, { body: stream, duplex: 'half' })), [413, 'tooBig']);
+  const unmet = Array.from({ length: 200 }, (_, i) => `${i}`.padEnd(100, 'x'));
+  assert.deepEqual(await errorOf(await post(share({ adjust: { v: 1, unmet } }))), [413, 'tooBig']);
+});
+
+test('the limits have an answer of their own', async () => {
+  const { env, at, post } = setup();
+  for (let i = 0; i < 10; i++) assert.equal((await post(share())).status, 201);
+  assert.deepEqual(await errorOf(await post(share())), [429, 'perHour']);
+  await addUsage(env.GEAR_DB, NOW, 'shares', LIMITS.today);
+  at.now += 3_600_000;
+  assert.deepEqual(await errorOf(await post(share())), [429, 'today']);
+  const full = setup({ GEAR_DB: openTestDb({ dir: 'migrations-gear', sizeAfter: LIMITS.dbBytes }) });
+  assert.deepEqual(await errorOf(await full.post(share())), [503, 'full']);
+});
+
+test('opening extends a share, a peek does not', async () => {
+  const { at, call, post } = setup();
+  const { id, expiresAt } = await (await post(share())).json();
+  at.now += 3 * DAY;
+  assert.equal((await (await call(`/api/gear/shares/${id}?peek=1`)).json()).expiresAt, expiresAt);
+  assert.equal((await (await call(`/api/gear/shares/${id}`)).json()).expiresAt, expiresAt + 3 * DAY);
+});
+
+test('the usage is only for who has the key, and starts anew each day', async () => {
+  const { at, call, post } = setup();
+  await post(share());
+  const ask = (key) => call('/api/gear/usage', { headers: key === undefined ? {} : { 'x-usage-key': key } });
+  for (const key of [undefined, '', 'wrong']) assert.deepEqual(await errorOf(await ask(key)), [403, 'key']);
+  assert.equal((await (await ask('usage-key')).json()).shares.used, 1);
+  at.now += DAY;
+  assert.equal((await (await ask('usage-key')).json()).shares.used, 0);
+  const none = setup({ GEAR_USAGE_KEY: undefined });
+  assert.equal((await none.call('/api/gear/usage', { headers: { 'x-usage-key': 'undefined' } })).status, 403);
+});
+
+test('other paths, methods and the old host have nothing here', async () => {
+  const { call } = setup();
+  for (const path of ['/api/gear/', '/api/gear/nothing', '/api/gear/shares/short', '/api/gear/shares/0000000000', '/api/gear/shares/1111111111/more']) assert.equal((await call(path)).status, 404, path);
+  assert.equal((await call('/api/gear/shares')).status, 405);
+  assert.equal((await call('/api/gear/shares/1111111111', { method: 'PUT' })).status, 405);
+  assert.equal((await call('/api/gear/usage', { host: 'https://mabinogi.elden-mogu.com', headers: { 'x-usage-key': 'usage-key' } })).status, 404);
+});
+
+test('a failing database is told without a word about the share', async (t) => {
+  const said = t.mock.method(console, 'error', () => {});
+  const broken = { prepare() { throw new Error('D1_ERROR at 1111111111 for 某人'); } };
+  const { call, post } = setup({ GEAR_DB: broken });
+  assert.deepEqual(await errorOf(await call('/api/gear/shares/1111111111')), [503, 'unavailable']);
+  assert.deepEqual(await errorOf(await post(share())), [503, 'unavailable']);
+  assert.equal(said.mock.callCount(), 2);
+  assert.doesNotMatch(JSON.stringify(said.mock.calls.map((c) => c.arguments)), /1111111111|某人/);
+});
+
+test('without the secret for the addresses nothing is made', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  assert.deepEqual(await errorOf(await setup({ GEAR_HASH_KEY: undefined }).post(share())), [503, 'unavailable']);
+});
+
+test('the worker hands these paths on and sweeps by the clock', async () => {
+  const { env, post } = setup();
+  assert.equal((await worker.fetch(new Request(`${HOST}/api/gear/usage`, { headers: { 'x-usage-key': 'usage-key' } }), env, {})).status, 200);
+  await post(share());
+  const waits = [];
+  await worker.scheduled({ scheduledTime: NOW + 181 * DAY }, env, { waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+  assert.equal((await env.GEAR_DB.prepare('SELECT count(*) AS n FROM shares').first()).n, 0);
+  assert.deepEqual(await sweep(env, NOW), []);
+});
+
+test('a deploy is stopped while the database has no id', () => {
+  const config = (id) => `{ // a comment\n "d1_databases": [{ "binding": "GEAR_DB", "database_id": "${id}" }] }`;
+  assert.deepEqual(placeholders(config('00000000-0000-0000-0000-000000000000')), ['GEAR_DB']);
+  assert.deepEqual(placeholders(config('6f0f89cb-55aa-42b5-b07c-f4f1b434976f')), []);
+  assert.match(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.predeploy, /check-deploy\.mjs/);
+});

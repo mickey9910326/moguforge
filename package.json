@@ -7,6 +7,8 @@
     "test": "node --test \"tests/*.test.mjs\"",
     "dev": "wrangler dev",
     "db:migrate": "wrangler d1 migrations apply moguworkshop-drops",
+    "db:migrate:gear": "wrangler d1 migrations apply moguforge-gear",
+    "predeploy": "node tools/check-deploy.mjs",
     "deploy": "wrangler deploy",
     "dev:proxy": "node tools/dev-server.mjs"
   },
