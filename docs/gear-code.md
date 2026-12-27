@@ -32,6 +32,19 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 
 也可以做成連結：`https://mabinogi.moguforge.com/gear/#<完整代碼>`。代碼要放在 `#` 後面，瀏覽器不會把這一段送到伺服器。
 
+## 分享短網址
+
+貼上代碼或打開 `/gear/#…` 時，代碼不會送到伺服器。玩家在頁面上按「分享」時才會送出，換成 `https://mabinogi.moguforge.com/g/<短碼>`，知道網址的人都看得到內容。
+
+伺服器不直接存送來的代碼，會先解開、檢查、過濾再重新編碼（`src/gear/clean.js`）：
+
+- 只留 `normalize.js` 認得的欄位，metadata 再過一次白名單。
+- 不存 `pets` 與 `source`；`capturedAt` 不是正確時間就拿掉。
+- `name` 預設保留，去掉控制字元，最多 32 字。玩家勾「匿名」時不送出也不存。
+- 一起存頁面上的調整，例如武器組、技能段位、提升效益的試算（`public/_shared/gear/adjust.js`）。普洛貓手填的內容不存。
+
+180 天沒有人打開就會刪除，建立的人也可以在同一個瀏覽器刪除。
+
 ## 版本規則
 
 - JSON 裡的 `v` 必須是數字，而且和前綴的版本相同，不同時視為內容損壞。
