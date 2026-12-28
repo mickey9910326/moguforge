@@ -389,6 +389,12 @@ label.g-thing, .g-thing label { cursor: pointer; }
   #gear-result .g-before tbody > tr:first-child > :not([scope="rowgroup"]) { border-top: 0; }
   #gear-result .g-before th[scope="row"] { padding-left: 20px; }
 }
+/* the names of the rows would have room for one character only */
+@media (max-width: 400px) {
+  #gear-result .g-before tr { grid-template-columns: minmax(0, 1fr) 66px 66px 58px; }
+  #gear-result .g-before th[scope="row"] { padding-left: 10px; }
+  #gear-result .g-before tr > :last-child { padding-right: 8px; }
+}
 
 /* tables scroll inside their own box; the first column stays */
 .g-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
