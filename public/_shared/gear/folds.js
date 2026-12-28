@@ -13,17 +13,19 @@ const FOR_CHECKING = ['debug'];
 /** Small cards that are only to look at: folded at every width until they are opened. */
 const START_FOLDED = ['pets', 'traits'];
 const KEY = 'mw-gear-folds';
+/** The pages with one calculator remember their own cards. */
+export const CALC_KEY = 'mw-calc-folds';
 
-function read(storage) {
+function read(storage, key) {
   try {
-    const saved = JSON.parse(storage.getItem(KEY));
+    const saved = JSON.parse(storage.getItem(key));
     return Object.fromEntries([...CARDS, ...INNER].filter((id) => !GAIN_FOLDS.includes(id) && typeof saved[id] === 'boolean').map((id) => [id, saved[id]]));
   } catch { return {}; } // no storage, or not ours
 }
 
 /** storage: localStorage or null. narrow: the cards are in one column. */
-export function createFolds(storage) {
-  const chosen = read(storage);
+export function createFolds(storage, key = KEY) {
+  const chosen = read(storage, key);
   const now = { ...chosen };
   return {
     isOpen: (id, narrow) => now[id] ?? (GAIN_FOLDS.includes(id) || ![...INNER, ...FOR_CHECKING, ...START_FOLDED].includes(id) && (!narrow || OPEN_WHEN_NARROW.includes(id))),
@@ -31,7 +33,7 @@ export function createFolds(storage) {
       now[id] = open;
       if (GAIN_FOLDS.includes(id)) return;
       chosen[id] = open;
-      try { storage.setItem(KEY, JSON.stringify(chosen)); } catch { /* works for this visit only */ }
+      try { storage.setItem(key, JSON.stringify(chosen)); } catch { /* works for this visit only */ }
     },
     show(id) { now[id] = true; },
   };

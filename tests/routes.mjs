@@ -8,7 +8,7 @@ export const zoneOf = (host) => host.split('.').slice(-2).join('.');
 // Pages owned as a prefix (one `/x*` route) instead of exact paths. An exact route never matches
 // a URL with a query string, and the tunnel redirects only the older pages' ?query away, so a
 // shared /drops/?fbclid=… link fell through to the tunnel's 404. The tunnel has nothing under these.
-const PREFIX_PAGES = new Set(['/drops/', '/gear/', '/starchart/']);
+const PREFIX_PAGES = new Set(['/drops/', '/gear/', '/starchart/', '/music/', '/healing/']);
 
 // The Worker may only own the site's own pages (with and without the trailing
 // slash) plus /_shared/* and /api/drops/*, and on the new host the shared gears; everything else on the host belongs to the tunnel.
