@@ -1,13 +1,14 @@
-export const RELEASES_URL = 'https://cdn.elden-mogu.com/mogugi/releases.json';
+export const RELEASES_URL = 'https://cdn.moguforge.com/mogugi/releases.json';
 export const GITHUB_RELEASES = 'https://github.com/mickey9910326/mogugi/releases';
 
-const CDN_PREFIX = 'https://cdn.elden-mogu.com/';
+// The list published for v0.8.2 and before links to the old host.
+const CDN_PREFIXES = ['https://cdn.moguforge.com/', 'https://cdn.elden-mogu.com/'];
 const GITHUB_PREFIX = 'https://github.com/';
 
 const isStr = (v) => typeof v === 'string' && v !== '';
 
 function asset(a) {
-  if (!a || !isStr(a.name) || !isStr(a.url) || !a.url.startsWith(CDN_PREFIX)) return null;
+  if (!a || !isStr(a.name) || !isStr(a.url) || !CDN_PREFIXES.some((p) => a.url.startsWith(p))) return null;
   return { name: a.name, url: a.url };
 }
 

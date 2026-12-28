@@ -5,7 +5,7 @@ import {
   renderNotes, downloadHtml, changelogHtml, unavailableHtml, loadReleases,
 } from '../public/_shared/mogugi/releases.js';
 
-const CDN = 'https://cdn.elden-mogu.com/mogugi';
+const CDN = 'https://cdn.moguforge.com/mogugi';
 
 function rel(tag, { r2 = true, publishedAt = '2026-11-05T16:57:54Z', body = '- x' } = {}) {
   const v = tag.slice(1);
@@ -18,7 +18,7 @@ function rel(tag, { r2 = true, publishedAt = '2026-11-05T16:57:54Z', body = '- x
 }
 
 test('constants', () => {
-  assert.equal(RELEASES_URL, 'https://cdn.elden-mogu.com/mogugi/releases.json');
+  assert.equal(RELEASES_URL, 'https://cdn.moguforge.com/mogugi/releases.json');
   assert.equal(GITHUB_RELEASES, 'https://github.com/mickey9910326/mogugi/releases');
 });
 
@@ -37,6 +37,18 @@ test('parseReleases drops download links outside the cdn and bad github urls', (
   assert.equal(r.exe, null);
   assert.equal(r.zip.url, `${CDN}/v0.6.1/mogugi_0.6.1.zip`);
   assert.equal(r.url, GITHUB_RELEASES);
+});
+
+test('parseReleases still accepts links to the old cdn', () => {
+  const old = rel('v0.8.2');
+  old.zip.url = 'https://cdn.elden-mogu.com/mogugi/v0.8.2/mogugi_0.8.2.zip';
+  assert.equal(parseReleases({ releases: [old] })[0].zip.url, old.zip.url);
+});
+
+test('parseReleases rejects a host that only starts like the cdn', () => {
+  const bad = rel('v0.8.2');
+  bad.zip.url = 'https://cdn.moguforge.com.evil.example/x.zip';
+  assert.equal(parseReleases({ releases: [bad] })[0].zip, null);
 });
 
 test('parseReleases keeps valid entries and drops invalid ones', () => {
@@ -85,7 +97,7 @@ test('downloadHtml with mirror links', () => {
 
 test('downloadHtml without mirror links only offers GitHub', () => {
   const html = downloadHtml(rel('v0.5.4', { r2: false }));
-  assert.ok(!html.includes('cdn.elden-mogu.com'), html);
+  assert.ok(!html.includes('cdn.moguforge.com'), html);
   assert.ok(html.includes('到 GitHub 下載'), html);
   assert.ok(html.includes('https://github.com/mickey9910326/mogugi/releases/tag/v0.5.4'), html);
 });
