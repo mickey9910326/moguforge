@@ -99,7 +99,7 @@ export function buildModel(gear, data, given) {
   // The command can also be of the gear with what is tried in 提升效益.
   const changes = procat?.part && gains?.find((p) => p.key === procat.part);
   const tried = changes && ui.tried ? changes.tried() : null;
-  const auto = tried ? Object.fromEntries(Object.entries(autoOf(tried.songs)).map(([f, a]) => [f, a.value === now[f]?.value ? now[f] : { ...a, detail: `提升效益修改後，原本 ${now[f]?.value ?? '讀不到'}` }])) : now;
+  const auto = tried ? Object.fromEntries(Object.entries(autoOf(tried.songs)).map(([f, a]) => [f, a.value === now[f]?.value ? now[f] : { ...a, detail: `${ui.calc ? '' : '提升效益'}修改後，原本 ${now[f]?.value ?? '讀不到'}` }])) : now;
   const values = Object.fromEntries(Object.entries(procat?.FIELDS ?? {}).map(([f, d]) => [f, manual[f] ?? auto[f]?.value ?? d.default]));
   const wornPart = Object.keys(arcana.party ?? {}).map((key) => numbersOf(candidates.find((c) => c.from.worn && c.weaponSet === weaponSet), options).part(key)).find((p) => p?.column);
   const look = lookedAt({ gear, table, unmet, ui, candidates, options });

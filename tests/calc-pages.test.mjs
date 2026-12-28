@@ -4,18 +4,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CALC_KEY, createFolds } from '../public/_shared/gear/folds.js';
 import { buildModel, freshUi, renderPage, renderSections } from '../public/_shared/gear/view.js';
-import { character, held, rank, tables } from './fixtures/gear/fake.mjs';
+import { calcRows } from './fixtures/gear/calc-rows.mjs';
+import { ALL_OPEN, character, held, tables } from './fixtures/gear/fake.mjs';
 
 const read = (path) => readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8');
 const [WAND, HARP] = [1650001, 45145];
-const data = tables({
-  arcana: [{ class_id: 2, local_name: '聖詠者' }, { class_id: 7, local_name: '幻變槍手' }],
-  arcana_level: [{ class_id: 2, arcana_level: 10, var1: 10, var5: 7, description: '' }],
-  skill_rank: [
-    rank(30006, 15, { var1: 78, var2: 5, var3: 91 }), rank(30008, 15, { var1: 205, var9: 227 }), rank(59000, 15, { var1: 800, var2: 7 }), rank(59001, 15, { var1: 500, var2: 3 }),
-    rank(59009, 15, { var6: 180000, var11: 0.005, var12: 0.001, var15: 500 }), rank(10006, 15, { var5: 10, var6: 30 }),
-    rank(53101, 15, { var3: 300000, var5: 20, var6: 20, var7: 11 }), rank(53103, 15, { var3: 300000, var5: 11, var6: 11, var7: 11, var8: 20, var9: 20 }), rank(53106, 15, { var3: 300000, var5: 10, var6: 9 })],
-});
+const data = tables(calcRows);
 const RANKS = Object.fromEntries([30006, 30008, 59000, 59001, 59009, 10006, 53101, 53103, 53106].map((id) => [id, 15]));
 const gearOf = (classId, items) => {
   const gear = character(classId, items, { ranks: RANKS, arcanaLevel: 10 });
@@ -43,6 +37,13 @@ test('the numbers are those of the gear page', () => {
     assert.ok(only.now.some(Number.isFinite));
     assert.deepEqual(only.now, both.find((p) => p.key === calc).now);
   }
+});
+
+test('the switch of the command does not name the card of the gear page', () => {
+  const at = (calc) => { const ui = { ...freshUi(), calc, tried: true, trial: { on: ['play'], picks: {} }, gains: { ...freshUi().gains, play: '5' }, fieldFolds: ALL_OPEN, isOpen: () => true }; return renderSections(buildModel(bishop, data, ui), ui).fields; };
+  assert.match(at(null), /提升效益修改後<\/button>[\s\S]*提升效益修改後，原本/);
+  assert.match(at('music'), /修改後的裝備<\/button>[\s\S]*"[^"]*修改後，原本/);
+  assert.ok(!at('music').includes('提升效益'));
 });
 
 test('without the weapon or with another arcana it says why there is nothing', () => {
