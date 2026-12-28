@@ -1,6 +1,6 @@
 // The models and pet houses of the farm that raise the songs, for 提升效益: a row for each kind, to be picked from a list. Of a kind only the highest counts, and the kinds add up.
 import { farmList, musicModels } from './farm.js';
-import { NONE, percent } from './limits.js';
+import { NONE, noneOf, percent } from './limits.js';
 
 /** ENHANCED: of a special model; its potion of the music works twice, with at most 2 each time. */
 const ENHANCED = [1, 2, 3, 4];
@@ -16,6 +16,7 @@ const shortName = (name) => String(name ?? '').replace(/^浪漫農場(?=.)/, '')
 export function farmRows(gear, data) {
   const placed = farmList(gear, data).filter((r) => r.music);
   const known = musicModels(data);
+  const none = noneOf(gear.farm);
   return KINDS.flatMap(({ kind, name, note, more = [] }) => {
     const best = placed.filter((r) => r.music.kind === kind).sort((a, b) => b.music.value - a.music.value)[0];
     const own = best ? { name: shortName(best.name) || name, value: best.music.value } : { name: '', value: 0 };
@@ -26,7 +27,7 @@ export function farmRows(gear, data) {
     const sorted = [...all, own].map((m, i) => [m, i]).sort(([a, i], [b, j]) => a.value - b.value || i - j).map(([m]) => m);
     if (sorted.length < 2) return [];
     const id = `music:農場:${kind}`;
-    const steps = sorted.map((m) => ({ label: m.value ? `${percent(m.value)} ${m.name}` : NONE, goal: m.value ? m.name : NONE, short: percent(m.value), raise: m.value === own.value ? {} : { [id]: m.value - own.value } }));
-    return [{ id: `top:${id}`, kind: '農場', name, note, guess: false, unit: '%', choice: true, from: own.name || NONE, now: percent(own.value), at: sorted.indexOf(own), steps, details: [[own.name || '目前', percent(own.value)]] }];
+    const steps = sorted.map((m) => ({ label: m.value ? `${percent(m.value)} ${m.name}` : none, goal: m.value ? m.name : none, short: percent(m.value), raise: m.value === own.value ? {} : { [id]: m.value - own.value } }));
+    return [{ id: `top:${id}`, kind: '農場', name, note, guess: false, unit: '%', choice: true, from: own.name || none, now: percent(own.value), at: sorted.indexOf(own), steps, details: [[own.name || '目前', own.value ? percent(own.value) : none]] }];
   });
 }

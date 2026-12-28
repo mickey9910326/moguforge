@@ -3,7 +3,7 @@
 import { awakening, conditionList, echoList, egoList, grandmaster, metalwareList, oghamList, relicList, setList, talentList } from './bonuses.js';
 import { ACCESSORIES, COIN } from './healing-limits.js';
 import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
-import { NONE, RELIC_ENCHANTS } from './limits.js';
+import { NONE, noneOf, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { oghamFactor } from './rates.js';
 import { HALO } from './healing.js';
@@ -34,7 +34,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     const text = at(pocket) ? tell(at(pocket), pocket) : '';
     return text || places.includes(pocket) ? [[where(pocket), text || (at(pocket) ? NONE : '沒有裝備')]] : [];
   });
-  const orNone = (rows) => (rows.length ? rows : [['', NONE]]);
+  const orNone = (rows, none = NONE) => (rows.length ? rows : [['', none]]);
   const ofLines = (code, label, places = []) => orNone(each(places, (it, pocket) => {
     const sum = linesOf(code, [{ pocket, item: it }], { gear, data }).parts.reduce((n, [l, v]) => n + (l === label ? v : 0), 0);
     return sum ? share(sum) : '';
@@ -48,7 +48,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
     const of = (lines) => lines.filter((l) => l.code === code && l.value !== null).map(text).join('、');
     return [...each(places, (it) => of(metalwareList(it, data))), ['回音石', of(echoList(gear, data).flatMap((e) => e.awakening)) || NONE]];
   };
-  const totems = (key, takes = () => true, told = share) => orNone((gear.totems ?? []).filter((e) => e?.item && takes(e.item.id)).flatMap(({ item: { id, metadata } }) => { const v = Number(parseMeta(metadata, TOTEM_KEYS)[key]); return v ? [[nameOf(id), told(v)]] : []; }));
+  const totems = (key, takes = () => true, told = share) => orNone((gear.totems ?? []).filter((e) => e?.item && takes(e.item.id)).flatMap(({ item: { id, metadata } }) => { const v = Number(parseMeta(metadata, TOTEM_KEYS)[key]); return v ? [[nameOf(id), told(v)]] : []; }), noneOf(gear.totems));
   const ofSet = (id) => {
     const total = setList(worn.map((e) => e.item), data).find((s) => s.id === id);
     const pieces = each([], (it) => { const points = setList([it], data).find((s) => s.id === id)?.points; return points ? `${points} 點` : ''; });
@@ -81,7 +81,7 @@ export function detailsOf(part, { gear, weaponSet }, { data, arcana }) {
       'healing:魔力賦予': enchants(HEALING, [BODY]), 'healing:慈悲的': [['衣服接頭', prefix ? data.optionsets[prefix]?.local_name ?? `#${prefix}` : NONE]],
       ...Object.fromEntries(['工匠改造', '改造', '聖火'].map((label) => [`healing:${label}`, ofLines(HEALING, label)])), 'healing:遺物': onRelics(RELIC_ENCHANTS.present),
       'healing:治癒圖騰': totems('IMITHE', (id) => id !== COIN), 'healing:布里萊赫的硬幣': totems('IMITHE', (id) => id === COIN),
-      'healing:護身符': orNone(charms.map(([id, m]) => [nameOf(id), share(Number(m.MIETBV))])),
+      'healing:護身符': orNone(charms.map(([id, m]) => [nameOf(id), share(Number(m.MIETBV))]), noneOf(gear.totems)),
       'healing:秘法覺醒': [[arcana.name, awake?.level ? `${awake.level} 級` : NONE]],
       erg: erg('IMEET', 'IMEEL'), 'healing:黑暗聚能': erg('IMDEET', 'IMDEEL'), 'healing:特殊改造': mine(upgrade && `${upgrade.type ? `${upgrade.type} 型 ` : ''}${upgrade.level} 階`), 'healing:武器品質': mine(Number(meta.IMRBV) ? share(Number(meta.IMRBV)) : ''),
       'healing:精靈打磨': step(102), 'amount:growth': step(101), 'amount:control': step(103), 'ego:boost': step(304), 'healing:武器本身': [[nameOf(item?.id), null]], 'healing:武器改造': [[nameOf(item?.id), null]],

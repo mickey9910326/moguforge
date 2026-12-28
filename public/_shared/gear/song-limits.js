@@ -1,7 +1,7 @@
 // How far each source of the songs of 聖詠者 goes, for 提升效益 (limits.js).
 import { farmRows } from './farm-limits.js';
 import { ACCESSORIES } from './healing-limits.js';
-import { brokenMost, limitRows, NONE, percent, range, RELIC_ENCHANTS } from './limits.js';
+import { brokenMost, limitRows, NONE, noneOf, percent, range, RELIC_ENCHANTS } from './limits.js';
 import { round } from './support-effects.js';
 
 /**
@@ -50,12 +50,11 @@ export function songLimits({ gear, data, now, songs, upgrades, quality, reforges
   relics('music:遺物', data.optionsets[RELIC_ENCHANTS.genuine], 1, '每件 +1%');
   relics('instrument:遺物', data.optionsets[RELIC_ENCHANTS.present], 0.3, '每件 +0.3%，只加戰場與活潑板的攻擊力');
 
-  if (Array.isArray(gear.totems)) { // an old code tells nothing about them
-    under('圖騰與護身符');
-    oneByOne('music:圖騰', '音樂效果圖騰', MOST.totem);
-    add('instrument:圖騰', '布里萊赫的硬幣（支援）', range(1, 10).map((n) => ({ to: (n * MOST.coin) / 10 })));
-    oneByOne('time:圖騰', '布里萊赫的硬幣持續時間', MOST.coinTime, { unit: '', suffix: ' 秒', metric: 'seconds', note: '支援圖騰，三首歌都加；和攻擊力各自隨機 1～20 秒' });
-  }
-  if (Array.isArray(gear.farm)) rows.push(...farmRows(gear, data));
+  under('圖騰與護身符');
+  const none = noneOf(gear.totems);
+  oneByOne('music:圖騰', '音樂效果圖騰', MOST.totem, { none });
+  add('instrument:圖騰', '布里萊赫的硬幣（支援）', range(1, 10).map((n) => ({ to: (n * MOST.coin) / 10 })), { none });
+  oneByOne('time:圖騰', '布里萊赫的硬幣持續時間', MOST.coinTime, { none, unit: '', suffix: ' 秒', metric: 'seconds', note: '支援圖騰，三首歌都加；和攻擊力各自隨機 1～20 秒' });
+  rows.push(...farmRows(gear, data));
   return rows;
 }

@@ -1,7 +1,7 @@
 // How far each source of the healing of 聖詠者 goes, for 提升效益: what the gear has now, each step up to the most there is, and what to add in the formulas to get there.
 import { awakening, metalwareList } from './bonuses.js';
 import { ITEM_KEYS } from './keys.js';
-import { brokenMost, limitRows, NONE, percent, range, RELIC_ENCHANTS } from './limits.js';
+import { brokenMost, limitRows, NONE, noneOf, percent, range, RELIC_ENCHANTS } from './limits.js';
 import { parseMeta } from './meta.js';
 import { round } from './support-effects.js';
 
@@ -26,11 +26,10 @@ export function limitsOf({ gear, data, worn, mainEntry, mana, isEgo, now, reforg
   under('裝備');
   oneByOne('healing:聖水', '聖水', MOST.holy, { note: '8 個部位各 10%' });
   under('圖騰與護身符');
-  if (Array.isArray(gear.totems)) { // an old code tells nothing about them
-    oneByOne('healing:治癒圖騰', '治癒圖騰', MOST.totem);
-    oneByOne('healing:布里萊赫的硬幣', '布里萊赫的硬幣（支援）', MOST.coin);
-    oneByOne('healing:護身符', '護身符', MOST.charm, { note: '10%，追加屬性石再 +2%' });
-  }
+  const none = noneOf(gear.totems);
+  oneByOne('healing:治癒圖騰', '治癒圖騰', MOST.totem, { none });
+  oneByOne('healing:布里萊赫的硬幣', '布里萊赫的硬幣（支援）', MOST.coin, { none });
+  oneByOne('healing:護身符', '護身符', MOST.charm, { none, note: '10%，追加屬性石再 +2%' });
   under('裝備');
   const body = worn.find((e) => e.pocket === BODY)?.item;
   const gracious = data.optionsets[GRACIOUS];

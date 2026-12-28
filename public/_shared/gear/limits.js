@@ -11,6 +11,8 @@ export const RELIC_ENCHANTS = { genuine: 21696, present: 31792 };
 export const RELIC_MOST = 4;
 export const LIMIT_KINDS = [BUFF_KIND, '武器', ...Object.values(SONG_GEARS), '稱號與才能', '裝備', '秘法與歐甘', RELIC_KIND, '圖騰與護身符', '農場'];
 export const NONE = '沒有';
+/** What there is of a list of the gear when it has nothing: a code without the list does not tell, and the player picks what is there. */
+export const noneOf = (list) => (Array.isArray(list) ? NONE : '沒讀到');
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 /** The most levels of a reforge with a broken limit, by the most without, a quarter more: LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, tw171, for 1 to 20. */
 export const brokenMost = (row, most) => (row.limit_break ? most + Math.ceil(most / 4) : most);
@@ -31,8 +33,8 @@ export function limitRows(now) {
   const has = (id) => now[id] ?? 0;
   const push = (id, name, from, steps, at, { unit = '', note = '', guess = false, metric } = {}) => rows.push({ id: `top:${id}`, kind, name, note, guess, unit, from, at, steps, ...(metric && { metric }) });
   /** One source; steps: [{ to, label, goal, over }]. Nothing at all and what the gear has are steps too. */
-  const add = (id, name, steps, { unit = '%', suffix = '', from, ...more } = {}) => {
-    const shown = (v) => (unit === '%' || !v ? percent(v) : `+${round(v)}${suffix}`);
+  const add = (id, name, steps, { unit = '%', suffix = '', none = NONE, from, ...more } = {}) => {
+    const shown = (v) => (!v ? none : unit === '%' ? percent(v) : `+${round(v)}${suffix}`);
     const known = steps.filter((s) => Number.isFinite(s.to) && s.to > 0);
     if (!known.length) return;
     const mine = round(has(id), 4);

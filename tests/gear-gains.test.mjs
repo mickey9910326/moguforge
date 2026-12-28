@@ -446,9 +446,10 @@ test('the totem of the healing and the coin are told apart, each with its own mo
   assert.equal(thing(p, 'top:healing:治癒圖騰').text, '+10%');
   assert.equal(tops.find((r) => r.id === 'top:healing:布里萊赫的硬幣').text, '+3%，最高 +20%');
   assert.ok(full.includes('治癒圖騰') && !tops.some((r) => r.id === 'top:healing:治癒圖騰'));
-  // A code from before the totems were read tells nothing about them.
+  // A code from before the totems were read tells nothing about them, so the player picks.
   const old = short(); delete old.totems;
-  assert.ok(!limited(old).tops.some((r) => /圖騰|硬幣|護身符/.test(r.id)));
+  const untold = limited(old).p.sources.filter((r) => r.kind === '圖騰與護身符');
+  assert.deepEqual(untold.map((r) => [r.from, r.steps[r.at].label, r.details[0].lines]), Array(3).fill(['沒讀到', '沒讀到', [['', '沒讀到']]]));
 });
 
 test('the levels of the reforge go to 20, and past that with a broken limit', () => {
@@ -623,7 +624,8 @@ test('the songs: ticked, the numbers are those of the same gear with the most of
     assert.notDeepEqual(values(made.after), values(p.now), `${id} does something`);
     assert.equal(made.changes, id.endsWith('圖騰') ? 1 : 3);
   }
-  assert.ok(!songsOf(songGear()).sources.some((r) => r.id === 'top:music:圖騰'), 'an old code tells nothing about the totems');
+  const untold = songsOf(songGear()).sources.filter((r) => r.kind === '圖騰與護身符');
+  assert.deepEqual(untold.map((r) => [r.from, r.steps[r.at].label, r.details[0].lines]), Array(3).fill(['沒讀到', '沒讀到', [['', '沒讀到']]]), 'an old code tells nothing about the totems');
 });
 
 test('the reforges of the speeds are of the shoes and the accessories, and count before all else', () => {
@@ -885,13 +887,13 @@ test('each source tells where it comes from, place by place, those without it to
   assert.deepEqual([music.length, music[0].name, music[0].lines.find(([where]) => where === '手')], [1, '', ['手', '+5%']]);
 });
 
-test('how far a reforge goes with a broken limit', () => {
-  // LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, for a most of 1 to 20.
 test('the songs say so when the code tells nothing about the farm', () => {
   const told = (gear) => modelOf(gear).party.find((p) => p.key === 'music').groups.map((g) => g.missing.some((m) => m.includes('農場')));
   assert.deepEqual([told(bishop()), told(bishop({ farm: [] }))], [[true], [false]], 'an empty farm was read');
 });
 
+test('how far a reforge goes with a broken limit', () => {
+  // LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, for a most of 1 to 20.
   const client = [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20, 22, 23, 24, 25];
   assert.deepEqual(client.map((_, i) => brokenMost({ limit_break: 1 }, i + 1)), client);
   assert.equal(brokenMost({ limit_break: 1 }, 0), 0, 'a place that takes none');
@@ -1276,7 +1278,15 @@ test('the farm is a list to pick from for each kind of model, which add up', () 
   assert.deepEqual(values(pick({ ordinary: 3, special: 0, pet: 1 })), values(of([{ facility: 2, text: '' }, { facility: 6, text: 'PHSLOT2:s:1;' }]).now), 'as with those on the farm');
   assert.deepEqual(values(pick({ ordinary: 1 })), values(p.now), 'another one that gives the same');
   assert.deepEqual(values(pick({ ordinary: 0, special: 0 })), values(of([]).now));
-  assert.ok(!of(undefined).sources.some((r) => r.kind === '農場'), 'a code without the farm tells nothing about it');
+  // A code without the farm: the same list, from what was not read.
+  const untold = of(undefined);
+  const lists = untold.sources.filter((r) => r.kind === '農場');
+  assert.deepEqual(lists.map((r) => [r.from, r.steps[r.at].label]), Array(3).fill(['沒讀到', '沒讀到']));
+  assert.deepEqual(lists.map((r) => r.steps.length), of([]).sources.filter((r) => r.kind === '農場').map((r) => r.steps.length));
+  const most = lists.reduce((t, r) => pickStep(t, r, r.steps.length - 1), START_TRIAL);
+  const same = of([]).sources.filter((r) => r.kind === '農場').reduce((t, r) => pickStep(t, r, r.steps.length - 1), START_TRIAL);
+  assert.deepEqual(values(of(undefined, most).after), values(of([], same).after));
+  assert.ok(of(undefined, most).after[0] > untold.now[0]);
 });
 
 test('the coin makes all songs longer, and how much can be tried without a change of its other effects', () => {
