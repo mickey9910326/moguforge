@@ -39,7 +39,7 @@ import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], debugData: 'all', shareName: '', isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], debugData: 'all', shareName: '', calc: null, isOpen: () => false, img: () => '' });
 
 /** For the next gear: the ticked buffs and the like are the player's, not of the code. Those of a share are of who made it, so only the way of looking stays. keepDolls: each arcana wants others. */
 export const nextUi = (ui, keepDolls) => ({
@@ -47,6 +47,14 @@ export const nextUi = (ui, keepDolls) => ({
   ...(ui && { gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }),
   ...(ui && !ui.shared && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null }),
 });
+
+/** The pages with one calculator, by the part of `party` they are about (ui.calc): their cards in order. */
+export const CALCS = {
+  music: { gains: '調整裝備', rates: '技能效果', detail: '娃娃背包', procat: '普洛貓指令' },
+  debuff: { gains: '調整裝備', rates: '技能效果' },
+};
+/** What such a page has of `party`. It has no stat panel, so nothing is told apart from one. */
+const partyFor = (party, calc) => party?.filter((p) => p.key === calc).map((p) => ({ ...p, groups: p.groups.map((g) => ({ ...g, from: { ...g.from, apart: '' } })) })) ?? null;
 
 /** Which gear each song is taken from, for its command: { [battle, vivace, march]: { gear, weaponSet, name, part: with all songs } }, or null without an instrument. */
 function songGears(party, candidates, options) {
@@ -81,7 +89,8 @@ export function buildModel(gear, data, given) {
   const weaken = { weaponSet, ranks, circles: circles?.chosen ?? ui.circles };
   const best = debuffSets(gear, data, weaken);
   const comparison = compareSets(gear, data, ui);
-  const { candidates, options, rates, party, figures } = bestNumbers(gear, data, ui);
+  const { candidates, options, rates, party: parts, figures } = bestNumbers(gear, data, ui);
+  const party = ui.calc ? partyFor(parts, ui.calc) : parts;
   if (forSongs) { const best = dolls.best(); options.dolls = { chosen: ui.buffs.find((b) => b.kind === DOLLS), best: songBuff(best) }; }
   const gains = gainsOf(party, candidates, options, ui.gains, ui.trial);
   const autoOf = (songs) => (procat ? withDolls(procat, procat.auto({ gear, data, weaponSet, manualFarm, table, circles, manual, arcana, buffs: options.buffs, curiosity: ui.curiosity, songs }), dolls, () => [table, sourcesWith({ trial: statsOfDolls(dolls.effects) })]) : {});
@@ -285,7 +294,7 @@ function detailSection({ detail: d, look, selected, dolls, procat }, ui) {
       const folds = FOLDED_LISTS.includes(s.list);
       const open = !folds || ui.isOpen(listFold(s.list));
       return `<div class="g-block g-detail"><h3>${folds ? foldButton(s.list, s.rows.length, open) : esc(s.title)}</h3>${open ? s.rows.map(line).join('') : ''}</div>`;
-    }).join('')}${selected === OF_DOLLS ? `${dollsSection(dolls, ui)}<p class="g-note">${dolls.kind === 'music' ? '會算進音樂效果與普洛貓指令' : procat ? '只用在普洛貓指令' : '只供比較'}，不加進素質。</p>` : ''}`;
+    }).join('')}${selected === OF_DOLLS ? `${dollsSection(dolls, ui)}${dollsNote(dolls.kind === 'music' ? '會算進音樂效果與普洛貓指令' : procat ? '只用在普洛貓指令' : '只供比較')}` : ''}`;
 }
 
 const HEAD = {
@@ -352,8 +361,22 @@ function noticeSection(ui) {
 /** The cards behind 除錯 whose game data page.js loads only once that is open; ui.debugData is false until then. */
 export const DEBUG_CARDS = ['astrology', 'traits', 'pets'];
 
+const dollsNote = (text) => `<p class="g-note">${text}，不加進素質。</p>`;
+/** renderSections() of a page of CALCS. For a code it has no numbers of there is only the card that says why. */
+function calcSections(model, ui) {
+  const { party, gains, dolls } = model;
+  const notice = noticeSection(ui);
+  if (!party) return { notice, rates: '<p class="g-dim">這個計算機只支援聖詠者，這份代碼目前的秘法不是聖詠者。</p>' };
+  const rates = ratesSection(model, ui);
+  if (!gains) return { notice, rates };
+  const all = { gains: () => gainsSection(gains, ui, dolls), rates: () => rates, detail: () => dollsSection(dolls, ui) + dollsNote('會算進音樂效果與普洛貓指令') };
+  return { notice, ...Object.fromEntries(Object.keys(CALCS[ui.calc]).filter((id) => all[id]).map((id) => [id, all[id]()])),
+    ...('procat' in CALCS[ui.calc] && { fields: fieldsSection(model, ui), command: commandSection(model) }) };
+}
+
 /** { [section id]: html }; page.js puts each into its own element. Those of DEBUG_CARDS are only there when the code has something to show in them, compare only for a code with extra equipment sets, gains for one with the songs or the healing. */
 export function renderSections(model, ui) {
+  if (ui.calc) return calcSections(model, ui);
   const unread = unreadSection(model.gear);
   const extras = { astrology: astrologySection(model, ui), traits: traitsSection(model, ui), pets: petsSection(model) };
   return {
@@ -380,13 +403,16 @@ const debugArea = (open, cards) => cards && `<div class="g-debug"><button type="
 /** The whole result area. isOpen: (card id) => whether it is unfolded. */
 export function renderPage(model, ui, isOpen = () => true) {
   const s = renderSections(model, ui);
-  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${id === 'rates' && model.party ? '秘法技能效果' : TITLES[id]}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
+  const card = (id, body, attrs) => `<section class="card g-${id}" id="gear-${id}"><h2><button type="button" class="g-head" data-fold="${id}" aria-expanded="${isOpen(id)}" aria-controls="gear-${id}-body">${CALCS[ui.calc]?.[id] ?? (id === 'rates' && model.party ? '秘法技能效果' : TITLES[id])}${TAGS[id] ? `<span class="g-tag">${TAGS[id]}</span>` : ''}</button></h2><div id="gear-${id}-body" ${attrs}${isOpen(id) ? '' : ' hidden'}>${body}</div></section>`;
   const plain = (id) => card(id, s[id], `class="g-body" data-section="${id}"`);
+  const commands = () => card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"');
+  const noticeRow = `<div class="g-notice" data-section="notice">${s.notice}</div>`;
+  if (ui.calc) return noticeRow + Object.keys(CALCS[ui.calc]).map((id) => (id === 'procat' ? (s.fields === undefined ? '' : commands()) : s[id] === undefined ? '' : plain(id))).join('');
   const [large, small] = [['compare', 'unread', 'astrology'], ['traits', 'pets']].map((ids) => ids.filter((id) => s[id] !== undefined).map(plain).join(''));
-  return `<div class="g-notice" data-section="notice">${s.notice}</div>
+  return `${noticeRow}
     ${plain('overview')}${s.gains === undefined ? '' : plain('gains')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
-    ${card('procat', `<div data-section="fields">${s.fields}</div><div data-section="command">${s.command}</div>`, 'class="g-commands"')}
+    ${commands()}
     ${card('todo', TODO, '')}${debugArea(isOpen('debug'), `${large}${small && `<div class="g-small">${small}</div>`}`)}`;
 }
 

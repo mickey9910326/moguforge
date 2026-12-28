@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>音樂計算機‧魔古工坊</title>
+<meta name="description" content="計算聖詠者戰場的序曲、活潑板與進行曲的效果，比較換裝備、稱號與增益後差多少。">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="魔古工坊">
+<meta property="og:title" content="音樂計算機‧魔古工坊">
+<meta property="og:description" content="計算聖詠者戰場的序曲、活潑板與進行曲的效果，比較換裝備、稱號與增益後差多少。">
+<link rel="icon" href="/_shared/img/mogu-chicken-32.png" type="image/png">
+<link rel="apple-touch-icon" href="/_shared/img/mogu-chicken-180.png">
+<meta property="og:image" content="https://mabinogi.elden-mogu.com/_shared/img/mogu-chicken-256.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="/_shared/theme.js"></script>
+<script defer src="https://moguumami.moguforge.com/mw.js" data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com" data-exclude-hash="true"></script>
+<link rel="stylesheet" href="/_shared/site.css">
+<link rel="stylesheet" href="/_shared/gear/gear.css">
+<script type="module" src="/_shared/nav.js"></script>
+<script type="module" src="/_shared/gear/page.js"></script>
+</head>
+<body>
+<em-nav current=""></em-nav>
+<main class="gear" data-calc="music">
+  <div class="g-heading"><h1>音樂計算機</h1></div>
+  <p>在 mogugi 按「輸出裝備代碼」，把聖詠者的代碼貼到這裡，就能調整裝備、稱號與增益，比較三首歌的效果差多少。</p>
+  <form id="gear-form">
+    <input id="gear-code" type="text" aria-label="裝備代碼" aria-describedby="gear-error" placeholder="mogugi-gear:…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn line" type="submit">讀取</button>
+  </form>
+  <div class="g-tools">
+    <div class="g-examples" role="group" aria-labelledby="gear-examples-label">
+      <span id="gear-examples-label" class="g-dim">看範例</span>
+      <button type="button" class="btn line" data-example="bishop" aria-pressed="false">聖詠者</button>
+    </div>
+  </div>
+  <p id="gear-example-note" class="g-example-note" hidden></p>
+  <p id="gear-error" role="alert" hidden></p>
+  <p id="gear-status" role="status" hidden></p>
+  <div id="gear-result" hidden></div>
+
+  <footer>魔古工坊 ‧ 非官方玩家工具，與遊戲營運商無關</footer>
+</main>
+</body>
+</html>

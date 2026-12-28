@@ -4,7 +4,7 @@ import { imageUrl, latest, table } from '../gamedata.js';
 import { loadGearData } from './data.js';
 import { loadDebugData, loadExtraData } from './extra-data.js';
 import { buildModel, DEBUG_CARDS, mergeFormulas, nextUi, rateFormulas, renderPage, renderSections } from './view.js';
-import { CARDS, createFolds, INNER } from './folds.js';
+import { CALC_KEY, CARDS, createFolds, INNER } from './folds.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
@@ -17,6 +17,8 @@ import { renderSupport } from './support.js';
 import { createUsage } from './usage.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
+/** The part of 提升效益 a page with one calculator is about; null on /gear/, the only one with shares and the list of arcana. */
+const calc = $('main').dataset.calc ?? null;
 const form = $('#gear-form');
 const code = $('#gear-code');
 const error = $('#gear-error');
@@ -30,11 +32,12 @@ const shareButton = $('#gear-share');
 const anonymous = $('#gear-anonymous');
 const sharedRow = $('#gear-shared');
 const sharedUrl = $('#gear-share-url');
+const sharing = calc ? [] : [shareButton, anonymous.closest('label')];
 
 const oneColumn = matchMedia('(max-width: 899px)'); // the breakpoint of .g-top in gear.css
-const folds = createFolds((() => { try { return localStorage; } catch { return null; } })());
+const folds = createFolds((() => { try { return localStorage; } catch { return null; } })(), calc ? CALC_KEY : undefined);
 const countUsage = createUsage();
-const isOpen = (id) => folds.isOpen(id, oneColumn.matches);
+const isOpen = (id) => folds.isOpen(id, !calc && oneColumn.matches);
 
 let gear = null;
 let data = null;
@@ -46,8 +49,10 @@ let example = null; // the button of the sample on show
 let adjust = null; // of a shared gear, until all of it is on the page
 
 const support = $('#gear-support');
-support.innerHTML = renderSupport();
-$('button', support).addEventListener('click', ({ currentTarget: b }) => b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')));
+if (support) {
+  support.innerHTML = renderSupport();
+  $('button', support).addEventListener('click', ({ currentTarget: b }) => b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')));
+}
 
 const say = (text) => { status.textContent = text; status.hidden = !text; };
 
@@ -78,7 +83,7 @@ function renderAll() {
   result.hidden = false;
   readImages(result);
   for (const b of actions) { b.hidden = false; b.disabled = !model.procat; b.title = model.noProcat; }
-  for (const el of [shareButton, anonymous.closest('label')]) el.hidden = pauseLeft() > 0;
+  for (const el of sharing) el.hidden = pauseLeft() > 0;
   hideShared();
 }
 
@@ -114,7 +119,7 @@ let onShow = null;
 const stateNow = () => JSON.stringify([packAdjust(ui, model), anonymous.checked]);
 function hideShared() {
   onShow = null;
-  sharedRow.hidden = true;
+  if (sharedRow) sharedRow.hidden = true;
 }
 
 /** Re-renders the sections that changed. keep: the section being typed in, left alone so it keeps focus. */
@@ -216,7 +221,7 @@ async function load(run = ++reading) {
   } catch (e) {
     console.error(e);
     result.hidden = true;
-    for (const b of [...actions, shareButton, anonymous.closest('label')]) b.hidden = true;
+    for (const b of [...actions, ...sharing]) b.hidden = true;
     hideShared();
     error.textContent = '這份代碼的內容有問題，無法顯示';
     error.hidden = false;
@@ -224,7 +229,7 @@ async function load(run = ++reading) {
     return;
   }
   loadDebug();
-  countUsage(gear, example ? 'example' : isSharePath(location.pathname) ? 'shared' : 'own');
+  if (!calc) countUsage(gear, example ? 'example' : isSharePath(location.pathname) ? 'shared' : 'own');
   say(example ? '' : `已讀取${gear.name ? `「${gear.name}」` : ''}的裝備代碼。`);
 }
 
@@ -241,8 +246,8 @@ function markExample(button) {
 async function open(run, id) {
   const classOf = (g) => g?.profile?.multiClass?.currentClassId;
   const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear);
-  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen, shareName: id && !gear.name ? anonymousName(id, classOf(gear)) : '' };
-  intro.hidden = true;
+  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen, calc, shareName: id && !gear.name ? anonymousName(id, classOf(gear)) : '' };
+  if (intro) intro.hidden = true;
   await load(run);
 }
 
@@ -273,7 +278,7 @@ async function openExample(button) {
 
 for (const b of examples) b.addEventListener('click', () => openExample(b));
 
-const TITLE = '裝備模擬‧魔古工坊';
+const TITLE = calc ? document.title : '裝備模擬‧魔古工坊';
 
 /** Takes the code or the share out of the address bar, which must not name another character than the page. Other anchors stay. keep: the code of the link is the one that is read. */
 function dropHash(keep = false) {
@@ -541,38 +546,43 @@ const NOT_SHARED = {
   today: '今天的分享名額已用完，請明天早上 8 點後再試', full: '目前無法建立新的分享', tooBig: '這份裝備的內容太大，無法分享',
 };
 
-anonymous.checked = choice.get();
-anonymous.addEventListener('change', () => { choice.set(anonymous.checked); hideShared(); });
+function startSharing() {
+  anonymous.checked = choice.get();
+  anonymous.addEventListener('change', () => { choice.set(anonymous.checked); hideShared(); });
 
-shareButton.addEventListener('click', async () => {
-  const [run, state] = [reading, stateNow()];
-  shareButton.disabled = true;
-  say('');
-  const adjust = packAdjust(ui, model);
-  const shared = { gear: anonymous.checked ? { ...gear, name: undefined } : gear, adjust: readAdjust(JSON.parse(JSON.stringify(adjust))) };
-  const made = await sendShare({ gear, adjust, anonymous: anonymous.checked }, { fetch });
-  shareButton.disabled = false;
-  if (run !== reading || state !== stateNow()) return; // something else is on the page by now
-  if (!made.ok) { hideShared(); say(NOT_SHARED[made.error] ?? '分享失敗，請稍後再試'); return; }
-  onShow = state;
-  sharedUrl.value = made.url;
-  sharedRow.hidden = false;
-  copyButton.disabled = !made.card;
-  if (made.card) return;
-  await Promise.race([givePicture(made.id, shared), new Promise((r) => setTimeout(r, COPY_WAIT))]);
-  if (onShow === state && sharedUrl.value === made.url) copyButton.disabled = false;
-});
+  shareButton.addEventListener('click', async () => {
+    const [run, state] = [reading, stateNow()];
+    shareButton.disabled = true;
+    say('');
+    const adjust = packAdjust(ui, model);
+    const shared = { gear: anonymous.checked ? { ...gear, name: undefined } : gear, adjust: readAdjust(JSON.parse(JSON.stringify(adjust))) };
+    const made = await sendShare({ gear, adjust, anonymous: anonymous.checked }, { fetch });
+    shareButton.disabled = false;
+    if (run !== reading || state !== stateNow()) return; // something else is on the page by now
+    if (!made.ok) { hideShared(); say(NOT_SHARED[made.error] ?? '分享失敗，請稍後再試'); return; }
+    onShow = state;
+    sharedUrl.value = made.url;
+    sharedRow.hidden = false;
+    copyButton.disabled = !made.card;
+    if (made.card) return;
+    await Promise.race([givePicture(made.id, shared), new Promise((r) => setTimeout(r, COPY_WAIT))]);
+    if (onShow === state && sharedUrl.value === made.url) copyButton.disabled = false;
+  });
 
-sharedUrl.addEventListener('focus', () => sharedUrl.select());
+  sharedUrl.addEventListener('focus', () => sharedUrl.select());
 
-copyButton.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(sharedUrl.value);
-    say('已複製短網址');
-  } catch {
-    sharedUrl.select();
-    say('瀏覽器不讓網頁複製。短網址已選取，請按 Ctrl+C 複製。');
-  }
-});
+  copyButton.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(sharedUrl.value);
+      say('已複製短網址');
+    } catch {
+      sharedUrl.select();
+      say('瀏覽器不讓網頁複製。短網址已選取，請按 Ctrl+C 複製。');
+    }
+  });
+}
 
-if (isSharePath(location.pathname)) openShare(shareIdIn(location.pathname)); else readHash();
+if (!calc) startSharing();
+if (isSharePath(location.pathname)) openShare(shareIdIn(location.pathname));
+else if (calc && codeInHash(location.hash) === null) openExample(examples[0]); // something to calculate with from the start
+else readHash();

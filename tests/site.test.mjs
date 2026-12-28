@@ -16,7 +16,7 @@ export const ALLOWED_ORIGIN_PATHS = [];
 const FOOTER = '魔古工坊 ‧ 非官方玩家工具，與遊戲營運商無關';
 
 // Pages reachable only by typing the URL until launch: no nav item, so em-nav may name none.
-export const UNLISTED_PAGES = [];
+export const UNLISTED_PAGES = ['/healing/', '/music/'];
 
 function htmlFiles(dir = PUBLIC) {
   return readdirSync(dir).flatMap((name) => {
@@ -47,7 +47,7 @@ function readRoutes() {
 }
 
 test('there are pages to check', () => {
-  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/drops/', '/gear/', '/mabilat/', '/mogugi/', '/starchart/']);
+  assert.deepEqual(pages.map((p) => p.path).sort(), ['/', '/drops/', '/gear/', '/healing/', '/mabilat/', '/mogugi/', '/music/', '/starchart/']);
 });
 
 test('every page loads theme.js synchronously before site.css, and nav.js as module', () => {
@@ -294,7 +294,7 @@ test('routeProblems rejects custom domains, extra paths and missing ones', () =>
 
 test('pages the tunnel has nothing under are owned as a prefix, so links with a query (?fbclid=…) reach the Worker', () => {
   const base = [`${HOST}/`, `${HOST}/_shared/*`, `${HOST}/api/drops/*`];
-  for (const page of ['/drops', '/gear', '/starchart']) {
+  for (const page of ['/drops', '/gear', '/starchart', '/music', '/healing']) {
     assert.deepEqual(routeProblems([...base, `${HOST}${page}*`], ['/', `${page}/`]), []);
     assert.ok(routeProblems([...base, `${HOST}${page}`, `${HOST}${page}/`], ['/', `${page}/`]).length > 0, 'exact routes miss ?query');
   }
@@ -356,9 +356,9 @@ test('mabilat page has the control card and split sampling notes', () => {
 const UMAMI_SCRIPT = '<script defer src="https://moguumami.moguforge.com/mw.js" ' +
   'data-website-id="dde7c09f-294c-42ea-9734-59b5b7cd555f" data-domains="mabinogi.elden-mogu.com,mabinogi.moguforge.com"></script>';
 // The # of the gear page can hold the code of a character, and its path the id of a share, which the tracker would send with the URL.
-// The # of the star chart can hold a whole chart.
+// The # of the star chart can hold a whole chart, that of the calculators a code.
 const umamiScript = (path) => {
-  const extra = /gear/.test(path) ? ' data-exclude-hash="true" data-before-send="moguTrack"' : /starchart/.test(path) ? ' data-exclude-hash="true"' : '';
+  const extra = /gear/.test(path) ? ' data-exclude-hash="true" data-before-send="moguTrack"' : /starchart|music|healing/.test(path) ? ' data-exclude-hash="true"' : '';
   return UMAMI_SCRIPT.replace('></script>', `${extra}></script>`);
 };
 
