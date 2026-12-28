@@ -386,17 +386,20 @@ label.g-thing, .g-thing label { cursor: pointer; }
 @container (max-width: 459px) {
   /* the name of a group has a line of its own */
   #gear-result .g-before :is(table, thead, tbody) { display: block; width: 100%; }
-  #gear-result .g-before tr { display: grid; grid-template-columns: minmax(0, 1fr) 82px 82px 76px; }
+  #gear-result .g-before tr { display: grid; grid-template-columns: minmax(0, 1fr) 78px 78px 78px; }
   #gear-result .g-before tr > * { padding-left: 6px; white-space: normal; }
   #gear-result .g-before th[scope="rowgroup"] { grid-column: 1 / -1; }
   #gear-result .g-before tbody > tr:first-child > :not([scope="rowgroup"]) { border-top: 0; }
   #gear-result .g-before th[scope="row"] { padding-left: 20px; }
-}
-/* the names of the rows would have room for one character only */
-@media (max-width: 400px) {
-  #gear-result .g-before tr { grid-template-columns: minmax(0, 1fr) 66px 66px 58px; }
-  #gear-result .g-before th[scope="row"] { padding-left: 10px; }
   #gear-result .g-before tr > :last-child { padding-right: 8px; }
+  /* a long note goes to a line of its own, and on from there */
+  #gear-result .g-before th small:not(:empty) { display: inline-block; max-width: calc(100% - 6px); white-space: normal; }
+}
+/* the names of the rows would have room for one character only; the numbers need 64px (13 分 19 秒) and 64px (▼ 1506.66) */
+@media (max-width: 400px) {
+  #gear-result .g-before tr { grid-template-columns: minmax(0, 1fr) 69px 69px 73px; }
+  #gear-result .g-before tr > *, #gear-result .g-before th[scope="row"] { padding-left: 4px; }
+  #gear-result .g-before tr > :last-child { padding-right: 4px; }
 }
 
 /* tables scroll inside their own box; the first column stays */
