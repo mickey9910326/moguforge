@@ -887,6 +887,11 @@ test('each source tells where it comes from, place by place, those without it to
 
 test('how far a reforge goes with a broken limit', () => {
   // LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, for a most of 1 to 20.
+test('the songs say so when the code tells nothing about the farm', () => {
+  const told = (gear) => modelOf(gear).party.find((p) => p.key === 'music').groups.map((g) => g.missing.some((m) => m.includes('農場')));
+  assert.deepEqual([told(bishop()), told(bishop({ farm: [] }))], [[true], [false]], 'an empty farm was read');
+});
+
   const client = [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20, 22, 23, 24, 25];
   assert.deepEqual(client.map((_, i) => brokenMost({ limit_break: 1 }, i + 1)), client);
   assert.equal(brokenMost({ limit_break: 1 }, 0), 0, 'a place that takes none');

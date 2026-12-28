@@ -313,7 +313,7 @@ const player = (more = {}) => bishop([
 { magicCircles: circlesOf([266, 10]), metaRule: 2, ...more });
 
 test('the songs by quality of the performance', () => {
-  const made = read(player());
+  const made = read(player({ farm: [] }));
   assert.deepEqual(made.missing, []);
   assert.equal(part(made, '音樂技能效果').reduce((n, [, v]) => n + v, 0), 43); // 15 + 15 + 5 + 3 + 2 + 3 of the sync
   const r = byKey(made.rows);
@@ -498,7 +498,7 @@ test('what the code or the tables lack is said, not taken for 0', () => {
   const old = player({ magicCircles: undefined, ranks: { ...RANKS, 10003: undefined } });
   delete old.items[0].item.upgradeEffects;
   old.totems = [{ item: { id: 5160468, metadata: '' } }];
-  assert.deepEqual(read(old).missing, ['裝備的改造效果', '圖騰的音樂效果']);
+  assert.deepEqual(read(old).missing, ['裝備的改造效果', '農場的音樂加成（進一次自己的農場，再重新輸出代碼）', '圖騰的音樂效果']);
   const low = bishop([held(10, INSTRUMENT, '', { upgradeEffects: [{ code: 113, value: 1 }] })], { ranks: { 53101: 15 }, magicCircles: circlesOf() });
   assert.deepEqual(read(low).assumed, ['技能10003', '技能53200', '技能10006', '技能53103', '技能53106']);
 });

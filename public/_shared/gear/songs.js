@@ -129,6 +129,7 @@ export function songPart({ gear, data, arcana, syncRow, circles, worn, main, ref
     ['音樂才能', named(talents, 'musicbuff_bonus')], ['一代宗師', named(master, 'musicbuff_bonus')], ['秘法同步', syncRow?.var10 ?? 0], [SILK_WINGS.label, setOf('music')], [CROWN.label, crownWorn],
     ['農場物品', farmMusic(gear, data)], ['樂器', ownMusic], ['圖騰', totem('IMITMBB')], ['活動與藥水', medal(12) + ticked.inCode]]).concat(raised('music')));
   const music = merged([...gearMusic, ...ticked.all, ['試算', trial.music ?? 0]]);
+  if (!Array.isArray(gear.farm)) missing.add('農場的音樂加成（進一次自己的農場，再重新輸出代碼）');
   if (totems.some((t) => t.id === MUSIC_CHARM && t.meta.IMITMBB === undefined)) missing.add('圖騰的音樂效果');
 
   const quality = rankRow(10006);
