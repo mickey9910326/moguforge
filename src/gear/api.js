@@ -9,7 +9,7 @@ import { siteOf } from './site.js';
 import { WARM } from './warm.js';
 import { ID, contentOf, createShare, dayOf, extendShare, hashIp, listShares, readShare, sweepShares, usageOf } from './shares.js';
 
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 256 * 1024; // of JSON: 20 full extra equipment sets come to about 200 KB
 const MAX_ADJUST = 16 * 1024;
 const FRONT = `${PREFIX}${VERSION}:`;
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'x-robots-tag': 'noindex', 'cache-control': 'no-store' };

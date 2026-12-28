@@ -93,12 +93,25 @@ test('what is no share is refused', async () => {
 
 test('what is too large is refused, also when the length is not told', async () => {
   const { post } = setup();
-  const large = JSON.stringify(share({ more: 'x'.repeat(65_536) }));
+  const large = JSON.stringify(share({ more: 'x'.repeat(262_144) }));
   assert.deepEqual(await errorOf(await post(large)), [413, 'tooBig']);
   const stream = new ReadableStream({ pull(c) { c.enqueue(new Uint8Array(30_000)); } }); // without an end
   assert.deepEqual(await errorOf(await post(null, { body: stream, duplex: 'half' })), [413, 'tooBig']);
   const unmet = Array.from({ length: 200 }, (_, i) => `${i}`.padEnd(100, 'x'));
   assert.deepEqual(await errorOf(await post(share({ adjust: { v: 1, unmet } }))), [413, 'tooBig']);
+});
+
+test('a gear with every extra equipment set full can be shared', async () => {
+  const { call, post } = setup();
+  // The largest items seen are about 800 bytes; 20 sets of 8 are what the game has room for.
+  const item = GEAR.items.map((e) => e.item).reduce((a, b) => (JSON.stringify(b).length > JSON.stringify(a).length ? b : a));
+  const sets = Array.from({ length: 20 }, (_, index) => ({ index, items: Array.from({ length: 8 }, (_, slot) => ({ slot, item })) }));
+  const body = JSON.stringify(share({ gear: { ...GEAR, extraSets: { active: 0, sets } } }));
+  assert.ok(body.length > 100_000, `${body.length}`);
+  const res = await post(body);
+  assert.equal(res.status, 201);
+  const { gear } = await decodeGear((await (await call(`/api/gear/shares/${(await res.json()).id}`)).json()).code);
+  assert.deepEqual(gear.extraSets.sets.map((s) => s.items.length), Array(20).fill(8));
 });
 
 test('two players with the same gear get the same link, which takes one place', async () => {
