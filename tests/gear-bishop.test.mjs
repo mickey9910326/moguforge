@@ -629,3 +629,14 @@ test('the source table has the healing of the chosen weapon set only, and says w
 });
 
 test('the key of the music charm is one a code may hold', () => assert.ok(TOTEM_KEYS.test('IMITMBB')));
+
+test('a skill without its numbers, not learned or not loaded, has no seconds instead of NaN', () => {
+  const ui = { ...freshUi(), isOpen: () => true };
+  const shownOf = (rowsOf) => Object.values(renderSections(buildModel(healer(), tables(rowsOf), ui), ui)).join('');
+  for (const ids of [[59004], [59005], [59002], [59009], Object.keys(RANKS).map(Number)]) {
+    const left = rows();
+    left.skill_rank = left.skill_rank.filter((r) => !ids.includes(r.skill_id));
+    assert.doesNotMatch(shownOf(left), /NaN|undefined/, String(ids));
+  }
+  assert.match(shownOf(rows()), /持續 10 秒/);
+});
