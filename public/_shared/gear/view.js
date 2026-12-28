@@ -5,6 +5,7 @@ import { esc, pair, skillName, stat, statValue } from './html.js';
 import { arcanaRelics } from './bonuses.js';
 import { oghamFact, renderOverview, tellsFrom } from './overview.js';
 import { LOGIN_AGAIN, doubtsHtml, fromSmall } from './doubts.js';
+import { lacksHtml, lacksOf } from './lacks.js';
 import { arcanaOf } from './arcana/index.js';
 import { basicInfo } from './basic.js';
 import { BLESSING_STAGES, sourceTable } from './total.js';
@@ -353,9 +354,10 @@ function commandSection({ procat, command, noProcat: why }) {
   return procat ? `<pre id="gear-command" tabindex="0">${esc(command)}</pre><button type="button" class="btn primary" data-act="copy">複製指令</button>` : `<p class="g-dim">${esc(why)}</p>`;
 }
 
-function noticeSection(ui) {
+/** A page of CALCS has no numbers of an arcana without `party`, so there nothing is missing for them. */
+function noticeSection({ gear, arcana, party }, ui) {
   const lost = ui.lost?.length ? `<p>這些調整無法還原：${ui.lost.map(esc).join('、')}</p>` : '';
-  return lost + (ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '');
+  return (ui.calc && !party ? '' : lacksHtml(lacksOf(gear, arcana, ui.calc))) + lost + (ui.failed.length ? `<p>有 ${ui.failed.length} 份遊戲資料沒有載入，部分名稱與數值會缺少。</p><button type="button" class="btn line" data-act="retry">重新載入</button>` : '');
 }
 
 /** The cards behind 除錯 whose game data page.js loads only once that is open; ui.debugData is false until then. */
@@ -365,7 +367,7 @@ const dollsNote = (text) => `<p class="g-note">${text}，不加進素質。</p>`
 /** renderSections() of a page of CALCS. For a code it has no numbers of there is only the card that says why. */
 function calcSections(model, ui) {
   const { party, gains, dolls } = model;
-  const notice = noticeSection(ui);
+  const notice = noticeSection(model, ui);
   if (!party) return { notice, rates: '<p class="g-dim">這個計算機只支援聖詠者，這份代碼目前的秘法不是聖詠者。</p>' };
   const rates = ratesSection(model, ui);
   if (!gains) return { notice, rates };
@@ -381,7 +383,7 @@ export function renderSections(model, ui) {
   const extras = { astrology: astrologySection(model, ui), traits: traitsSection(model, ui), pets: petsSection(model) };
   return {
     ...(unread && { unread }), ...Object.fromEntries(DEBUG_CARDS.filter((id) => extras[id] !== undefined).map((id) => [id, ui.debugData ? extras[id] : '<p class="g-dim">載入中…</p>'])),
-    notice: noticeSection(ui), overview: renderOverview(model, ui), ...(model.gains && { gains: gainsSection(model.gains, ui, model.dolls) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
+    notice: noticeSection(model, ui), overview: renderOverview(model, ui), ...(model.gains && { gains: gainsSection(model.gains, ui, model.dolls) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }

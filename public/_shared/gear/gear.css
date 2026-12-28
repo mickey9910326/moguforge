@@ -63,6 +63,9 @@ main.gear { max-width: 1272px; gap: 14px; }
 #gear-result .card { scroll-margin-top: 12px; }
 .g-notice:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-left: 3px solid var(--cap); padding: 4px 12px; }
 .g-notice:empty { display: none; }
+.g-lacks { flex: 1 1 100%; }
+.g-lacks p, .g-lacks ul { margin: 0; }
+.g-lacks ul { padding-left: 1.2em; font-size: 14px; color: var(--muted); }
 
 #gear-result h2 { font-family: var(--font-display); font-weight: 400; font-size: 20px; }
 #gear-result h3 { font-size: 14px; font-weight: 500; color: var(--gear-title); }

@@ -151,7 +151,8 @@ test('the three cards are for checking: behind the debug switch, which is there 
     const [before, after] = page({ [key]: all[key] }).split('<div class="g-debug">');
     assert.match(after ?? '', /^<button type="button" data-fold="debug" aria-expanded="false"[^>]*>除錯<\/button><div id="gear-debug-body" hidden>/, id);
     assert.ok(after.includes(`id="gear-${id}"`));
-    assert.equal(before.trimEnd(), none.trimEnd(), 'nothing else changes');
+    const rest = (html) => html.replace(/<div class="g-lacks">[\s\S]*?<\/div>/, '').trimEnd();
+    assert.equal(rest(before), rest(none), 'nothing else changes but what the code lacks');
   }
 });
 
