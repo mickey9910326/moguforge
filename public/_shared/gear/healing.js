@@ -114,7 +114,10 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   }, 0);
   const named = (r) => ({ ...r, name: name(r.skill), unit: '' });
   const [voice, pulse, wave] = [59002, PULSE, WAVE].map(rankRow);
-  const pulseTime = round(pulse?.var10 / 1000 + relicOf(PULSE));
+  /** How long a skill lasts, or null without its numbers: the table is not there, or the skill is not learned. */
+  const lasting = (seconds) => (Number.isFinite(seconds) ? `持續 ${round(seconds)} 秒` : null);
+  const told = (...parts) => parts.filter(Boolean).join('，');
+  const pulseTime = lasting(pulse?.var10 / 1000 + relicOf(PULSE));
   // The two that raise the healing for a while (heal-amount.md, HealRate and EgoBuff). why: the reason a case has no number.
   const pulseCase = Number.isFinite(pulse?.var11) ? { add: round(pulse.var11 * 100), times: 1, why: null } : { add: 0, times: 1, why: '缺技能的數值' };
   const out = isEgo ? rankRow(EGO_OUT) : null;
@@ -124,8 +127,8 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const cases = [
     { key: 'both', skill: null, name: '兩者都開', add: pulseCase.add, times: egoCase.times, why: pulseCase.why ?? egoWhy },
     { key: 'none', skill: null, name: '無增益', add: trial.pulse ? pulseCase.add : 0, times: trial.ego ? egoCase.times : 1, why: null },
-    { key: 'pulse', skill: PULSE, name: name(PULSE), ...pulseCase, note: pulseCase.why ?? `治癒效果 +${pulseCase.add}%，持續 ${pulseTime} 秒` },
-    { key: 'ego', skill: EGO_OUT, name: data.skills[EGO_OUT]?.local_name ?? '精靈武器實體化', ...egoCase, note: egoWhy ?? `治癒量 ×${round(egoCase.times)}${unknownStep(303) ? '' : `，持續 ${round(out.var4 / 1000 + egoStep(303))} 秒`}` },
+    { key: 'pulse', skill: PULSE, name: name(PULSE), ...pulseCase, note: pulseCase.why ?? told(`治癒效果 +${pulseCase.add}%`, pulseTime) },
+    { key: 'ego', skill: EGO_OUT, name: data.skills[EGO_OUT]?.local_name ?? '精靈武器實體化', ...egoCase, note: egoWhy ?? told(`治癒量 ×${round(egoCase.times)}`, !unknownStep(303) && lasting(out.var4 / 1000 + egoStep(303))) },
   ];
 
   const sonic = rankRow(SONIC);
@@ -152,7 +155,6 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
 
   const only = (v) => [Number.isFinite(v) ? v : null];
   const waveSeconds = only(round(wave?.var10 / 1000 + relicOf(WAVE)))[0];
-  const waveTime = `${round(wave?.var10 / 1000 + relicOf(WAVE))} 秒`;
   const warmth = syncRow?.var5 || 0;
   // The number of the skill, var2 times the healing below it (not rounded, without the intellect) and the intellect once; a relic and 生命的溫度 raise all of it.
   const strong = [['hand', HAND, heal, HEAL, heal.fullMin], ['echo', ECHO, party, PARTY]].map(([key, skill, from, below, least]) => {
@@ -168,13 +170,13 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
     return { key, skill, lack, relic, parts: parts(from.exact(cases[1])[1]), most: values(cases[1], warmth ? WARM : 0)[0][1], shown: values(cases[1], warmth ? WARM : 0), rows };
   });
   const others = [
-    { key: 'pulse', skill: 59004, values: only(pulse?.var6), each: true, note: `每秒，持續 ${pulseTime} 秒` },
-    { key: 'voice', skill: 59002, values: only(round((voice?.var1 + rune('SkillVar1:59002')[1] + voiceOfTitles(gear, data)) * (1 + (syncRow?.var15 ?? 0) / 100))), each: true, note: `每秒，持續 ${voice?.var4 / 1000} 秒` },
+    { key: 'pulse', skill: 59004, values: only(pulse?.var6), each: true, note: told('每秒', pulseTime) },
+    { key: 'voice', skill: 59002, values: only(round((voice?.var1 + rune('SkillVar1:59002')[1] + voiceOfTitles(gear, data)) * (1 + (syncRow?.var15 ?? 0) / 100))), each: true, note: told('每秒', lasting(voice?.var4 / 1000)) },
     { key: 'sonic', skill: SONIC, values: only(sonic?.var15), note: '被擊中的敵人周圍，生命比例最低的隊友' },
   ].map(named);
-  const waves = [{ key: 'wave', skill: WAVE, values: [...only(wave?.var2), ...only(wave?.var1)], sign: '−', note: `持續 ${waveTime}；另依死亡之舞的段位增加，還算不出來` }].map(named);
+  const waves = [{ key: 'wave', skill: WAVE, values: [...only(wave?.var2), ...only(wave?.var1)], sign: '−', note: [lasting(waveSeconds), '另依死亡之舞的段位增加，還算不出來'].filter(Boolean).join('；') }].map(named);
   const discord = cases.map((c) => ({ key: `discord:${c.key}`, skill: c.skill, name: c.name, unit: '', sign: '−',
-    values: [...layer(countedIn(c), 'var12', own.protection), ...layer(countedIn(c), 'var11', own.defence)], note: c.key === 'none' ? `最多 ${LAYERS} 層，${sonic?.var6 / 1000} 秒` : c.note }));
+    values: [...layer(countedIn(c), 'var12', own.protection), ...layer(countedIn(c), 'var11', own.defence)], note: c.key === 'none' ? told(`最多 ${LAYERS} 層`, Number.isFinite(sonic?.var6) && `${sonic.var6 / 1000} 秒`) : c.note }));
   const healed = cases.map((c) => ({ key: `heal:${c.key}`, skill: c.skill, name: c.name, unit: '', values: [heal.values(c), party.values(c)] }));
   const barriers = cases.map((c) => ({ key: `barrier:${c.key}`, skill: c.skill, name: c.name, unit: '%', values: [barrier(countedIn(c))], note: hasBarrier ? '' : '這個秘法同步等級沒有' }));
   const upgrades = [[HEAL, heal], [PARTY, party]].filter(([, s]) => s.upgraded).map(([skill, s]) => `${name(skill)} +${s.upgraded}%`);
@@ -217,7 +219,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
       note: `治癒效果是${name(HEAL)}與${name(PARTY)}共同的加成，不含維持中的增益${upgrades.length ? `；武器改造另外加：${upgrades.join('、')}` : ''}。` },
     // In the order the player asked for; what they did not name comes last.
     tiles: [tile(SONIC, '不協和音 保護', row(discord, all[0])[1], [all[1], `${LAYERS} 層`], '−'), tile(SONIC, '不協和音 保護', row(discord, 'discord:none')[1], ['平常', `${LAYERS} 層`], '−'),
-      tile(WAVE, `${name(WAVE)} 保護`, waves[0].values[0], [waveTime], '−'), ...strong.map((s) => tile(s.skill, name(s.skill), s.most, ['最大', ...(warmth ? [`溫度 ${WARM} 層`] : [])])),
+      tile(WAVE, `${name(WAVE)} 保護`, waves[0].values[0], waveSeconds === null ? [] : [`${waveSeconds} 秒`], '−'), ...strong.map((s) => tile(s.skill, name(s.skill), s.most, ['最大', ...(warmth ? [`溫度 ${WARM} 層`] : [])])),
       tile(HEAL, name(HEAL), heals[0][1], ['最大']), tile(PARTY, name(PARTY), heals[1][1], ['最大']), ...others.filter((r) => r.each).map((r) => tile(r.skill, r.name, r.values[0], ['每秒']))],
     // For gains.js, which compares them. The least of 救贖的迴聲 and of the two below is left out: it was not seen in the game.
     compared: [{ skill: null, name: '素質', rows: [{ name: '治癒效果', value: round(sources.reduce((n, s) => n + s.value, 0)), unit: '%' }] },

@@ -54,7 +54,8 @@ if (support) {
   $('button', support).addEventListener('click', ({ currentTarget: b }) => b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')));
 }
 
-const say = (text) => { status.textContent = text; status.hidden = !text; };
+let loading = false; // the status tells of something that is on its way
+const say = (text, busy = false) => { status.textContent = text; status.hidden = !text; loading = busy; };
 
 // A skill icon that is not there leaves its place empty. Errors do not bubble, so this listens on the way down.
 result.addEventListener('error', ({ target }) => {
@@ -205,7 +206,7 @@ async function loadDebug() {
 }
 
 async function load(run = ++reading) {
-  say('正在載入遊戲資料…');
+  say('正在載入遊戲資料…', true);
   const [loaded, more] = await Promise.all([loadGearData(table), loadExtraData({ latest, table })]);
   if (run !== reading) return;
   data = { ...loaded.data, extra: more.extra };
@@ -256,7 +257,7 @@ async function openExample(button) {
   const run = ++reading;
   error.hidden = true;
   code.removeAttribute('aria-invalid');
-  say('正在載入範例…');
+  say('正在載入範例…', true);
   let r = null;
   try {
     const res = await fetch(`/_shared/gear/examples/${button.dataset.example}.txt`);
@@ -289,17 +290,20 @@ function dropHash(keep = false) {
   document.title = TITLE;
 }
 
+let typed = 0;
+/** A code that cannot be read changes nothing on the page, nor does it stop what is loading. */
 async function readCode() {
-  const run = ++reading;
+  const [mine, before] = [++typed, reading];
   const r = await decodeGear(code.value);
-  if (run !== reading) return;
+  if (mine !== typed || before !== reading) return;
   error.hidden = r.ok;
   code.setAttribute('aria-invalid', String(!r.ok));
   if (!r.ok) {
     error.textContent = ERROR_TEXT[r.error];
-    say('');
+    if (!loading) say('');
     return;
   }
+  const run = ++reading;
   gear = r.gear;
   adjust = null;
   markExample(null);
@@ -335,7 +339,7 @@ async function openShare(id) {
   const run = ++reading;
   error.hidden = true;
   if (pauseLeft()) { say('短網址暫停服務，12/28（一）早上 8 點恢復。分享的裝備都還在，到時用同一個網址就能打開。'); return; }
-  say('正在載入分享…');
+  say('正在載入分享…', true);
   const share = await fetchShare(id, { fetch: (...args) => fetch(...args) });
   const r = share.ok ? await decodeGear(share.code) : null;
   if (run !== reading) return;

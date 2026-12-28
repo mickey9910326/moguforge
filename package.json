@@ -13,6 +13,7 @@
     "dev:proxy": "node tools/dev-server.mjs"
   },
   "devDependencies": {
+    "jsdom": "31.3.0",
     "wrangler": "4.152.0"
   }
 }
