@@ -12,9 +12,8 @@ export const RELIC_MOST = 4;
 export const LIMIT_KINDS = [BUFF_KIND, '武器', ...Object.values(SONG_GEARS), '稱號與才能', '裝備', '秘法與歐甘', RELIC_KIND, '圖騰與護身符', '農場'];
 export const NONE = '沒有';
 export const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
-/** The most levels of a reforge with a broken limit, by the most without (LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, tw171). */
-const BROKEN = { 3: 4, 5: 7, 10: 13, 20: 25 };
-export const brokenMost = (row, most) => (row.limit_break ? BROKEN[most] ?? most : most);
+/** The most levels of a reforge with a broken limit, by the most without, a quarter more: LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, tw171, for 1 to 20. */
+export const brokenMost = (row, most) => (row.limit_break ? most + Math.ceil(most / 4) : most);
 /** The place of the most without a broken limit, or of the gear when it is past that. */
 export const mostOf = ({ at, cap, steps }) => Math.max(at, cap ?? steps.length - 1);
 /** The place of the step a row is on: where the gear is until it is ticked or moved. */

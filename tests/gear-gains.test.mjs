@@ -652,6 +652,8 @@ test('how often 天籟 comes and how long a song lasts follow what is tried on t
   const of = (reforges, trial = START_TRIAL) => part(buildModel(bishop({ reforges }), all, { ...freshUi(), buffs: [], dolls: [], trial }), 'music');
   const told = (p, metric, key = 'after') => p.perform.find((r) => r.metric === metric)[key];
   const p = of([[7, 2], [8, 1]]);
+  const ratio = thing(p, 'top:song:reforge:battleRatio');
+  assert.deepEqual([ratio.steps[mostOf(ratio)].label, ratio.steps.at(-1).label], ['12 級', '16 級'], 'the instrument goes from 6 to 8, the accessories from 3 to 4');
   assert.deepEqual(p.perform.map((r) => r.after.length), p.perform.map(() => p.columns.length));
   assert.ok([p.now, p.after, p.gained, ...p.sources.flatMap((r) => [r.values, r.click])].filter(Boolean).every((list) => list.length === p.columns.length));
   for (const [id, metric, reforges] of [['top:song:reforge:battleRatio', 'wonder', (n) => [[7, n], [8, 1]]], ['top:song:reforge:battleHold', 'seconds', (n) => [[7, 2], [8, n]]]]) {
@@ -884,7 +886,10 @@ test('each source tells where it comes from, place by place, those without it to
 });
 
 test('how far a reforge goes with a broken limit', () => {
-  assert.deepEqual([3, 5, 10, 20].map((most) => brokenMost({ limit_break: 1 }, most)), [4, 7, 13, 25]);
+  // LimitBreakMaxLevel of the client's ItemNewMetalWare.xml, for a most of 1 to 20.
+  const client = [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 17, 18, 19, 20, 22, 23, 24, 25];
+  assert.deepEqual(client.map((_, i) => brokenMost({ limit_break: 1 }, i + 1)), client);
+  assert.equal(brokenMost({ limit_break: 1 }, 0), 0, 'a place that takes none');
   assert.equal(brokenMost({}, 20), 20, 'not one that cannot be broken');
 });
 
