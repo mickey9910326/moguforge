@@ -25,6 +25,7 @@ main.stars { max-width: 1120px; gap: 16px; }
 .s-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 #star-charts, .s-actions, #star-save:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 #star-charts small { color: var(--muted); font-family: var(--font-num); }
+:root[data-theme="mist"] #star-charts [aria-pressed="true"] small { color: var(--ink); }
 .s-actions { margin-left: auto; }
 
 .s-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 16px; align-items: start; }

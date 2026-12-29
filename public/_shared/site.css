@@ -5,21 +5,20 @@
   --bg: #030805; --bg-2: #060e09; --surface: #09140d; --surface-2: #0e1c13;
   --ink: #dcefe3; --muted: #7d9a88; --line: #1a3022;
   --accent-rgb: 31, 158, 92; --accent: #1f9e5c; --accent-hi: #45bf80; --accent-ink: #021108;
-  --gold-rgb: 212, 169, 74; --gold: #d4a94a;
+  --gold-rgb: 212, 169, 74; --gold: #d4a94a; --cap: #ff6f61;
   --grid-line: rgba(255, 255, 255, .025);
   color-scheme: dark;
 }
 :root[data-theme="mist"] {
   --bg: #edf3ee; --bg-2: #e2ebe5; --surface: #ffffff; --surface-2: #f5f9f6;
   --ink: #13221a; --muted: #536e60; --line: #c3d5ca;
-  --accent-rgb: 26, 150, 100; --accent: #1a9664; --accent-hi: #34b37e; --accent-ink: #ffffff;
-  --gold-rgb: 196, 132, 14; --gold: #c4840e;
+  --accent-rgb: 20, 122, 80; --accent: #147a50; --accent-hi: #0f6441; --accent-ink: #ffffff;
+  --gold-rgb: 138, 90, 8; --gold: #8a5a08; --cap: #c8382b;
   --grid-line: rgba(20, 50, 35, .04);
   color-scheme: light;
 }
 :root {
   --accent-soft: rgba(var(--accent-rgb), .12);
-  --cap: #ff6f61;
   --font-display: "Huninn", "jf open 粉圓", "Noto Sans TC", sans-serif;
   --font-num: "Chakra Petch", "Noto Sans TC", sans-serif;
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
@@ -113,7 +112,7 @@ em-nav { display: contents; }
 }
 .item .ext { font-size: 12px; opacity: .7; }
 .item .soon { font-family: var(--font-num); font-size: 10px; letter-spacing: .08em; border: 1px solid var(--gold); color: var(--gold); border-radius: 4px; padding: 0 5px; font-weight: 600; }
-.item.dev { opacity: .8; }
+.item[aria-current="page"] .soon { color: inherit; border-color: currentColor; }
 button.item { font: inherit; background: none; cursor: pointer; text-align: left; width: 100%; }
 .rail .grow { flex: 1; }
 

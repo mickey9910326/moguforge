@@ -296,7 +296,7 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-gainafter .g-info { display: none !important; }
 #gear-result .g-gaintable .g-gainhead th, #gear-result .g-gaintable tbody td b { color: var(--col); }
 #gear-result .g-gaintable tbody td small { font-size: 11px; color: color-mix(in srgb, var(--col) 70%, var(--muted)); }
-#gear-result .g-gaintable tbody td[class^="g-c"] small { font-size: 10px; opacity: .6; }
+#gear-result .g-gaintable tbody td[class^="g-c"] small { font-size: 11px; }
 #gear-result .g-gaintable tbody td .g-zero { color: var(--muted); }
 .g-gainfoot { display: flex; gap: 12px; align-items: center; }
 #gear-result .g-gainfoot .btn { min-height: 30px; padding: 1px 12px; font-size: 13px; }

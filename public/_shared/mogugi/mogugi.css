@@ -8,6 +8,7 @@
 .dl-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .dl-btns:has(> :only-child) { grid-template-columns: 1fr; }
 .dl-btns small { font-weight: 400; opacity: .8; }
+:root[data-theme="mist"] .dl-btns small { opacity: 1; }
 .dl-meta { font-size: 13px; color: var(--muted); margin: 0; }
 .unavailable { margin: 0; color: var(--muted); }
 

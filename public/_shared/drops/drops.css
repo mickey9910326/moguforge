@@ -124,6 +124,7 @@ th[aria-sort="ascending"] .sort, th[aria-sort="descending"] .sort { color: var(-
 .more .note { margin: 0 0 0 10px; align-self: center; }
 .src { color: var(--muted); font-size: 13px; }
 .ch { font-family: var(--font-num); color: var(--muted); font-size: 12px; white-space: nowrap; }
+:root[data-theme="mist"] .on .ch { color: var(--ink); }
 .zero td, .zero td a { color: var(--muted); }
 .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
 .bar + .note { margin: -4px 0 14px; }
