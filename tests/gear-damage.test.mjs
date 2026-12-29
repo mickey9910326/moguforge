@@ -182,6 +182,16 @@ test('hits that are typed give the DPS and what a bit more is worth, one number 
   assert.ok(!/NaN|undefined|Infinity/.test(html));
 });
 
+test('a level of a reforge counts as added to what there is, also when an echo stone gives more', () => {
+  const damage = damageInput(START_DAMAGE, 'count|act1', '10');
+  const g = gear();
+  g.items.push({ pocket: 62, item: { id: 53934, metadata: '', awakening: [{ code: 155, level: 20, skill: 54102, var: 1 }] } });
+  const m = buildModel(g, data, ui({ damage }));
+  const by = Object.fromEntries(m.damage.typed.gains.rows.map((r) => [r.id, r]));
+  assert.ok(m.damage.stats.rates.act1.rate > 480, 'the stone counts');
+  assert.ok(by.act1.percent > 0 && !by.act1.why);
+});
+
 test('a log shows both numbers, and the factor nobody can explain is said to be that', () => {
   const reader = logReader();
   for (const l of EVENTS) reader.line(l);

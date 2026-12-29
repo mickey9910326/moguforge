@@ -3,7 +3,7 @@ import { COMBO, SKILLS, hitDamage, sunMoon } from './damage.js';
 import { PUPPETEER, damageStats, finalAt } from './damage-input.js';
 import { expectedStrikes, setOffBy, strikesOf } from './damage-strikes.js';
 import { attackReader, comboSteps, hitState, skillKeys, targetsOf } from './combat-log.js';
-import { rateRows, reforgeTotals } from './rates.js';
+import { rateRows } from './rates.js';
 import { wornItems } from './sources.js';
 
 const BRILEITH = { protection: 297, unknown: true };
@@ -36,8 +36,11 @@ function meanCombo(card, skill) {
 
 const wearsSunMoon = (gear, data, weaponSet) => wornItems(gear, weaponSet).some(({ pocket, item }) => pocket === 5 && String(data.names[item.id] ?? '').startsWith('特別的日月之神'));
 
-/** What 1 more of a stat, or a level of a reforge, does: { id, label, unit, of(stats), why: a reason for 0 }. */
-function gainRows(stats, data, reforges) {
+/**
+ * What 1 more of a stat, or a level of a reforge, does: { id, label, unit, of(stats), why: a reason for 0 }. It is just added to what there is:
+ * that an echo stone may hide a reforge, or that something is at its cap, does not matter here (the user, 2026-12-30).
+ */
+function gainRows(data) {
   const more = (change) => (s) => ({ ...s, ...change(s) });
   const plus = (n, key) => more((s) => ({ [key]: s[key] + n }));
   const owner = (low, high) => more((s) => ({ owner: [s.owner[0] + low, s.owner[1] + high] }));
@@ -46,8 +49,7 @@ function gainRows(stats, data, reforges) {
   const levels = [['act1', '第一幕細工', 'SkillVar1:54102', ['act1']], ['act2', '第二幕細工', 'marionette_smash_damage', ['act2a', 'act2b', 'act2c']],
     ['act4', '第四幕細工', 'SkillVar1:54103', ['act4']], ['act7', '第七幕細工', 'SkillVar1:54105', ['act7First']]].map(([id, label, code, rows]) => {
     const step = data.step(code)?.value_per_level;
-    const covered = reforges[code]?.echo;
-    return { id, label, unit: '每 1 級', of: covered || !step ? null : (n) => rates(rows, step * n), why: covered ? '被回音石蓋過' : step ? '' : '缺遊戲資料' };
+    return { id, label, unit: '每 1 級', of: step ? (n) => rates(rows, step * n) : null, why: step ? '' : '缺遊戲資料' };
   });
   const control = data.step('SkillVar2:54001')?.value_per_level;
   return [
@@ -65,10 +67,10 @@ const TRIED = 20;
  * [{ id, label, unit, percent, attack, why }]: more damage in %, and how many points of 最大傷害 that is.
  * Without 連續攻擊 and the stardust: they are shares of the other hits, so they change it by luck only.
  */
-function gainsOf(stats, total, data, reforges) {
+function gainsOf(stats, total, data) {
   const before = total(stats);
   if (!before) return null;
-  const rows = gainRows(stats, data, reforges).map(({ of, ...r }) => ({ ...r, percent: of ? (total(of(TRIED)(stats)) / before - 1) * 100 / TRIED : 0 }));
+  const rows = gainRows(data).map(({ of, ...r }) => ({ ...r, percent: of ? (total(of(TRIED)(stats)) / before - 1) * 100 / TRIED : 0 }));
   const point = rows.find((r) => r.id === 'attackMax').percent;
   return { perPercent: point ? 1 / point : null, rows: rows.map((r) => ({ ...r, attack: point ? r.percent / point : null })) };
 }
@@ -106,7 +108,7 @@ const sumOf = (rows) => rows.reduce((n, r) => ({ actual: n.actual + r.actual, mo
  * The part with a log: what each skill did, and what the model says for the same hits, with the critical hits and what set off what as they were.
  * bare: the sums without 連續攻擊 and the stardust, full: with them.
  */
-function fromLog(log, input, { gear, data, stats, circles, reforges, card, strikes }) {
+function fromLog(log, input, { gear, data, stats, circles, card, strikes }) {
   const targets = targetsOf(log).map((t) => ({ ...t, known: TARGETS[t.race] ?? null }));
   const target = targets.find((t) => t.id === input.target) ?? targets[0];
   if (!target) return { targets, target: null };
@@ -127,12 +129,12 @@ function fromLog(log, input, { gear, data, stats, circles, reforges, card, strik
   return {
     targets, target, factor, rows: skillRows.filter((r) => r.hits), strikes: strikeRows.filter((r) => r.hits), bare, full, seconds: target.seconds,
     other: target.damage - full.actual, others: othersOf(hits.filter((h) => !h.key && !h.source), data),
-    noPanel: mine.length > 0 && mine.every((h) => !h.now.owner), gains: gainsOf(stats, total, data, reforges),
+    noPanel: mine.length > 0 && mine.every((h) => !h.now.owner), gains: gainsOf(stats, total, data),
   };
 }
 
 /** The part without one: a hit of each skill, and the damage for the numbers of hits that are typed. */
-function fromTyped(input, { stats, data, card, reforges, outfit, strikes }) {
+function fromTyped(input, { stats, data, card, outfit, strikes }) {
   const song = typed(input.song, MOST.song) ?? 0;
   const seconds = typed(input.seconds, MOST.seconds) || 60;
   const now = (key) => ({
@@ -150,7 +152,7 @@ function fromTyped(input, { stats, data, card, reforges, outfit, strikes }) {
   const strikeRows = expectedStrikes(strikes, counts, seconds).map(({ strike, count, of }) => ({ key: strike.id, name: strike.name, count, mean: strike.rates[0] * rows.reduce((n, r) => n + (of[r.key] ?? 0) * r.mean, 0) }));
   const total = (s) => SKILLS.reduce((n, { key }) => n + (counts[key] ? counts[key] * mean(key, s) : 0), 0);
   const damage = (list) => list.reduce((n, r) => n + r.count * r.mean, 0);
-  return { rows, strikes: strikeRows, seconds, states, bare: damage(rows), full: damage([...rows, ...strikeRows]), gains: gainsOf(stats, total, data, reforges) };
+  return { rows, strikes: strikeRows, seconds, states, bare: damage(rows), full: damage([...rows, ...strikeRows]), gains: gainsOf(stats, total, data) };
 }
 
 /** null for another arcana. Else { missing, stats, outfit, card, strikes, log, typed }; stats null when `missing` makes it impossible. */
@@ -168,6 +170,6 @@ export function damageModel(gear, data, { table, circles, ui }) {
   const card = cardOf(input);
   const outfit = wearsSunMoon(gear, data, weaponSet);
   const strikes = strikesOf(gear, data);
-  const context = { gear, data, stats, card, outfit, strikes, reforges: reforgeTotals(gear, data, weaponSet), circles: Object.fromEntries(rates.filter((r) => r.circle && r.circleField).map((r) => [r.key, r.circle])) };
+  const context = { gear, data, stats, card, outfit, strikes, circles: Object.fromEntries(rates.filter((r) => r.circle && r.circleField).map((r) => [r.key, r.circle])) };
   return { stats, missing, input, card, outfit, strikes, ...(log ? { log: fromLog(log, input, context) } : { typed: fromTyped(input, context) }) };
 }

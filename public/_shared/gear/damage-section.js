@@ -88,7 +88,7 @@ export function damageSection(model, ui) {
     <small>mogugi 的 dungeon_….ndjson.gz，只在你的瀏覽器裡讀，不會上傳。</small></div>${ui.damageError ? `<p class="g-warn" role="alert">${esc(ui.damageError)}</p>` : ''}`;
   return `${lacks}${file}${cardBlock(model)}${log ? logPart(model) : typedPart(model)}
     <h3>提升效益</h3><div data-live>${gainsBlock((log ?? model.typed).gains)}</div>
-    <p class="g-note">保護與銳利的算法依據玩家工具的實測，不是官方公布。連續攻擊與星塵是其他招式傷害的固定比例，不影響提升效益。未計入：防禦、防禦貫通，以及表上沒有的技能。</p>`;
+    <p class="g-note">保護與銳利的算法依據玩家工具的實測，不是官方公布。提升效益是目前的素質直接往上加，不管回音石取代、重疊與上限；連續攻擊與星塵是其他招式傷害的固定比例，不影響效益。未計入：防禦、防禦貫通，以及表上沒有的技能。</p>`;
 }
 
 /** What the player did in the card: the next ui.damage. id: of data-damage. */
