@@ -87,7 +87,7 @@ em-nav { display: contents; }
   position: sticky; top: 0; height: 100vh; height: 100dvh; z-index: 10;
   background: var(--surface);
   border-right: 1px solid var(--line);
-  display: flex; flex-direction: column; gap: 4px; padding: 14px 10px; overflow: hidden;
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; overflow: hidden;
   padding-left: calc(10px + env(safe-area-inset-left));
 }
 .rail-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px dashed var(--line); }
@@ -102,7 +102,7 @@ em-nav { display: contents; }
 .collapse svg { transition: transform .2s; }
 
 .item {
-  display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px;
+  display: flex; align-items: center; gap: 12px; padding: 5px 10px; border-radius: 10px;
   text-decoration: none; color: var(--muted); font-weight: 500; white-space: nowrap; position: relative;
   border: 1px solid transparent;
 }
@@ -121,7 +121,7 @@ button.item { font: inherit; background: none; cursor: pointer; text-align: left
 .mw-collapsed .rail-head { justify-content: center; }
 .mw-collapsed .rail .label, .mw-collapsed .rail .soon { display: none; }
 .mw-collapsed .collapse svg { transform: rotate(180deg); }
-.mw-collapsed .rail .item { justify-content: center; padding: 9px 0; }
+.mw-collapsed .rail .item { justify-content: center; padding: 7px 0; }
 .mw-collapsed .rail { overflow: visible; }
 .mw-collapsed .rail .item:hover::after {
   content: attr(data-name); position: absolute; left: 50px; top: 50%; transform: translateY(-50%);
@@ -147,10 +147,11 @@ button.item { font: inherit; background: none; cursor: pointer; text-align: left
     display: flex; position: fixed; z-index: 28;
     right: calc(16px + env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom));
     width: min(280px, calc(100vw - 32px)); background: var(--surface);
-    border: 1px solid var(--line); border-radius: 14px; padding: 10px; flex-direction: column; gap: 4px;
+    border: 1px solid var(--line); border-radius: 14px; padding: 10px; flex-direction: column; gap: 2px;
+    max-height: calc(100dvh - 108px - env(safe-area-inset-bottom)); overflow-y: auto;
     box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
   }
-  .sheet .item { padding: 12px; font-size: 16px; }
+  .sheet .item { padding: 8px 12px; font-size: 16px; flex: none; }
   .sheet hr { border: 0; border-top: 1px dashed var(--line); margin: 4px 0; width: 100%; }
 }
 @media (prefers-reduced-motion: no-preference) {
