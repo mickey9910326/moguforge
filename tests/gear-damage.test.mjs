@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
-import { comboSteps, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
+import { comboSteps, fightTime, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
 import { START_DAMAGE, UNKNOWN } from '../public/_shared/gear/damage-model.js';
 import { expectedStrikes, setOffBy, strikesOf } from '../public/_shared/gear/damage-strikes.js';
 import { damageInput } from '../public/_shared/gear/damage-section.js';
@@ -116,7 +116,29 @@ test('a log gives the hits of the player and the puppets with the states of that
   assert.deepEqual([log.me, log.bad, log.hits.map((h) => h.skill)], ['me', 1, ['act4', 'interlude', null]]);
   assert.deepEqual(log.hits.map((h) => [Object.keys(h.on), h.hp]), [[[], 1], [['1161'], 0.2], [[], 0.2]]);
   const [boss, ...rest] = targetsOf(log);
-  assert.deepEqual([boss.race, boss.damage, boss.seconds, rest.length], [7615, 121000, 2, 0], 'the 48 seconds without a hit do not count');
+  assert.deepEqual([boss.race, boss.damage, rest.length], [7615, 121000, 0]);
+});
+
+/** The time of a fight with more in the log than EVENTS, in the order of the time. */
+const timeOf = (...more) => {
+  const reader = logReader();
+  for (const e of [...EVENTS.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((e) => e?.At), ...more].sort((a, b) => a.At - b.At)) reader.line(JSON.stringify(e));
+  const { seconds, active, rests } = fightTime(reader.done(), 'boss');
+  return { seconds, active, rests };
+};
+const state = (At, CCId, on) => ({ EventId: on ? 4 : 5, At, Id: 'boss', CCId, ...(on && { Params: {} }) });
+
+test('the time of a fight is the one of mogugi: first to last hit, and 活躍 without the start, 無敵 and being dead', () => {
+  const plain = timeOf();
+  assert.deepEqual([plain.seconds, plain.active], [50, 45], 'the 48 seconds without a hit count, the first 5 seconds do not');
+  assert.deepEqual([10, 14.9, 15].map(plain.rests), [true, true, false]);
+  assert.equal(timeOf(state(20, 91000, true), state(25, 494, true), state(30, 91000, false), state(35, 494, false)).active, 30, 'two states at once count once');
+  assert.equal(timeOf(state(20, 277, true), state(21, 277, false)).active, 45, 'shorter than 2 seconds');
+  assert.equal(timeOf(state(40, 91000, true)).active, 25, 'never taken off: to the end');
+  assert.equal(timeOf({ EventId: 28, At: 20, Id: 'boss', On: true }, { EventId: 28, At: 30, Id: 'boss', On: false }).active, 35, 'the older logs');
+  assert.equal(timeOf({ EventId: 27, At: 30, Id: 'me', Dead: true }, { EventId: 27, At: 42, Id: 'me', Dead: false }, { EventId: 27, At: 43, Id: 'you', Dead: true }).active, 33, 'only the own death');
+  const early = timeOf({ EventId: 1, At: 1, Id: 'friend', RaceId: 10001, OwnerId: '' }, { EventId: 3, At: 7, Id: 'friend', TargetId: 'boss', SkillId: 1, Damage: 5, IsCritical: false });
+  assert.deepEqual([early.seconds, early.active], [50, 48], 'the fight starts with the first hit of any player');
 });
 
 test('the file may be packed or not, and cut anywhere', async () => {
@@ -199,6 +221,8 @@ test('a log shows both numbers, and the factor nobody can explain is said to be 
   const { log } = m.damage;
   assert.deepEqual([log.target.race, log.factor, log.full.actual, log.other, log.noPanel], [7615, UNKNOWN, 120000, 1000, true]);
   assert.ok(html.includes(`×${UNKNOWN}`) && html.includes('來源還不知道') && html.includes('不乘的話誤差是'));
+  assert.deepEqual([log.seconds, log.active, log.all.actual, log.all.active.actual], [50, 45, 121000, 1000], 'the DPS of mogugi: all that was done');
+  assert.ok(html.includes('0:50<') && html.includes('活躍 0:45'));
   assert.ok(html.includes('還沒選連續技能卡片'));
   assert.deepEqual(log.others, [{ id: 12345, name: '某技能', damage: 1000 }]);
   assert.ok(html.includes('<small>某技能 0.8%</small>') && !html.includes('其他技能'));

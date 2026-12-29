@@ -7,9 +7,13 @@ const SKILL = {
   __proto__: null, 54101: 'act2', 54151: 'act2', 54102: 'act1', 54152: 'act1', 54103: 'act4', 54153: 'act4', 54105: 'act7', 54155: 'act7',
   59161: 'strong', 59167: 'strong', 59162: 'gait', 59168: 'gait', 59163: 'finale', 59169: 'finale', 59164: 'weave', 59165: 'interlude',
 };
-const IDLE = 10; // seconds without a hit that are taken out of the length of the fight
+const PLAYERS = new Set([8001, 8002, 9001, 9002, 10001, 10002]); // races
+/** What 活躍 DPS leaves out, the same as in mogugi so that both show one number: states of a target that takes nothing, seconds of the start, and the shortest time that counts. */
+const INVINCIBLE = new Set([91000, 494, 277]);
+const OPENING = 5;
+const SHORTEST = 2;
 const FINALE_LAST = 2; // seconds from the first hit of 壯麗終曲 to its last one
-const NEEDED = new Set([1, 3, 4, 5, 14, 20, 24, 26]);
+const NEEDED = new Set([1, 3, 4, 5, 14, 20, 24, 26, 27, 28]);
 const eventId = (line) => Number(/^\{"EventId":(\d+)/.exec(line)?.[1]);
 
 /** Takes lines one by one; done() gives the log. */
@@ -18,6 +22,8 @@ export function logReader() {
   const none = Object.freeze({});
   const of = (id) => states.get(id) ?? none;
   const [hits, panels] = [[], []];
+  const [times, shields, deaths] = [new Map(), new Map(), new Map()]; // target => who => [first, last hit]; id => [{ at, id, on }]; id => [{ at, on }]
+  const note = (map, id, entry) => map.set(id, [...(map.get(id) ?? []), entry]);
   let me = null;
   let bad = 0;
   return {
@@ -27,8 +33,12 @@ export function logReader() {
       let e;
       try { e = JSON.parse(text); } catch { bad += 1; return; }
       if (id === 1) { owner.set(e.Id, e.OwnerId || null); race.set(e.Id, e.RaceId); names.set(e.Id, e.Name); }
-      else if (id === 4) states.set(e.Id, { ...of(e.Id), [e.CCId]: e.Params ?? none });
-      else if (id === 5) { const { [e.CCId]: _, ...rest } = of(e.Id); states.set(e.Id, rest); }
+      else if (id === 4 || id === 5) {
+        if (INVINCIBLE.has(e.CCId)) note(shields, e.Id, { at: e.At, id: e.CCId, on: id === 4 });
+        const { [e.CCId]: _, ...rest } = of(e.Id);
+        states.set(e.Id, id === 4 ? { ...of(e.Id), [e.CCId]: e.Params ?? none } : rest);
+      } else if (id === 27) note(deaths, e.Id, { at: e.At, on: e.Dead });
+      else if (id === 28) note(shields, e.Id, { at: e.At, id: 91000, on: e.On });
       else if (id === 14) me = e.Id;
       else if (id === 20) most.set(e.Id, e.MaxLife);
       else if (id === 26) life.set(e.Id, e.Life);
@@ -36,10 +46,13 @@ export function logReader() {
       else {
         const who = owner.get(e.Id) ?? e.Id;
         const hp = life.has(e.TargetId) && most.get(e.TargetId) ? life.get(e.TargetId) / most.get(e.TargetId) : null;
+        if (!times.has(e.TargetId)) times.set(e.TargetId, new Map());
+        const own = times.get(e.TargetId);
+        own.set(who, [own.get(who)?.[0] ?? e.At, e.At]);
         if (e.Damage > 0) hits.push({ who, by: e.Id, target: e.TargetId, at: e.At, skill: SKILL[e.SkillId] ?? null, skillId: Number(e.SkillId), damage: e.Damage, crit: Boolean(e.IsCritical), self: of(who), puppet: of(e.Id), on: of(e.TargetId), hp });
       }
     },
-    done: () => ({ me, bad, hits: hits.filter((h) => h.who === me), panels: panels.filter((p) => p.who === me), race, names }),
+    done: () => ({ me, bad, hits: hits.filter((h) => h.who === me), panels: panels.filter((p) => p.who === me), race, names, times, shields, deaths }),
   };
 }
 
@@ -62,16 +75,49 @@ export async function readLogFile(file) {
   return log.done();
 }
 
-/** What was hit, the most damage first: [{ id, race, name, damage, hits, start, seconds }]. */
+/** What was hit, the most damage first: [{ id, race, name, damage, hits }]. */
 export function targetsOf(log) {
   const by = new Map();
   for (const h of log.hits) {
-    const t = by.get(h.target) ?? { id: h.target, race: log.race.get(h.target) ?? null, name: log.names.get(h.target) || null, damage: 0, hits: 0, start: h.at, last: h.at, seconds: 0 };
-    t.seconds += h.at - t.last > IDLE ? 0 : h.at - t.last;
-    Object.assign(t, { damage: t.damage + h.damage, hits: t.hits + 1, last: h.at });
-    by.set(h.target, t);
+    const t = by.get(h.target) ?? { id: h.target, race: log.race.get(h.target) ?? null, name: log.names.get(h.target) || null, damage: 0, hits: 0 };
+    by.set(h.target, Object.assign(t, { damage: t.damage + h.damage, hits: t.hits + 1 }));
   }
-  return [...by.values()].map(({ last, ...t }) => ({ ...t, seconds: Math.max(1, t.seconds) })).sort((a, b) => b.damage - a.damage);
+  return [...by.values()].sort((a, b) => b.damage - a.damage);
+}
+
+function merged(spans) {
+  const out = [];
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
+    if (out.length && from <= out.at(-1)[1]) out.at(-1)[1] = Math.max(out.at(-1)[1], to); else out.push([from, to]);
+  }
+  return out;
+}
+
+/** The times something was on: [[from, to]]. id tells several things apart; one still on lasts to `end`. */
+function spansOf(changes, end) {
+  const [since, out] = [new Map(), []];
+  for (const { at, id = 0, on } of changes ?? []) {
+    if (on && !since.has(id)) since.set(id, at);
+    else if (!on && since.has(id)) { out.push([since.get(id), at]); since.delete(id); }
+  }
+  return [...out, ...[...since.values()].map((from) => [from, end])];
+}
+
+/**
+ * How long the player fought a target, as mogugi counts it: { seconds: first to last hit, active: without the start of the fight, the times the target was
+ * invincible and those the player was dead, rests: (at) => whether that moment is one of these }.
+ */
+export function fightTime(log, target) {
+  const by = log.times.get(target);
+  const [first, last] = by.get(log.me);
+  const party = [...by].filter(([who]) => who === log.me || PLAYERS.has(log.race.get(who))).map(([, t]) => t);
+  const [start, end] = [Math.min(...party.map((t) => t[0])), Math.max(...party.map((t) => t[1]))];
+  const shield = merged(spansOf(log.shields.get(target), end)).filter(([from, to]) => to - from >= SHORTEST);
+  const out = merged([[start, start + OPENING], ...shield, ...spansOf(log.deaths.get(log.me), end)]);
+  return {
+    seconds: last - first, active: out.reduce((n, [from, to]) => n - Math.max(0, Math.min(last, to) - Math.max(first, from)), last - first),
+    rests: (at) => out.some(([from, to]) => at >= from && at < to),
+  };
 }
 
 /**

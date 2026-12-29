@@ -6,6 +6,7 @@ import { esc } from './html.js';
 const number = (v) => Math.round(v).toLocaleString('en-US');
 const big = (v) => (v >= 1e8 ? `${shown(v / 1e8)} 億` : v >= 1e4 ? `${Math.round(v / 1e4).toLocaleString('en-US')} 萬` : number(v));
 const percent = (v) => `${v < 0 ? '−' : '+'}${(Math.round(Math.abs(v) * 10) / 10).toFixed(1)}%`;
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
 const small = (v, digits) => String(Math.round(v * 10 ** digits) / 10 ** digits);
 
 const field = (id, label, value, most) => `<label class="g-dfield"><span>${label}</span><input type="number" inputmode="decimal" min="0" max="${most}" step="any" data-damage="${id}" value="${esc(value)}"></label>`;
@@ -40,23 +41,24 @@ function othersNote({ others, target }) {
 }
 
 function logPart({ log, card }) {
-  const { targets, target, rows, strikes, bare, full, factor, other, seconds, noPanel } = log;
+  const { targets, target, rows, strikes, bare, full, all, factor, other, seconds, active, noPanel } = log;
   if (!target) return '<p class="g-warn">這份紀錄沒有讀到你的傷害。請用 mogugi 錄到完整進場的副本紀錄。</p>';
   const options = targets.slice(0, 20).map((t) => `<option value="${esc(t.id)}"${t.id === target.id ? ' selected' : ''}>${targetName(t)}・${big(t.damage)}</option>`).join('');
   const off = (m, a) => (a ? percent((m / a - 1) * 100) : '—');
   const share = (r) => `${small(r.actual / full.actual * 100, 1)}%`;
   const line = (r) => `<tr><th scope="row">${esc(r.name)}</th><td>${off(r.model, r.actual)}</td><td>${r.hits}${r.crits ? `<small>暴擊 ${r.crits}</small>` : ''}</td><td>${number(r.model / r.hits)}</td><td>${number(r.actual / r.hits)}</td><td>${share(r)}</td></tr>`;
-  const both = [[BARE, bare], [FULL, full]].map(([name, r]) => `<tr><th scope="row">${name}</th><td>${big(r.model / seconds)}</td><td>${big(r.actual / seconds)}</td><td>${off(r.model, r.actual)}</td></tr>`).join('');
+  const both = [[BARE, bare], [FULL, full]].map(([name, r]) => `<tr><th scope="row">${name}</th>${['model', 'actual'].map((k) => `<td>${big(r[k] / seconds)}${active ? `<small>活躍 ${big(r.active[k] / active)}</small>` : ''}</td>`).join('')}<td>${off(r.model, r.actual)}</td></tr>`).join('');
   const notes = [
     ...(card.length ? [] : ['還沒選連續技能卡片，有放卡片的招式會少算。']),
     target.known?.unknown ? `模擬已乘上 ×${UNKNOWN}：這是從 3 場布里萊赫紀錄量出來的差距，<b>來源還不知道</b>。不乘的話誤差是 ${off(full.model / factor, full.actual)}。`
       : target.known ? `這個王沒有乘上布里萊赫的 ×${UNKNOWN}。用 5 場紀錄核對：${target.known.note}，原因還不知道。` : '不知道這個目標的保護，當作 0，模擬會比實際高很多。',
     ...(noPanel ? ['紀錄沒有面板明細（要 2026-12-24 之後的 mogugi），攻擊力改用代碼的數值。'] : []),
+    'DPS 的時間和 mogugi 相同：從你的第一下到最後一下；活躍 DPS 再扣掉開場 5 秒、王無敵與你死亡的時間。',
     '代碼要和紀錄同一時間、同一套裝備才準。暴擊、連續攻擊與星塵有沒有發動，都照紀錄裡的實際結果。',
   ];
   return `<label class="g-dfield"><span>目標</span><select data-damage="target">${options}</select></label>
     <div data-live>${table('兩種算法的 DPS', 'damage-both', ['算法', '模擬 DPS', '實際 DPS', '誤差'], both, ' g-damageboth')}
-    <div class="g-dtiles">${tile('戰鬥時間', `${number(seconds)} 秒`)}${tile('未計入的傷害', `${small(other / target.damage * 100, 1)}%`, othersNote(log))}</div>
+    <div class="g-dtiles">${tile('戰鬥時間', clock(seconds), `活躍 ${clock(active)}`)}${tile('你的總傷害', big(all.actual), `DPS ${big(all.actual / seconds)}${active ? `<br>活躍 DPS ${big(all.active.actual / active)}` : ''}`)}${tile('未計入的傷害', `${small(other / target.damage * 100, 1)}%`, othersNote(log))}</div>
     ${rows.length ? table('模擬與實際傷害對照表', 'damage-log', ['招式', '誤差', '命中', '模擬每下', '實際每下', '占比'], [...rows, ...strikes].map(line).join('')) : '<p class="g-dim">沒有打中旋律人偶師的招式。</p>'}
     ${notes.map((n) => `<p class="g-note">${n}</p>`).join('')}</div>`;
 }

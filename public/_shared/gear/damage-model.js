@@ -2,7 +2,7 @@
 import { COMBO, SKILLS, hitDamage, sunMoon } from './damage.js';
 import { PUPPETEER, damageStats, finalAt } from './damage-input.js';
 import { expectedStrikes, setOffBy, strikesOf } from './damage-strikes.js';
-import { attackReader, comboSteps, hitState, skillKeys, targetsOf } from './combat-log.js';
+import { attackReader, comboSteps, fightTime, hitState, skillKeys, targetsOf } from './combat-log.js';
 import { rateRows } from './rates.js';
 import { wornItems } from './sources.js';
 
@@ -88,7 +88,7 @@ function hitsOf(log, target, card, { gear, attack, circles, strikes }) {
   log.hits.forEach((h, i) => {
     if (h.target !== target.id) return;
     const source = setOff[i] && at.get(setOff[i].from);
-    at.set(i, { id: h.skillId, key: keys[i], damage: h.damage, crit: h.crit, now: keys[i] && hitState(h, { owner: read(h), protection, step: steps[i], circles, worn }), ...(source?.key && { source, rate: setOff[i].rate }) });
+    at.set(i, { id: h.skillId, at: h.at, key: keys[i], damage: h.damage, crit: h.crit, now: keys[i] && hitState(h, { owner: read(h), protection, step: steps[i], circles, worn }), ...(source?.key && { source, rate: setOff[i].rate }) });
   });
   const hits = [...at.values()];
   cache.set(log, { key, gear, hits });
@@ -102,11 +102,9 @@ function othersOf(hits, data) {
   return [...by].map(([id, damage]) => ({ id, name: data.skills[id]?.local_name ?? `#${id}`, damage })).sort((a, b) => b.damage - a.damage);
 }
 
-const sumOf = (rows) => rows.reduce((n, r) => ({ actual: n.actual + r.actual, model: n.model + r.model }), { actual: 0, model: 0 });
-
 /**
  * The part with a log: what each skill did, and what the model says for the same hits, with the critical hits and what set off what as they were.
- * bare: the sums without 連續攻擊 and the stardust, full: with them.
+ * bare: the sums without 連續攻擊 and the stardust, full: with them, all: with what is not simulated too; each { actual, model, active: { actual, model } }.
  */
 function fromLog(log, input, { gear, data, stats, circles, card, strikes }) {
   const targets = targetsOf(log).map((t) => ({ ...t, known: TARGETS[t.race] ?? null }));
@@ -123,11 +121,13 @@ function fromLog(log, input, { gear, data, stats, circles, card, strikes }) {
   const add = (key, h, value) => { const r = by.get(key); r.hits += 1; r.crits += h.crit ? 1 : 0; r.actual += h.damage; r.model += value; model.set(h, value); };
   for (const h of mine) { const d = hitDamage(h.key, stats, h.now); add(h.key, h, (h.crit ? d.crit : d.plain) * factor); }
   for (const h of setOff) add(h.id, h, h.rate * model.get(h.source));
-  const [bare, full] = [sumOf(skillRows), sumOf([...skillRows, ...strikeRows])];
+  const time = fightTime(log, target.id);
+  const sum = (list) => list.reduce((n, h) => ({ actual: n.actual + h.damage, model: n.model + (model.get(h) ?? 0) }), { actual: 0, model: 0 });
+  const [bare, full, all] = [mine, [...mine, ...setOff], hits].map((list) => ({ ...sum(list), active: sum(list.filter((h) => !time.rests(h.at))) }));
   const shifted = (s) => (h) => (h.now.owner ? { ...h.now, owner: h.now.owner.map((v, i) => v + s.owner[i] - stats.owner[i]) } : h.now);
   const total = (s) => { const now = shifted(s); return mine.reduce((n, h) => n + hitDamage(h.key, s, now(h)).mean, 0); };
   return {
-    targets, target, factor, rows: skillRows.filter((r) => r.hits), strikes: strikeRows.filter((r) => r.hits), bare, full, seconds: target.seconds,
+    targets, target, factor, rows: skillRows.filter((r) => r.hits), strikes: strikeRows.filter((r) => r.hits), bare, full, all, seconds: Math.max(1, time.seconds), active: Math.max(0, time.active),
     other: target.damage - full.actual, others: othersOf(hits.filter((h) => !h.key && !h.source), data),
     noPanel: mine.length > 0 && mine.every((h) => !h.now.owner), gains: gainsOf(stats, total, data),
   };
