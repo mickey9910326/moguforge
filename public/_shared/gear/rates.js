@@ -225,6 +225,13 @@ export function rankOf(gear, data, ranks, skill) {
 
 const ofRelic = (d, r) => r.skillId === d.skill && (!d.relicVar || r.variable === d.relicVar);
 
+/** What one more level of a rune adds, or null without the tables. The first level of some gives more than the others add. */
+export function oghamStep(data, code) {
+  const rows = Object.values(data.oghamAbility).filter((a) => a.ability_code === code).sort((a, b) => a.level - b.level);
+  const [low, high] = [rows.length > 1 ? rows[0] : { value: 0, level: 0 }, rows.at(-1)];
+  return high?.level > 0 ? (high.value - low.value) * oghamFactor(high) / (high.level - low.level) : null;
+}
+
 export function oghamTotals(gear, data) {
   const out = {};
   for (const a of oghamList(gear, data).flatMap((o) => o.abilities)) {

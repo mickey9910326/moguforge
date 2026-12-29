@@ -481,6 +481,7 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-dtile b { font: 20px var(--font-num); }
 .g-damagerows td small, .g-damagegains :is(td, th) small { display: block; color: var(--muted); font-size: 12px; }
 :is(.g-damageboth, .g-damagegains) tbody th { white-space: normal; }
+.g-damagegains .g-dgroup th { color: var(--gear-value); background: var(--surface-2); }
 .g-damagerows input { width: 72px; min-height: 32px; text-align: right; }
 .g-damage [data-live] { display: grid; gap: 10px; }
 .g-damage td[data-live] { display: table-cell; }

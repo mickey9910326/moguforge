@@ -1,9 +1,9 @@
 // 傷害模擬: puts together the numbers of the gear, a log or what is typed, and what a bit more of each thing would give.
-import { COMBO, SKILLS, hitDamage, sunMoon } from './damage.js';
+import { COMBO, MOST_BALANCE, SKILLS, hitDamage, sunMoon } from './damage.js';
 import { PUPPETEER, damageStats, finalAt } from './damage-input.js';
 import { expectedStrikes, setOffBy, strikesOf } from './damage-strikes.js';
 import { attackReader, comboSteps, fightTime, hitState, skillKeys, targetsOf } from './combat-log.js';
-import { rateRows } from './rates.js';
+import { oghamStep, rateRows } from './rates.js';
 import { wornItems } from './sources.js';
 
 const BRILEITH = { protection: 297, unknown: true };
@@ -37,7 +37,7 @@ function meanCombo(card, skill) {
 const wearsSunMoon = (gear, data, weaponSet) => wornItems(gear, weaponSet).some(({ pocket, item }) => pocket === 5 && String(data.names[item.id] ?? '').startsWith('特別的日月之神'));
 
 /**
- * What 1 more of a stat, or a level of a reforge, does: { id, label, unit, of(stats), why: a reason for 0 }. It is just added to what there is:
+ * What 1 more of a stat, or a level of a reforge or a rune, does: { id, group, label, unit, tried: how much at once, of(stats), why: a reason for 0 }. It is just added to what there is:
  * that an echo stone may hide a reforge, or that something is at its cap, does not matter here (the user, 2026-12-30).
  */
 function gainRows(data) {
@@ -46,31 +46,46 @@ function gainRows(data) {
   const owner = (low, high) => more((s) => ({ owner: [s.owner[0] + low, s.owner[1] + high] }));
   const fixed = (low, high) => more((s) => ({ puppet: { ...s.puppet, fixed: [s.puppet.fixed[0] + low, s.puppet.fixed[1] + high] } }));
   const rates = (rows, n) => more((s) => ({ rates: { ...s.rates, ...Object.fromEntries(rows.map((r) => [r, { ...s.rates[r], rate: s.rates[r].rate + n }])) } }));
-  const levels = [['act1', '第一幕細工', 'SkillVar1:54102', ['act1']], ['act2', '第二幕細工', 'marionette_smash_damage', ['act2a', 'act2b', 'act2c']],
-    ['act4', '第四幕細工', 'SkillVar1:54103', ['act4']], ['act7', '第七幕細工', 'SkillVar1:54105', ['act7First']]].map(([id, label, code, rows]) => {
-    const step = data.step(code)?.value_per_level;
-    return { id, label, unit: '每 1 級', of: step ? (n) => rates(rows, step * n) : null, why: step ? '' : '缺遊戲資料' };
-  });
-  const control = data.step('SkillVar2:54001')?.value_per_level;
-  return [
+  const stats = [
     { id: 'attackMax', label: '最大傷害', unit: '每 1 點', of: (n) => owner(0, n) }, { id: 'attackMin', label: '最小傷害', unit: '每 1 點', of: (n) => owner(n, 0) },
     { id: 'str', label: '力量', unit: '每 1 點', of: (n) => owner(n / 3, n / 2.5) },
+    { id: 'balance', label: '平衡性', unit: '每 1%', of: (n) => more((s) => ({ balance: Math.min(MOST_BALANCE, s.balance) + n, mostBalance: Infinity })) },
+    { id: 'critRate', label: '暴擊率', unit: '每 1%', tried: 1, of: (n) => plus(n, 'critRate') },
     { id: 'critDamage', label: '暴擊傷害', unit: '每 1%', of: (n) => more((s) => ({ critDamage: { owner: s.critDamage.owner + n, puppet: s.critDamage.puppet + n } })) },
     { id: 'extra', label: '額外傷害', unit: '每 1%', of: (n) => plus(n, 'extra') }, { id: 'arcana', label: '秘法額外傷害', unit: '每 1%', of: (n) => plus(n, 'arcana') },
-    ...levels, { id: 'control', label: '人偶操縱術最大傷害細工', unit: '每 1 級', of: control ? (n) => fixed(0, control * n) : null, why: control ? '' : '缺遊戲資料' },
+  ];
+  const act2 = ['act2a', 'act2b', 'act2c'];
+  // [id, label, code, rows of the rates, or null for the largest attack of the puppet]
+  const levels = (group, stepOf, list) => list.map(([id, label, code, rows]) => {
+    const step = stepOf(code);
+    const unit = `每 1 級${step ? `（+${Math.round(step * 100) / 100}${rows ? '%' : ''}）` : ''}`;
+    return { id, group, label, unit, of: step ? (n) => (rows ? rates(rows, step * n) : fixed(0, step * n)) : null, why: step ? '' : '缺遊戲資料' };
+  });
+  return [
+    ...stats.map((r) => ({ ...r, group: '素質' })),
+    ...levels('細工', (code) => data.step(code)?.value_per_level, [
+      ['act1', '第一幕', 'SkillVar1:54102', ['act1']], ['act2', '第二幕', 'marionette_smash_damage', act2], ['act4', '第四幕', 'SkillVar1:54103', ['act4']],
+      ['act7', '第七幕', 'SkillVar1:54105', ['act7First']], ['control', '人偶操縱術最大傷害', 'SkillVar2:54001', null],
+    ]),
+    ...levels('歐甘詞條', (code) => oghamStep(data, code), [
+      ['runePuppet', '人偶最大傷害', 'marionette_damage_max', null], ['runeAct1', '第一幕', 'SkillVar1:54102', ['act1']], ['runeAct2', '第二幕', 'marionette_smash_damage', act2],
+      ['runeAct4', '第四幕', 'SkillVar1:54103', ['act4']], ['runeAct7', '第七幕', 'SkillVar1:54105', ['act7First']], ['runeStrong', '重拍強音', 'SkillVar1:59161', ['strong']],
+      ['runeGait', '律動步伐', 'SkillVar7:59162', ['gait']], ['runeFinale', '壯麗終曲', 'SkillVar20:59163', ['finaleHit', 'finale']], ['runeWeave', '弦音編織', 'SkillVar1:59164', ['weave']],
+      ['runeInterlude', '間奏斬擊', 'SkillVar5:59165', ['interlude']],
+    ]),
   ];
 }
 /** Floors hide a single point, so more is added and shared out. */
 const TRIED = 20;
 
 /**
- * [{ id, label, unit, percent, attack, why }]: more damage in %, and how many points of 最大傷害 that is.
+ * [{ id, group, label, unit, percent, attack, why }]: more damage in %, and how many points of 最大傷害 that is.
  * Without 連續攻擊 and the stardust: they are shares of the other hits, so they change it by luck only.
  */
 function gainsOf(stats, total, data) {
   const before = total(stats);
   if (!before) return null;
-  const rows = gainRows(data).map(({ of, ...r }) => ({ ...r, percent: of ? (total(of(TRIED)(stats)) / before - 1) * 100 / TRIED : 0 }));
+  const rows = gainRows(data).map(({ of, tried = TRIED, ...r }) => ({ ...r, percent: of ? (total(of(tried)(stats)) / before - 1) * 100 / tried : 0 }));
   const point = rows.find((r) => r.id === 'attackMax').percent;
   return { perPercent: point ? 1 / point : null, rows: rows.map((r) => ({ ...r, attack: point ? r.percent / point : null })) };
 }

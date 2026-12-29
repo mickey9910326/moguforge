@@ -5,11 +5,14 @@ import { derivedRows } from './derived.js';
 import { DAGDA, artisanDamage } from './final-damage.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
+import { oghamTotals } from './rates.js';
 import { sharpnessOf } from './sharpness.js';
 import { weaponPockets } from './sources.js';
 import { weaponKind } from './weapon-kind.js';
 
 export const PUPPETEER = 9;
+/** The rune of 壯麗終曲 raises what all three puppets add, by its text; the rate on the page does not have it. */
+const FINALE_RUNE = 'SkillVar20:59163';
 const GRADE = 6; // IMRBT: the weapon grade raises the finished damage by IMRBV %
 const ROWS = ['act1', 'act2a', 'act2b', 'act2c', 'act4', 'act7First', 'act7Rest', 'strong', 'gait', 'shock', 'weave', 'interlude', 'finale'];
 
@@ -55,6 +58,8 @@ export function damageStats(gear, data, { table, rates, weaponSet }) {
   const fixed = (side) => side.value - side.parts.find((p) => /^角色/.test(p.label)).value - flat(side);
   const { spirit, weak, rage } = egoOf(gear, data, weaponSet);
   const grade = [main, ...off].map((item) => parseMeta(item?.metadata, ITEM_KEYS)).reduce((n, m) => n + (Number(m.IMRBT) === GRADE ? Number(m.IMRBV) || 0 : 0), 0);
+  const rune = oghamTotals(gear, data)[FINALE_RUNE] ?? 0;
+  const known = Object.fromEntries(ROWS.map((k) => [k, rateOf(row[k])]));
   const final = table.finalDamage.filter((f) => f.name !== DAGDA.name).map((f) => f.percent);
   return {
     missing: sharpness ? [] : ['銳利等級'],
@@ -62,7 +67,7 @@ export function damageStats(gear, data, { table, rates, weaponSet }) {
       owner: [totals.attackMin.value, totals.attackMax.value], puppet: { flat: [flat(low), flat(high)], fixed: [fixed(low), fixed(high)], spirit },
       balance: totals.balance.value, critRate: chance.value, critDamage: { owner: totals.critDamage.value, puppet: crit.value },
       extra: totals.extraDamage.value ?? 0, arcana: totals.arcanaDamage.value ?? 0, weak, rage, sharpness: sharpness?.value ?? 0,
-      rates: Object.fromEntries(ROWS.map((k) => [k, rateOf(row[k])])), final: [grade, ...final].filter(Boolean),
+      rates: { ...known, finaleHit: { rate: rune, times: 1 }, finale: { ...known.finale, rate: known.finale.rate + rune } }, final: [grade, ...final].filter(Boolean),
       ownerFinal: table.finalDamage.filter((f) => f.name === DAGDA.name).map((f) => f.percent),
     },
   };

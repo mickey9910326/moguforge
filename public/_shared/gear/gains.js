@@ -5,7 +5,7 @@ import { detailsOf } from './limit-details.js';
 import { BUFF_KIND, LIMIT_KINDS, RELIC_KIND, SONG_GEARS, fixedRows, joinLimits, mostOf, placeOf } from './limits.js';
 import { DOLLS } from './dolls.js';
 import { bestOf, buffList, setKind } from './song-buffs.js';
-import { oghamFactor } from './rates.js';
+import { oghamStep } from './rates.js';
 import { SILK_WINGS, SONG_SKILLS } from './songs.js';
 import { titleRows } from './title-limits.js';
 import { weaponChoice } from './weapon-limits.js';
@@ -58,11 +58,6 @@ function stepsOf(code, data) {
   const row = data.step(code);
   const [first, perLevel] = [row?.initial_value, row?.value_per_level].map((v) => v * (row?.standard ?? 1));
   return Number.isFinite(first) && Number.isFinite(perLevel) ? { first, perLevel } : null;
-}
-/** What a level of a rune gives, or null without the tables. */
-function runeStep(code, data) {
-  const row = Object.values(data.oghamAbility).find((a) => a.ability_code === code && a.level > 0);
-  return row ? (row.value * oghamFactor(row)) / row.level : null;
 }
 const numbers = (part) => part.plain.map((p) => p.value);
 
@@ -233,7 +228,7 @@ function healingGains(candidate, options, typed, trial) {
   const amounts = amountRows('debuff', typed).map((g) => {
     const levels = g.reforge ? stepsOf(g.reforge, options.data) : null;
     const total = g.stat && base.totals[g.stat].value;
-    return { ...g, levels, runeStep: g.rune ? runeStep(g.rune, options.data) : null, reforged: g.reforge ? base.part.reforged[g.id] : null, has: g.stat ? (Number.isFinite(total) ? [{ name: null, value: total }] : []) : hasOf(base.part.rates, g.id) };
+    return { ...g, levels, runeStep: g.rune ? oghamStep(options.data, g.rune) : null, reforged: g.reforge ? base.part.reforged[g.id] : null, has: g.stat ? (Number.isFinite(total) ? [{ name: null, value: total }] : []) : hasOf(base.part.rates, g.id) };
   });
   const tries = ofPart(trial, 'debuff');
   const weapons = weaponChoice('debuff', [candidate], options.data, tries);

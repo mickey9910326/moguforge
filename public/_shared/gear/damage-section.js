@@ -19,7 +19,7 @@ function cardBlock({ input }) {
 
 function gainsBlock(gains) {
   if (!gains) return '<p class="g-dim">讀取紀錄或填入命中數後計算。</p>';
-  const rows = gains.rows.map((r) => `<tr><th scope="row">${esc(r.label)}<small>${esc(r.unit)}</small></th><td>${r.percent ? `+${small(r.percent, 3)}%` : '0%'}${r.why ? `<small>${esc(r.why)}</small>` : ''}</td><td>${r.attack === null ? '—' : small(r.attack, 1)}</td></tr>`).join('');
+  const rows = gains.rows.map((r, i, all) => `${r.group === all[i - 1]?.group ? '' : `<tr class="g-dgroup"><th scope="rowgroup" colspan="3">${r.group}</th></tr>`}<tr><th scope="row">${esc(r.label)}<small>${esc(r.unit)}</small></th><td>${r.percent ? `+${small(r.percent, 3)}%` : '0%'}${r.why ? `<small>${esc(r.why)}</small>` : ''}</td><td>${r.attack === null ? '—' : small(r.attack, 1)}</td></tr>`).join('');
   return `${gains.perPercent ? `<p>總傷害 1% ≈ 最大傷害 <b>${small(gains.perPercent, 1)}</b></p>` : ''}
     <div class="g-scroll" data-keep-scroll="damage-gains" tabindex="0" role="region" aria-label="傷害提升效益表"><table class="g-table g-damagegains"><thead><tr><th scope="col">項目</th><th scope="col">總傷害</th><th scope="col">等於最大傷害</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }

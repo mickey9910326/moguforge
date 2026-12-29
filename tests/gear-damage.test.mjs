@@ -14,7 +14,7 @@ import { character, held, rank, relic, relicOption, tables } from './fixtures/ge
 const row = (rate, times = 1) => ({ rate, times });
 const stats = (more = {}) => ({
   owner: [1200, 2555], puppet: { flat: [0, 1], fixed: [700, 905], spirit: 70 }, balance: 80, critRate: 50, critDamage: { owner: 260, puppet: 340 }, extra: 1, arcana: 0, weak: 10, rage: 10, sharpness: 0,
-  rates: { act1: row(480), act2a: row(452, 1.2), act2b: row(452, 1.2), act2c: row(620, 1.2), act4: row(1120), act7First: row(2977, 1.1), act7Rest: row(100), strong: row(1200), gait: row(300), shock: row(500), weave: row(600), interlude: row(70), finale: row(500) },
+  rates: { act1: row(480), act2a: row(452, 1.2), act2b: row(452, 1.2), act2c: row(620, 1.2), act4: row(1120), act7First: row(2977, 1.1), act7Rest: row(100), strong: row(1200), gait: row(300), shock: row(500), weave: row(600), interlude: row(70), finaleHit: row(0), finale: row(500) },
   final: [1, 112, 3], ownerFinal: [], ...more,
 });
 const near = (actual, expected, name, by = 0.021) => assert.ok(Math.abs(actual - expected) < by, `${name}: ${actual} is not ${expected}`);
@@ -161,6 +161,8 @@ const RAW = {
     rank(59164, 15, { var1: 6 }, '600%'), rank(59165, 15, { var5: 0.5 }, '50%'), rank(59163, 15, {}, ''), rank(54081, 15, { var2: 80, var3: 190 }), rank(54082, 15, { var2: 80, var3: 190 }), rank(54001, 15, { var1: 30, var2: 55 }), rank(59160, 15, { var1: 20, var2: 25 }), rank(23003, 15, { var1: 150 }),
     rank(58009, 10, { var1: 5, var2: 200 }), rank(58100, 5, { var1: 9, var2: 0.14 }), rank(58100, 10, { var1: 14, var2: 0.2 }), rank(58101, 5, { var1: 9, var2: 0.09 }), rank(58101, 10, { var1: 14, var2: 0.15 })],
   item_set_element: [{ item_id: 1, set_element_id: 1, points_min: 1, points_max: 1 }], set_element: [{ set_element_id: 1, threshold_points: 10 }],
+  ogham_ability: [['SkillVar1:59161', 0.7, 2.5, 10, '重拍強音傷害值倍率增加[*100] %'], ['marionette_damage_max', 1, 10, 10, '人偶最大傷害值增加[*1] '], ['SkillVar20:59163', 1.2, 3, 10, '壯麗終曲額外傷害值倍率增加[*100] %']]
+    .flatMap(([ability_code, low, high, top, description], i) => [[1, low], [top, high]].map(([level, value]) => ({ ogham_ability_id: i * 100 + level, ability_id: i, ability_code, level, value, description }))),
   metalware_ability: [{ ability_id: 7, ability_code: 'SkillVar1:54102', name: '第一幕', initial_value: 1, value_per_level: 1, standard: 1 }],
 };
 const data = tables(RAW);
@@ -212,6 +214,30 @@ test('a level of a reforge counts as added to what there is, also when an echo s
   const by = Object.fromEntries(m.damage.typed.gains.rows.map((r) => [r.id, r]));
   assert.ok(m.damage.stats.rates.act1.rate > 480, 'the stone counts');
   assert.ok(by.act1.percent > 0 && !by.act1.why);
+});
+
+test('平衡性, 暴擊率 and the runes: added to what there is, over the cap too', () => {
+  let damage = START_DAMAGE;
+  for (const [id, v] of [['count|strong', '10'], ['count|finaleHit', '4']]) damage = damageInput(damage, id, v);
+  const gainsAt = (balance) => {
+    const g = gear();
+    g.items[0].item.balance = balance;
+    const m = buildModel(g, data, ui({ damage }));
+    return { stats: m.damage.stats, rows: Object.fromEntries(m.damage.typed.gains.rows.map((r) => [r.id, r])) };
+  };
+  const [some, capped] = [gainsAt(0), gainsAt(60)];
+  assert.ok(capped.stats.balance > 80 && capped.rows.balance.percent > 0 && some.rows.balance.percent > capped.rows.balance.percent, 'the same step on top of more damage');
+  assert.ok(some.rows.critRate.percent > 0);
+  assert.deepEqual(['runeStrong', 'runePuppet', 'runeFinale', 'runeWeave'].map((id) => some.rows[id].unit), ['每 1 級（+20%）', '每 1 級（+1）', '每 1 級（+20%）', '每 1 級']);
+  assert.ok(some.rows.runeStrong.percent > 0 && some.rows.runeFinale.percent > 0 && some.rows.runePuppet.percent > 0);
+  assert.deepEqual([some.rows.runeWeave.percent, some.rows.runeWeave.why], [0, '缺遊戲資料']);
+});
+
+test('the rune of 壯麗終曲 adds to each of the three puppets', () => {
+  const [none, rune] = [stats(), stats()].map((s, i) => ({ ...s, rates: { ...s.rates, finaleHit: row(i * 100), finale: row(500 + i * 100) } }));
+  const more = (key) => hitDamage(key, rune).plain - hitDamage(key, none).plain;
+  assert.ok(more('finaleHit') > 0);
+  near(more('finaleHit') / more('finaleLast'), 1, 'as much', 0.01);
 });
 
 test('a log shows both numbers, and the factor nobody can explain is said to be that', () => {

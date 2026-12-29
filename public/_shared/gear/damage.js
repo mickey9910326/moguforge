@@ -2,7 +2,7 @@
 // The curve and the rule of the doubled piercing are read off the tool of eldisa (formulas only) and fit seven logs.
 
 /** The balance of the panel counts up to here; the mean roll of 2375 hits without a critical sat at 80%. */
-const MOST_BALANCE = 80;
+export const MOST_BALANCE = 80;
 const PIERCE = { least: 0, most: 9, each: 5 };
 /** Added to what one song gives the puppet by the ego weapon (甦醒). The one for the minimum is not measured. */
 const AWAKE = { max: 60, min: 40, extra: 10 };
@@ -37,7 +37,7 @@ export const SKILLS = [
   { key: 'strong', name: '重拍強音', by: 'puppet', awake: true, borrows: ['act2a', 'act2b', 'act2c'], own: 'strong', casts: 1 / 3 },
   { key: 'gait', name: '律動步伐', by: 'puppet', awake: true, borrows: ['act1'], own: 'gait' },
   { key: 'interlude', name: '間奏斬擊', by: 'puppet', cast: 'owner', borrows: ['act4'], share: 'interlude', casts: 1 / 3 },
-  { key: 'finaleHit', name: '壯麗終曲（第 1、2 下）', by: 'puppet', awake: true, borrows: ['act7First'], casts: 1 },
+  { key: 'finaleHit', name: '壯麗終曲（第 1、2 下）', by: 'puppet', awake: true, borrows: ['act7First'], own: 'finaleHit', casts: 1 },
   { key: 'finaleLast', name: '壯麗終曲（最後一下）', by: 'puppet', awake: true, borrows: ['act7First'], own: 'finale', casts: 1 },
   { key: 'weave', name: '弦音編織', by: 'owner', cast: 'owner', borrows: ['shock'], own: 'weave', plainBorrow: true, casts: 1 },
   { key: 'act1', name: '第一幕', by: 'puppet', awake: true, talent: 'act1', card: 'act1' },
@@ -57,7 +57,7 @@ export function attackOf({ owner, puppet }, song = 0) {
 }
 
 /**
- * stats: { owner: [min, max], puppet: { flat: [min, max], fixed: [min, max], spirit }, balance, critRate, critDamage: { owner, puppet } (%), extra, arcana (%),
+ * stats: { owner: [min, max], puppet: { flat: [min, max], fixed: [min, max], spirit }, balance, mostBalance (instead of the usual cap), critRate, critDamage: { owner, puppet } (%), extra, arcana (%),
  *   weak, rage (% of the ego weapon), sharpness, rates: { [row]: { rate, times } }, final: [%] and ownerFinal: [%] }.
  * now: what holds for this hit, all of it optional: { owner (instead of stats.owner), song, songExtra, awake, weak, rage: whether they count, extra, critExtra, critDamage (more %), critLess: { owner, puppet } (% less), setsOff: { [row]: factor },
  *   noCircles: { [row]: rate to take off }, web, vital, taken: factors, combo: % of the card, unknown: a factor nothing explains, target }.
@@ -67,7 +67,7 @@ export function hitDamage(key, stats, now = {}) {
   const skill = skillOf(key);
   const attack = attackOf({ owner: now.owner ?? stats.owner, puppet: stats.puppet }, now.song)[skill.by];
   const critical = (stats.critDamage[skill.by] + (now.critDamage ?? 0) - (now.critLess?.[skill.by] ?? 0)) / 100;
-  const position = min(MOST_BALANCE, max(0, stats.balance)) / 100;
+  const position = min(stats.mostBalance ?? MOST_BALANCE, max(0, stats.balance)) / 100;
   const talent = ((now.weak ? stats.weak : 0) + (now.rage ? stats.rage : 0)) / 100;
   const awake = now.awake && skill.awake ? AWAKE.extra / 100 : 0;
   const extraWith = (critHit) => 1 + (stats.extra + (now.songExtra ?? 0) + (now.extra ?? 0) + (critHit ? now.critExtra ?? 0 : 0)) / 100 + awake;
