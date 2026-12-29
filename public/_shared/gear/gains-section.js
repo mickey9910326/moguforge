@@ -29,7 +29,8 @@ const nameOf = ({ name, stat }) => [name, stat].filter(Boolean).join(' ');
 /** The columns are told apart by their colours too (.g-c0 and on). Those with arrows have a second line: what one more click gives. */
 const UNIT = { wonder: '%', seconds: ' 秒' };
 const withUnit = (v, r) => `${gainText(v)}${v ? UNIT[r.metric] ?? '' : ''}`;
-const eachText = (r, i) => (r.click ? `<small${r.click[i] ? '' : ' class="g-zero"'}>${r.click[i] === null ? '&nbsp;' : withUnit(r.click[i], r)}</small>` : '');
+/** The line stays when there is no click left, so the row keeps its height; a list never has one. */
+const eachText = (r, i) => (r.click && !(r.choice && r.click[i] === null) ? `<small${r.click[i] ? '' : ' class="g-zero"'}>${r.click[i] === null ? '&nbsp;' : withUnit(r.click[i], r)}</small>` : '');
 const worthCells = (r, columns, picked) => columns.map((c, i) => { const v = r.values ? r.values[i] : null; return `<td role="cell" class="g-c${i}${i === picked ? ' g-picked' : ''}"><span data-live><b${v && (r.group === 'top' || r.on) ? '' : ' class="g-zero"'}>${withUnit(v, r)}</b>${eachText(r, i)}</span></td>`; }).join('');
 /** What is at its most has nothing to tick until it is moved. */
 const box = (r, label) => `<input type="checkbox" data-try="${esc(r.id)}"${r.on ? ' checked' : ''}${r.group === 'top' && r.at === mostOf(r) && !r.on || r.zero ? ' disabled' : ''} aria-label="${esc(label)}">`;
