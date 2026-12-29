@@ -6,7 +6,7 @@ import { fakeStorage, throwingStorage } from './helpers.mjs';
 test('navModel marks only the current item', () => {
   const m = navModel('gear');
   assert.deepEqual(m.filter((i) => i.current).map((i) => i.id), ['gear']);
-  assert.equal(m.length, 6);
+  assert.equal(m.length, 8);
 });
 
 test('navModel with unknown id marks nothing', () => {
@@ -21,7 +21,7 @@ test('navModel normalises flags to booleans', () => {
 
 test('links: mogugi to its release page, mabilat to existing page', () => {
   const by = Object.fromEntries(NAV_ITEMS.map((i) => [i.id, i]));
-  assert.deepEqual(NAV_ITEMS.map((i) => i.id), ['home', 'mogugi', 'mabilat', 'drops', 'gear', 'starchart']);
+  assert.deepEqual(NAV_ITEMS.map((i) => i.id), ['home', 'mogugi', 'mabilat', 'drops', 'gear', 'music', 'healing', 'starchart']);
   assert.equal(by.home.href, '/');
   assert.equal(by.mogugi.href, '/mogugi/');
   assert.ok(!by.mogugi.external);
@@ -32,6 +32,8 @@ test('links: mogugi to its release page, mabilat to existing page', () => {
   assert.equal(by.gear.href, '/gear/');
   assert.equal(by.gear.dev, true);
   assert.equal(by.gear.name, '裝備模擬');
+  assert.deepEqual([by.music.name, by.music.href, !!by.music.dev], ['音樂計算機', '/music/', false]);
+  assert.deepEqual([by.healing.name, by.healing.href, !!by.healing.dev], ['治癒破防計算機', '/healing/', false]);
   assert.deepEqual([by.starchart.name, by.starchart.href, by.starchart.dev], ['星盤模擬', '/starchart/', true]);
 });
 
@@ -51,7 +53,7 @@ test('constants', () => {
 test('every nav link has an accessible name even when labels are hidden', () => {
   const html = itemsHtml(navModel('home')) + discordItem();
   const links = [...html.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
-  assert.equal(links.length, 7);
+  assert.equal(links.length, 9);
   for (const a of links) assert.match(a, /aria-label="[^"]+"/, a);
   assert.match(html, /aria-label="mogugi"/);
   assert.ok(!html.includes('外部連結'));

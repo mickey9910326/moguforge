@@ -8,6 +8,8 @@ export const NAV_ITEMS = [
   { id: 'mabilat', name: 'mabilat', href: '/mabilat/' },
   { id: 'drops', name: '出貨紀錄', href: '/drops/' },
   { id: 'gear', name: '裝備模擬', href: '/gear/', dev: true },
+  { id: 'music', name: '音樂計算機', href: '/music/' },
+  { id: 'healing', name: '治癒破防計算機', href: '/healing/' },
   { id: 'starchart', name: '星盤模擬', href: '/starchart/', dev: true },
 ];
 
@@ -36,6 +38,8 @@ const ICON = {
   mabilat: '<path d="M2 12h4l3-8 4 16 3-8h6"/>',
   drops: '<path d="M3 8h18v4H3zM5 12v8h14v-8M12 8v12"/><path d="M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6-1 6-1.5S14 4 12 8z"/>',
   gear: '<path d="M4 4l5-2a3 3 0 0 0 6 0l5 2 2 6-4 2-1-2v12H7V10l-1 2-4-2z"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  healing: '<path d="M12 20S3.5 15 3.5 8.8A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8.5 2.4C20.5 15 12 20 12 20z"/><path d="M12 9.5v5M9.5 12h5"/>',
   starchart: '<circle cx="12" cy="12" r="9"/><path d="M12 7l1.3 3.7L17 12l-3.7 1.3L12 17l-1.3-3.7L7 12l3.7-1.3z"/>',
   discord: '<path d="M7 17c-2 0-4-1-4-1V8c2-2 5-3 5-3l1 2h6l1-2s3 1 5 3v8s-2 1-4 1l-1-2H8z"/><circle cx="9.5" cy="12" r="1"/><circle cx="14.5" cy="12" r="1"/>',
   chev: '<path d="m15 6-6 6 6 6"/>',

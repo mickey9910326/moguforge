@@ -65,10 +65,12 @@ test('the cards a calculator has folded are not those of the gear page', () => {
   assert.equal(createFolds(storage).isOpen('gains', false), true);
 });
 
-test('the pages are unlisted: hidden from search and linked from neither the home page nor the nav', () => {
+test('the home page and the nav link the pages, which stay hidden from search', () => {
   for (const [path, calc, title] of [['music', 'music', '音樂計算機'], ['healing', 'debuff', '治癒破防計算機']]) {
     const html = read(`${path}/index.html`);
     for (const text of [`<title>${title}‧魔古工坊</title>`, `<h1>${title}</h1>`, `<main class="gear" data-calc="${calc}">`, '<meta name="robots" content="noindex">']) assert.ok(html.includes(text), `${path}: ${text}`);
-    for (const file of ['index.html', '_shared/nav.js']) assert.ok(!read(file).includes(`/${path}/`), `${file} links ${path}`);
+    assert.ok(html.includes(`<em-nav current="${path}">`), `${path}: nav item`);
+    assert.ok(read('index.html').includes(`<a class="card tool" href="/${path}/">`), `${path}: home card`);
+    assert.ok(read('_shared/nav.js').includes(`href: '/${path}/'`), `${path}: nav link`);
   }
 });
