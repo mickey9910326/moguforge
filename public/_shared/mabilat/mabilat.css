@@ -81,6 +81,7 @@ main.wide table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .heat .cell { height: 14px; border-radius: 2px; background: transparent; }
 .heat .cell.lost { background: repeating-linear-gradient(45deg, var(--lost) 0 2px, transparent 2px 4px); }
 .heat .axis { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:root[data-theme="mist"] :is(.heat .axis, .tile.lvl-na .score .lv) { color: var(--text-secondary); }
 
 /* 等級 */
 .lvl { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
@@ -193,6 +194,9 @@ table.ov td.ch { color: var(--text-secondary); font-weight: 600; width: 72px; }
 .chip.lvl-serious { --lv: var(--serious); } .chip.lvl-critical { --lv: var(--critical); }
 .chip .v { font-weight: 700; font-size: 14.5px; min-width: 2.6em; }
 .chip .l { font-size: 12px; font-weight: 650; color: var(--lv); }
+/* The level colours are too pale for words on the light theme. */
+:root[data-theme="mist"] :is(.chip .l, .tile:not(.lvl-na) .score .lv) { color: color-mix(in srgb, var(--lv) var(--lv-keep, 62%), #000); }
+.lvl-good { --lv-keep: 72%; } .lvl-critical { --lv-keep: 85%; }
 .ov-none { color: var(--text-muted); }
 /* phones: all three servers must fit without sideways scrolling */
 @media (max-width: 480px) {
