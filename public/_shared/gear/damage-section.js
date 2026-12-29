@@ -23,11 +23,13 @@ function gainsBlock(gains) {
     <div class="g-scroll" data-keep-scroll="damage-gains" tabindex="0" role="region" aria-label="傷害提升效益表"><table class="g-table g-damagegains"><thead><tr><th scope="col">項目</th><th scope="col">總傷害</th><th scope="col">等於最大傷害</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
-const table = (name, keep, head, body, foot = '') => `<div class="g-scroll" data-keep-scroll="${keep}" tabindex="0" role="region" aria-label="${name}"><table class="g-table g-damagerows"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody>${foot}</table></div>`;
+const table = (name, keep, head, body, more = '') => `<div class="g-scroll" data-keep-scroll="${keep}" tabindex="0" role="region" aria-label="${name}"><table class="g-table g-damagerows${more}"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
 const tile = (label, value, note = '') => `<div class="g-dtile"><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
 
 /** Most monsters have only their id for a name in a log. */
 const targetName = (t) => esc(t.known?.name ?? (/^\d*$/.test(t.name ?? '') ? null : t.name) ?? (t.race ? `怪物 #${t.race}` : '不明目標'));
+
+const [BARE, FULL] = ['不含連續攻擊與星塵', '含連續攻擊與星塵'];
 
 /** A line for each skill that is not simulated; those too small for the one decimal are put together. */
 function othersNote({ others, target }) {
@@ -38,33 +40,43 @@ function othersNote({ others, target }) {
 }
 
 function logPart({ log, card }) {
-  const { targets, target, rows, actual, model, factor, other, seconds, noPanel } = log;
+  const { targets, target, rows, strikes, bare, full, factor, other, seconds, noPanel } = log;
   if (!target) return '<p class="g-warn">這份紀錄沒有讀到你的傷害。請用 mogugi 錄到完整進場的副本紀錄。</p>';
   const options = targets.slice(0, 20).map((t) => `<option value="${esc(t.id)}"${t.id === target.id ? ' selected' : ''}>${targetName(t)}・${big(t.damage)}</option>`).join('');
   const off = (m, a) => (a ? percent((m / a - 1) * 100) : '—');
-  const body = rows.map((r) => `<tr><th scope="row">${esc(r.name)}</th><td>${off(r.model, r.actual)}</td><td>${r.hits}<small>暴擊 ${r.crits}</small></td><td>${number(r.model / r.hits)}</td><td>${number(r.actual / r.hits)}</td><td>${small(r.actual / actual * 100, 1)}%</td></tr>`).join('');
+  const share = (r) => `${small(r.actual / full.actual * 100, 1)}%`;
+  const line = (r) => `<tr><th scope="row">${esc(r.name)}</th><td>${off(r.model, r.actual)}</td><td>${r.hits}${r.crits ? `<small>暴擊 ${r.crits}</small>` : ''}</td><td>${number(r.model / r.hits)}</td><td>${number(r.actual / r.hits)}</td><td>${share(r)}</td></tr>`;
+  const both = [[BARE, bare], [FULL, full]].map(([name, r]) => `<tr><th scope="row">${name}</th><td>${big(r.model / seconds)}</td><td>${big(r.actual / seconds)}</td><td>${off(r.model, r.actual)}</td></tr>`).join('');
   const notes = [
     ...(card.length ? [] : ['還沒選連續技能卡片，有放卡片的招式會少算。']),
-    target.known?.unknown ? `模擬已乘上 ×${UNKNOWN}：這是從 3 場布里萊赫紀錄量出來的差距，<b>來源還不知道</b>。不乘的話誤差是 ${off(model / factor, actual)}。`
+    target.known?.unknown ? `模擬已乘上 ×${UNKNOWN}：這是從 3 場布里萊赫紀錄量出來的差距，<b>來源還不知道</b>。不乘的話誤差是 ${off(full.model / factor, full.actual)}。`
       : target.known ? `這個王沒有乘上布里萊赫的 ×${UNKNOWN}。用 5 場紀錄核對：${target.known.note}，原因還不知道。` : '不知道這個目標的保護，當作 0，模擬會比實際高很多。',
     ...(noPanel ? ['紀錄沒有面板明細（要 2026-12-24 之後的 mogugi），攻擊力改用代碼的數值。'] : []),
-    '代碼要和紀錄同一時間、同一套裝備才準。暴擊用紀錄裡的實際結果。',
+    '代碼要和紀錄同一時間、同一套裝備才準。暴擊、連續攻擊與星塵有沒有發動，都照紀錄裡的實際結果。',
   ];
   return `<label class="g-dfield"><span>目標</span><select data-damage="target">${options}</select></label>
-    <div data-live><div class="g-dtiles">${tile('模擬 DPS', big(model / seconds))}${tile('實際 DPS', big(actual / seconds), `戰鬥 ${number(seconds)} 秒`)}${tile('誤差', off(model, actual))}${tile('未計入的傷害', `${small(other / target.damage * 100, 1)}%`, othersNote(log))}</div>
-    ${rows.length ? table('模擬與實際傷害對照表', 'damage-log', ['招式', '誤差', '命中', '模擬每下', '實際每下', '占比'], body) : '<p class="g-dim">沒有打中旋律人偶師的招式。</p>'}
+    <div data-live>${table('兩種算法的 DPS', 'damage-both', ['算法', '模擬 DPS', '實際 DPS', '誤差'], both, ' g-damageboth')}
+    <div class="g-dtiles">${tile('戰鬥時間', `${number(seconds)} 秒`)}${tile('未計入的傷害', `${small(other / target.damage * 100, 1)}%`, othersNote(log))}</div>
+    ${rows.length ? table('模擬與實際傷害對照表', 'damage-log', ['招式', '誤差', '命中', '模擬每下', '實際每下', '占比'], [...rows, ...strikes].map(line).join('')) : '<p class="g-dim">沒有打中旋律人偶師的招式。</p>'}
     ${notes.map((n) => `<p class="g-note">${n}</p>`).join('')}</div>`;
 }
 
-function typedPart({ typed, input, outfit }) {
-  const { rows, model, seconds, states } = typed;
+function typedPart({ typed, input, outfit, strikes: has }) {
+  const { rows, strikes, bare, full, seconds, states } = typed;
+  const share = (r) => (full ? `${small(r.count * r.mean / full * 100, 1)}%` : '—');
   const body = rows.map((r) => `<tr><th scope="row">${esc(r.name)}</th><td><input type="number" inputmode="decimal" min="0" max="${MOST.count}" step="any" data-damage="count|${r.key}" value="${esc(input.counts[r.key] ?? '')}" aria-label="${esc(r.name)}的命中數"></td>
-    ${[`${number(r.min)}～${number(r.max)}`, `${number(r.critMin)}～${number(r.critMax)}`, number(r.mean), model ? `${small(r.count * r.mean / model * 100, 1)}%` : '—'].map((v) => `<td data-live>${v}</td>`).join('')}</tr>`).join('');
+    ${[`${number(r.min)}～${number(r.max)}`, `${number(r.critMin)}～${number(r.critMax)}`, number(r.mean), share(r)].map((v) => `<td data-live>${v}</td>`).join('')}</tr>`).join('')
+    + strikes.map((r) => `<tr><th scope="row">${esc(r.name)}</th>${[r.count ? small(r.count, 1) : '—', '—', '—', r.count ? number(r.mean) : '—', share(r)].map((v) => `<td data-live>${v}</td>`).join('')}</tr>`).join('');
+  const dps = (name, v) => tile(name, v ? `${big(v / seconds)}` : '—', v ? 'DPS' : '填入命中數後計算');
+  const [area, single] = ['area', 'single'].map((kind) => has.find((s) => s.kind === kind));
+  const chances = has.filter((s) => s.on && s.kind !== 'single').map((s) => `${esc(s.name)}：${s.stardust ? '第一幕與律動步伐以外的招式每次施放' : '每下命中'} ${small(s.chance, 1)}% 機率，傷害是那一下的 ${small(s.rates[0] * 100, 1)}%${s.stardust ? '，發動後休息 2 秒' : ''}。`);
+  if (area?.on === null) chances.push(`代碼沒有讀到星塵的開關，沒有計入${esc(area.name)}。`);
+  if (single?.on) chances.push(`沒有計入${esc(single.name)}：不知道律動步伐多久發動一次。`);
   return `<div class="g-dfields">${field('seconds', '循環（秒）', input.seconds, MOST.seconds)}${field('protection', '目標保護', input.protection, MOST.protection)}${field('song', '序曲（%）', input.song, MOST.song)}</div>
     <div class="g-dfields g-dticks">${tick('bishop', '聖詠者演奏', input.bishop)}${tick('weak', '弱點分析', input.weak)}${tick('rage', '狂暴化', input.rage)}${tick('web', '弦音編織', input.web)}</div>
-    <div class="g-dtiles" data-live>${tile('模擬 DPS', model ? big(model / seconds) : '—', model ? `${number(seconds)} 秒的循環` : '填入命中數後計算')}</div>
+    <div class="g-dtiles" data-live>${dps(BARE, bare)}${dps(FULL, full)}</div>
     ${table('單招傷害表', 'damage-typed', ['招式', '命中數', '一般', '暴擊', '平均每下', '占比'], body)}
-    <p class="g-note">命中數是一個循環內打中幾下，不是施放幾次。目標保護填減益之後的數字，0 是木樁，不是對王的傷害。</p>${outfit ? `<p class="g-note" data-live>${states ? `特別的日月之神服裝已計入平均：太陽 ${small(states.sun * 100, 1)}%、月亮 ${small(states.moon * 100, 1)}%、日蝕 ${small(states.eclipse * 100, 1)}% 的時間。` : '特別的日月之神服裝填入命中數後才計入。'}</p>` : ''}`;
+    <p class="g-note">命中數是一個循環內打中幾下，不是施放幾次。目標保護填減益之後的數字，0 是木樁，不是對王的傷害。</p>${chances.map((c) => `<p class="g-note">${c}</p>`).join('')}${outfit ? `<p class="g-note" data-live>${states ? `特別的日月之神服裝已計入平均：太陽 ${small(states.sun * 100, 1)}%、月亮 ${small(states.moon * 100, 1)}%、日蝕 ${small(states.eclipse * 100, 1)}% 的時間。` : '特別的日月之神服裝填入命中數後才計入。'}</p>` : ''}`;
 }
 
 /** ui.damageError: text of what went wrong with the file; ui.damageReading: while it is read. */
@@ -76,7 +88,7 @@ export function damageSection(model, ui) {
     <small>mogugi 的 dungeon_….ndjson.gz，只在你的瀏覽器裡讀，不會上傳。</small></div>${ui.damageError ? `<p class="g-warn" role="alert">${esc(ui.damageError)}</p>` : ''}`;
   return `${lacks}${file}${cardBlock(model)}${log ? logPart(model) : typedPart(model)}
     <h3>提升效益</h3><div data-live>${gainsBlock((log ?? model.typed).gains)}</div>
-    <p class="g-note">保護與銳利的算法依據玩家工具的實測，不是官方公布。未計入：防禦、防禦貫通，以及表上沒有的技能，例如連續攻擊與閃焰。</p>`;
+    <p class="g-note">保護與銳利的算法依據玩家工具的實測，不是官方公布。連續攻擊與星塵是其他招式傷害的固定比例，不影響提升效益。未計入：防禦、防禦貫通，以及表上沒有的技能。</p>`;
 }
 
 /** What the player did in the card: the next ui.damage. id: of data-damage. */

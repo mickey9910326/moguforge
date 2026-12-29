@@ -31,21 +31,21 @@ export function restsOf(target, sharpness) {
 
 /**
  * by: who hits. of: rows of rateRows() whose damage it is, one hit each; borrows: those of a talent skill inside an arcana skill, share: row whose rate is the share.
- * awake: whether the extra damage of 甦醒 counts. card: the name the skill has on a card.
+ * awake: whether the extra damage of 甦醒 counts. card: the name the skill has on a card. casts: casts to one hit, only for what may set off 閃焰.
  */
 export const SKILLS = [
-  { key: 'strong', name: '重拍強音', by: 'puppet', awake: true, borrows: ['act2a', 'act2b', 'act2c'], own: 'strong' },
+  { key: 'strong', name: '重拍強音', by: 'puppet', awake: true, borrows: ['act2a', 'act2b', 'act2c'], own: 'strong', casts: 1 / 3 },
   { key: 'gait', name: '律動步伐', by: 'puppet', awake: true, borrows: ['act1'], own: 'gait' },
-  { key: 'interlude', name: '間奏斬擊', by: 'puppet', cast: 'owner', borrows: ['act4'], share: 'interlude' },
-  { key: 'finaleHit', name: '壯麗終曲（第 1、2 下）', by: 'puppet', awake: true, borrows: ['act7First'] },
-  { key: 'finaleLast', name: '壯麗終曲（最後一下）', by: 'puppet', awake: true, borrows: ['act7First'], own: 'finale' },
-  { key: 'weave', name: '弦音編織', by: 'owner', cast: 'owner', borrows: ['shock'], own: 'weave', plainBorrow: true },
+  { key: 'interlude', name: '間奏斬擊', by: 'puppet', cast: 'owner', borrows: ['act4'], share: 'interlude', casts: 1 / 3 },
+  { key: 'finaleHit', name: '壯麗終曲（第 1、2 下）', by: 'puppet', awake: true, borrows: ['act7First'], casts: 1 },
+  { key: 'finaleLast', name: '壯麗終曲（最後一下）', by: 'puppet', awake: true, borrows: ['act7First'], own: 'finale', casts: 1 },
+  { key: 'weave', name: '弦音編織', by: 'owner', cast: 'owner', borrows: ['shock'], own: 'weave', plainBorrow: true, casts: 1 },
   { key: 'act1', name: '第一幕', by: 'puppet', awake: true, talent: 'act1', card: 'act1' },
-  { key: 'act2a', name: '第二幕（第 1 段）', by: 'puppet', awake: true, talent: 'act2a', card: 'act2' },
-  { key: 'act2b', name: '第二幕（第 2 段）', by: 'puppet', awake: true, talent: 'act2b', card: 'act2' },
-  { key: 'act2c', name: '第二幕（第 3 段）', by: 'puppet', awake: true, talent: 'act2c', card: 'act2' },
-  { key: 'act4', name: '第四幕', by: 'puppet', awake: true, talent: 'act4', card: 'act4' },
-  { key: 'act7', name: '第七幕（首次被擊）', by: 'puppet', awake: true, talent: 'act7First', card: 'act7' },
+  { key: 'act2a', name: '第二幕（第 1 段）', by: 'puppet', awake: true, talent: 'act2a', card: 'act2', casts: 1 / 3 },
+  { key: 'act2b', name: '第二幕（第 2 段）', by: 'puppet', awake: true, talent: 'act2b', card: 'act2', casts: 1 / 3 },
+  { key: 'act2c', name: '第二幕（第 3 段）', by: 'puppet', awake: true, talent: 'act2c', card: 'act2', casts: 1 / 3 },
+  { key: 'act4', name: '第四幕', by: 'puppet', awake: true, talent: 'act4', card: 'act4', casts: 1 },
+  { key: 'act7', name: '第七幕（首次被擊）', by: 'puppet', awake: true, talent: 'act7First', card: 'act7', casts: 1 },
   { key: 'act7Rest', name: '第七幕（之後被擊）', by: 'puppet', awake: true, talent: 'act7Rest', card: 'act7' },
 ];
 export const skillOf = (key) => SKILLS.find((s) => s.key === key);

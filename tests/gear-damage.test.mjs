@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
 import { comboSteps, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
 import { START_DAMAGE, UNKNOWN } from '../public/_shared/gear/damage-model.js';
+import { expectedStrikes, setOffBy, strikesOf } from '../public/_shared/gear/damage-strikes.js';
 import { damageInput } from '../public/_shared/gear/damage-section.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, relic, relicOption, tables } from './fixtures/gear/fake.mjs';
@@ -130,12 +131,13 @@ test('the file may be packed or not, and cut anywhere', async () => {
 
 const HANDLE = 1070014;
 const RAW = {
-  skill: [{ skill_id: 12345, local_name: '連續攻擊' }],
+  skill: [{ skill_id: 12345, local_name: '某技能' }, { skill_id: 58009, local_name: '連續攻擊' }, { skill_id: 58101, local_name: '閃焰' }],
   arcana: [{ class_id: 9, local_name: '旋律人偶師' }],
   arcana_level: [{ class_id: 9, arcana_level: 10, var13: 5, description: '壯麗終曲回聲人偶攻擊時 追加角色傷害{12}%' }],
   skill_rank: [rank(54101, 15, { var1: 392, var4: 392, var5: 560 }, '392% 392% 560%'), rank(54102, 15, { var1: 480 }, '480%'), rank(54103, 15, { var1: 1020 }, '1020%'), rank(54104, 15, { var1: 215 }, '215%'),
     rank(54105, 15, { var1: 2580, var5: 100 }, '2580% 100%'), rank(54106, 15, { var5: 60 }, '60%'), rank(59161, 15, { var1: 5 }, '500%'), rank(59162, 15, { var1: 3 }, '300%'), rank(53001, 15, { var4: 500 }, '500%'),
-    rank(59164, 15, { var1: 6 }, '600%'), rank(59165, 15, { var5: 0.5 }, '50%'), rank(59163, 15, {}, ''), rank(54081, 15, { var2: 80, var3: 190 }), rank(54082, 15, { var2: 80, var3: 190 }), rank(54001, 15, { var1: 30, var2: 55 }), rank(59160, 15, { var1: 20, var2: 25 }), rank(23003, 15, { var1: 150 })],
+    rank(59164, 15, { var1: 6 }, '600%'), rank(59165, 15, { var5: 0.5 }, '50%'), rank(59163, 15, {}, ''), rank(54081, 15, { var2: 80, var3: 190 }), rank(54082, 15, { var2: 80, var3: 190 }), rank(54001, 15, { var1: 30, var2: 55 }), rank(59160, 15, { var1: 20, var2: 25 }), rank(23003, 15, { var1: 150 }),
+    rank(58009, 10, { var1: 5, var2: 200 }), rank(58100, 5, { var1: 9, var2: 0.14 }), rank(58100, 10, { var1: 14, var2: 0.2 }), rank(58101, 5, { var1: 9, var2: 0.09 }), rank(58101, 10, { var1: 14, var2: 0.15 })],
   item_set_element: [{ item_id: 1, set_element_id: 1, points_min: 1, points_max: 1 }], set_element: [{ set_element_id: 1, threshold_points: 10 }],
   metalware_ability: [{ ability_id: 7, ability_code: 'SkillVar1:54102', name: '第一幕', initial_value: 1, value_per_level: 1, standard: 1 }],
 };
@@ -169,7 +171,8 @@ test('hits that are typed give the DPS and what a bit more is worth, one number 
   for (const [id, v] of [['count|act1', '10'], ['count|strong', '3'], ['seconds', '30']]) damage = damageInput(damage, id, v);
   const { m, html } = sectionOf(gear(), ui({ damage }));
   const by = Object.fromEntries(m.damage.typed.rows.map((r) => [r.key, r]));
-  near(m.damage.typed.model, 10 * by.act1.mean + 3 * by.strong.mean, 'sum');
+  near(m.damage.typed.bare, 10 * by.act1.mean + 3 * by.strong.mean, 'sum');
+  assert.equal(m.damage.typed.full, m.damage.typed.bare, 'neither 連續攻擊 nor stardust in this code');
   const { rows, perPercent } = m.damage.typed.gains;
   const gain = Object.fromEntries(rows.map((r) => [r.id, r]));
   assert.equal(gain.attackMax.attack, 1);
@@ -184,11 +187,11 @@ test('a log shows both numbers, and the factor nobody can explain is said to be 
   for (const l of EVENTS) reader.line(l);
   const { m, html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
   const { log } = m.damage;
-  assert.deepEqual([log.target.race, log.factor, log.actual, log.other, log.noPanel], [7615, UNKNOWN, 120000, 1000, true]);
+  assert.deepEqual([log.target.race, log.factor, log.full.actual, log.other, log.noPanel], [7615, UNKNOWN, 120000, 1000, true]);
   assert.ok(html.includes(`×${UNKNOWN}`) && html.includes('來源還不知道') && html.includes('不乘的話誤差是'));
   assert.ok(html.includes('還沒選連續技能卡片'));
-  assert.deepEqual(log.others, [{ id: 12345, name: '連續攻擊', damage: 1000 }]);
-  assert.ok(html.includes('<small>連續攻擊 0.8%</small>') && !html.includes('其他技能'));
+  assert.deepEqual(log.others, [{ id: 12345, name: '某技能', damage: 1000 }]);
+  assert.ok(html.includes('<small>某技能 0.8%</small>') && !html.includes('其他技能'));
   assert.ok(html.includes('紀錄沒有面板明細') && html.includes('雷楠的米勒：悔恨'));
   assert.ok(!/NaN|undefined|Infinity/.test(html));
 });
@@ -198,7 +201,69 @@ test('skills that are not simulated are named with their share, the small ones t
   for (const l of EVENTS) reader.line(l);
   for (const [id, damage] of [[777, 5000], [778, 20], [779, 20]]) reader.line(JSON.stringify({ EventId: 3, At: 61, Id: 'me', TargetId: 'boss', SkillId: id, Damage: damage, IsCritical: false }));
   const { html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
-  assert.ok(html.includes('<small>#777 4%<br>連續攻擊 0.8%<br>其餘 不到 0.1%</small>'));
+  assert.ok(html.includes('<small>#777 4%<br>某技能 0.8%<br>其餘 不到 0.1%</small>'));
+});
+
+const FULL_STARDUST = { grade: 15, levels: Array(15).fill(10), enabled: [2, 5] };
+const strong = (more = {}) => ({ skillRanks: { 58009: 10 }, conditions: [{ id: 500 }, { id: 1087 }], stardust: FULL_STARDUST, ...more });
+const strikes = (more) => Object.fromEntries(strikesOf(strong(more), data).map((s) => [s.name, s]));
+
+test('連續攻擊 and the stardust: the shares are the ones of the logs, to the point', () => {
+  const all = strikes();
+  assert.deepEqual([all.連續攻擊.rates, all.連續攻擊.chance], [[2.3, 2], 6]);
+  near(all.閃焰.rates[0], 0.48, '(15 + 25)% × 1.2', 1e-9);
+  near(all.爆破.rates[0], 0.54, '(20 + 25)% × 1.2', 1e-9);
+  assert.deepEqual([all.閃焰.chance, all.閃焰.on, all.爆破.on], [30, true, false]);
+  const lower = strikes({ conditions: [{ id: 508 }], stardust: { grade: 6, levels: [5, 5, 0, 0, 0] } });
+  assert.deepEqual([lower.連續攻擊.rates[0], lower.連續攻擊.chance], [2, 5.2]);
+  near(lower.閃焰.rates[0], 0.0945, 'another character: 9% × 1.05', 1e-9);
+  near(lower.爆破.rates[0], 0.147, 'another character: 14% × 1.05', 1e-9);
+  assert.equal(lower.閃焰.on, null, 'the switch was not read');
+  assert.deepEqual(strikesOf({ skillRanks: { 58009: 10 } }, data).length, 1);
+  assert.deepEqual(strikesOf({}, data), []);
+});
+
+test('what set a hit off is told by the damage, on the same target and not long before', () => {
+  const h = (skillId, at, damage, target = 'boss') => ({ skillId, at, damage, target });
+  const hits = [h(54153, 0, 1000), h(54153, 1, 2000), h(54153, 1, 1000, 'other'), h(58009, 2, 4600), h(58101, 2, 480), h(58101, 2, 480, 'other'), h(58009, 3, 9200), h(58009, 9, 4600), h(58009, 9, 1), h(54153, 10, 41234567), h(58009, 11, 94839508)];
+  const got = setOffBy(hits, strikesOf(strong(), data));
+  assert.deepEqual(got.map((g) => g && [g.from, Math.round(g.rate * 100)]), [null, null, null, [1, 230], [0, 48], [2, 48], null, null, null, null, [9, 230]], 'neither 連續攻擊 sets off another, nor is a hit of 8 seconds ago one');
+});
+
+test('how often they come: 連續攻擊 by the hit, 閃焰 by the cast and with a rest', () => {
+  const [cont, flare] = expectedStrikes(strikesOf(strong(), data), { interlude: 30, act1: 20, gait: 50 }, 60);
+  near(cont.count, 6, '6% of 100 hits', 1e-9);
+  assert.equal(cont.of.gait, 0.5);
+  near(flare.count, 60 / (2 + 60 / 3), '10 casts, 30% of them', 1e-9);
+  assert.deepEqual([flare.of.interlude, flare.of.act1, flare.of.gait], [1, 0, 0]);
+  assert.equal(expectedStrikes(strikesOf(strong(), data), {}, 60)[1].count, 0);
+  assert.equal(expectedStrikes(strikesOf(strong({ stardust: { ...FULL_STARDUST, enabled: [1] } }), data), { act4: 9 }, 60).length, 1, 'switched off');
+});
+
+const strikeGear = () => { const g = gear(); g.skillRanks = { ...g.skillRanks, 58009: 10 }; return Object.assign(g, { conditions: [{ id: 500, params: '' }, { id: 1087, params: '' }], stardust: FULL_STARDUST }); };
+
+test('both ways are shown: without 連續攻擊 and the stardust, and with them', () => {
+  const reader = logReader();
+  for (const l of EVENTS) reader.line(l);
+  for (const [id, at, damage] of [[58009, 12, 161000], [58101, 12, 24000], [58009, 13, 777]]) reader.line(JSON.stringify({ EventId: 3, At: at, Id: 'me', TargetId: 'boss', SkillId: id, Damage: damage, IsCritical: false }));
+  const { m, html } = sectionOf(strikeGear(), ui({ damageLog: reader.done() }));
+  const { log } = m.damage;
+  assert.deepEqual([log.bare.actual, log.full.actual], [120000, 305000]);
+  const by = Object.fromEntries([...log.rows, ...log.strikes].map((r) => [r.name, r]));
+  near(by.連續攻擊.model, 2.3 * by.間奏斬擊.model, '連續攻擊 of the critical 間奏斬擊');
+  near(by.閃焰.model, 0.48 * by.第四幕.model, '閃焰 of 第四幕');
+  near(log.full.model - log.bare.model, by.連續攻擊.model + by.閃焰.model, 'sum');
+  assert.deepEqual(log.others.map((o) => [o.name, o.damage]), [['某技能', 1000], ['連續攻擊', 777]], 'one that nothing explains is not counted');
+  assert.ok(html.includes('不含連續攻擊與星塵') && html.includes('>含連續攻擊與星塵'));
+  let damage = START_DAMAGE;
+  for (const [id, v] of [['count|interlude', '30'], ['count|act1', '20']]) damage = damageInput(damage, id, v);
+  const typed = sectionOf(strikeGear(), ui({ damage }));
+  const t = typed.m.damage.typed;
+  assert.ok(t.full > t.bare * 1.138 && t.full < t.bare * 1.3);
+  assert.ok(typed.html.includes('連續攻擊：每下命中 6% 機率，傷害是那一下的 230%') && typed.html.includes('每次施放 30% 機率，傷害是那一下的 48%'));
+  const unread = sectionOf({ ...strikeGear(), stardust: { grade: 15, levels: Array(15).fill(10) } }, ui({ damage }));
+  assert.ok(unread.html.includes('沒有讀到星塵的開關，沒有計入閃焰'));
+  assert.ok(!/NaN|undefined|Infinity/.test(html + typed.html + unread.html));
 });
 
 test('names and ids of a log cannot put anything into the page', () => {
