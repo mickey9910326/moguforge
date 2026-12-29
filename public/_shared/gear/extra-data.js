@@ -3,7 +3,7 @@
 import { buildDolls } from './dolls.js';
 
 const SCHEMA = 18;
-const DOLL_TABLES = ['gear_doll_item', 'autobot', 'autobot_buffer'];
+export const DOLL_TABLES = ['gear_doll_item', 'autobot', 'autobot_buffer'];
 const ASTROLOGIST = ['astrologist_effect', 'astrologist_effect_skill', 'astrologist_card', 'astrologist_card_grade', 'astrologist_card_type', 'astrologist_card_synergy'];
 
 /** The combat traits (戰鬥特性) among the skills, both ends included. Whether one is switched on is not in a code. */
