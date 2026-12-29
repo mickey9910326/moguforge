@@ -1,5 +1,5 @@
-// Which cards of the gear page are open; gains, astrology, pets, traits, debug, compare and unread are not on every page. A choice of the player is stored; the page may also open a card for now.
-export const CARDS = ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'astrology', 'pets', 'traits', 'procat', 'todo', 'debug', 'compare', 'unread'];
+// Which cards of the gear page are open; damage, gains, astrology, pets, traits, debug, compare and unread are not on every page. A choice of the player is stored; the page may also open a card for now.
+export const CARDS = ['overview', 'damage', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'astrology', 'pets', 'traits', 'procat', 'todo', 'debug', 'compare', 'unread'];
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;

@@ -1,0 +1,181 @@
+// Reads a combat log of mogugi (ndjson, one event a line) in the browser: the hits of 旋律人偶師 with what was on the player, the puppet and the target at that moment.
+// Nothing is sent or stored. A log can be over 1 GB, so lines are dropped as they are read.
+import { COMBO, COMBO_SECONDS } from './damage.js';
+
+/** Skill ids of the player and of the puppet => the skill. */
+const SKILL = {
+  __proto__: null, 54101: 'act2', 54151: 'act2', 54102: 'act1', 54152: 'act1', 54103: 'act4', 54153: 'act4', 54105: 'act7', 54155: 'act7',
+  59161: 'strong', 59167: 'strong', 59162: 'gait', 59168: 'gait', 59163: 'finale', 59169: 'finale', 59164: 'weave', 59165: 'interlude',
+};
+const IDLE = 10; // seconds without a hit that are taken out of the length of the fight
+const FINALE_LAST = 2; // seconds from the first hit of 壯麗終曲 to its last one
+const NEEDED = new Set([1, 3, 4, 5, 14, 20, 24, 26]);
+const eventId = (line) => Number(/^\{"EventId":(\d+)/.exec(line)?.[1]);
+
+/** Takes lines one by one; done() gives the log. */
+export function logReader() {
+  const [owner, race, names, states, life, most] = [new Map(), new Map(), new Map(), new Map(), new Map(), new Map()];
+  const none = Object.freeze({});
+  const of = (id) => states.get(id) ?? none;
+  const [hits, panels] = [[], []];
+  let me = null;
+  let bad = 0;
+  return {
+    line(text) {
+      const id = eventId(text);
+      if (!NEEDED.has(id)) { if (text && !text.startsWith('{')) bad += 1; return; }
+      let e;
+      try { e = JSON.parse(text); } catch { bad += 1; return; }
+      if (id === 1) { owner.set(e.Id, e.OwnerId || null); race.set(e.Id, e.RaceId); names.set(e.Id, e.Name); }
+      else if (id === 4) states.set(e.Id, { ...of(e.Id), [e.CCId]: e.Params ?? none });
+      else if (id === 5) { const { [e.CCId]: _, ...rest } = of(e.Id); states.set(e.Id, rest); }
+      else if (id === 14) me = e.Id;
+      else if (id === 20) most.set(e.Id, e.MaxLife);
+      else if (id === 26) life.set(e.Id, e.Life);
+      else if (id === 24) panels.push({ who: e.Id, at: e.At, panel: e.Panel, states: of(e.Id) });
+      else {
+        const who = owner.get(e.Id) ?? e.Id;
+        const hp = life.has(e.TargetId) && most.get(e.TargetId) ? life.get(e.TargetId) / most.get(e.TargetId) : null;
+        if (e.Damage > 0) hits.push({ who, by: e.Id, target: e.TargetId, at: e.At, skill: SKILL[e.SkillId] ?? null, damage: e.Damage, crit: Boolean(e.IsCritical), self: of(who), puppet: of(e.Id), on: of(e.TargetId), hp });
+      }
+    },
+    done: () => ({ me, bad, hits: hits.filter((h) => h.who === me), panels: panels.filter((p) => p.who === me), race, names }),
+  };
+}
+
+/** file: a File, plain or gzip. */
+export async function readLogFile(file) {
+  const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  const zipped = head[0] === 0x1f && head[1] === 0x8b;
+  const bytes = zipped ? file.stream().pipeThrough(new DecompressionStream('gzip')) : file.stream();
+  const reader = bytes.pipeThrough(new TextDecoderStream()).getReader();
+  const log = logReader();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const lines = (rest + value).split('\n');
+    rest = lines.pop();
+    for (const l of lines) log.line(l.trimEnd());
+  }
+  if (rest) log.line(rest.trimEnd());
+  return log.done();
+}
+
+/** What was hit, the most damage first: [{ id, race, name, damage, hits, start, seconds }]. */
+export function targetsOf(log) {
+  const by = new Map();
+  for (const h of log.hits) {
+    const t = by.get(h.target) ?? { id: h.target, race: log.race.get(h.target) ?? null, name: log.names.get(h.target) || null, damage: 0, hits: 0, start: h.at, last: h.at, seconds: 0 };
+    t.seconds += h.at - t.last > IDLE ? 0 : h.at - t.last;
+    Object.assign(t, { damage: t.damage + h.damage, hits: t.hits + 1, last: h.at });
+    by.set(h.target, t);
+  }
+  return [...by.values()].map(({ last, ...t }) => ({ ...t, seconds: Math.max(1, t.seconds) })).sort((a, b) => b.damage - a.damage);
+}
+
+/**
+ * [step of COMBO or null] for each hit. Only a skill that is next on the card goes on; others neither count nor stop it, and too long without one starts it anew.
+ * That is what fits the logs; the game text does not say it. card: names of skills ('act4', …), empty for none.
+ */
+export function comboSteps(hits, card) {
+  let next = 0;
+  let last = null;
+  const seen = new Map(); // a puppet is out for one skill only, so all its hits are of one step
+  return hits.map((h) => {
+    if (!card?.length || !['act1', 'act2', 'act4', 'act7'].includes(h.skill)) return null;
+    if (!seen.has(h.by)) {
+      if (last !== null && h.at - last > COMBO_SECONDS) next = 0;
+      const fits = h.skill === card[next];
+      seen.set(h.by, fits ? Math.min(next, COMBO.length - 1) : null);
+      if (fits) { next = (next + 1) % card.length; last = h.at; }
+    }
+    return seen.get(h.by);
+  });
+}
+
+/** Which row of SKILLS each hit is: the three hits of 第二幕, the later ones of 第七幕 and the last one of 壯麗終曲 are not told apart in the log. */
+export function skillKeys(hits) {
+  const [parts, shows] = [new Map(), new Map()];
+  return hits.map((h) => {
+    if (h.skill === 'act2' || h.skill === 'act7') {
+      const id = `${h.by}|${h.target}`; // a puppet is out for one skill only
+      const n = parts.get(id) ?? 0;
+      parts.set(id, n + 1);
+      if (h.skill === 'act7') return n ? 'act7Rest' : 'act7';
+      return ['act2a', 'act2b', 'act2c'][Math.min(n, 2)];
+    }
+    if (h.skill === 'finale') {
+      let show = shows.get(h.target);
+      if (!show || h.at - show.at > 5) shows.set(h.target, show = { at: h.at, n: 0 }); else show.n += 1;
+      return show.n >= 2 || h.at - show.at >= FINALE_LAST ? 'finaleLast' : 'finaleHit';
+    }
+    return h.skill;
+  });
+}
+
+const number = (states, id, name) => Number(states[id]?.[name]) || 0;
+
+/** Protection and damage taken of the target, out of its states: { percent, points, pierceResist, taken }. The numbers of those without one in the log are from the tool of eldisa and fit. */
+export function targetStates(on) {
+  const has = (id) => id in on;
+  return {
+    percent: number(on, 1164, 'MCDDPPV') + (has(1093) ? 5 : 0),
+    points: number(on, 1164, 'MCDDPV') + number(on, 1176, 'SBPD') + number(on, 392, 'MCODPR') + number(on, 598, 'KWBP') + number(on, 464, 'MCSTPR') + number(on, 504, 'PP')
+      + (has(803) ? 40 : 0) + (has(912) ? 15 : 0) + (has(913) ? 15 : 0) + (has(10001) ? 10 : 0),
+    pierceResist: number(on, 1107, 'MCMPRL'),
+    taken: (1 + number(on, 1166, 'MCDDMBPV') / 100) * (1 + number(on, 1138, 'MCCSSCR') / 100) * (1 + number(on, 1026, 'ACCVV2') / 100),
+  };
+}
+
+/** The states that change the attack of the player, as one text: a panel stands for the hits with the same. */
+const attackKey = (s) => [number(s, 680, 'MCMBAMAX').toFixed(1), 63 in s, s[511]?.SSAD, 1225 in s, s[914]?.MCMAB, 900206 in s, s[516]?.SOP_DMG_MINMAX, 1180 in s].join('|');
+/** The part of the attack the server sends: [min, max], or null for a log before 2026-12-24. */
+export function serverAttack(parts) {
+  if (!parts?.str || !parts.attackMax || !parts.attackMin) return null;
+  const sum = (list) => (list[1] ?? 0) + (list[2] ?? 0) + (list[3] ?? 0);
+  const str = parts.str[0] + parts.str[1];
+  return [sum(parts.attackMin) + (str - 10) / 3, sum(parts.attackMax) + (str - 10) / 2.5];
+}
+
+/**
+ * (hit) => [min, max] of the player at that moment, or null when the log cannot tell. The panel is written every 10 seconds or so and at a change, so the nearest one with the same states
+ * is taken. gearPanel and attack: of the code; what the client adds by itself is the difference, and the same all the time.
+ */
+export function attackReader(log, gearPanel, attack) {
+  const own = serverAttack(gearPanel?.parts);
+  // The panel of the other weapon set has another balance.
+  const panels = log.panels.map((p) => ({ at: p.at, key: attackKey(p.states), value: p.panel?.balance === gearPanel?.balance ? serverAttack(p.panel?.parts) : null })).filter((p) => p.value);
+  if (!own || !panels.length) return () => null;
+  const by = new Map();
+  for (const p of panels) by.set(p.key, [...(by.get(p.key) ?? []), p]);
+  return ({ at, self }) => {
+    const near = (by.get(attackKey(self)) ?? panels).reduce((best, p) => (Math.abs(p.at - at) < Math.abs(best.at - at) ? p : best));
+    return near.value.map((v, i) => attack[i] + v - own[i]);
+  };
+}
+
+/** States of sets the gear of the code has: with the handle put away they are off, and what they give is not there. */
+const SET_STATES = [{ id: 536, crit: { puppet: 80 } }, { id: 324, crit: { puppet: 7, owner: 7 } }, { id: 1103, row: 'act7First', percent: 10 }];
+
+/** What the sets of the gear do not give at this moment: { critLess: { owner, puppet }, setsOff: { [row]: factor } }. worn: ids of the states the code has. */
+function lostSets(self, worn) {
+  const off = SET_STATES.filter((s) => worn.has(s.id) && !(s.id in self));
+  const less = (who) => off.reduce((n, s) => n + (s.crit?.[who] ?? 0), 0);
+  return { critLess: { owner: less('owner'), puppet: less('puppet') }, setsOff: Object.fromEntries(off.filter((s) => s.row).map((s) => [s.row, 1 / (1 + s.percent / 100)])) };
+}
+
+/** `now` of hitDamage() for a hit. protection: of the target before all states. step: of comboSteps(). circles: { [row]: rate of the magic circle }. worn: ids of the states in the code. */
+export function hitState(hit, { owner, protection = 0, step = null, circles = {}, worn = new Set() }) {
+  const { self, puppet, on, hp } = hit;
+  const { taken, ...states } = targetStates(on);
+  const off = { act1: 10085, act4: 10086, act7First: 10088 };
+  return {
+    ...(owner && { owner }), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
+    extra: number(self, 406, 'D_RATE') * 100 + number(self, 577, 'BF_DM'), critExtra: number(on, 1004, 'MCVSD'), critDamage: number(self, 471, 'CDR'),
+    weak: Object.keys(on).length > 0, rage: hp !== null && hp < 0.3,
+    noCircles: Object.fromEntries(Object.entries(off).filter(([row, id]) => circles[row] && !(id in self)).map(([row]) => [row, circles[row]])),
+    web: number(on, 1161, 'MCWWMBD') || 1, vital: 476 in self ? (number(self, 476, 'WPR') || 1.15) + (1086 in self ? number(self, 1086, 'WeaknessPierce_up') / 100 : 0) : 1,
+    taken, combo: step === null ? 0 : COMBO[step], target: { protection, ...states },
+  };
+}

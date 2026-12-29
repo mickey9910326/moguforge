@@ -34,19 +34,21 @@ import { unreadKeys } from './keys.js';
 import { sharpnessOf, withSharpness } from './sharpness.js';
 import { gainsOf, START_GAINS, START_TRIAL } from './gains.js';
 import { gainsSection } from './gains-section.js';
+import { START_DAMAGE, damageModel } from './damage-model.js';
+import { damageSection } from './damage-section.js';
 import { OWN, fieldsSection } from './procat-section.js';
 import { DEFAULT_BUFFS } from './song-buffs.js';
 import { weaponPockets } from './sources.js';
 import { critOf, critParts, detailGroups, withCritCap } from './crit.js';
 import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.js';
 
-export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], debugData: 'all', shareName: '', calc: null, isOpen: () => false, img: () => '' });
+export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', damage: START_DAMAGE, damageLog: null, damageError: '', gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], debugData: 'all', shareName: '', calc: null, isOpen: () => false, img: () => '' });
 
 /** For the next gear: the ticked buffs and the like are the player's, not of the code. Those of a share are of who made it, so only the way of looking stays. keepDolls: each arcana wants others. */
 export const nextUi = (ui, keepDolls) => ({
   ...freshUi(),
   ...(ui && { gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }),
-  ...(ui && !ui.shared && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null }),
+  ...(ui && !ui.shared && { damage: ui.damage, damageLog: ui.damageLog, buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null }),
 });
 
 /** The pages with one calculator, by the part of `party` they are about (ui.calc): their cards in order. */
@@ -107,6 +109,7 @@ export function buildModel(gear, data, given) {
     gear, data, arcana, weaponSet, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles, canTry: Boolean(changes), untold: tried ? procat.untoldOf(tried) : [],
     ogham: oghamFact(gear, data),
     relics: arcanaRelics(gear, data),
+    damage: ui.calc ? null : damageModel(gear, data, { table: sources, circles, ui }),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),
@@ -383,15 +386,15 @@ export function renderSections(model, ui) {
   const extras = { astrology: astrologySection(model, ui), traits: traitsSection(model, ui), pets: petsSection(model) };
   return {
     ...(unread && { unread }), ...Object.fromEntries(DEBUG_CARDS.filter((id) => extras[id] !== undefined).map((id) => [id, ui.debugData ? extras[id] : '<p class="g-dim">載入中…</p>'])),
-    notice: noticeSection(model, ui), overview: renderOverview(model, ui), ...(model.gains && { gains: gainsSection(model.gains, ui, model.dolls) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
+    notice: noticeSection(model, ui), overview: renderOverview(model, ui), ...(model.damage && { damage: damageSection(model.damage, ui) }), ...(model.gains && { gains: gainsSection(model.gains, ui, model.dolls) }), ...(model.comparison && { compare: rankingSection(model.comparison, model.arcana, ui) }), basic: basicSection(model, ui), stats: statsSection(model, ui), rates: ratesSection(model, ui), debuffs: debuffSection(model.debuffs, ui, model.debuffSets), sources: sourcesSection(model, ui),
     detail: detailSection(model, ui), total: totalSection(model, ui), fields: fieldsSection(model, ui), command: commandSection(model),
   };
 }
 
-const TITLES = { overview: '綜合資訊', gains: '提升效益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', astrology: '星盤與卡牌', pets: '寵物', traits: '戰鬥特性', procat: '普洛貓指令', todo: 'Todo', unread: '代碼帶了但還沒支援的欄位' };
+const TITLES = { overview: '綜合資訊', damage: '傷害模擬', gains: '提升效益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', astrology: '星盤與卡牌', pets: '寵物', traits: '戰鬥特性', procat: '普洛貓指令', todo: 'Todo', unread: '代碼帶了但還沒支援的欄位' };
 /** Beside the title, in sight when the card is folded too. */
-const TAGS = { debuffs: '試算', procat: 'Made by ropkcat' };
-const TODO = `<ul>${['編輯素質', '理論傷害計算'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
+const TAGS = { damage: '試算', debuffs: '試算', procat: 'Made by ropkcat' };
+const TODO = `<ul>${['編輯素質'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
 
 /** Fields of a code no calculation reads yet; '' when it has none, as all codes from before v0.8.1. */
 function unreadSection(gear) {
@@ -412,7 +415,7 @@ export function renderPage(model, ui, isOpen = () => true) {
   if (ui.calc) return noticeRow + Object.keys(CALCS[ui.calc]).map((id) => (id === 'procat' ? (s.fields === undefined ? '' : commands()) : s[id] === undefined ? '' : plain(id))).join('');
   const [large, small] = [['compare', 'unread', 'astrology'], ['traits', 'pets']].map((ids) => ids.filter((id) => s[id] !== undefined).map(plain).join(''));
   return `${noticeRow}
-    ${plain('overview')}${s.gains === undefined ? '' : plain('gains')}
+    ${plain('overview')}${s.damage === undefined ? '' : plain('damage')}${s.gains === undefined ? '' : plain('gains')}
     <div class="g-top">${plain('basic')}${plain('stats')}${plain('rates')}</div>${plain('debuffs')}<div class="g-mid">${plain('sources')}${plain('detail')}</div>${plain('total')}
     ${commands()}
     ${card('todo', TODO, '')}${debugArea(isOpen('debug'), `${large}${small && `<div class="g-small">${small}</div>`}`)}`;

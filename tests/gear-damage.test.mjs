@@ -1,0 +1,202 @@
+// 傷害模擬. The largest damage of each skill is from the packets of 2026-10-25 (iruneko puppet-damage.md); the logs here are made up.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
+import { SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
+import { comboSteps, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
+import { START_DAMAGE, UNKNOWN } from '../public/_shared/gear/damage-model.js';
+import { damageInput } from '../public/_shared/gear/damage-section.js';
+import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
+import { character, held, rank, relic, relicOption, tables } from './fixtures/gear/fake.mjs';
+
+/** The puppeteer of that day: attack of the puppet 3531, of the player 2555, critical damage 340% and 260%, extra 1%, weak 10%. */
+const row = (rate, times = 1) => ({ rate, times });
+const stats = (more = {}) => ({
+  owner: [1200, 2555], puppet: { flat: [0, 1], fixed: [700, 905], spirit: 70 }, balance: 80, critRate: 50, critDamage: { owner: 260, puppet: 340 }, extra: 1, arcana: 0, weak: 10, rage: 10, sharpness: 0,
+  rates: { act1: row(480), act2a: row(452, 1.2), act2b: row(452, 1.2), act2c: row(620, 1.2), act4: row(1120), act7First: row(2977, 1.1), act7Rest: row(100), strong: row(1200), gait: row(300), shock: row(500), weave: row(600), interlude: row(70), finale: row(500) },
+  final: [1, 112, 3], ownerFinal: [], ...more,
+});
+const near = (actual, expected, name, by = 0.021) => assert.ok(Math.abs(actual - expected) < by, `${name}: ${actual} is not ${expected}`);
+
+test('the largest damage of every skill is what the packets have', () => {
+  const s = stats();
+  assert.equal(attackOf(s).puppet[1], 3531);
+  const weak = { weak: true };
+  for (const [key, expected] of [['act2a', 46884.75], ['act2c', 64310.836], ['act1', 41489.28], ['strong', 252605.95], ['gait', 65122.46], ['interlude', 67829.73], ['act7', 283062.97]]) near(hitDamage(key, s, weak).max, expected, key);
+  near(hitDamage('act4', s, weak).max, 96811.96, 'act4: the largest one seen, a bit under the top of the roll', 0.5);
+  near(hitDamage('act2c', s, weak).critMax, 282965.3, 'critical');
+});
+
+test('弦音編織 is of the player: its attack, its critical damage, and no part for the weakness', () => {
+  const d = hitDamage('weave', stats(), { weak: true });
+  near(d.max, 62603.62, 'max');
+  near(d.critMax, 225373.02, 'critical');
+});
+
+test('the talent extra, the web and the card raise what they raised in the packets', () => {
+  const s = stats();
+  const of = (key, now) => hitDamage(key, s, { weak: true, ...now }).max;
+  near(of('interlude', { rage: true }), 73995.73, 'rage in 間奏斬擊', 0.5);
+  near(of('act1', { rage: true }), 45226.93, 'rage in 第一幕', 0.5);
+  near(of('act2a', { web: 1.15 }), 53917.457, 'web');
+  near(of('interlude', { web: 1.15 }), 67829.73, 'the web is for hits of puppets');
+  near(of('act2a', { combo: 10 }), 51573.22, 'second on the card');
+  near(of('act2a', { combo: 57 }), 73609.05, 'fifth on the card');
+  near(of('strong', { combo: 57 }), 252605.95, 'an arcana skill has nothing of the card');
+});
+
+test('a critical hit is the roll and then the critical part of the largest damage', () => {
+  const d = hitDamage('act1', stats());
+  assert.ok(d.critMin / d.critMax > 0.8 && d.min / d.max < 0.6);
+  near(d.crit - d.plain, d.critMax - d.max, 'the same part whatever the roll');
+  near(d.mean, (d.crit + d.plain) / 2, 'half of them');
+  near(d.plain, d.min + (d.max - d.min) * 0.8, 'the balance');
+  assert.equal(hitDamage('act1', stats({ balance: 95 })).plain, d.plain, 'no more than 80%');
+});
+
+test('protection: percents, then points, then the piercing, which counts twice for the borrowed part', () => {
+  for (const [p, lost] of [[0, 0], [50, 45.35], [100, 62.96], [207, 83.15], [252, 88.8], [297, 93.57]]) near((1 - leftAfter(p)) * 100, lost, `${p} points`, 0.011);
+  assert.equal(leftAfter(-30), 1);
+  assert.equal(leftAfter(1e6), 0);
+  const target = { protection: 300, percent: 10, points: 20, pierceResist: 2 };
+  assert.deepEqual(restsOf(target, 11), { own: leftAfter(250 - 45), borrowed: leftAfter(250 - 90) });
+  assert.deepEqual(restsOf(target, 30), restsOf(target, 11), 'nine at most');
+  assert.deepEqual(restsOf(target, 1), { own: leftAfter(250), borrowed: leftAfter(250) }, 'none below the resistance');
+  const s = stats({ sharpness: 11 });
+  assert.ok(hitDamage('interlude', s, { target }).max / hitDamage('interlude', s).max > hitDamage('act4', s, { target }).max / hitDamage('act4', s).max);
+});
+
+test('日月之神: how long each state is on', () => {
+  for (const [s, none, one, eclipse] of [[1, 23.857, 21.755, 32.633], [2, 35.996, 23.274, 17.456], [3, 45.86, 21.656, 10.828], [5, 59.301, 17.695, 5.309]]) {
+    const got = sunMoon(s);
+    assert.deepEqual([got.none, got.sun, got.moon, got.eclipse].map((v) => Math.round(v * 1e5) / 1e3), [none, one, one, eclipse], `${s} s`);
+  }
+  assert.deepEqual(sunMoon(0.2), sunMoon(1), 'once a second at most');
+});
+
+test('states of the target: percents and points of the log, and damage taken multiplies', () => {
+  const t = targetStates({ 1107: { MCMPRL: '2' }, 1164: { MCDDPPV: '11', MCDDPV: '28' }, 1176: { SBPD: '13' }, 1093: {}, 803: {}, 912: {}, 1166: { MCDDMBPV: '60' }, 1138: { MCCSSCR: '10' }, 9999: {} });
+  assert.deepEqual({ ...t, taken: Math.round(t.taken * 1000) / 1000 }, { percent: 16, points: 96, pierceResist: 2, taken: 1.76 });
+  assert.equal(targetStates({}).pierceResist, 0, '布倫塔納斯 has no 1107');
+  assert.equal(targetStates({}).taken, 1);
+});
+
+const hit = (skill, by, at, more) => ({ skill, by, at, target: 'boss', ...more });
+const CARD = ['act4', 'act2', 'act7', 'act4', 'act2', 'act7'];
+
+test('the card goes on with the skill that is next, waits for 15 seconds, and other skills do not stop it', () => {
+  const hits = [hit('act4', 'a', 0), hit('strong', 'x', 1), hit('act2', 'b', 3), hit('act2', 'b', 3), hit('act4', 'c', 4), hit('act7', 'd', 6), hit('act4', 'e', 30), hit('act2', 'f', 32)];
+  assert.deepEqual(comboSteps(hits, CARD), [0, null, 1, 1, null, 2, 0, 1]);
+  assert.deepEqual(comboSteps(hits, []), hits.map(() => null));
+  const round = [...CARD, ...CARD].map((s, i) => hit(s, `p${i}`, i));
+  assert.deepEqual(comboSteps(round, CARD), [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5]);
+});
+
+test('the hits of one skill that the log does not tell apart', () => {
+  const hits = [hit('act2', 'a', 0), hit('act2', 'a', 0), hit('act2', 'a', 1), hit('act2', 'b', 1), hit('act7', 'c', 2), hit('act7', 'c', 2), hit('finale', 'd', 5), hit('finale', 'e', 5), hit('finale', 'f', 7), hit('finale', 'g', 40), hit('finale', 'h', 42), hit(null, 'i', 43)];
+  assert.deepEqual(skillKeys(hits), ['act2a', 'act2b', 'act2c', 'act2a', 'act7', 'act7Rest', 'finaleHit', 'finaleHit', 'finaleLast', 'finaleHit', 'finaleLast', null], 'the last one also when one of the first two missed');
+});
+
+const EVENTS = [
+  '{"meta":1}',
+  { EventId: 14, At: 1, Id: 'me', Name: '測試' }, { EventId: 1, At: 1, Id: 'puppet', RaceId: 1, OwnerId: 'me' }, { EventId: 1, At: 1, Id: 'boss', RaceId: 7615, OwnerId: '' }, { EventId: 1, At: 1, Id: 'other', RaceId: 2, OwnerId: 'you' },
+  { EventId: 20, At: 1, Id: 'boss', MaxLife: 1000 }, { EventId: 26, At: 1, Id: 'boss', Life: 1000 },
+  { EventId: 3, At: 10, Id: 'puppet', TargetId: 'boss', SkillId: 54153, Damage: 50000, IsCritical: false },
+  { EventId: 4, At: 11, Id: 'boss', CCId: 1161, Params: { MCWWMBD: '1.15' } }, { EventId: 26, At: 11, Id: 'boss', Life: 200 },
+  '{"EventId":3,"At":12,"Id":"pup',
+  { EventId: 3, At: 12, Id: 'me', TargetId: 'boss', SkillId: 59165, Damage: 70000, IsCritical: true }, { EventId: 5, At: 13, Id: 'boss', CCId: 1161 },
+  { EventId: 3, At: 60, Id: 'me', TargetId: 'boss', SkillId: 12345, Damage: 1000, IsCritical: false }, { EventId: 3, At: 61, Id: 'other', TargetId: 'boss', SkillId: 54153, Damage: 9e9, IsCritical: false },
+].map((e) => (typeof e === 'string' ? e : JSON.stringify(e)));
+
+test('a log gives the hits of the player and the puppets with the states of that moment', () => {
+  const reader = logReader();
+  for (const l of EVENTS) reader.line(l);
+  const log = reader.done();
+  assert.deepEqual([log.me, log.bad, log.hits.map((h) => h.skill)], ['me', 1, ['act4', 'interlude', null]]);
+  assert.deepEqual(log.hits.map((h) => [Object.keys(h.on), h.hp]), [[[], 1], [['1161'], 0.2], [[], 0.2]]);
+  const [boss, ...rest] = targetsOf(log);
+  assert.deepEqual([boss.race, boss.damage, boss.seconds, rest.length], [7615, 121000, 2, 0], 'the 48 seconds without a hit do not count');
+});
+
+test('the file may be packed or not, and cut anywhere', async () => {
+  const text = EVENTS.join('\r\n');
+  for (const body of [text, gzipSync(text), `${text}\n`]) {
+    const log = await readLogFile(new Blob([body]));
+    assert.deepEqual([log.me, log.hits.length, log.names.get('me') ?? null], ['me', 3, null]);
+  }
+  await assert.rejects(readLogFile(new Blob([gzipSync(text).subarray(0, 40)])));
+  assert.equal((await readLogFile(new Blob(['not a log\n\n']))).me, null);
+});
+
+const HANDLE = 1070014;
+const RAW = {
+  arcana: [{ class_id: 9, local_name: '旋律人偶師' }],
+  arcana_level: [{ class_id: 9, arcana_level: 10, var13: 5, description: '壯麗終曲回聲人偶攻擊時 追加角色傷害{12}%' }],
+  skill_rank: [rank(54101, 15, { var1: 392, var4: 392, var5: 560 }, '392% 392% 560%'), rank(54102, 15, { var1: 480 }, '480%'), rank(54103, 15, { var1: 1020 }, '1020%'), rank(54104, 15, { var1: 215 }, '215%'),
+    rank(54105, 15, { var1: 2580, var5: 100 }, '2580% 100%'), rank(54106, 15, { var5: 60 }, '60%'), rank(59161, 15, { var1: 5 }, '500%'), rank(59162, 15, { var1: 3 }, '300%'), rank(53001, 15, { var4: 500 }, '500%'),
+    rank(59164, 15, { var1: 6 }, '600%'), rank(59165, 15, { var5: 0.5 }, '50%'), rank(59163, 15, {}, ''), rank(54081, 15, { var2: 80, var3: 190 }), rank(54082, 15, { var2: 80, var3: 190 }), rank(54001, 15, { var1: 30, var2: 55 }), rank(59160, 15, { var1: 20, var2: 25 }), rank(23003, 15, { var1: 150 })],
+  item_set_element: [{ item_id: 1, set_element_id: 1, points_min: 1, points_max: 1 }], set_element: [{ set_element_id: 1, threshold_points: 10 }],
+  metalware_ability: [{ ability_id: 7, ability_code: 'SkillVar1:54102', name: '第一幕', initial_value: 1, value_per_level: 1, standard: 1 }],
+};
+const data = tables(RAW);
+const RANKS = Object.fromEntries([...RAW.skill_rank.map((r) => r.skill_id)].map((id) => [id, 15]));
+const gear = () => {
+  const g = character(9, [held(10, HANDLE, 'LP:2:8;IMRBT:1:6;IMRBV:f:56;')], { ranks: RANKS, arcanaLevel: 10, farm: [] });
+  Object.assign(g.panel, { str: 1000, balance: 46, critical: 50, limits: { critical: 15 }, parts: { str: [1000, 0, 0, 0, 0, 0], dex: [1000, 0, 0, 0, 0, 0], will: [500, 0, 0, 0, 0, 0], luck: [500, 0, 0, 0, 0, 0], int: [500, 0, 0, 0, 0, 0], attackMax: [0, 500, 200, 40], attackMin: [0, 10, 80, 10], balance: [0, 0, 46], critRate: [0, 5, 53], base: {} } });
+  g.profile.talent = { ownedTitleIds: [] };
+  return g;
+};
+const ui = (more = {}) => ({ ...freshUi(), isOpen: () => true, ...more });
+const sectionOf = (g, u) => { const m = buildModel(g, data, u); return { m, html: renderSections(m, u).damage }; };
+
+test('the card is there for 旋律人偶師 only, and says so when the main hand is no handle', () => {
+  const { m, html } = sectionOf(gear(), ui());
+  assert.deepEqual(m.damage.missing, []);
+  assert.ok(html.includes('單招傷害表') && html.includes('讀取戰鬥紀錄') && html.includes('不會上傳'));
+  assert.equal(m.damage.typed.rows.length, SKILLS.length);
+  assert.ok(!sectionOf({ ...gear(), profile: { multiClass: { currentClassId: 2, classes: [] } } }, ui()).html);
+  const bare = gear();
+  bare.items = [];
+  assert.ok(sectionOf(bare, ui()).html.includes('主手沒有拿手把'));
+});
+
+test('hits that are typed give the DPS and what a bit more is worth, one number each', () => {
+  const none = sectionOf(gear(), ui());
+  assert.equal(none.m.damage.typed.gains, null);
+  assert.ok(none.html.includes('填入命中數後計算'));
+  let damage = START_DAMAGE;
+  for (const [id, v] of [['count|act1', '10'], ['count|strong', '3'], ['seconds', '30']]) damage = damageInput(damage, id, v);
+  const { m, html } = sectionOf(gear(), ui({ damage }));
+  const by = Object.fromEntries(m.damage.typed.rows.map((r) => [r.key, r]));
+  near(m.damage.typed.model, 10 * by.act1.mean + 3 * by.strong.mean, 'sum');
+  const { rows, perPercent } = m.damage.typed.gains;
+  const gain = Object.fromEntries(rows.map((r) => [r.id, r]));
+  assert.equal(gain.attackMax.attack, 1);
+  near(perPercent * gain.attackMax.percent, 1, 'what 1% is');
+  assert.ok(gain.act1.percent > 0 && gain.act4.percent === 0 && gain.act4.why === '缺遊戲資料');
+  assert.ok(html.includes('總傷害 1% ≈ 最大傷害'));
+  assert.ok(!/NaN|undefined|Infinity/.test(html));
+});
+
+test('a log shows both numbers, and the factor nobody can explain is said to be that', () => {
+  const reader = logReader();
+  for (const l of EVENTS) reader.line(l);
+  const { m, html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
+  const { log } = m.damage;
+  assert.deepEqual([log.target.race, log.factor, log.actual, log.other, log.noPanel], [7615, UNKNOWN, 120000, 1000, true]);
+  assert.ok(html.includes(`×${UNKNOWN}`) && html.includes('來源還不知道') && html.includes('不乘的話誤差是'));
+  assert.ok(html.includes('還沒選連續技能卡片'));
+  assert.ok(html.includes('紀錄沒有面板明細') && html.includes('雷楠的米勒：悔恨'));
+  assert.ok(!/NaN|undefined|Infinity/.test(html));
+});
+
+test('names and ids of a log cannot put anything into the page', () => {
+  const reader = logReader();
+  for (const l of EVENTS) reader.line(l.replaceAll('"boss"', '"<b>boss"').replace('"RaceId":7615', '"Name":"<i>x","RaceId":5'));
+  const { html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
+  assert.ok(html.includes('&lt;i&gt;x') && !/<b>boss|<i>x/.test(html));
+  assert.ok(html.includes('不知道這個目標的保護'));
+  const numbered = logReader();
+  for (const l of EVENTS) numbered.line(l.replaceAll('"boss"', '"4700000000000001"').replace('"RaceId":7615', '"Name":"4700000000000001","RaceId":5'));
+  assert.ok(sectionOf(gear(), ui({ damageLog: numbered.done() })).html.includes('怪物 #5・'));
+});
