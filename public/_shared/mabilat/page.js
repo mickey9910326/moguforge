@@ -99,7 +99,10 @@ function renderGrid(d, chs, color, tipBody, legendHtml) {
     const t = start + i * bucket, dt = new Date(t * 1000);
     html += `<div class="axis">${(t - dt.getTimezoneOffset() * 60) % labelEvery === 0 ? axisLabel(t) : ''}</div>`;
   }
+  // On a phone the cells scroll: the newest are shown first, and a place the reader scrolled to is kept.
+  const box = el.parentElement, atEnd = !el.querySelector('.cell') || box.scrollLeft + box.clientWidth >= box.scrollWidth - 2;
   el.innerHTML = html;
+  if (atEnd) box.scrollLeft = box.scrollWidth;
   const byIp = Object.fromEntries(chs.map(c => [c.ip, c]));
   el.querySelectorAll('.cell').forEach(x => {
     x.onmousemove = e => {
