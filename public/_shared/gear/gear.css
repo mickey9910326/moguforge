@@ -205,8 +205,11 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 /* fixed: a column does not move when a number in it gets longer */
 .g-gaintable { table-layout: fixed; }
 .g-gainhead th { width: 92px; }
+.g-gainhead:has(.g-c4) th { width: 78px; }
 .g-gainhead .g-lim { width: 74px; }
-.g-gainhead .g-move { width: 162px; }
+/* the longest title with 「・目前」 fits in the list */
+.g-gainhead .g-move { width: 236px; }
+.g-gainhead:has(.g-c4) .g-move { width: 224px; }
 .g-gaintable tr > .g-move { padding-inline: 8px; }
 .g-gaintable tr > .g-lim { padding-inline: 4px; white-space: normal; font-size: 13px; line-height: 1.35; }
 #gear-result .g-gaintable tr > .g-lim, #gear-result .g-gaintable tbody .g-lim small { color: var(--muted); white-space: normal; }
@@ -249,7 +252,7 @@ ul.g-basis { margin: 0; padding-left: 1.2em; }
 label.g-thing, .g-thing label { cursor: pointer; }
 #gear-result .g-thing input[type="checkbox"] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; }
 .g-changed > th { box-shadow: inset 3px 0 var(--accent); }
-#gear-result .g-choice { width: 100%; min-height: 30px; padding-block: 2px; font-size: 13px; text-overflow: ellipsis; }
+#gear-result .g-choice { width: 100%; min-height: 30px; padding: 2px 4px 2px 10px; font-size: 13px; text-overflow: ellipsis; }
 .g-stepper { display: inline-flex; align-items: center; vertical-align: middle; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); }
 .g-stepper output { width: 60px; text-align: center; font-size: 14px; font-family: var(--font-num); white-space: nowrap; }
 #gear-result .g-stepper button { display: grid; place-items: center; width: 28px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; touch-action: manipulation; }
@@ -380,7 +383,10 @@ label.g-thing, .g-thing label { cursor: pointer; }
   .g-gaintable tbody .g-ticks label { min-height: 32px; margin: 0 12px 0 0; }
   .g-gaintabs { flex-basis: 100%; }
   .g-gaintable tbody .g-picked { grid-area: 1 / 2 / span 2; }
-  #gear-result .g-choice { min-height: 36px; }
+  #gear-result .g-choice { max-width: 320px; min-height: 36px; }
+  /* a list goes on below the number, for the longest names in it */
+  .g-gaintable tbody tr:has(> .g-move > .g-choice) > .g-move { grid-column: 1 / -1; }
+  .g-gaintable tbody tr:has(> .g-move > .g-choice) > .g-picked { grid-area: 1 / 2; }
   #gear-result .g-stepper button { width: 34px; height: 32px; }
 }
 @container (max-width: 459px) {

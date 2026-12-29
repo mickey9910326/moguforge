@@ -66,6 +66,7 @@ main.wide table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .seg-sm button { padding: 2px 10px; font-size: 13px; line-height: 1.4; }
 .sum-ctl { margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px 8px; }
 .sum-ctl[hidden] { display: none; }
+@media (max-width: 480px) { .sum-ctl .seg-sm button { padding-inline: 6px; } }
 .ctl-lbl { font-size: 12px; color: var(--text-secondary); }
 .heat-desc { min-height: 2.6em; }
 .card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 650; }
@@ -76,8 +77,9 @@ main.wide table { width: 100%; border-collapse: collapse; font-size: 13px; }
 
 /* 熱度圖 */
 .heat-wrap { overflow-x: auto; }
-.heat { display: grid; gap: 2px; align-items: center; min-width: 560px; }
-.heat .lab { font-size: 12px; color: var(--text-secondary); white-space: nowrap; padding-right: 8px; }
+.heat { display: grid; gap: 2px; align-items: center; width: min-content; min-width: max(560px, 100%); } /* as wide as all its cells, or the names would not stay */
+/* stays in sight while the cells scroll; the shadow covers the gap between two rows */
+.heat .lab { position: sticky; left: 0; z-index: 1; background: var(--surface); box-shadow: 0 0 0 1px var(--surface); font-size: 12px; color: var(--text-secondary); white-space: nowrap; padding-right: 8px; }
 .heat .cell { height: 14px; border-radius: 2px; background: transparent; }
 .heat .cell.lost { background: repeating-linear-gradient(45deg, var(--lost) 0 2px, transparent 2px 4px); }
 .heat .axis { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }

@@ -794,6 +794,8 @@ test('the titles are picked from a list, and count with all they give, like on t
   assert.deepEqual(labels(music, 'top:song:title:first'), ['沒有', '+8%'], 'which title it is does not matter');
   assert.deepEqual(labels(music, 'top:song:title:second'), ['無', '菲莉絲', '歐哈德（+13%）']);
   assert.match(html, /<select class="g-choice" data-pick="top:title:second"[^>]*>.*?<option value="1" selected>菲莉絲（\+10%）・目前<\/option><option value="0">無<\/option><\/select>/);
+  const cells = html.match(/data-pick="top:title:second".*?<\/tr>/s)[0];
+  assert.ok(cells.includes('g-picked') && !cells.includes('&nbsp;'), 'no empty line below the numbers of a list');
   assert.ok(!html.includes('data-steps="top:title') && !healing.sources.some((r) => r.id === 'top:healing:稱號'));
   const pick = (p, id, place, trial) => pickStep(trial ?? START_TRIAL, thing(p, id), place);
   const pickAll = (p, id, place) => SONGS.reduce((t, song) => pickStep(t, thing(p, id, song), place), START_TRIAL);
