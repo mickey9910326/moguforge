@@ -793,7 +793,7 @@ test('the titles are picked from a list, and count with all they give, like on t
   assert.deepEqual(labels(healing, 'top:title:second'), ['無', '菲莉絲（+10%）', '馬努斯（+20%）', '歐哈德（+20%）'], 'the same title once');
   assert.deepEqual(labels(music, 'top:song:title:first'), ['沒有', '+8%'], 'which title it is does not matter');
   assert.deepEqual(labels(music, 'top:song:title:second'), ['無', '菲莉絲', '歐哈德（+13%）']);
-  assert.match(html, /<select class="g-choice" data-pick="top:title:second"[^>]*>.*?<option value="1" selected>菲莉絲（\+10%）・目前<\/option><option value="0">無<\/option><\/select>/);
+  assert.match(html, /<select class="g-choice" data-pick="top:title:second"[^>]*>.*?<option value="1" selected>菲莉絲（\+10%）・目前<\/option><option value="0">無<\/option><\/select><span aria-hidden="true" data-live>菲莉絲（\+10%）・目前<\/span>/);
   const cells = html.match(/data-pick="top:title:second".*?<\/tr>/s)[0];
   assert.ok(cells.includes('g-picked') && !cells.includes('&nbsp;'), 'no empty line below the numbers of a list');
   assert.ok(!html.includes('data-steps="top:title') && !healing.sources.some((r) => r.id === 'top:healing:稱號'));

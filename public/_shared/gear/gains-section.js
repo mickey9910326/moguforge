@@ -47,7 +47,11 @@ function stepper(r) {
 }
 
 /** A title or a weapon is picked from a list, the most first; swapped: a list of another weapon, so none is of the gear. */
-const choice = ({ id, name, steps, place, at, swapped }) => `<select class="g-choice" data-pick="${esc(id)}" aria-label="${esc(name)}">${steps.map((s, i) => `<option value="${i}"${i === place ? ' selected' : ''}>${esc(s.label)}${i === at && !swapped && s.label !== '現況' ? '・目前' : ''}</option>`).reverse().join('')}</select>`;
+const choice = ({ id, name, steps, place, at, swapped }) => {
+  const text = (s, i) => `${esc(s.label)}${i === at && !swapped && s.label !== '現況' ? '・目前' : ''}`;
+  // A closed list has one line only, so its text is drawn over it, where a long name goes on in a second line.
+  return `<span class="g-pick"><select class="g-choice" data-pick="${esc(id)}" aria-label="${esc(name)}">${steps.map((s, i) => `<option value="${i}"${i === place ? ' selected' : ''}>${text(s, i)}</option>`).reverse().join('')}</select><span aria-hidden="true" data-live>${text(steps[place], place)}</span></span>`;
+};
 
 const INFO = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.3v4M8 4.6v.1"/></svg>';
 /** What needs more words is told when the icon is pointed at or tapped. */
