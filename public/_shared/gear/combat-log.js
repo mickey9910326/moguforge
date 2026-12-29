@@ -36,7 +36,7 @@ export function logReader() {
       else {
         const who = owner.get(e.Id) ?? e.Id;
         const hp = life.has(e.TargetId) && most.get(e.TargetId) ? life.get(e.TargetId) / most.get(e.TargetId) : null;
-        if (e.Damage > 0) hits.push({ who, by: e.Id, target: e.TargetId, at: e.At, skill: SKILL[e.SkillId] ?? null, damage: e.Damage, crit: Boolean(e.IsCritical), self: of(who), puppet: of(e.Id), on: of(e.TargetId), hp });
+        if (e.Damage > 0) hits.push({ who, by: e.Id, target: e.TargetId, at: e.At, skill: SKILL[e.SkillId] ?? null, skillId: Number(e.SkillId), damage: e.Damage, crit: Boolean(e.IsCritical), self: of(who), puppet: of(e.Id), on: of(e.TargetId), hp });
       }
     },
     done: () => ({ me, bad, hits: hits.filter((h) => h.who === me), panels: panels.filter((p) => p.who === me), race, names }),

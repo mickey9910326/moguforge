@@ -83,6 +83,13 @@ function hitsOf(log, target, card, { gear, attack, circles }) {
   return hits;
 }
 
+/** The skills of the player on a target that are not simulated, the most damage first: [{ id, name, damage }]. */
+function othersOf(log, target, data) {
+  const by = new Map();
+  for (const h of log.hits) if (h.target === target.id && !h.skill) by.set(h.skillId, (by.get(h.skillId) ?? 0) + h.damage);
+  return [...by].map(([id, damage]) => ({ id, name: data.skills[id]?.local_name ?? `#${id}`, damage })).sort((a, b) => b.damage - a.damage);
+}
+
 /** The part with a log: what each skill did, and what the model says for the same hits with the critical hits as they were. */
 function fromLog(log, input, { gear, data, stats, circles, reforges, card }) {
   const targets = targetsOf(log).map((t) => ({ ...t, known: TARGETS[t.race] ?? null }));
@@ -103,7 +110,7 @@ function fromLog(log, input, { gear, data, stats, circles, reforges, card }) {
   const shifted = (s) => (h) => (h.now.owner ? { ...h.now, owner: h.now.owner.map((v, i) => v + s.owner[i] - stats.owner[i]) } : h.now);
   const total = (s) => { const now = shifted(s); return mine.reduce((n, h) => n + hitDamage(h.key, s, now(h)).mean, 0); };
   return {
-    targets, target, factor, rows: rows.filter((r) => r.hits), actual, model, other: target.damage - actual, seconds: target.seconds,
+    targets, target, factor, rows: rows.filter((r) => r.hits), actual, model, other: target.damage - actual, others: othersOf(log, target, data), seconds: target.seconds,
     noPanel: mine.length > 0 && mine.every((h) => !h.now.owner), gains: gainsOf(stats, total, data, reforges),
   };
 }

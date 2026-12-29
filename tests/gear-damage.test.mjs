@@ -130,6 +130,7 @@ test('the file may be packed or not, and cut anywhere', async () => {
 
 const HANDLE = 1070014;
 const RAW = {
+  skill: [{ skill_id: 12345, local_name: '連續攻擊' }],
   arcana: [{ class_id: 9, local_name: '旋律人偶師' }],
   arcana_level: [{ class_id: 9, arcana_level: 10, var13: 5, description: '壯麗終曲回聲人偶攻擊時 追加角色傷害{12}%' }],
   skill_rank: [rank(54101, 15, { var1: 392, var4: 392, var5: 560 }, '392% 392% 560%'), rank(54102, 15, { var1: 480 }, '480%'), rank(54103, 15, { var1: 1020 }, '1020%'), rank(54104, 15, { var1: 215 }, '215%'),
@@ -186,8 +187,18 @@ test('a log shows both numbers, and the factor nobody can explain is said to be 
   assert.deepEqual([log.target.race, log.factor, log.actual, log.other, log.noPanel], [7615, UNKNOWN, 120000, 1000, true]);
   assert.ok(html.includes(`×${UNKNOWN}`) && html.includes('來源還不知道') && html.includes('不乘的話誤差是'));
   assert.ok(html.includes('還沒選連續技能卡片'));
+  assert.deepEqual(log.others, [{ id: 12345, name: '連續攻擊', damage: 1000 }]);
+  assert.ok(html.includes('<small>連續攻擊 0.8%</small>') && !html.includes('其他技能'));
   assert.ok(html.includes('紀錄沒有面板明細') && html.includes('雷楠的米勒：悔恨'));
   assert.ok(!/NaN|undefined|Infinity/.test(html));
+});
+
+test('skills that are not simulated are named with their share, the small ones together', () => {
+  const reader = logReader();
+  for (const l of EVENTS) reader.line(l);
+  for (const [id, damage] of [[777, 5000], [778, 20], [779, 20]]) reader.line(JSON.stringify({ EventId: 3, At: 61, Id: 'me', TargetId: 'boss', SkillId: id, Damage: damage, IsCritical: false }));
+  const { html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
+  assert.ok(html.includes('<small>#777 4%<br>連續攻擊 0.8%<br>其餘 不到 0.1%</small>'));
 });
 
 test('names and ids of a log cannot put anything into the page', () => {

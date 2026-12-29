@@ -29,6 +29,14 @@ const tile = (label, value, note = '') => `<div class="g-dtile"><span>${label}</
 /** Most monsters have only their id for a name in a log. */
 const targetName = (t) => esc(t.known?.name ?? (/^\d*$/.test(t.name ?? '') ? null : t.name) ?? (t.race ? `怪物 #${t.race}` : '不明目標'));
 
+/** A line for each skill that is not simulated; those too small for the one decimal are put together. */
+function othersNote({ others, target }) {
+  const share = (damage) => damage / target.damage * 100;
+  const named = others.filter((o) => share(o.damage) >= 0.05);
+  const rest = share(others.reduce((n, o) => n + o.damage, 0) - named.reduce((n, o) => n + o.damage, 0));
+  return [...named.map((o) => `${esc(o.name)} ${small(share(o.damage), 1)}%`), ...(others.length > named.length ? [`其餘 ${rest >= 0.05 ? small(rest, 1) : '不到 0.1'}%`] : [])].join('<br>');
+}
+
 function logPart({ log, card }) {
   const { targets, target, rows, actual, model, factor, other, seconds, noPanel } = log;
   if (!target) return '<p class="g-warn">這份紀錄沒有讀到你的傷害。請用 mogugi 錄到完整進場的副本紀錄。</p>';
@@ -43,7 +51,7 @@ function logPart({ log, card }) {
     '代碼要和紀錄同一時間、同一套裝備才準。暴擊用紀錄裡的實際結果。',
   ];
   return `<label class="g-dfield"><span>目標</span><select data-damage="target">${options}</select></label>
-    <div data-live><div class="g-dtiles">${tile('模擬 DPS', big(model / seconds))}${tile('實際 DPS', big(actual / seconds), `戰鬥 ${number(seconds)} 秒`)}${tile('誤差', off(model, actual))}${tile('未計入的傷害', `${small(other / target.damage * 100, 1)}%`, '其他技能')}</div>
+    <div data-live><div class="g-dtiles">${tile('模擬 DPS', big(model / seconds))}${tile('實際 DPS', big(actual / seconds), `戰鬥 ${number(seconds)} 秒`)}${tile('誤差', off(model, actual))}${tile('未計入的傷害', `${small(other / target.damage * 100, 1)}%`, othersNote(log))}</div>
     ${rows.length ? table('模擬與實際傷害對照表', 'damage-log', ['招式', '誤差', '命中', '模擬每下', '實際每下', '占比'], body) : '<p class="g-dim">沒有打中旋律人偶師的招式。</p>'}
     ${notes.map((n) => `<p class="g-note">${n}</p>`).join('')}</div>`;
 }
@@ -68,7 +76,7 @@ export function damageSection(model, ui) {
     <small>mogugi 的 dungeon_….ndjson.gz，只在你的瀏覽器裡讀，不會上傳。</small></div>${ui.damageError ? `<p class="g-warn" role="alert">${esc(ui.damageError)}</p>` : ''}`;
   return `${lacks}${file}${cardBlock(model)}${log ? logPart(model) : typedPart(model)}
     <h3>提升效益</h3><div data-live>${gainsBlock((log ?? model.typed).gains)}</div>
-    <p class="g-note">保護與銳利的算法依據玩家工具的實測，不是官方公布。未計入：防禦、防禦貫通、旋律衝擊、第六幕、第九幕與其他才能的技能。</p>`;
+    <p class="g-note">保護與銳利的算法依據玩家工具的實測，不是官方公布。未計入：防禦、防禦貫通，以及表上沒有的技能，例如連續攻擊與閃焰。</p>`;
 }
 
 /** What the player did in the card: the next ui.damage. id: of data-damage. */
