@@ -166,6 +166,11 @@ main {
   padding: 32px calc(20px + env(safe-area-inset-right)) 0 calc(20px + env(safe-area-inset-left));
   padding-bottom: calc(104px + env(safe-area-inset-bottom));
 }
+/* a phone has no width to give away at the sides */
+@media (max-width: 639px) {
+  main { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); }
+  .card { padding: 14px 12px; }
+}
 
 /* ---------- home ---------- */
 .tools { display: grid; gap: 14px; }

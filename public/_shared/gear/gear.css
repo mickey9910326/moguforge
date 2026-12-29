@@ -630,6 +630,11 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-commands > [data-section="command"] { position: sticky; top: 12px; }
 }
 @media (max-width: 899px) { .g-tools .btn, .g-actions .btn { padding-inline: 8px; } }
+@media (max-width: 639px) {
+  /* the card is the frame of this table, so it takes the padding of the card (.card in site.css) as well */
+  .g-gainbox { margin-inline: -12px; border-inline: 0; border-radius: 0; }
+  .g-gaintable tr { grid-template-columns: minmax(0, 1fr) 84px; }
+}
 @media (max-width: 699px) {
   .g-examples { gap: 6px; }
   .g-actions { flex: 1; }
