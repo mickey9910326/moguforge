@@ -16,7 +16,7 @@ export const ALLOWED_ORIGIN_PATHS = [];
 const FOOTER = '魔古工坊 ‧ 非官方玩家工具，與遊戲營運商無關';
 
 // Pages reachable only by typing the URL until launch: no nav item, so em-nav may name none.
-export const UNLISTED_PAGES = ['/healing/', '/music/'];
+export const UNLISTED_PAGES = [];
 
 function htmlFiles(dir = PUBLIC) {
   return readdirSync(dir).flatMap((name) => {
