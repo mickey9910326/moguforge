@@ -1,6 +1,6 @@
 // 傷害模擬: puts together the numbers of the gear, a log or what is typed, and what a bit more of each thing would give.
 import { COMBO, hitDamage, skillOf, sunMoon } from './damage.js';
-import { averageOf, coverOf, effectText, statesOf } from './damage-states.js';
+import { averageOf, coverOf, effectText, flatOf, statesOf } from './damage-states.js';
 import { SIMULATED } from './damage-arcana.js';
 import { gainsOf } from './damage-gains.js';
 import { finalAt } from './damage-input.js';
@@ -174,12 +174,9 @@ function measured(mine, { target, seconds, factor, input }, { arcana, stats, att
   const hits = mine.map((h) => ({ raw: h.raw, now: h.now, weight: weights.get(h.key), h }));
   const share = (value, list = hits) => { const all = list.reduce((n, x) => n + x.weight, 0); return all ? list.reduce((n, x) => n + x.weight * value(x), 0) / all : 0; };
   const { cover, values } = coverOf(hits, arcana);
-  const list = statesOf(arcana);
   const other = share(({ raw, now }) => {
     if (!now.owner) return 0;
-    const flat = list.reduce((n, s) => n + (s.does === 'flat' ? s.on(raw, now) ?? 0 : 0), 0);
-    const suit = 1035 in raw.self || 1037 in raw.self ? 40 : 0;
-    const [low, high] = now.owner.map((v, i) => v / now.grown - flat - suit - stats.owner[i]);
+    const [low, high] = now.owner.map((v, i) => v / now.grown - flatOf(raw) - stats.owner[i]);
     return low * 0.1 + high * 0.9; // about what each end does to a hit, with the critical ones
   });
   const count = (key) => mine.filter((h) => h.key === key).length;

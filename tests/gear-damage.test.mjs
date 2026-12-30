@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { GUN_SKILLS, SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
-import { comboSteps, fightTime, hitState, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
+import { attackReader, comboSteps, fightTime, hitState, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
 import { START_DAMAGE, noStates } from '../public/_shared/gear/damage-model.js';
 import { STATES, averageOf, coverOf, raiseOf, statesOf } from '../public/_shared/gear/damage-states.js';
 import { SIMULATED } from '../public/_shared/gear/damage-arcana.js';
@@ -504,6 +504,20 @@ test('a code made during a fight: what was on is in its panel, so the log starts
   assert.equal(plain.log.noPanel, false);
   assert.ok(plain.stats.owner[1] > 0);
   near(buffed.log.bare.model, plain.log.bare.model, 'the same fight, whatever was on when the code was made', plain.log.bare.model * 1e-6);
+});
+
+test('what comes on between two panels counts at once, and what went off no more', () => {
+  const awake = { EventId: 4, At: 9.5, Id: 'me', CCId: 516, Params: { SOP_DMG_MINMAX: '15' } };
+  const seed = { EventId: 4, At: 9.5, Id: 'me', CCId: 1225, Params: { MCDSPA: '40' } };
+  const g = gunGear();
+  const reader = (events) => { const log = logOf([...GUN_EVENTS.slice(0, 2), ...events, ...GUN_EVENTS.slice(2)]); return attackReader(log, g.panel, [1000, 2000], SIMULATED[7].by)(log.hits[0]); };
+  const panel = (at, more = 0) => { const p = structuredClone(g.panel); p.parts.attackMin[1] += more; p.parts.attackMax[1] += more; return { EventId: 24, At: at, Id: 'me', Panel: p }; };
+  const close = (got, want, name) => want.forEach((v, i) => near(got[i], v, name, 1e-6));
+  close(reader([panel(9)]), [1000, 2000], 'nothing on');
+  close(reader([panel(9), awake]), [1150, 2300], 'the panel is from before it');
+  close(reader([panel(9), awake, seed]), [1040 * 1.15, 2040 * 1.15], 'points first, then the percent');
+  close(reader([{ ...seed, At: 8 }, panel(9, 40)]), [1040, 2040], 'in the panel already, so not twice');
+  close(reader([{ ...seed, At: 8 }, panel(9, 40), { EventId: 5, At: 9.5, Id: 'me', CCId: 1225 }]), [1000, 2000], 'off since the panel');
 });
 
 /** What a log has when each state is on. */

@@ -47,6 +47,8 @@ export const STATES = [
 ];
 /** What the percents that were on multiply the attack by, for a hit of a log. */
 export const raiseOf = (hit, potion) => STATES.filter((s) => s.does === 'attack').reduce((n, s) => n * (1 + (s.on(hit) ?? 0) / 100 * (potion ? POTION : 1)), 1);
+/** The points of attack that were on. 太陽 and 日蝕 of 特別的日月之神服裝 are two states of it that give the same. */
+export const flatOf = (hit) => STATES.filter((s) => s.does === 'flat').reduce((n, s) => n + (s.on(hit) ?? 0), 0) + (1035 in hit.self || 1037 in hit.self ? 40 : 0);
 export const statesOf = (arcana) => STATES.filter((s) => !s.only || arcana[s.only]);
 
 const { round } = Math;

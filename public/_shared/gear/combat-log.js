@@ -1,7 +1,7 @@
 // Reads a combat log of mogugi (ndjson, one event a line) in the browser: the hits of the player with what was on the player, the puppet and the target at that moment.
 // Nothing is sent or stored. A log can be over 1 GB, so lines are dropped as they are read.
 import { COMBO, COMBO_SECONDS } from './damage.js';
-import { raiseOf } from './damage-states.js';
+import { flatOf, raiseOf } from './damage-states.js';
 
 /** Skill ids of the player and of the puppet => the skill. */
 const SKILL = {
@@ -191,8 +191,6 @@ export function targetStates(on) {
   };
 }
 
-/** The states that change the attack of the player, as one text: a panel stands for the hits with the same. */
-const attackKey = (s) => [number(s, 680, 'MCMBAMAX').toFixed(1), 63 in s, s[511]?.SSAD, 1225 in s, s[914]?.MCMAB, 900206 in s, s[516]?.SOP_DMG_MINMAX, 1180 in s, 1035 in s, 1037 in s].join('|');
 /** How the attack comes of the stats: the sum of `of` over min and max. */
 export const BY_STRENGTH = { of: ['str'], min: 3, max: 2.5 };
 /** The part of the attack the server sends: [min, max], or null for a log before 2026-12-24. */
@@ -204,19 +202,20 @@ export function serverAttack(parts, by = BY_STRENGTH) {
 }
 
 /**
- * (hit) => [min, max] of the player at that moment, or null when the log cannot tell. The panel is written every 10 seconds or so and at a change, so the nearest one with the same states
- * is taken. gearPanel and attack: of the code, all that was on when it was made too; what the client adds by itself is the difference, and the same all the time. rule: `by` of serverAttack().
+ * (hit) => [min, max] of the player at that moment, or null when the log cannot tell. The panel is written every 10 seconds or so, so the one nearest in time is taken without what was on then, and what
+ * was on at the hit is put on it. gearPanel and attack: of the code, all that was on when it was made too; what the client adds by itself is the difference, and the same all the time. rule: `by` of serverAttack().
  */
 export function attackReader(log, gearPanel, attack, rule) {
   const own = serverAttack(gearPanel?.parts, rule);
   // The panel of the other weapon set has another balance.
-  const panels = log.panels.map((p) => ({ at: p.at, key: attackKey(p.states), value: p.panel?.balance === gearPanel?.balance ? serverAttack(p.panel?.parts, rule) : null })).filter((p) => p.value);
-  if (!own || !panels.length) return () => null;
-  const by = new Map();
-  for (const p of panels) by.set(p.key, [...(by.get(p.key) ?? []), p]);
-  return ({ at, self }) => {
-    const near = (by.get(attackKey(self)) ?? panels).reduce((best, p) => (Math.abs(p.at - at) < Math.abs(best.at - at) ? p : best));
-    return near.value.map((v, i) => attack[i] + v - own[i]);
+  const bare = own ? log.panels.flatMap((p) => {
+    const value = p.panel?.balance === gearPanel?.balance ? serverAttack(p.panel?.parts, rule) : null;
+    return value ? [{ at: p.at, value: value.map((v, i) => (attack[i] + v - own[i]) / grownOf({ self: p.states }) - flatOf({ self: p.states })) }] : [];
+  }) : [];
+  if (!bare.length) return () => null;
+  return (hit) => {
+    const near = bare.reduce((best, p) => (Math.abs(p.at - hit.at) < Math.abs(best.at - hit.at) ? p : best));
+    return near.value.map((v) => (v + flatOf(hit)) * grownOf(hit));
   };
 }
 
@@ -224,6 +223,9 @@ export function attackReader(log, gearPanel, attack, rule) {
 const SONG_MORE = 1.195;
 /** What 1 point of attack of the gear is in the panel with a song of `song` % on, which adds its percent to it too. potion: whether it is on, or how much of the time. */
 export const songFactor = (song, potion) => 1 + song / 100 * (1 + (SONG_MORE - 1) * Number(potion));
+
+/** What 1 more point of attack was at that moment, with the song and the percents that were on. */
+const grownOf = (hit) => songFactor(number(hit.self, 680, 'MCMBAMAX'), 63 in hit.self) * raiseOf(hit, 63 in hit.self);
 
 /** States of sets the gear of the code has: with the handle put away they are off, and what they give is not there. */
 const SET_STATES = [{ id: 536, crit: { puppet: 80 } }, { id: 324, crit: { puppet: 7, owner: 7 } }, { id: 1103, row: 'act7First', percent: 10 }];
@@ -242,7 +244,7 @@ export function hitState(hit, { owner, protection = 0, pierceResist = 0, combo =
   const { taken, ...states } = targetStates(on);
   const off = { act1: 10085, act4: 10086, act7First: 10088 };
   return {
-    ...(owner && { owner }), potion: 63 in self, grown: songFactor(number(self, 680, 'MCMBAMAX'), 63 in self) * raiseOf(hit, 63 in self), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
+    ...(owner && { owner }), potion: 63 in self, grown: grownOf(hit), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
     extra: number(self, 406, 'D_RATE') * 100 + number(self, 577, 'BF_DM') + number(self, 230, 'MCBDR') * 100, eye: number(on, 1122, 'SEDSDR') || 1, critExtra: number(on, 1004, 'MCVSD'), critDamage: number(self, 471, 'CDR'),
     weak: Object.keys(on).length > 0, rage: hp !== null && hp < 0.3,
     noCircles: Object.fromEntries(Object.entries(off).filter(([row, id]) => circles[row] && !(id in self)).map(([row]) => [row, circles[row]])),
