@@ -78,7 +78,7 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 | `v` | **必填**，數字 `2` |
 | `source` | `{ app, version }`，產生代碼的軟體。`app` 是代號，1 到 32 個英數字或 `-`；`version` 是軟體自己的版本，1 到 32 字，不可含控制字元或只有空白。兩個都要有，否則整個當作沒有。只供顯示與查問題，不能當成來源證明 |
 | `capturedAt` | 產生時間，ISO 8601，例如 `2026-12-26T21:00:00+08:00` |
-| `metaRule` | 數字。`2` 表示 metadata 依 `trimItemMeta()` 的規則帶出所有允許的數字 |
+| `metaRule` | 數字。`2` 表示 metadata 依 `trimItemMeta()` 的規則帶出所有允許的數字；`3` 表示 `conditions` 的 `params` 也依 `trimStateParams()` 帶出 |
 | `name` | 角色名稱 |
 
 ### 角色
@@ -88,7 +88,7 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 | `panel` | 角色面板：`charType`、`level`、`cumulatedLevel`、`dualWield`、`limits`（各素質上限）、`parts`（各素質的組成，依位置，讀不到的位置是 `null`）等 |
 | `profile` | `supportRace`、`trainingTalent`、`age`、`rebirths`、`maxLevel`、`titles: { titleId, optionTitleId }`、`talent: { grandmasterTalentId, ownedTitleIds }`、`multiClass: { currentClassId, classes: [{ classId, exp, arcanaLevel, awakeningExp }] }` |
 | `skillRanks` | `{ 技能 id: 段位 }`，段位 0 到 100 的整數。戰鬥特性也在這裡（技能 58000～58018、58200～58202）。也可以用壓縮寫法 `{ 段位: [第一個 id, 和前一個的差, …] }`，見 `ranks.js` |
-| `conditions` | `[{ id, params }]`，身上的狀態。`params` 只放 `CONDITION_KEYS` 列出的狀態，其他填空字串 |
+| `conditions` | `[{ id, params, temp }]`，身上的狀態，見「身上的狀態」 |
 | `blessing` | 布蘿妮的祝福階數，0 到 4，0 是沒有 |
 
 ### 裝備
@@ -107,6 +107,18 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 `item` 必須有 `id`，其他常用欄位：`attackMin`、`attackMax`、`balance`、`defense`、`protection`、`enchantPrefix`、`enchantSuffix`、`special: { type, level }`、`metalware: [{ id, level }]`、`awakening: [{ code, level }]`、`metadata`，以及效果清單 `prefixEffects`、`suffixEffects`、`blessEffects`、`relicEffects`、`artisanEffects`、`upgradeEffects`、`fireEffects`（每項 `{ code, value }`，有條件時加 `cond: { func, a, b }`）。
 
 `metadata` 是遊戲的 `KEY:型別:值;…` 文字，**一定要先用 `keys.js` 的 `trimItemMeta()` 過濾**：原始內容可能有其他玩家的名稱與 EID。
+
+### 身上的狀態 `conditions`
+
+`[{ id, params, temp }]`，例如 `[{ "id": 511, "params": "SSAD:4:12;", "temp": true }, { "id": 747, "params": "" }]`。
+
+- **所有狀態都要列出**，包括戰場的序曲、攻擊力增加這類增益。`panel` 請照遊戲送出的值輸出，**不要先扣掉增益**，由讀取的網頁處理。
+- `params` 是遊戲送出的參數，經過 `trimStateParams()`。它只看值的樣子，不看是哪個狀態、哪個名稱，所以遊戲新增的增益也會帶出數值：
+  - 留下：整數部分 8 位以內的數字、`true` 與 `false`、以逗號分隔的數字、空值。
+  - 拿掉：時間、EID、人名與魔法陣的外觀編碼。不認得的名稱會留下名稱、值留空，看得出少了什麼。
+- `temp` 選填，`true` 表示狀態有結束時間，也就是暫時的。只放是不是，不放結束時間。
+- 戰吼在遊戲裡沒有對應的狀態，用 mogugi 自訂的編號 `900206`，`params` 填空字串。
+- 沒讀到狀態時整個省略，讀到了但沒有是 `[]`。
 
 ### 星盤與卡牌 `astrology`
 
@@ -158,5 +170,5 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 - 除了角色自己的 `name`，不放任何人名：物品的製作者、擁有者、設計者，以及寵物名稱都不行。
 - 不放任何 EID（角色、物品、寵物），也不放帳號資料。
 - 不放看得出遊玩時間的時間戳記，例外是 `capturedAt`、`magicCircles.setsAt` 與工匠改造的到期時間。
-- metadata 只放 `trimItemMeta()` 或 `trimMeta()` 留下的內容。
+- metadata 只放 `trimItemMeta()` 或 `trimMeta()` 留下的內容，狀態的 `params` 只放 `trimStateParams()` 留下的內容。
 - `source` 只放軟體代號與版本，不放使用者資訊。

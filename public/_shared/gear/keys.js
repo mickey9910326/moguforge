@@ -1,6 +1,6 @@
 // What goes into a code, which mogugi decides with this file, and which metadata keys the page reads.
 // Items and totems: numbers go in unless ITEM_LEFT_OUT has them, text and 64-bit values only when TEXT_KEYS has them, because names of
-// players and entity ids are found in those two. Everything else (farm, conditions): only listed keys.
+// players and entity ids are found in those two. Conditions: everything but what the form of the value gives away, see trimStateParams(). Farm: only listed keys.
 // parseMeta() drops keys that are not in the *_KEYS lists, so a key cannot be used without being listed. Older codes lack the unlisted ones, see META_RULE.
 
 /** Rolled points of a set element are in SI_<value>; by element name. iruneko itemrecord-metadata.md. */
@@ -39,7 +39,7 @@ export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|M
 /** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
 export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
 
-/** params of conditions, by condition id. Other conditions are only looked up by id. */
+/** The params of a condition the page counts, by condition id. What goes into a code is up to trimStateParams(). */
 export const CONDITION_KEYS = { 1175: /^\d+$/ };
 
 /**
@@ -120,10 +120,12 @@ export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryM
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 
-/** Put into a code as metaRule by a mogugi that lets all numbers through. Without it, a key that is not in the lists of 2026-12-22 may just have been left out. */
-export const META_RULE = 2;
+/** Put into a code as metaRule. 2: all numbers of the items. 3: the params of all conditions too. Without it, a key that is not in the lists of 2026-12-22 may just have been left out. */
+export const META_RULE = 3;
 /** Whether an unlisted key that is not in a code was not on the item either. */
-export const carriesAllNumbers = (gear) => (gear.metaRule ?? 0) >= META_RULE;
+export const carriesAllNumbers = (gear) => (gear.metaRule ?? 0) >= 2;
+/** Whether a condition without params had none in the game either. */
+export const carriesStates = (gear) => (gear.metaRule ?? 0) >= 3;
 
 // Type codes of the game: 1, 2, 4 whole numbers by bytes, f a float, b true or false, 8 is 64 bits wide and s any text. B is a packed block.
 const TYPES = /^[1248fsb]$/;
@@ -191,6 +193,30 @@ export function trimItemMeta(text) {
     }
     const out = `${key}:${type}:${raw};`;
     if (!plain(key, type, raw) || left.keys < 1 || left.characters < out.length) return '';
+    left.keys -= 1;
+    left.characters -= out.length;
+    return out;
+  }).join('');
+}
+
+const STATE_KEY = /^(?!\d{9})\w{1,40}$/;
+const STATE_NUMBER = /^-?\d{1,8}(?:\.\d+)?(?:[eE][-+]?\d{1,2})?$/;
+const STATE_LIST = /^-?\d{1,8}(?:\.\d+)?(?:,-?\d{1,8}(?:\.\d+)?)*,?$/;
+/** What is known to hold a time, an entity id or, MCEB, the shape a magic circle is drawn with; MCMSB repeats MCMST. In 442 logs with 291 keys nothing else was kept out. */
+const STATE_SILENT = /^(?:SBT|MCAGT|MCRSTKSTT|MCFCLUT|SOOS_PT|MCCT|MOHST|LAST_USE_TIME|TARGET|MCID|ITEMID|NSGID|UIX|MCNDSRC|MCAORMI|OWNER|SSA|ACOG|BuffItemOID|MCDCTROID|MCEB|MCMSB)$/;
+
+/**
+ * The params of a condition as they go into a code. The form of a value decides, not its key, so that a new buff brings its numbers along: long numbers are times and entity ids, of
+ * other players too, and text may be a name. A key that is not known to hold these stays without its value, which tells that something is missing.
+ */
+export function trimStateParams(text) {
+  const left = { ...MOST_UNLISTED };
+  return tokensOf(text).map(([key, type, raw]) => {
+    if (raw === null || !STATE_KEY.test(key) || !TYPES.test(type)) return '';
+    const plainly = raw === '' || STATE_NUMBER.test(raw) || BOOL.test(raw) || STATE_LIST.test(raw);
+    if (!plainly && STATE_SILENT.test(key)) return '';
+    const out = `${key}:${type}:${plainly ? raw : ''};`;
+    if (left.keys < 1 || left.characters < out.length) return '';
     left.keys -= 1;
     left.characters -= out.length;
     return out;

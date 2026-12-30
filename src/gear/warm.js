@@ -10,11 +10,11 @@ const cells = [{ ability: 1, level: 2 }, null, null];
 export const WARM = {
   anonymous: false,
   gear: {
-    v: 2, metaRule: 2, capturedAt: '2026-01-01T00:00:00+08:00', name: '某人',
+    v: 2, metaRule: 3, capturedAt: '2026-01-01T00:00:00+08:00', name: '某人',
     panel: { life: 1, limits: { life: 2 }, parts: { life: [1, null], base: { life: 1 }, weaponAttack: { melee: [1, 2] } } },
     profile: { supportRace: 1, trainingTalent: 1, age: 1, rebirths: 1, maxLevel: 1, titles: { titleId: 1 }, talent: { grandmasterTalentId: 1, ownedTitleIds: [1] }, multiClass: { currentClassId: 1, classes: [{ classId: 1, exp: 1 }] } },
     items: [{ pocket: 10, item }], totems: [{ pocket: 1, item }], farm: [{ facility: 1, text: 'PHSLOT1:s:x;EST:4:1;' }], ogham: [{ kind: 1, level: 1, slot: 1, options: [1] }],
-    skillRanks: { 5: [10001, 2, 3], 18: [20000] }, egoWeapons: [ego], conditions: [{ id: 1175, params: '1:4:2;' }, { id: 1, params: 'x' }], blessing: 1,
+    skillRanks: { 5: [10001, 2, 3], 18: [20000] }, egoWeapons: [ego], conditions: [{ id: 1175, params: '1:4:2;' }, { id: 511, params: 'SSAD:4:12;SBT:8:63900000000000;WHO:s:x;', temp: true }], blessing: 1,
     magicCircles: { setsAt: '2026-01-01T00:00:00', sets: [cells, cells, cells, cells] }, stardust: { grade: 1, levels: [1], enabled: [1], supportDamage: 1 },
     extraSets: {
       active: 0, ownTitles: { titleId: 1, optionTitleId: 0 },

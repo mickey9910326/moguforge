@@ -1,6 +1,6 @@
 // What the server keeps of a gear somebody shares. normalizeGear() only checks types and leaves the texts as they are,
 // so a code made by hand could carry the name of an owner in one of them.
-import { CONDITION_KEYS, FARM_KEYS, trimItemMeta, trimMeta } from '../../public/_shared/gear/keys.js';
+import { FARM_KEYS, trimItemMeta, trimMeta, trimStateParams } from '../../public/_shared/gear/keys.js';
 
 const MAX_NAME = 32;
 const EGO_OPTIONS = /^(?:\d+:\d+(?:,\d+:\d+)*)?$/;
@@ -19,7 +19,7 @@ const FIELDS = {
   items: (list) => list.map(withItem),
   totems: (list) => list.map(withItem),
   farm: (list) => list.map((f) => ({ ...f, text: trimMeta(f.text, FARM_KEYS) })),
-  conditions: (list) => list.map((c) => ({ ...c, params: Object.hasOwn(CONDITION_KEYS, c.id) ? trimMeta(c.params, CONDITION_KEYS[c.id]) : '' })),
+  conditions: (list) => list.map((c) => ({ ...c, params: trimStateParams(c.params) })),
   egoWeapons: (list) => list.map(cleanEgo),
   extraSets: (extra) => ({ ...extra, sets: extra.sets.map(cleanSet) }),
 };
