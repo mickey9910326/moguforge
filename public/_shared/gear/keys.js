@@ -1,6 +1,6 @@
 // What goes into a code, which mogugi decides with this file, and which metadata keys the page reads.
 // Items and totems: numbers go in unless ITEM_LEFT_OUT has them, text and 64-bit values only when TEXT_KEYS has them, because names of
-// players and entity ids are found in those two. Conditions: everything but what the form of the value gives away, see trimStateParams(). Farm: only listed keys.
+// players and entity ids are found in those two. Conditions and the farm: everything but what the form of the value gives away, see trimByForm().
 // parseMeta() drops keys that are not in the *_KEYS lists, so a key cannot be used without being listed. Older codes lack the unlisted ones, see META_RULE.
 
 /** Rolled points of a set element are in SI_<value>; by element name. iruneko itemrecord-metadata.md. */
@@ -36,7 +36,7 @@ export const EFFECT_LISTS = ['prefixEffects', 'suffixEffects', 'blessEffects', '
 /** metadata of totems. Only activated totems are in a code. IMITHE and IMITMBB, IMITMBD, IMITMBF (healing and music) have no column. */
 export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG|DEFENSE)|IMITAAD|IMITBD|IMITCD|IMITAKD|IMITHE|IMITMB[BDF]|EHTOPT[1-8]|MIETBI|MIETBV)$/;
 
-/** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
+/** What the page reads of the text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted. What goes into a code is up to trimFarmText(). */
 export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
 
 /** The params of a condition the page counts, by condition id. What goes into a code is up to trimStateParams(). */
@@ -120,7 +120,7 @@ export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryM
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 
-/** Put into a code as metaRule. 2: all numbers of the items. 3: the params of all conditions too. Without it, a key that is not in the lists of 2026-12-22 may just have been left out. */
+/** Put into a code as metaRule. 2: all numbers of the items. 3: the params of all conditions and the whole texts of the farm too. Without it, a key that is not in the lists of 2026-12-22 may just have been left out. */
 export const META_RULE = 3;
 /** Whether an unlisted key that is not in a code was not on the item either. */
 export const carriesAllNumbers = (gear) => (gear.metaRule ?? 0) >= 2;
@@ -158,9 +158,8 @@ const BOOL = /^(?:true|false)$/;
 /** Of the keys that are in no list, for one item. The most seen was 45 keys in 449 characters, on worn items 14 in 163. */
 const MOST_UNLISTED = { keys: 60, characters: 1200 };
 
-/** The value a code may hold for a listed key, or null. A pet slot only says whether it is taken. */
+/** The value a code may hold for a listed key, or null. */
 function allowed(key, type, value) {
-  if (key.startsWith('PHSLOT')) return !TYPES.test(type) ? null : value === '' ? '' : '1';
   const form = TEXT_KEYS[key];
   if (form) return type !== form[0] || !form[1].test(value) ? null : key === 'WU' ? `00000${value.slice(5)}` : value;
   return PLAIN_TYPES.test(type) && NUMBER.test(value) ? value : null;
@@ -168,14 +167,6 @@ function allowed(key, type, value) {
 
 /** `KEY:type:value;…` as [key, type, value] each. */
 const tokensOf = (text) => (typeof text !== 'string' ? [] : text.split(';').map((token) => { const [key, type, ...rest] = token.split(':'); return [key, type, rest.length ? rest.join(':') : null]; }));
-
-/** `KEY:type:value;…` with only the listed keys and values of the right form. */
-export function trimMeta(text, keys) {
-  return tokensOf(text).map(([key, type, raw]) => {
-    const value = raw !== null && keys.test(key) ? allowed(key, type, raw) : null;
-    return value === null ? '' : `${key}:${type}:${value};`;
-  }).join('');
-}
 
 const listed = (key) => ITEM_KEYS.test(key) || TOTEM_KEYS.test(key) || key in TEXT_KEYS;
 const plain = (key, type, value) => KEY_FORM.test(key) && !ITEM_LEFT_OUT.test(key) && PLAIN_TYPES.test(type) && (SHORT_NUMBER.test(value) || (type === 'b' && BOOL.test(value)));
@@ -197,29 +188,45 @@ export function trimItemMeta(text) {
   }).join('');
 }
 
-const STATE_KEY = /^(?!\d{9})\w{1,40}$/;
-const STATE_NUMBER = /^-?\d{1,8}(?:\.\d+)?(?:[eE][-+]?\d{1,2})?$/;
-const STATE_LIST = /^-?\d{1,8}(?:\.\d+)?(?:,-?\d{1,8}(?:\.\d+)?)*,?$/;
+const FORM_KEY = /^(?!\d{9})\w{1,40}$/;
+const FORM_NUMBER = /^-?\d{1,8}(?:\.\d+)?(?:[eE][-+]?\d{1,2})?$/;
+const FORM_LIST = /^-?\d{1,8}(?:\.\d+)?(?:,-?\d{1,8}(?:\.\d+)?)*,?$/;
 /** What is known to hold a time, an entity id or, MCEB, the shape a magic circle is drawn with; MCMSB repeats MCMST. In 442 logs with 291 keys nothing else was kept out. */
 const STATE_SILENT = /^(?:SBT|MCAGT|MCRSTKSTT|MCFCLUT|SOOS_PT|MCCT|MOHST|LAST_USE_TIME|TARGET|MCID|ITEMID|NSGID|UIX|MCNDSRC|MCAORMI|OWNER|SSA|ACOG|BuffItemOID|MCDCTROID|MCEB|MCMSB)$/;
 
+/** The same for the farm: when a model was built and picked, and the entity id of the pet that rested before. In 396 texts of 6 farms nothing else was kept out but the ids in the slots. */
+const FARM_SILENT = /^(?:JBD|_LAST_COLLECT_TIME|PHSLOT\d+_PREV)$/;
+/** A slot of a pet house: `entity id,race,number,…` with three colours and a time behind. The race and the number stay, or only that it is taken. */
+function petSlot(key, raw) {
+  if (!/^PHSLOT\d+$/.test(key) || raw === '') return null;
+  const [, race, number] = raw.split(',');
+  return /^\d{1,8},\d{1,8}$/.test(`${race},${number}`) ? `,${race},${number}` : '1';
+}
+
 /**
- * The params of a condition as they go into a code. The form of a value decides, not its key, so that a new buff brings its numbers along: long numbers are times and entity ids, of
- * other players too, and text may be a name. A key that is not known to hold these stays without its value, which tells that something is missing.
+ * `KEY:type:value;…` as it goes into a code. The form of a value decides, not its key, so that a new buff or model brings its numbers along: long numbers are times and entity ids, of
+ * other players too, and text may be a name. A key that is not known (silent) to hold these stays without its value, which tells that something is missing.
+ * shape: what to make of a value whose parts are known, null for the others.
  */
-export function trimStateParams(text) {
+function trimByForm(text, silent, shape = () => null) {
   const left = { ...MOST_UNLISTED };
   return tokensOf(text).map(([key, type, raw]) => {
-    if (raw === null || !STATE_KEY.test(key) || !TYPES.test(type)) return '';
-    const plainly = raw === '' || STATE_NUMBER.test(raw) || BOOL.test(raw) || STATE_LIST.test(raw);
-    if (!plainly && STATE_SILENT.test(key)) return '';
-    const out = `${key}:${type}:${plainly ? raw : ''};`;
+    if (raw === null || !FORM_KEY.test(key) || !TYPES.test(type)) return '';
+    const plainly = raw === '' || FORM_NUMBER.test(raw) || BOOL.test(raw) || FORM_LIST.test(raw);
+    const value = shape(key, raw) ?? (plainly ? raw : '');
+    if (!value && !plainly && silent.test(key)) return '';
+    const out = `${key}:${type}:${value};`;
     if (left.keys < 1 || left.characters < out.length) return '';
     left.keys -= 1;
     left.characters -= out.length;
     return out;
   }).join('');
 }
+
+/** The params of a condition as they go into a code. */
+export const trimStateParams = (text) => trimByForm(text, STATE_SILENT);
+/** The text of a farm model as it goes into a code. */
+export const trimFarmText = (text) => trimByForm(text, FARM_SILENT, petSlot);
 
 /** Keys of a code no part of the page reads: [{ key, items: how many have it, values: up to three different ones }], by name. */
 export function unreadKeys(gear) {

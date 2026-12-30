@@ -54,8 +54,11 @@ test('the tool refuses a real name in any other place, unlisted fields and an un
   assert.throws(() => makeExamples({ a: pack(raw('甲某', 99)) }, arcana), /秘法/);
 });
 
-test('the tool takes the params of any condition in the form they go into a code, and refuses others', () => {
+test('the tool takes the texts of conditions and of the farm in the form they go into a code, and refuses others', () => {
   const problems = (params) => problemsOf(raw('x', 7, { v: 2, metaRule: 3, conditions: [{ id: 511, params, temp: true }] }));
   for (const params of ['', 'SSAD:4:12;', 'SSAD:4:12;WHO:s:;']) assert.deepEqual(problems(params), [], params);
   for (const params of ['SSAD:4:12;WHO:s:x;', 'SSAD:4:12;SBT:8:63900000000000;']) assert.deepEqual(problems(params), ['狀態有清單外的參數'], params);
+  const farm = (text) => problemsOf(raw('x', 7, { v: 2, metaRule: 3, farm: [{ facility: 1, text }] }));
+  assert.deepEqual(farm('COMPLT:b:true;ECD_AD:1:-18;PHSLOT1:s:,490122,220;'), []);
+  assert.deepEqual(farm('PHSLOT1:s:1000000009c4b1,490122,220;'), ['農場有清單外的 metadata']);
 });
