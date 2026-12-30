@@ -14,7 +14,10 @@ const INVINCIBLE = new Set([91000, 494, 277]);
 const OPENING = 5;
 const SHORTEST = 2;
 const FINALE_LAST = 2; // seconds from the first hit of 壯麗終曲 to its last one
-const NEEDED = new Set([1, 3, 4, 5, 14, 20, 24, 26, 27, 28]);
+const NEEDED = new Set([1, 3, 4, 5, 14, 17, 20, 24, 26, 27, 28, 45]);
+/** The skills of the talent, which the card of 連續技能 counts, and what the game says when one is the next on it. */
+const ON_CARD = new Set(['act1', 'act2', 'act4', 'act7', 'rain', 'cross', 'charge', 'retreat']);
+const CARD_BONUS = /連續技獎勵 \+(\d+)%/;
 const eventId = (line) => Number(/^\{"EventId":(\d+)/.exec(line)?.[1]);
 
 /** Takes lines one by one; done() gives the log. */
@@ -23,14 +26,17 @@ export function logReader() {
   const none = Object.freeze({});
   const of = (id) => states.get(id) ?? none;
   const [hits, panels] = [[], []];
+  const [dealt, said, bonus] = [new Map(), new Map(), new Map()]; // target => damage; who => % the game just said; who used it and skill => % of that use
   const [times, shields, deaths] = [new Map(), new Map(), new Map()]; // target => who => [first, last hit]; id => [{ at, id, on }]; id => [{ at, on }]
   const note = (map, id, entry) => map.set(id, [...(map.get(id) ?? []), entry]);
   let me = null;
   let bad = 0;
+  let cards = false;
   return {
     line(text) {
       const id = eventId(text);
       if (!NEEDED.has(id)) { if (text && !text.startsWith('{')) bad += 1; return; }
+      if (id === 45 && !CARD_BONUS.test(text)) return;
       let e;
       try { e = JSON.parse(text); } catch { bad += 1; return; }
       if (id === 1) { owner.set(e.Id, e.OwnerId || null); race.set(e.Id, e.RaceId); names.set(e.Id, e.Name); }
@@ -44,16 +50,24 @@ export function logReader() {
       else if (id === 20) most.set(e.Id, e.MaxLife);
       else if (id === 26) life.set(e.Id, e.Life);
       else if (id === 24) panels.push({ who: e.Id, at: e.At, panel: e.Panel, states: of(e.Id) });
-      else {
+      else if (id === 45) { cards = true; said.set(e.Id, Number(CARD_BONUS.exec(e.Message)?.[1]) || 0); }
+      else if (id === 17) {
+        // The game says the bonus right before the skill is used. A puppet is out for one skill only, so its first use is the one that counts.
+        const [who, key] = [owner.get(e.Id) ?? e.Id, `${e.Id}|${SKILL[e.SkillId]}`];
+        if (ON_CARD.has(SKILL[e.SkillId]) && (who === e.Id || !bonus.has(key))) { bonus.set(key, said.get(who) ?? 0); said.delete(who); }
+      } else {
         const who = owner.get(e.Id) ?? e.Id;
-        const hp = life.has(e.TargetId) && most.get(e.TargetId) ? life.get(e.TargetId) / most.get(e.TargetId) : null;
+        const total = most.get(e.TargetId);
+        // Of some targets, like the wooden dummies, the log has no life left, only how much there was.
+        const hp = !total ? null : life.has(e.TargetId) ? life.get(e.TargetId) / total : Math.max(0, 1 - (dealt.get(e.TargetId) ?? 0) / total);
+        dealt.set(e.TargetId, (dealt.get(e.TargetId) ?? 0) + (e.Damage > 0 ? e.Damage : 0));
         if (!times.has(e.TargetId)) times.set(e.TargetId, new Map());
         const own = times.get(e.TargetId);
         own.set(who, [own.get(who)?.[0] ?? e.At, e.At]);
-        if (e.Damage > 0) hits.push({ who, by: e.Id, target: e.TargetId, at: e.At, skill: SKILL[e.SkillId] ?? null, skillId: Number(e.SkillId), damage: e.Damage, crit: Boolean(e.IsCritical), self: of(who), puppet: of(e.Id), on: of(e.TargetId), hp });
+        if (e.Damage > 0) hits.push({ who, by: e.Id, target: e.TargetId, at: e.At, skill: SKILL[e.SkillId] ?? null, skillId: Number(e.SkillId), damage: e.Damage, crit: Boolean(e.IsCritical), self: of(who), puppet: of(e.Id), on: of(e.TargetId), hp, combo: bonus.get(`${e.Id}|${SKILL[e.SkillId]}`) ?? 0 });
       }
     },
-    done: () => ({ me, bad, hits: hits.filter((h) => h.who === me), panels: panels.filter((p) => p.who === me), race, names, times, shields, deaths }),
+    done: () => ({ me, bad, cards, most, hits: hits.filter((h) => h.who === me), panels: panels.filter((p) => p.who === me), race, names, times, shields, deaths }),
   };
 }
 
@@ -76,11 +90,11 @@ export async function readLogFile(file) {
   return log.done();
 }
 
-/** What was hit, the most damage first: [{ id, race, name, damage, hits }]. */
+/** What was hit, the most damage first: [{ id, race, name, life, damage, hits }]. life: how much it had at the start, or null. */
 export function targetsOf(log) {
   const by = new Map();
   for (const h of log.hits) {
-    const t = by.get(h.target) ?? { id: h.target, race: log.race.get(h.target) ?? null, name: log.names.get(h.target) || null, damage: 0, hits: 0 };
+    const t = by.get(h.target) ?? { id: h.target, race: log.race.get(h.target) ?? null, name: log.names.get(h.target) || null, life: log.most.get(h.target) ?? null, damage: 0, hits: 0 };
     by.set(h.target, Object.assign(t, { damage: t.damage + h.damage, hits: t.hits + 1 }));
   }
   return [...by.values()].sort((a, b) => b.damage - a.damage);
@@ -122,19 +136,20 @@ export function fightTime(log, target) {
 }
 
 /**
- * [step of COMBO or null] for each hit. Only a skill that is next on the card goes on; others neither count nor stop it, and too long without one starts it anew.
- * That is what fits the logs; the game text does not say it. card: names of skills ('act4', …), empty for none.
+ * [% of the card] for each hit. The game says it for each skill that counts, so it is only worked out for a log without that: there only a skill that is next on the card goes on; others neither count nor stop it, and too long without one starts it anew.
+ * 第二幕 used less than about half a second after 第四幕 does not count either, which the seconds of the log cannot show. card: names of skills ('act4', …), empty for none.
  */
-export function comboSteps(hits, card) {
+export function comboSteps({ cards, hits }, card) {
+  if (cards) return hits.map((h) => h.combo);
   let next = 0;
   let last = null;
   const seen = new Map(); // a puppet is out for one skill only, so all its hits are of one step
   return hits.map((h) => {
-    if (!card?.length || !['act1', 'act2', 'act4', 'act7'].includes(h.skill)) return null;
+    if (!card?.length || !['act1', 'act2', 'act4', 'act7'].includes(h.skill)) return 0;
     if (!seen.has(h.by)) {
       if (last !== null && h.at - last > COMBO_SECONDS) next = 0;
       const fits = h.skill === card[next];
-      seen.set(h.by, fits ? Math.min(next, COMBO.length - 1) : null);
+      seen.set(h.by, fits ? COMBO[Math.min(next, COMBO.length - 1)] : 0);
       if (fits) { next = (next + 1) % card.length; last = h.at; }
     }
     return seen.get(h.by);
@@ -204,10 +219,10 @@ export function attackReader(log, gearPanel, attack, rule) {
   };
 }
 
-/** 戰場的序曲 gives this much more than its state says while 攻擊力增加 (63) is on: 1.195 times in the panels of the logs of two characters, for both ends of the attack; just as much without it. */
+/** 戰場的序曲 gives this much more than its state says while the potion of 攻擊力增加 (63) is on: 1.195 times in the panels of the logs of two characters, for both ends of the attack; just as much without it. */
 const SONG_MORE = 1.195;
-/** What 1 point of attack of the gear is at that moment: the song adds its percent to it too. */
-const songFactor = (self) => 1 + number(self, 680, 'MCMBAMAX') / 100 * (63 in self ? SONG_MORE : 1);
+/** What 1 point of attack of the gear is in the panel with a song of `song` % on, which adds its percent to it too. */
+export const songFactor = (song, potion) => 1 + song / 100 * (potion ? SONG_MORE : 1);
 
 /** States of sets the gear of the code has: with the handle put away they are off, and what they give is not there. */
 const SET_STATES = [{ id: 536, crit: { puppet: 80 } }, { id: 324, crit: { puppet: 7, owner: 7 } }, { id: 1103, row: 'act7First', percent: 10 }];
@@ -219,18 +234,18 @@ function lostSets(self, worn) {
   return { critLess: { owner: less('owner'), puppet: less('puppet') }, setsOff: Object.fromEntries(off.filter((s) => s.row).map((s) => [s.row, 1 / (1 + s.percent / 100)])) };
 }
 
-/** `now` of hitDamage() for a hit. protection: of the target before all states. step: of comboSteps(). circles: { [row]: rate of the magic circle }. worn: ids of the states in the code.
+/** `now` of hitDamage() for a hit. protection: of the target before all states. pierceResist: for one whose state the log lacks. combo: of comboSteps(). circles: { [row]: rate of the magic circle }. worn: ids of the states in the code.
  * grown: what 1 more point of attack is with the song that was on. */
-export function hitState(hit, { owner, protection = 0, step = null, circles = {}, worn = new Set() }) {
+export function hitState(hit, { owner, protection = 0, pierceResist = 0, combo = 0, circles = {}, worn = new Set() }) {
   const { self, puppet, on, hp } = hit;
   const { taken, ...states } = targetStates(on);
   const off = { act1: 10085, act4: 10086, act7First: 10088 };
   return {
-    ...(owner && { owner }), grown: songFactor(self), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
+    ...(owner && { owner }), potion: 63 in self, grown: songFactor(number(self, 680, 'MCMBAMAX'), 63 in self), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
     extra: number(self, 406, 'D_RATE') * 100 + number(self, 577, 'BF_DM') + number(self, 230, 'MCBDR') * 100, eye: number(on, 1122, 'SEDSDR') || 1, critExtra: number(on, 1004, 'MCVSD'), critDamage: number(self, 471, 'CDR'),
     weak: Object.keys(on).length > 0, rage: hp !== null && hp < 0.3,
     noCircles: Object.fromEntries(Object.entries(off).filter(([row, id]) => circles[row] && !(id in self)).map(([row]) => [row, circles[row]])),
     web: number(on, 1161, 'MCWWMBD') || 1, vital: 476 in self ? (number(self, 476, 'WPR') || 1.15) + (1086 in self ? number(self, 1086, 'WeaknessPierce_up') / 100 : 0) : 1,
-    taken, combo: step === null ? 0 : COMBO[step], target: { protection, ...states },
+    taken, combo, target: { protection, ...states, pierceResist: states.pierceResist || pierceResist },
   };
 }

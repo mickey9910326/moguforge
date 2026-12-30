@@ -6,12 +6,12 @@ import { GUN_SKILLS, SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } 
 import { comboSteps, fightTime, hitState, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
 import { START_DAMAGE } from '../public/_shared/gear/damage-model.js';
 import { SIMULATED } from '../public/_shared/gear/damage-arcana.js';
+import { RAIN_MORE } from '../public/_shared/gear/damage-gunner.js';
 import { expectedStrikes, setOffBy, strikesOf } from '../public/_shared/gear/damage-strikes.js';
 import { damageInput } from '../public/_shared/gear/damage-section.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, relic, relicOption, tables } from './fixtures/gear/fake.mjs';
 
-const UNKNOWN = SIMULATED[9].unknown;
 /** The puppeteer of that day: attack of the puppet 3531, of the player 2555, critical damage 340% and 260%, extra 1%, weak 10%. */
 const row = (rate, times = 1) => ({ rate, times });
 const stats = (more = {}) => ({
@@ -89,10 +89,37 @@ const CARD = ['act4', 'act2', 'act7', 'act4', 'act2', 'act7'];
 
 test('the card goes on with the skill that is next, waits for 15 seconds, and other skills do not stop it', () => {
   const hits = [hit('act4', 'a', 0), hit('strong', 'x', 1), hit('act2', 'b', 3), hit('act2', 'b', 3), hit('act4', 'c', 4), hit('act7', 'd', 6), hit('act4', 'e', 30), hit('act2', 'f', 32)];
-  assert.deepEqual(comboSteps(hits, CARD), [0, null, 1, 1, null, 2, 0, 1]);
-  assert.deepEqual(comboSteps(hits, []), hits.map(() => null));
+  assert.deepEqual(comboSteps({ hits }, CARD), [0, 0, 10, 10, 0, 22, 0, 10]);
+  assert.deepEqual(comboSteps({ hits }, []), hits.map(() => 0));
   const round = [...CARD, ...CARD].map((s, i) => hit(s, `p${i}`, i));
-  assert.deepEqual(comboSteps(round, CARD), [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(comboSteps({ hits: round }, CARD), [0, 10, 22, 37, 57, 87, 0, 10, 22, 37, 57, 87]);
+});
+
+const read = (events) => { const reader = logReader(); for (const e of events) reader.line(JSON.stringify(e)); return reader.done(); };
+const ME = [{ EventId: 14, At: 1, Id: 'me' }, ...['p1', 'p2', 'p3'].map((Id) => ({ EventId: 1, At: 1, Id, RaceId: 1, OwnerId: 'me' }))];
+const use = (Id, SkillId, At = 5) => ({ EventId: 17, At, Id, SkillId });
+const does = (Id, SkillId, more = {}) => ({ EventId: 3, At: 5, Id, TargetId: 'dummy', SkillId, Damage: 1000, IsCritical: false, ...more });
+const says = (n) => ({ EventId: 45, At: 5, Id: 'me', AtMs: 5000, Message: `連續技獎勵 +${n}%` });
+
+test('the card is what the game says before a skill is used, whatever is typed', () => {
+  const puppets = read([...ME, use('p1', 54153), does('p1', 54153), says(10), use('p2', 54151), does('p2', 54151), use('me', 59165), does('me', 59165), does('p2', 54151), use('p3', 54155), says(22), does('p3', 54155), use('p3', 54155), does('p3', 54155)]);
+  assert.deepEqual([puppets.cards, comboSteps(puppets, CARD)], [true, [0, 10, 0, 10, 0, 0]], 'only the first use of a puppet counts');
+  const guns = read([...ME, says(10), use('me', 54307), does('me', 54307), use('me', 59121), does('me', 59121), does('me', 54307), use('me', 54307), does('me', 54307), { EventId: 45, At: 6, Id: 'me', Message: '別的訊息' }]);
+  assert.deepEqual(comboSteps(guns, []), [10, 0, 10, 0], 'each use of the player is a new one');
+  assert.equal(read([...ME, does('p1', 54153)]).cards, false);
+});
+
+test('the life of a target the log says nothing more about is what was dealt', () => {
+  const log = read([...ME, { EventId: 20, At: 1, Id: 'dummy', MaxLife: 4000 }, ...[1, 2, 3, 4, 5].map(() => does('p1', 54153))]);
+  assert.deepEqual(log.hits.map((h) => h.hp), [1, 0.75, 0.5, 0.25, 0]);
+  assert.equal(read([...ME, does('p1', 54153)]).hits[0].hp, null);
+});
+
+test('物理攻擊力增加藥水 raises what the player has by 20%, not what the puppet has of its own', () => {
+  const [s, on] = [stats(), { potion: true }];
+  near(hitDamage('weave', s, on).max / hitDamage('weave', s).max, 1.2, '弦音編織 is of the player', 1e-3);
+  near(hitDamage('act7', s, on).max / hitDamage('act7', s).max, (2555 * 1.2 + 976) / 3531, 'a puppet', 1e-3);
+  assert.deepEqual([{}, { 63: {} }].map((self) => hitState({ self, puppet: {}, on: {}, hp: 1 }, {}).potion), [false, true]);
 });
 
 test('the hits of one skill that the log does not tell apart', () => {
@@ -252,13 +279,13 @@ test('the rune of 壯麗終曲 adds to each of the three puppets', () => {
   near(more('finaleHit') / more('finaleLast'), 1, 'as much', 0.01);
 });
 
-test('a log shows both numbers, and the factor nobody can explain is said to be that', () => {
+test('a log shows both numbers, without a factor nobody can explain for 旋律人偶師', () => {
   const reader = logReader();
   for (const l of EVENTS) reader.line(l);
   const { m, html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
   const { log } = m.damage;
-  assert.deepEqual([log.target.race, log.factor, log.full.actual, log.other, log.noPanel], [7615, UNKNOWN, 120000, 1000, true]);
-  assert.ok(html.includes(`×${UNKNOWN}`) && html.includes('來源還不知道') && html.includes('不乘的話誤差是'));
+  assert.deepEqual([log.target.race, log.factor, log.full.actual, log.other, log.noPanel], [7615, 1, 120000, 1000, true]);
+  assert.ok(!html.includes('來源還不知道'));
   assert.deepEqual([log.seconds, log.active, log.all.actual, log.all.active.actual], [50, 45, 121000, 1000], 'the DPS of mogugi: all that was done');
   assert.ok(html.includes('0:50<') && html.includes('活躍 0:45'));
   assert.ok(html.includes('還沒選連續技能卡片'));
@@ -266,6 +293,14 @@ test('a log shows both numbers, and the factor nobody can explain is said to be 
   assert.ok(html.includes('<small>某技能 0.8%</small>') && !html.includes('其他技能'));
   assert.ok(html.includes('紀錄沒有面板明細') && html.includes('雷楠的米勒：悔恨'));
   assert.ok(!/NaN|undefined|Infinity/.test(html));
+});
+
+test('a dummy of the training ground, which the log does not name, stands for the one that is like a boss', () => {
+  const page = (life) => sectionOf(gear(), ui({ damageLog: read([...ME, { EventId: 20, At: 1, Id: 'dummy', MaxLife: life }, says(10), use('p1', 54153), does('p1', 54153), does('p1', 54153, { At: 9 })]) }));
+  const { m, html } = page(1e8);
+  assert.deepEqual([m.damage.log.target.known.protection, m.damage.log.cards], [297, true]);
+  assert.ok(html.includes('紀錄沒有寫是哪一隻木頭人') && !html.includes('當作 0') && !html.includes('連續技能卡片') && !/NaN|undefined/.test(html));
+  assert.ok(page(5000).html.includes('不知道這個目標的保護，當作 0'));
 });
 
 test('skills that are not simulated are named with their share, the small ones together', () => {
@@ -400,9 +435,9 @@ test('the numbers of 幻變槍手 come from the gear and the tables of the skill
   assert.deepEqual(missing, []);
   const r = s.rates;
   assert.deepEqual([r.cross.rate, r.charge.times, r.retreat.times, r.artillery.rate, r.rapid.rate].map((v) => Math.round(v * 1000) / 1000), [1000, 4.8, 4, 600, 720], 'the gun raises 衝射 by 20%');
-  near(r.rapid.times, 3 * 1.1 * 1.15, 'three bullets, both numbers of the sync', 1e-9);
+  near(r.rapid.times, 3 * 1.1 * 1.15 * RAIN_MORE, 'three bullets, both numbers of the sync, and what nobody can explain', 1e-9);
   near(r.artillery.times, 1.1, 'one number of the sync', 1e-9);
-  near(r.rain.times, 24 * 1.2 * 1.1, '24 bullets, the gun, and what nobody can explain', 1e-9);
+  near(r.rain.times, 24 * 1.2 * RAIN_MORE, '24 bullets, the gun, and what nobody can explain', 1e-9);
   near(s.eye, 1 + 600 * 1.2 * 0.05 / 100, '槍手之眼 has the gun in it', 1e-9);
   assert.deepEqual([s.fields.map(Math.round), Math.round(s.aim), s.frenzy], [[10, 30], 30, 15]);
   assert.ok(html.includes('踩到轉化領域的命中比例') && html.includes('滿瞄準') && html.includes('槍手之眼（+36%）') && html.includes('雙槍射擊（+15%）'));

@@ -5,6 +5,9 @@
 /** The balance of the panel counts up to here; the mean roll of 2375 hits without a critical sat at 80%. */
 export const MOST_BALANCE = 80;
 const PIERCE = { least: 0, most: 9, each: 5 };
+/** What 物理攻擊力增加藥水 does to the attack of the player, but not to what the puppet has of its own. The panel leaves it out, all but what it adds to a song. In the wiki of mabinogiworld, and the
+ * highest rolls on a wooden dummy before and after it was drunk fit it (2026-12-30). */
+const POTION = 1.2;
 /** Added to what one song gives the puppet by the ego weapon (甦醒). The one for the minimum is not measured. */
 const AWAKE = { max: 60, min: 40, extra: 10 };
 /** The game stores what each step of 連續技能卡片 adds; these are the sums. */
@@ -73,13 +76,14 @@ export function attackOf({ owner, puppet }, song = 0) {
 /**
  * stats: { owner: [min, max], puppet: { flat: [min, max], fixed: [min, max], spirit }, balance, mostBalance (instead of the usual cap), critRate, critDamage: { owner, puppet } (%), extra, arcana (%),
  *   weak, rage (% of the ego weapon), sharpness, rates: { [row]: { rate, times } }, final: [%], ownerFinal: [%], eyeMore: added to the factor of 槍手之眼 }.
- * now: what holds for this hit, all of it optional: { owner (instead of stats.owner), song, songExtra, awake, weak, rage: whether they count, extra, critExtra, critDamage (more %), critLess: { owner, puppet } (% less), setsOff: { [row]: factor },
- *   noCircles: { [row]: rate to take off }, web, vital, taken, eye, field, aim: factors, combo: % of the card, unknown: a factor nothing explains, target }.
+ * now: what holds for this hit, all of it optional: { owner (instead of stats.owner), potion: whether 物理攻擊力增加藥水 is on, song, songExtra, awake, weak, rage: whether they count, extra, critExtra, critDamage (more %), critLess: { owner, puppet } (% less), setsOff: { [row]: factor },
+ *   noCircles: { [row]: rate to take off }, web, vital, taken, eye, field, aim: factors, combo: % of the card, target }.
  * → { min, max, critMin, critMax, plain (mean without a critical), crit (mean of a critical), mean }.
  */
 export function hitDamage(key, stats, now = {}) {
   const skill = skillOf(key);
-  const attack = attackOf({ owner: now.owner ?? stats.owner, puppet: stats.puppet }, now.song)[skill.by];
+  const owner = (now.owner ?? stats.owner).map((v) => (now.potion ? v * POTION : v));
+  const attack = attackOf({ owner, puppet: stats.puppet }, now.song)[skill.by];
   const critical = (stats.critDamage[skill.by] + (now.critDamage ?? 0) - (now.critLess?.[skill.by] ?? 0)) / 100;
   const position = min(stats.mostBalance ?? MOST_BALANCE, max(0, stats.balance)) / 100;
   const talent = ((now.weak ? stats.weak : 0) + (now.rage ? stats.rage : 0)) / 100;
@@ -96,7 +100,7 @@ export function hitDamage(key, stats, now = {}) {
     ...skill.borrows.map((row) => ({ ...of(row), rest: rests.borrowed, borrowed: true })), ...(skill.own ? [{ ...of(skill.own), rest: rests.own }] : [])];
   const share = skill.share ? stats.rates[skill.share].rate / 100 : 1;
   const factors = [...stats.final, ...(skill.cast === 'owner' ? stats.ownerFinal : [])].reduce((n, p) => n * (1 + p / 100), 1)
-    * (skill.cast === 'owner' ? 1 : now.web ?? 1) * (now.vital ?? 1) * (now.taken ?? 1) * (now.unknown ?? 1)
+    * (skill.cast === 'owner' ? 1 : now.web ?? 1) * (now.vital ?? 1) * (now.taken ?? 1)
     * (skill.gun && now.eye > 1 ? now.eye + (stats.eyeMore ?? 0) : 1) * (skill.field ? now.field ?? 1 : 1) * (skill.aimed ? now.aim ?? 1 : 1);
   const sum = (pick, critHit) => factors * parts.reduce((n, p) => {
     const bracket = p.talent ? (extraWith(critHit) + talent) * (1 + (now.combo ?? 0) / 100)

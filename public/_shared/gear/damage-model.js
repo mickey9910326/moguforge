@@ -4,7 +4,7 @@ import { SIMULATED } from './damage-arcana.js';
 import { gainsOf } from './damage-gains.js';
 import { finalAt } from './damage-input.js';
 import { expectedStrikes, setOffBy, strikesOf } from './damage-strikes.js';
-import { attackReader, comboSteps, fightTime, hitState, skillKeys, targetsOf } from './combat-log.js';
+import { attackReader, comboSteps, fightTime, hitState, skillKeys, songFactor, targetsOf } from './combat-log.js';
 import { rateRows } from './rates.js';
 import { wornItems } from './sources.js';
 
@@ -14,11 +14,14 @@ const TARGETS = {
   __proto__: null,
   7600: { name: '古樹的佩塔克（第 1 階段）', ...BRILEITH }, 7601: { name: '古樹的佩塔克（第 2 階段）', ...BRILEITH }, 7602: { name: '布倫塔納斯', ...BRILEITH },
   7603: { name: '雷楠的米勒', ...BRILEITH }, 7615: { name: '雷楠的米勒：悔恨', ...BRILEITH },
-  193810: { name: '佩洛姆', protection: 297 },
+  193810: { name: '佩洛姆', protection: 297 }, 4861: { name: '與雷楠的米勒同樣強健的木頭人', protection: 297, pierceResist: 2 },
 };
+/** The log of the training ground starts after the dummies are there, so it does not say which one it is, only how much life it has. */
+const DUMMY_LIFE = 1e8;
+const knownOf = ({ race, life }) => TARGETS[race] ?? (race === null && life === DUMMY_LIFE ? { ...TARGETS[4861], guessed: true } : null);
 export const CARD_SKILLS = [['act1', '第一幕'], ['act2', '第二幕'], ['act4', '第四幕'], ['act7', '第七幕']];
 const NO_CARD = ['', '', '', '', '', ''];
-export const START_DAMAGE = { song: '0', bishop: false, weak: false, rage: false, web: true, protection: '0', seconds: '60', counts: {}, card: NO_CARD, target: null, eye: true, frenzy: false, field1: '10', field2: '55' };
+export const START_DAMAGE = { song: '0', bishop: false, potion: false, weak: false, rage: false, web: true, protection: '0', seconds: '60', counts: {}, card: NO_CARD, target: null, eye: true, frenzy: false, field1: '10', field2: '55' };
 
 const typed = (text, most) => { const n = Number(text); return String(text).trim() !== '' && Number.isFinite(n) && n >= 0 && n <= most ? n : null; };
 export const MOST = { song: 200, protection: 10000, seconds: 3600, count: 100000, field: 100 };
@@ -45,16 +48,16 @@ function hitsOf(log, target, card, { gear, attack, circles, strikes, arcana }) {
   const known = cache.get(log);
   const key = JSON.stringify([target.id, card, attack, circles, arcana.name]);
   if (known?.key === key && known.gear === gear) return known.hits;
-  const [keys, steps, read, setOff] = [skillKeys(log.hits), comboSteps(log.hits, card), attackReader(log, gear.panel, attack, arcana.by), setOffBy(log.hits, strikes)];
+  const [keys, combos, read, setOff] = [skillKeys(log.hits), comboSteps(log, card), attackReader(log, gear.panel, attack, arcana.by), setOffBy(log.hits, strikes)];
   const worn = new Set((gear.conditions ?? []).map((c) => c?.id));
-  const { protection = 0 } = TARGETS[target.race] ?? {};
+  const { protection = 0, pierceResist = 0 } = target.known ?? {};
   const own = new Set(arcana.skills.map((s) => s.key));
   const at = new Map();
   log.hits.forEach((h, i) => {
     if (h.target !== target.id) return;
     const source = setOff[i] && at.get(setOff[i].from);
     const skill = own.has(keys[i]) ? keys[i] : null;
-    at.set(i, { id: h.skillId, at: h.at, key: skill, damage: h.damage, crit: h.crit, now: skill && hitState(h, { owner: read(h), protection, step: steps[i], circles, worn }), ...(source?.key && { source, rate: setOff[i].rate }) });
+    at.set(i, { id: h.skillId, at: h.at, key: skill, damage: h.damage, crit: h.crit, now: skill && hitState(h, { owner: read(h), protection, pierceResist, combo: combos[i], circles, worn }), ...(source?.key && { source, rate: setOff[i].rate }) });
   });
   const hits = [...at.values()];
   cache.set(log, { key, gear, hits });
@@ -73,14 +76,14 @@ function othersOf(hits, data) {
  * bare: the sums without 連續攻擊 and the stardust, full: with them, all: with what is not simulated too; each { actual, model, active: { actual, model } }.
  */
 function fromLog(log, input, { gear, data, stats, attack, circles, card, strikes, arcana }) {
-  const targets = targetsOf(log).map((t) => ({ ...t, known: TARGETS[t.race] ?? null }));
+  const targets = targetsOf(log).map((t) => ({ ...t, known: knownOf(t) }));
   const target = targets.find((t) => t.id === input.target) ?? targets[0];
   if (!target) return { targets, target: null };
   const hits = hitsOf(log, target, card, { gear, attack, circles, strikes, arcana });
   const same = { field: fieldOf(input, stats), aim: 1 + (stats.aim ?? 0) / 100 };
+  const factor = (target.known?.unknown && arcana.unknown) || 1;
   const mine = hits.filter((h) => h.key);
   const setOff = hits.filter((h) => h.source);
-  const factor = target.known?.unknown ? arcana.unknown : 1;
   const start = ({ key, id, name }) => ({ key: key ?? id, name, hits: 0, crits: 0, actual: 0, model: 0 });
   const [skillRows, strikeRows] = [arcana.skills.map(start), strikes.map(start)];
   const by = new Map([...skillRows, ...strikeRows].map((r) => [r.key, r]));
@@ -95,7 +98,7 @@ function fromLog(log, input, { gear, data, stats, attack, circles, card, strikes
   const shifted = (s) => (h) => ({ ...h.now, ...same, owner: s.owner.map((v, i) => (h.now.owner?.[i] ?? stats.owner[i]) + (v - stats.owner[i]) * h.now.grown) });
   const total = (s) => { const now = shifted(s); return mine.reduce((n, h) => n + hitDamage(h.key, s, now(h)).mean, 0); };
   return {
-    targets, target, factor, rows: skillRows.filter((r) => r.hits), strikes: strikeRows.filter((r) => r.hits), bare, full, all, seconds: Math.max(1, time.seconds), active: Math.max(0, time.active),
+    targets, target, factor, cards: log.cards, rows: skillRows.filter((r) => r.hits), strikes: strikeRows.filter((r) => r.hits), bare, full, all, seconds: Math.max(1, time.seconds), active: Math.max(0, time.active),
     other: target.damage - full.actual, others: othersOf(hits.filter((h) => !h.key && !h.source), data),
     noPanel: mine.length > 0 && mine.every((h) => !h.now.owner), gains: gainsOf(stats, total, arcana.gains(data)),
   };
@@ -107,7 +110,7 @@ function fromTyped(input, { stats, data, card, outfit, strikes, arcana }) {
   const seconds = typed(input.seconds, MOST.seconds) || 60;
   const { guns, skills } = arcana;
   const now = (key) => ({
-    song, songExtra: input.bishop ? song / 10 : 0, awake: song > 0, weak: input.weak, rage: input.rage, web: input.web ? 1.15 : 1,
+    song, potion: input.potion, songExtra: input.bishop ? song / 10 : 0, awake: song > 0, weak: input.weak, rage: input.rage, web: input.web ? 1.15 : 1,
     combo: meanCombo(card, skillOf(key).card), target: { protection: typed(input.protection, MOST.protection) ?? 0 },
     ...(guns && { eye: input.eye ? stats.eye : 1, field: fieldOf(input, stats), aim: 1 + stats.aim / 100 }),
   });
@@ -115,7 +118,7 @@ function fromTyped(input, { stats, data, card, outfit, strikes, arcana }) {
   const counts = Object.fromEntries(skills.map(({ key }) => [key, typed(input.counts[key] ?? '', MOST.count) ?? 0]));
   const all = Object.values(counts).reduce((n, v) => n + v, 0);
   const states = outfit && all ? sunMoon(seconds / all) : null;
-  const withSong = (owner) => owner.map((v) => v * (1 + song / 100));
+  const withSong = (owner) => owner.map((v) => v * songFactor(song, input.potion));
   const mean = (key, s) => {
     const at = (attack, extra) => hitDamage(key, s, { ...now(key), owner: withSong([s.owner[0], s.owner[1] + attack]), extra: always + extra }).mean;
     return states ? states.none * at(0, 0) + states.sun * at(40, 0) + states.moon * at(0, 0) + states.eclipse * at(40, 5) : at(0, 0);

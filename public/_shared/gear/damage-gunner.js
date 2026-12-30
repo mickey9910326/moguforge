@@ -10,8 +10,8 @@ const [RAPID, EYE, FIELD, SCOPE, FRENZY] = [59120, 59124, 59125, 59123, 54402];
 const ROWS = ['cross', 'bulletHit', 'bulletCap', 'charge', 'retreat', 'artillery', 'cannon', 'scope'];
 /** The bullets of 衝射 and 退遠, which all hit one target. */
 const BULLETS = 4;
-/** 彈雨 deals this much more than its text says, by itself and inside 迅捷連射 alike, in the logs of 2026-12-25. Why is not known; the page says so. */
-export const RAIN_MORE = 1.1;
+/** 彈雨 and 迅捷連射, which has it inside, deal this much more than the other skills do against the model, in three logs of 2026-12-25. Why is not known; the page says so. */
+export const RAIN_MORE = 1.068;
 
 const raise = (percents) => percents.reduce((n, v) => n * (1 + v / 100), 1);
 
@@ -46,7 +46,7 @@ export function gunStats(gear, data, { table, rates, weaponSet, ranks }) {
       rates: {
         cross: known.cross, charge: times('charge', BULLETS), retreat: times('retreat', BULLETS), rain: times('bulletHit', rain.var1 * RAIN_MORE),
         artillery: times('artillery', synced), cannon: times('cannon', synced), scope: times('scope', synced), syncShare: { rate: 100 * synced, times: 1 },
-        rapid: { rate: rapid.var3 * 100 + (oghamTotals(gear, data)['SkillVar3:59120'] ?? 0), times: shot }, rapidShare: { rate: rapid.var18 * 100 * shot, times: 1 },
+        rapid: { rate: rapid.var3 * 100 + (oghamTotals(gear, data)['SkillVar3:59120'] ?? 0), times: shot * RAIN_MORE }, rapidShare: { rate: rapid.var18 * 100 * shot, times: 1 },
       },
       final: [gradeOf([main, ...off]), ...table.finalDamage.map((f) => f.percent)].filter(Boolean), ownerFinal: [],
       eye: 1 + known.bulletCap.rate * capToEye, capToEye, frenzy: Number(frenzy?.var4) || 0, fields: [field.var13 * 100, field.var15 * 100], aim: scope.var10 * 100,
