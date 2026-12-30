@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { GUN_SKILLS, SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
 import { comboSteps, fightTime, hitState, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
-import { START_DAMAGE } from '../public/_shared/gear/damage-model.js';
+import { START_DAMAGE, noStates } from '../public/_shared/gear/damage-model.js';
+import { STATES, averageOf, coverOf, raiseOf, statesOf } from '../public/_shared/gear/damage-states.js';
 import { SIMULATED } from '../public/_shared/gear/damage-arcana.js';
 import { RAIN_MORE } from '../public/_shared/gear/damage-gunner.js';
 import { expectedStrikes, setOffBy, strikesOf } from '../public/_shared/gear/damage-strikes.js';
@@ -203,6 +204,8 @@ const gear = () => {
   return g;
 };
 const ui = (more = {}) => ({ ...freshUi(), isOpen: () => true, ...more });
+/** Nothing on anybody, no protection, and no hits but those that are typed. */
+const bareDamage = (id = 9) => noStates(SIMULATED[id], { ...START_DAMAGE, seconds: '60', counts: Object.fromEntries(SIMULATED[id].skills.map((s) => [s.key, ''])) });
 const sectionOf = (g, u) => { const m = buildModel(g, data, u); return { m, html: renderSections(m, u).damage }; };
 
 test('the card is there for 旋律人偶師 and 幻變槍手 only, and says so when the main hand is no handle', () => {
@@ -217,10 +220,10 @@ test('the card is there for 旋律人偶師 and 幻變槍手 only, and says so w
 });
 
 test('hits that are typed give the DPS and what a bit more is worth, one number each', () => {
-  const none = sectionOf(gear(), ui());
+  const none = sectionOf(gear(), ui({ damage: bareDamage() }));
   assert.equal(none.m.damage.typed.gains, null);
   assert.ok(none.html.includes('填入命中數後計算'));
-  let damage = START_DAMAGE;
+  let damage = bareDamage();
   for (const [id, v] of [['count|act1', '10'], ['count|strong', '3'], ['seconds', '30']]) damage = damageInput(damage, id, v);
   const { m, html } = sectionOf(gear(), ui({ damage }));
   const by = Object.fromEntries(m.damage.typed.rows.map((r) => [r.key, r]));
@@ -266,7 +269,7 @@ test('the song that is on raises one more point of attack too, more of it with �
   const grown = (self) => hitState({ self, puppet: {}, on: {}, hp: 1 }, {}).grown;
   const song = { MCMBAMAX: '100' };
   assert.deepEqual([grown({}), grown({ 680: song }), grown({ 680: song, 63: {} })].map((v) => Math.round(v * 1e6) / 1e6), [1, 2, 2.195]);
-  const typed = (song) => { let damage = START_DAMAGE; for (const [id, v] of [['song', song], ['count|weave', '1']]) damage = damageInput(damage, id, v); return buildModel(gear(), data, ui({ damage })).damage.typed; };
+  const typed = (song) => { let damage = bareDamage(); for (const [id, v] of [['song', song], ['count|weave', '1']]) damage = damageInput(damage, id, v); return buildModel(gear(), data, ui({ damage })).damage.typed; };
   const [none, all] = [typed('0'), typed('100')];
   near(all.bare / none.bare, 2, '弦音編織 is of the player alone', 0.001);
   near(all.gains.perPercent, none.gains.perPercent, 'a point grows as the rest does', 0.5);
@@ -299,7 +302,7 @@ test('a dummy of the training ground, which the log does not name, stands for th
   const page = (life) => sectionOf(gear(), ui({ damageLog: read([...ME, { EventId: 20, At: 1, Id: 'dummy', MaxLife: life }, says(10), use('p1', 54153), does('p1', 54153), does('p1', 54153, { At: 9 })]) }));
   const { m, html } = page(1e8);
   assert.deepEqual([m.damage.log.target.known.protection, m.damage.log.cards], [297, true]);
-  assert.ok(html.includes('紀錄沒有寫是哪一隻木頭人') && !html.includes('當作 0') && !html.includes('連續技能卡片') && !/NaN|undefined/.test(html));
+  assert.ok(html.includes('紀錄沒有寫是哪一隻木頭人') && !html.includes('當作 0') && !html.includes('卡片第 1 格') && !/NaN|undefined/.test(html));
   assert.ok(page(5000).html.includes('不知道這個目標的保護，當作 0'));
 });
 
@@ -440,8 +443,8 @@ test('the numbers of 幻變槍手 come from the gear and the tables of the skill
   near(r.rain.times, 24 * 1.2 * RAIN_MORE, '24 bullets, the gun, and what nobody can explain', 1e-9);
   near(s.eye, 1 + 600 * 1.2 * 0.05 / 100, '槍手之眼 has the gun in it', 1e-9);
   assert.deepEqual([s.fields.map(Math.round), Math.round(s.aim), s.frenzy], [[10, 30], 30, 15]);
-  assert.ok(html.includes('踩到轉化領域的命中比例') && html.includes('滿瞄準') && html.includes('槍手之眼（+36%）') && html.includes('雙槍射擊（+15%）'));
-  assert.ok(!/連續技能卡片|弦音編織|律動步伐/.test(html));
+  assert.ok(html.includes('踩到轉化領域的命中比例') && html.includes('滿瞄準') && html.includes('槍手之眼<small>傷害 +36%') && html.includes('雙槍射擊<small>額外傷害 +15%'));
+  assert.ok(!/卡片第 1 格|弦音編織|律動步伐/.test(html));
   assert.ok(!/轉化領域|槍手之眼|雙槍射擊/.test(sectionOf(gear(), ui()).html));
   assert.ok(gunSection(ui(), { ...gunGear(), items: [] }).html.includes('主手沒有拿雙槍'));
   const lower = gunGear();
@@ -501,4 +504,88 @@ test('a code made during a fight: what was on is in its panel, so the log starts
   assert.equal(plain.log.noPanel, false);
   assert.ok(plain.stats.owner[1] > 0);
   near(buffed.log.bare.model, plain.log.bare.model, 'the same fight, whatever was on when the code was made', plain.log.bare.model * 1e-6);
+});
+
+/** What a log has when each state is on. */
+const ON = {
+  potion: ['self', 63, {}], roar: ['self', 900206, {}], awake: ['self', 516, { SOP_DMG_MINMAX: '15' }], keen: ['self', 511, { SSAD: '12' }], seed: ['self', 1225, { MCDSPA: '40' }], paw: ['self', 914, { MCMAB: '55' }],
+  bishop: ['self', 680, { MCMBAMAX: '98.2', MCMBBD: '9.82' }], ladeca: ['self', 406, { D_RATE: '0.05' }], spirit: ['self', 577, { BF_DM: '22' }], frenzy: ['self', 230, { MCBDR: '0.15' }], vital: ['self', 476, { WPR: '1.15' }],
+  doll: ['self', 471, { CDR: '5' }], circles: ['self', 10085, {}], weak: ['on', 9999, {}], rage: ['hp', 0.2], taken: ['on', 1166, { MCDDMBPV: '61' }], clover: ['on', 1138, { MCCSSCR: '15' }], hanged: ['on', 1026, { ACCVV2: '4.8' }],
+  web: ['on', 1161, { MCWWMBD: '1.15' }], eye: ['on', 1122, { SEDSDR: '1.45' }], glare: ['on', 1004, { MCVSD: '3' }], lower: ['on', 1164, { MCDDPPV: '11', MCDDPV: '30' }], most: ['on', 1093, {}], clash: ['on', 1176, { SBPD: '24' }],
+  collapse: ['on', 803, {}], cat: ['on', 913, {}], down: ['on', 392, { MCODPR: '10' }], ward: ['on', 10001, {}], splash: ['on', 598, { KWBP: '3' }], ice: ['on', 464, { MCSTPR: '2' }], resist: ['on', 1107, { MCMPRL: '2' }],
+};
+const hitWith = (keys) => {
+  const h = { self: { 680: { MCMBAMAX: '98.2' } }, puppet: { 1167: {} }, on: {}, hp: 1 };
+  for (const [side, id, params] of keys.map((k) => ON[k])) if (side === 'hp') h.hp = id; else h[side] = { ...h[side], [id]: params };
+  return h;
+};
+
+test('a state does the same whether a log shows it on every hit or it is typed as 100%', () => {
+  const circles = { act1: 40 };
+  for (const [id, key, s] of [[9, 'act1', stats({ sharpness: 11 })], [9, 'weave', stats({ sharpness: 11 })], [7, 'cannon', gunner({ sharpness: 11 })]]) {
+    const arcana = SIMULATED[id];
+    const keys = statesOf(arcana).map((x) => x.key);
+    for (const on of [[], ...keys.map((k) => [k]), keys, ['potion', 'roar', 'awake'], ['roar', 'keen', 'seed']]) {
+      const raw = hitWith(on);
+      const now = hitState(raw, { protection: 297, circles });
+      const { cover, values } = coverOf([{ raw, now, weight: 1 }], arcana);
+      const seen = keys.filter((k) => cover[k] === 100);
+      assert.deepEqual(seen.filter((k) => k !== 'weak'), keys.filter((k) => on.includes(k) && k !== 'weak'), `${on} are the ones seen`);
+      const flat = (on.includes('seed') ? 40 : 0) + (on.includes('paw') ? 55 : 0);
+      const log = hitDamage(key, s, { ...now, owner: s.owner.map((v) => (v + flat) * now.grown) });
+      const average = averageOf(arcana, { cover, values, protection: 297, circles });
+      const song = { song: 98.2, awake: true, owner: s.owner.map((v) => (v + average.flat) * average.raise * (1 + 0.982 * (on.includes('potion') ? 1.195 : 1))) };
+      const typed = hitDamage(key, s, { ...average.now, ...song });
+      near(typed.mean / log.mean, 1, `${key} with ${on}`, 1e-6);
+    }
+  }
+  assert.deepEqual(STATES.map((s) => s.key).filter((k) => !ON[k]), []);
+});
+
+test('the percents of the attack multiply, each 1.2 times with the potion', () => {
+  near(raiseOf(hitWith(['roar', 'awake']), false), 1.35 * 1.15, 'without', 1e-9);
+  near(raiseOf(hitWith(['roar', 'awake', 'keen']), true), 1.42 * 1.18 * 1.144, 'with', 1e-9);
+});
+
+test('a state that is on for some of the hits: the mean of both, also for the protection, which is no straight line', () => {
+  const [s, arcana] = [stats({ sharpness: 3 }), SIMULATED[9]];
+  const values = Object.fromEntries(STATES.map((x) => [x.key, typeof x.usual === 'function' ? 1 : x.usual]));
+  const mean = (cover) => { const a = averageOf(arcana, { cover, values, protection: 150, circles: {} }); return hitDamage('weave', s, { ...a.now, owner: s.owner.map((v) => (v + a.flat) * a.raise) }).mean; };
+  for (const key of ['collapse', 'roar', 'taken', 'ladeca', 'resist']) near(mean({ [key]: 30, cat: 50 }) / (0.7 * mean({ cat: 50 }) + 0.3 * mean({ [key]: 100, cat: 50 })), 1, key, 1e-3);
+  assert.ok(mean({ collapse: 100 }) > mean({}) && mean({ resist: 100 }) < mean({}));
+});
+
+test('the table of the states: the usual numbers, what one gives, and all at 0', () => {
+  const { m, html } = sectionOf(gear(), ui());
+  const states = Object.fromEntries(m.damage.typed.states.map((x) => [x.key, x]));
+  assert.deepEqual([states.roar.cover, states.taken.cover, m.damage.input.song, m.damage.input.protection], [23, 99, '98.2', '297']);
+  assert.ok(html.includes('戰吼<small>攻擊力 +35%') && html.includes('減少防禦、保護<small>保護 −11%，再 −30 點') && html.includes('data-damage="cover|roar" value="23"') && html.includes('damage-none'));
+  assert.ok(states.roar.gives > 0 && states.roar.left > states.roar.gives && states.resist.gives < 0);
+  assert.ok(!/NaN|undefined|Infinity|雙槍射擊|槍手之眼/.test(html));
+  let damage = bareDamage();
+  for (const [id, v] of [['count|weave', '1'], ['cover|roar', '50'], ['cover|potion', '100']]) damage = damageInput(damage, id, v);
+  const { typed } = sectionOf(gear(), ui({ damage })).m.damage;
+  near(typed.states.find((x) => x.key === 'roar').gives, 21, 'half of 35% × 1.2', 0.05);
+  near(typed.states.find((x) => x.key === 'roar').left, (1.42 / 1.21 - 1) * 100, 'the other half', 0.05);
+  const none = sectionOf(gear(), ui({ damage: damageInput(bareDamage(), 'count|weave', '1') })).m.damage.typed;
+  assert.ok(none.states.every((x) => x.cover === 0 && Math.abs(x.gives) < 1e-9));
+  assert.equal(none.rows.find((x) => x.key === 'weave').mean, hitDamage('weave', m.damage.stats).mean, 'the bare hit');
+});
+
+test('a log gives its own numbers to try things with', () => {
+  const life = { EventId: 26, At: 1, Id: 'boss', Life: 1000 };
+  const events = [...ME, { EventId: 1, At: 1, Id: 'boss', RaceId: 7615, OwnerId: '' }, { EventId: 20, At: 1, Id: 'boss', MaxLife: 1000 }, life, { EventId: 4, At: 2, Id: 'me', CCId: 680, Params: { MCMBAMAX: '90', MCMBBD: '9' } }, { EventId: 4, At: 2, Id: 'boss', CCId: 1138, Params: { MCCSSCR: '12' } },
+    does('me', 59164, { TargetId: 'boss', At: 10 }), { EventId: 4, At: 11, Id: 'me', CCId: 900206, Params: {} }, does('me', 59164, { TargetId: 'boss', At: 12, IsCritical: true }), does('me', 59164, { TargetId: 'boss', At: 13 }), { EventId: 5, At: 14, Id: 'me', CCId: 900206 }, does('me', 59164, { TargetId: 'boss', At: 20 })];
+  const damageLog = read(events);
+  const { m, html } = sectionOf(gear(), ui({ damageLog }));
+  const { own, mean } = m.damage.log;
+  assert.deepEqual([own.cover.roar, own.cover.clover, own.cover.bishop, own.cover.taken, own.values.clover, own.song, own.critRate, own.seconds, own.protection, own.counts.weave, own.times], ['50', '100', '100', '0', 12, '90', '25', '10', '297', '4', 1]);
+  assert.ok(html.includes('戰吼<small>攻擊力 +35%</small></th>\n    <td>50%</td>') && html.includes('data-act="damage-try"') && !html.includes('data-damage="cover'));
+  const tried = sectionOf(gear(), ui({ damageLog, damage: { ...own, manual: true } }));
+  assert.deepEqual([tried.m.damage.log, tried.m.damage.back], [undefined, true]);
+  near(tried.m.damage.typed.bare, mean.bare, 'the same numbers', 1e-6);
+  assert.ok(tried.html.includes('比帶入時 +0.0%') && tried.html.includes('data-act="damage-back"') && tried.html.includes('傷害 +12%'));
+  const more = sectionOf(gear(), ui({ damageLog, damage: damageInput({ ...own, manual: true }, 'cover|roar', '100') }));
+  near(more.m.damage.typed.bare / mean.bare, 1.35 / 1.175, 'all of the time', 1e-3);
+  assert.ok(!/NaN|undefined|Infinity/.test(html + tried.html + more.html));
 });

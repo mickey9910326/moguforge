@@ -1,6 +1,7 @@
 // Reads a combat log of mogugi (ndjson, one event a line) in the browser: the hits of the player with what was on the player, the puppet and the target at that moment.
 // Nothing is sent or stored. A log can be over 1 GB, so lines are dropped as they are read.
 import { COMBO, COMBO_SECONDS } from './damage.js';
+import { raiseOf } from './damage-states.js';
 
 /** Skill ids of the player and of the puppet => the skill. */
 const SKILL = {
@@ -221,8 +222,8 @@ export function attackReader(log, gearPanel, attack, rule) {
 
 /** 戰場的序曲 gives this much more than its state says while the potion of 攻擊力增加 (63) is on: 1.195 times in the panels of the logs of two characters, for both ends of the attack; just as much without it. */
 const SONG_MORE = 1.195;
-/** What 1 point of attack of the gear is in the panel with a song of `song` % on, which adds its percent to it too. */
-export const songFactor = (song, potion) => 1 + song / 100 * (potion ? SONG_MORE : 1);
+/** What 1 point of attack of the gear is in the panel with a song of `song` % on, which adds its percent to it too. potion: whether it is on, or how much of the time. */
+export const songFactor = (song, potion) => 1 + song / 100 * (1 + (SONG_MORE - 1) * Number(potion));
 
 /** States of sets the gear of the code has: with the handle put away they are off, and what they give is not there. */
 const SET_STATES = [{ id: 536, crit: { puppet: 80 } }, { id: 324, crit: { puppet: 7, owner: 7 } }, { id: 1103, row: 'act7First', percent: 10 }];
@@ -235,13 +236,13 @@ function lostSets(self, worn) {
 }
 
 /** `now` of hitDamage() for a hit. protection: of the target before all states. pierceResist: for one whose state the log lacks. combo: of comboSteps(). circles: { [row]: rate of the magic circle }. worn: ids of the states in the code.
- * grown: what 1 more point of attack is with the song that was on. */
+ * grown: what 1 more point of attack is with the song and the percents that were on. */
 export function hitState(hit, { owner, protection = 0, pierceResist = 0, combo = 0, circles = {}, worn = new Set() }) {
   const { self, puppet, on, hp } = hit;
   const { taken, ...states } = targetStates(on);
   const off = { act1: 10085, act4: 10086, act7First: 10088 };
   return {
-    ...(owner && { owner }), potion: 63 in self, grown: songFactor(number(self, 680, 'MCMBAMAX'), 63 in self), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
+    ...(owner && { owner }), potion: 63 in self, grown: songFactor(number(self, 680, 'MCMBAMAX'), 63 in self) * raiseOf(hit, 63 in self), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
     extra: number(self, 406, 'D_RATE') * 100 + number(self, 577, 'BF_DM') + number(self, 230, 'MCBDR') * 100, eye: number(on, 1122, 'SEDSDR') || 1, critExtra: number(on, 1004, 'MCVSD'), critDamage: number(self, 471, 'CDR'),
     weak: Object.keys(on).length > 0, rage: hp !== null && hp < 0.3,
     noCircles: Object.fromEntries(Object.entries(off).filter(([row, id]) => circles[row] && !(id in self)).map(([row]) => [row, circles[row]])),

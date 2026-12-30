@@ -472,7 +472,7 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-dfield > span { flex: none; }
 .g-dfield input { width: 88px; min-height: 34px; }
 .g-dfield select { min-width: 0; min-height: 34px; }
-.g-dtick { display: flex; align-items: center; gap: 6px; min-height: 34px; font-size: 14px; }
+.g-dbuttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .g-dcard { display: grid; grid-template-columns: repeat(6, minmax(0, 104px)); gap: 6px; }
 :is(.g-dcard, .g-dareas) { margin: 0; padding: 0; border: 0; min-width: 0; }
 :is(.g-dcard, .g-dareas) legend { padding: 0; margin-bottom: 6px; font-size: 14px; }
@@ -481,9 +481,9 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-dtile { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
 .g-dtile span, .g-dtile small { color: var(--muted); font-size: 13px; }
 .g-dtile b { font: 20px var(--font-num); }
-.g-damagerows td small, .g-damagegains :is(td, th) small { display: block; color: var(--muted); font-size: 12px; }
-:is(.g-damageboth, .g-damagegains) tbody th { white-space: normal; }
-.g-damagegains .g-dgroup th { color: var(--gear-value); background: var(--surface-2); }
+.g-damagerows :is(td, tbody th) small, .g-damagegains :is(td, th) small { display: block; color: var(--muted); font-size: 12px; }
+:is(.g-damageboth, .g-damagegains, .g-damagestates) tbody th { white-space: normal; }
+:is(.g-damagegains, .g-damagestates) .g-dgroup th { color: var(--gear-value); background: var(--surface-2); }
 .g-damagerows input { width: 72px; min-height: 32px; text-align: right; }
 .g-damage [data-live] { display: grid; gap: 10px; }
 .g-damage td[data-live] { display: table-cell; }
@@ -675,8 +675,9 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-dfields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .g-dfields .g-dfield { flex-direction: column; align-items: stretch; gap: 4px; }
   .g-dfields .g-dfield input { width: 100%; }
-  .g-dticks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
   .g-dareas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-damagestates input { width: 52px; padding-inline: 6px; }
+  .g-damagestates :is(th, td) { padding-inline: 5px; }
   .g-dtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-total tbody th { min-width: 118px; max-width: 128px; }
   /* a percentage with two decimals has to fit in half a phone */

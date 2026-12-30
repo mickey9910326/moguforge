@@ -6,6 +6,7 @@ import { loadDebugData, loadExtraData } from './extra-data.js';
 import { buildModel, DEBUG_CARDS, mergeFormulas, nextUi, rateFormulas, renderPage, renderSections } from './view.js';
 import { CALC_KEY, CARDS, createFolds, INNER } from './folds.js';
 import { readLogFile } from './combat-log.js';
+import { START_DAMAGE, noStates } from './damage-model.js';
 import { damageInput } from './damage-section.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
@@ -193,7 +194,7 @@ async function readDamageLog(file) {
   try { log = await readLogFile(file); } catch (e) { console.error(e); }
   if (run !== reading) return; // another gear by now
   Object.assign(ui, { damageReading: false, damageError: log?.me ? '' : log ? '這不是 mogugi 的副本紀錄，或紀錄裡找不到你的角色。' : '檔案讀不出來，可能已經損壞。' });
-  if (log?.me) { ui.damageLog = log; ui.damage = damageInput(ui.damage, 'target', null); }
+  if (log?.me) { ui.damageLog = log; ui.damage = { ...damageInput(ui.damage, 'target', null), manual: false }; }
   update();
 }
 
@@ -392,6 +393,10 @@ const ACTIONS = {
     update();
   },
   'damage-clear': () => { ui.damageLog = null; ui.damageError = ''; update(); },
+  'damage-usual': () => { ui.damage = { ...START_DAMAGE, manual: Boolean(ui.damageLog) }; update(); },
+  'damage-none': () => { ui.damage = noStates(model.damage.arcana, model.damage.input); update(); },
+  'damage-try': () => { ui.damage = { ...model.damage.log.own, manual: true }; update(); },
+  'damage-back': () => { ui.damage = { ...START_DAMAGE, field1: ui.damage.field1, field2: ui.damage.field2, card: ui.damage.card, target: ui.damage.target }; update(); },
   'dolls-best': () => { ui.dolls = model.dolls.best().bots; update(); },
   'dolls-none': () => { ui.dolls = []; update(); },
   'close-all': () => { ui.open = new Set(); update(); },
