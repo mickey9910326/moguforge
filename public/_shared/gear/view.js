@@ -20,6 +20,7 @@ import { petsSection, traitsSection } from './extras-section.js';
 import { derivedRows, placeDerived } from './derived.js';
 import { factorText, rateFormula } from './rates.js';
 import { COMMANDS, noProcat, renderProcat, withDolls } from './commands.js';
+import { withoutBuffs } from './buffs.js';
 import { DOLLS, dollState, kindOf, songBuff, statsOfDolls, totalOf } from './dolls.js';
 import { SUMMON_AGAIN, dollsSection } from './dolls-section.js';
 import { pickCircles } from './circles.js';
@@ -317,6 +318,9 @@ function partNote(party, column, ui) {
   return from.worn ? `${label}用${where} 計算，切換過去就會列出這一欄。` : `${label}用${where}計算，沒有列在這張表。`;
 }
 
+const buffsNote = ({ on, gaps }) => (gaps ? `<p class="g-note">產生代碼時身上有${esc(on.join('、'))}，最大傷害與最小傷害的未知差值已經扣掉這些增益，其他欄位沒有扣。</p>`
+  : `<p class="g-note g-warn">產生代碼時身上有${esc(on.join('、'))}，但代碼沒有增益的數值，最大傷害與最小傷害的未知差值會不準：請用新版 mogugi 重新複製。</p>`);
+
 function totalSection({ gear, data, table, arcana, derived, party, partColumn: wanted, dolls }, ui) {
   const capped = withCritCap(table.groups, gear, data, ui.weaponSet);
   const sharp = withSharpness(capped.groups, gear, data, ui.weaponSet);
@@ -342,12 +346,13 @@ function totalSection({ gear, data, table, arcana, derived, party, partColumn: w
   }).join('');
   const all = table.groups.every((g) => ui.open.has(g.id));
   // Here 0 is news: our sources add up to what the server has. A dash means there is nothing to compare with.
-  const gaps = columns.map(({ key, unit }) => { const v = table.unclassified[key]; return Number.isFinite(v) ? `<td>${v ? `${shown(v)}${unit}` : '0'}</td>` : '<td class="g-none">—</td>'; }).join('');
+  const buffs = withoutBuffs(gear, table, statsOfDolls(totalOf(dolls.dolls, dolls.out ?? []).effects));
+  const gaps = columns.map(({ key, unit }) => { const v = buffs?.gaps?.[key] ?? table.unclassified[key]; return Number.isFinite(v) ? `<td>${v ? `${shown(v)}${unit}` : '0'}</td>` : '<td class="g-none">—</td>'; }).join('');
   const check = `<tr class="g-check"><th scope="row">未知差值</th>${gaps}<td class="g-none">—</td></tr>`;
   return `<div class="g-bar">${others ? `<button type="button" class="btn line" data-fold="otherColumns" aria-expanded="${ui.isOpen('otherColumns')}">${ui.isOpen('otherColumns') ? '只顯示主要欄位' : `顯示全部欄位（還有 ${others} 欄）`}</button>` : ''}<button type="button" class="btn line" data-act="${all ? 'close-all' : 'open-all'}">${all ? '全部收合' : '全部展開'}</button></div>
     <div class="g-scroll g-tall" data-keep-scroll="total" tabindex="0" role="region" aria-label="素質來源總表"><table class="g-table g-total"><thead><tr><th scope="col">來源</th>${columns.map(({ key, label }) => `<th scope="col">${HEAD[key] ?? label.replace(/(?=(?:最大|最小|暴擊)傷害$)/, '<br>')}</th>`).join('')}<th scope="col">技能倍率</th></tr></thead>
     <tbody>${body}${check}</tbody>
-    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note || elsewhere ? `<p class="g-note">${esc(note + elsewhere)}</p>` : ''}${dolls.out === null ? `<p class="g-note g-warn">未知差值含召喚中的娃娃背包：${SUMMON_AGAIN}。</p>` : ''}`;
+    <tfoot><tr><th scope="row">素質資訊</th>${columns.map(({ key, unit, value }) => `<td>${value === undefined ? statValue(table.totals, key) : value === null ? '—' : `${shown(value)}${unit}`}</td>`).join('')}<td class="g-none">—</td></tr></tfoot></table></div>${note || elsewhere ? `<p class="g-note">${esc(note + elsewhere)}</p>` : ''}${dolls.out === null ? `<p class="g-note g-warn">未知差值含召喚中的娃娃背包：${SUMMON_AGAIN}。</p>` : ''}${buffs ? buffsNote(buffs) : ''}`;
 }
 
 function commandSection({ procat, command, noProcat: why }) {

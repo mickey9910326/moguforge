@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
-import { META_RULE, carriesAllNumbers, carriesStates, trimStateParams } from '../public/_shared/gear/keys.js';
+import { META_RULE, carriesAllNumbers, trimStateParams } from '../public/_shared/gear/keys.js';
 
 const kept = (text) => assert.equal(trimStateParams(text), text);
 
@@ -37,7 +37,7 @@ test('a flood is cut', () => {
   assert.ok(trimStateParams(Array.from({ length: 5000 }, (_, i) => `K${i}:4:${i};`).join('')).length < 1300);
 });
 
-test('the code says whether the params of all conditions are in it', () => {
-  const rule = (metaRule) => { const g = normalizeGear({ v: 2, metaRule }); return [carriesAllNumbers(g), carriesStates(g)]; };
-  assert.deepEqual([rule(META_RULE), rule(2), rule(undefined)], [[true, true], [true, false], [false, false]]);
+test('codes from before the params were in them still count as having all numbers of the items', () => {
+  assert.equal(META_RULE, 3);
+  assert.deepEqual([3, 2, undefined].map((metaRule) => carriesAllNumbers(normalizeGear({ v: 2, metaRule }))), [true, true, false]);
 });

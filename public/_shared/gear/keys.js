@@ -40,7 +40,7 @@ export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|M
 export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
 
 /** The params of a condition the page counts, by condition id. What goes into a code is up to trimStateParams(). */
-export const CONDITION_KEYS = { 1175: /^\d+$/ };
+export const CONDITION_KEYS = { 511: /^SSAD$/, 516: /^SOP_DMG_MINMAX$/, 680: /^MCMBAM(?:IN|AX)$/, 914: /^MCMAB$/, 1175: /^\d+$/, 1225: /^MCDSPA$/ };
 
 /**
  * magicCircles: { setsAt, sets: [[cell x 3] x 4] }, the magic circle sets of the client settings (mcsetlist) in the order of the game.
@@ -124,8 +124,6 @@ const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 export const META_RULE = 3;
 /** Whether an unlisted key that is not in a code was not on the item either. */
 export const carriesAllNumbers = (gear) => (gear.metaRule ?? 0) >= 2;
-/** Whether a condition without params had none in the game either. */
-export const carriesStates = (gear) => (gear.metaRule ?? 0) >= 3;
 
 // Type codes of the game: 1, 2, 4 whole numbers by bytes, f a float, b true or false, 8 is 64 bits wide and s any text. B is a packed block.
 const TYPES = /^[1248fsb]$/;
