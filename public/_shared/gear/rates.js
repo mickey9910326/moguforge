@@ -356,15 +356,14 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
  * An arcana skill also deals the damage of a talent skill: { from: row keys, name, hits: how many times it counts, how: 'add' or 'share' }.
  * Both parts are of the same attack (owner or puppet), so the rates add up; 'share' takes the rate of the row as a percentage of the other.
  * part: [variable of the arcana skill, factor] of the share, in %, of the talent skill that counts. factors: names of factors that raise the borrowed part too.
- * ownWeapon: false takes the talent skill without what the weapon itself multiplies it by.
  * borrowed.sync: what the arcana sync adds to the borrowed part, in its total but not in each.
  * borrowed.total and combined are null while a number is unknown.
  */
 function borrow(row, borrows, rows, data) {
   if (!borrows) return { borrowed: null, combined: null };
-  const { from, how = 'add', hits = 1, unit = '發', ownWeapon = true } = borrows;
+  const { from, how = 'add', hits = 1, unit = '發' } = borrows;
   const used = from.map((key) => rows.find((r) => r.key === key));
-  const each = used.some((r) => r.total === null) ? null : round(used.reduce((n, r) => n + r.total / (ownWeapon ? 1 : 1 + r.weapon / 100), 0));
+  const each = used.some((r) => r.total === null) ? null : round(used.reduce((n, r) => n + r.total, 0));
   const share = borrows.part ? round(data.rank(row.skill, row.rank, 'base')?.[borrows.part[0]] * borrows.part[1]) : 100;
   const times = timesAll(row.borrowedFactors);
   const total = each === null || times === null || !Number.isFinite(share) ? null : round(each * hits * (share / 100) * raise(row.syncBorrowed) * times);
