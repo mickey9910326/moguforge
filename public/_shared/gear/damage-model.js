@@ -139,7 +139,8 @@ function fromLog(log, input, { gear, data, stats, circles, card, strikes }) {
   const time = fightTime(log, target.id);
   const sum = (list) => list.reduce((n, h) => ({ actual: n.actual + h.damage, model: n.model + (model.get(h) ?? 0) }), { actual: 0, model: 0 });
   const [bare, full, all] = [mine, [...mine, ...setOff], hits].map((list) => ({ ...sum(list), active: sum(list.filter((h) => !time.rests(h.at))) }));
-  const shifted = (s) => (h) => (h.now.owner ? { ...h.now, owner: h.now.owner.map((v, i) => v + s.owner[i] - stats.owner[i]) } : h.now);
+  // The song that was on gives its percent to one more point of attack too.
+  const shifted = (s) => (h) => ({ ...h.now, owner: s.owner.map((v, i) => (h.now.owner?.[i] ?? stats.owner[i]) + (v - stats.owner[i]) * h.now.grown) });
   const total = (s) => { const now = shifted(s); return mine.reduce((n, h) => n + hitDamage(h.key, s, now(h)).mean, 0); };
   return {
     targets, target, factor, rows: skillRows.filter((r) => r.hits), strikes: strikeRows.filter((r) => r.hits), bare, full, all, seconds: Math.max(1, time.seconds), active: Math.max(0, time.active),
@@ -159,11 +160,12 @@ function fromTyped(input, { stats, data, card, outfit, strikes }) {
   const counts = Object.fromEntries(SKILLS.map(({ key }) => [key, typed(input.counts[key] ?? '', MOST.count) ?? 0]));
   const all = Object.values(counts).reduce((n, v) => n + v, 0);
   const states = outfit && all ? sunMoon(seconds / all) : null;
+  const withSong = (owner) => owner.map((v) => v * (1 + song / 100));
   const mean = (key, s) => {
-    const at = (attack, extra) => hitDamage(key, attack ? { ...s, owner: [s.owner[0], s.owner[1] + attack] } : s, { ...now(key), extra }).mean;
+    const at = (attack, extra) => hitDamage(key, s, { ...now(key), owner: withSong([s.owner[0], s.owner[1] + attack]), extra }).mean;
     return states ? states.none * at(0, 0) + states.sun * at(40, 0) + states.moon * at(0, 0) + states.eclipse * at(40, 5) : at(0, 0);
   };
-  const rows = SKILLS.map(({ key, name }) => ({ key, name, count: counts[key], ...hitDamage(key, stats, now(key)), mean: mean(key, stats) }));
+  const rows = SKILLS.map(({ key, name }) => ({ key, name, count: counts[key], ...hitDamage(key, stats, { ...now(key), owner: withSong(stats.owner) }), mean: mean(key, stats) }));
   const strikeRows = expectedStrikes(strikes, counts, seconds).map(({ strike, count, of }) => ({ key: strike.id, name: strike.name, count, mean: strike.rates[0] * rows.reduce((n, r) => n + (of[r.key] ?? 0) * r.mean, 0) }));
   const total = (s) => SKILLS.reduce((n, { key }) => n + (counts[key] ? counts[key] * mean(key, s) : 0), 0);
   const damage = (list) => list.reduce((n, r) => n + r.count * r.mean, 0);

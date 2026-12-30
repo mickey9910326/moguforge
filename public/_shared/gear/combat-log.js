@@ -201,6 +201,11 @@ export function attackReader(log, gearPanel, attack) {
   };
 }
 
+/** 戰場的序曲 gives this much more than its state says while 攻擊力增加 (63) is on: 1.195 times in the panels of the logs of two characters, for both ends of the attack; just as much without it. */
+const SONG_MORE = 1.195;
+/** What 1 point of attack of the gear is at that moment: the song adds its percent to it too. */
+const songFactor = (self) => 1 + number(self, 680, 'MCMBAMAX') / 100 * (63 in self ? SONG_MORE : 1);
+
 /** States of sets the gear of the code has: with the handle put away they are off, and what they give is not there. */
 const SET_STATES = [{ id: 536, crit: { puppet: 80 } }, { id: 324, crit: { puppet: 7, owner: 7 } }, { id: 1103, row: 'act7First', percent: 10 }];
 
@@ -211,13 +216,14 @@ function lostSets(self, worn) {
   return { critLess: { owner: less('owner'), puppet: less('puppet') }, setsOff: Object.fromEntries(off.filter((s) => s.row).map((s) => [s.row, 1 / (1 + s.percent / 100)])) };
 }
 
-/** `now` of hitDamage() for a hit. protection: of the target before all states. step: of comboSteps(). circles: { [row]: rate of the magic circle }. worn: ids of the states in the code. */
+/** `now` of hitDamage() for a hit. protection: of the target before all states. step: of comboSteps(). circles: { [row]: rate of the magic circle }. worn: ids of the states in the code.
+ * grown: what 1 more point of attack is with the song that was on. */
 export function hitState(hit, { owner, protection = 0, step = null, circles = {}, worn = new Set() }) {
   const { self, puppet, on, hp } = hit;
   const { taken, ...states } = targetStates(on);
   const off = { act1: 10085, act4: 10086, act7First: 10088 };
   return {
-    ...(owner && { owner }), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
+    ...(owner && { owner }), grown: songFactor(self), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
     extra: number(self, 406, 'D_RATE') * 100 + number(self, 577, 'BF_DM'), critExtra: number(on, 1004, 'MCVSD'), critDamage: number(self, 471, 'CDR'),
     weak: Object.keys(on).length > 0, rage: hp !== null && hp < 0.3,
     noCircles: Object.fromEntries(Object.entries(off).filter(([row, id]) => circles[row] && !(id in self)).map(([row]) => [row, circles[row]])),

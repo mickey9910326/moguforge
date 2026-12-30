@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
-import { comboSteps, fightTime, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
+import { comboSteps, fightTime, hitState, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
 import { START_DAMAGE, UNKNOWN } from '../public/_shared/gear/damage-model.js';
 import { expectedStrikes, setOffBy, strikesOf } from '../public/_shared/gear/damage-strikes.js';
 import { damageInput } from '../public/_shared/gear/damage-section.js';
@@ -231,6 +231,16 @@ test('平衡性, 暴擊率 and the runes: added to what there is, over the cap t
   assert.deepEqual(['runeStrong', 'runePuppet', 'runeFinale', 'runeWeave'].map((id) => some.rows[id].unit), ['每 1 級（+20%）', '每 1 級（+1）', '每 1 級（+20%）', '每 1 級']);
   assert.ok(some.rows.runeStrong.percent > 0 && some.rows.runeFinale.percent > 0 && some.rows.runePuppet.percent > 0);
   assert.deepEqual([some.rows.runeWeave.percent, some.rows.runeWeave.why], [0, '缺遊戲資料']);
+});
+
+test('the song that is on raises one more point of attack too, more of it with 攻擊力增加', () => {
+  const grown = (self) => hitState({ self, puppet: {}, on: {}, hp: 1 }, {}).grown;
+  const song = { MCMBAMAX: '100' };
+  assert.deepEqual([grown({}), grown({ 680: song }), grown({ 680: song, 63: {} })].map((v) => Math.round(v * 1e6) / 1e6), [1, 2, 2.195]);
+  const typed = (song) => { let damage = START_DAMAGE; for (const [id, v] of [['song', song], ['count|weave', '1']]) damage = damageInput(damage, id, v); return buildModel(gear(), data, ui({ damage })).damage.typed; };
+  const [none, all] = [typed('0'), typed('100')];
+  near(all.bare / none.bare, 2, '弦音編織 is of the player alone', 0.001);
+  near(all.gains.perPercent, none.gains.perPercent, 'a point grows as the rest does', 0.5);
 });
 
 test('the rune of 壯麗終曲 adds to each of the three puppets', () => {
