@@ -469,11 +469,13 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-dfile small { color: var(--muted); }
 .g-dfields { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .g-dfield { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.g-dfield > span { flex: none; }
 .g-dfield input { width: 88px; min-height: 34px; }
 .g-dfield select { min-width: 0; min-height: 34px; }
 .g-dtick { display: flex; align-items: center; gap: 6px; min-height: 34px; font-size: 14px; }
-.g-dcard { display: grid; grid-template-columns: repeat(6, minmax(0, 104px)); gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.g-dcard legend { padding: 0; margin-bottom: 6px; font-size: 14px; }
+.g-dcard { display: grid; grid-template-columns: repeat(6, minmax(0, 104px)); gap: 6px; }
+:is(.g-dcard, .g-dareas) { margin: 0; padding: 0; border: 0; min-width: 0; }
+:is(.g-dcard, .g-dareas) legend { padding: 0; margin-bottom: 6px; font-size: 14px; }
 .g-dcard select { min-width: 0; min-height: 34px; }
 .g-dtiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .g-dtile { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
@@ -674,6 +676,7 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-dfields .g-dfield { flex-direction: column; align-items: stretch; gap: 4px; }
   .g-dfields .g-dfield input { width: 100%; }
   .g-dticks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+  .g-dareas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-dtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-total tbody th { min-width: 118px; max-width: 128px; }
   /* a percentage with two decimals has to fit in half a phone */

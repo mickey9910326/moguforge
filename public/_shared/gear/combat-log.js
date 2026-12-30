@@ -1,4 +1,4 @@
-// Reads a combat log of mogugi (ndjson, one event a line) in the browser: the hits of 旋律人偶師 with what was on the player, the puppet and the target at that moment.
+// Reads a combat log of mogugi (ndjson, one event a line) in the browser: the hits of the player with what was on the player, the puppet and the target at that moment.
 // Nothing is sent or stored. A log can be over 1 GB, so lines are dropped as they are read.
 import { COMBO, COMBO_SECONDS } from './damage.js';
 
@@ -6,6 +6,7 @@ import { COMBO, COMBO_SECONDS } from './damage.js';
 const SKILL = {
   __proto__: null, 54101: 'act2', 54151: 'act2', 54102: 'act1', 54152: 'act1', 54103: 'act4', 54153: 'act4', 54105: 'act7', 54155: 'act7',
   59161: 'strong', 59167: 'strong', 59162: 'gait', 59168: 'gait', 59163: 'finale', 59169: 'finale', 59164: 'weave', 59165: 'interlude',
+  59120: 'rapid', 59121: 'artillery', 59122: 'cannon', 59123: 'scope', 54307: 'rain', 54303: 'cross', 54306: 'charge', 54305: 'retreat',
 };
 const PLAYERS = new Set([8001, 8002, 9001, 9002, 10001, 10002]); // races
 /** What 活躍 DPS leaves out, the same as in mogugi so that both show one number: states of a target that takes nothing, seconds of the start, and the shortest time that counts. */
@@ -175,23 +176,25 @@ export function targetStates(on) {
 }
 
 /** The states that change the attack of the player, as one text: a panel stands for the hits with the same. */
-const attackKey = (s) => [number(s, 680, 'MCMBAMAX').toFixed(1), 63 in s, s[511]?.SSAD, 1225 in s, s[914]?.MCMAB, 900206 in s, s[516]?.SOP_DMG_MINMAX, 1180 in s].join('|');
+const attackKey = (s) => [number(s, 680, 'MCMBAMAX').toFixed(1), 63 in s, s[511]?.SSAD, 1225 in s, s[914]?.MCMAB, 900206 in s, s[516]?.SOP_DMG_MINMAX, 1180 in s, 1035 in s, 1037 in s].join('|');
+/** How the attack comes of the stats: the sum of `of` over min and max. */
+export const BY_STRENGTH = { of: ['str'], min: 3, max: 2.5 };
 /** The part of the attack the server sends: [min, max], or null for a log before 2026-12-24. */
-export function serverAttack(parts) {
-  if (!parts?.str || !parts.attackMax || !parts.attackMin) return null;
+export function serverAttack(parts, by = BY_STRENGTH) {
+  if (!by.of.every((k) => parts?.[k]) || !parts.attackMax || !parts.attackMin) return null;
   const sum = (list) => (list[1] ?? 0) + (list[2] ?? 0) + (list[3] ?? 0);
-  const str = parts.str[0] + parts.str[1];
-  return [sum(parts.attackMin) + (str - 10) / 3, sum(parts.attackMax) + (str - 10) / 2.5];
+  const stat = by.of.reduce((n, k) => n + parts[k][0] + parts[k][1] - 10, 0);
+  return [sum(parts.attackMin) + stat / by.min, sum(parts.attackMax) + stat / by.max];
 }
 
 /**
  * (hit) => [min, max] of the player at that moment, or null when the log cannot tell. The panel is written every 10 seconds or so and at a change, so the nearest one with the same states
- * is taken. gearPanel and attack: of the code; what the client adds by itself is the difference, and the same all the time.
+ * is taken. gearPanel and attack: of the code, all that was on when it was made too; what the client adds by itself is the difference, and the same all the time. rule: `by` of serverAttack().
  */
-export function attackReader(log, gearPanel, attack) {
-  const own = serverAttack(gearPanel?.parts);
+export function attackReader(log, gearPanel, attack, rule) {
+  const own = serverAttack(gearPanel?.parts, rule);
   // The panel of the other weapon set has another balance.
-  const panels = log.panels.map((p) => ({ at: p.at, key: attackKey(p.states), value: p.panel?.balance === gearPanel?.balance ? serverAttack(p.panel?.parts) : null })).filter((p) => p.value);
+  const panels = log.panels.map((p) => ({ at: p.at, key: attackKey(p.states), value: p.panel?.balance === gearPanel?.balance ? serverAttack(p.panel?.parts, rule) : null })).filter((p) => p.value);
   if (!own || !panels.length) return () => null;
   const by = new Map();
   for (const p of panels) by.set(p.key, [...(by.get(p.key) ?? []), p]);
@@ -224,7 +227,7 @@ export function hitState(hit, { owner, protection = 0, step = null, circles = {}
   const off = { act1: 10085, act4: 10086, act7First: 10088 };
   return {
     ...(owner && { owner }), grown: songFactor(self), ...lostSets(self, worn), song: number(self, 680, 'MCMBAMAX'), songExtra: number(self, 680, 'MCMBBD'), awake: 1167 in puppet,
-    extra: number(self, 406, 'D_RATE') * 100 + number(self, 577, 'BF_DM'), critExtra: number(on, 1004, 'MCVSD'), critDamage: number(self, 471, 'CDR'),
+    extra: number(self, 406, 'D_RATE') * 100 + number(self, 577, 'BF_DM') + number(self, 230, 'MCBDR') * 100, eye: number(on, 1122, 'SEDSDR') || 1, critExtra: number(on, 1004, 'MCVSD'), critDamage: number(self, 471, 'CDR'),
     weak: Object.keys(on).length > 0, rage: hp !== null && hp < 0.3,
     noCircles: Object.fromEntries(Object.entries(off).filter(([row, id]) => circles[row] && !(id in self)).map(([row]) => [row, circles[row]])),
     web: number(on, 1161, 'MCWWMBD') || 1, vital: 476 in self ? (number(self, 476, 'WPR') || 1.15) + (1086 in self ? number(self, 1086, 'WeaknessPierce_up') / 100 : 0) : 1,

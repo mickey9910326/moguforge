@@ -1,4 +1,5 @@
-// Damage of the skills of 旋律人偶師, out of plain numbers: no gear, no page. How it was found and checked is in iruneko puppet-damage.md.
+// Damage of the skills of 旋律人偶師 and 幻變槍手, out of plain numbers: no gear, no page. How it was found and checked is in iruneko puppet-damage.md;
+// the gunner follows the same rules, checked with 3070 hits of seven logs of 2026-12-25.
 // The curve and the rule of the doubled piercing are read off the tool of eldisa (formulas only) and fit seven logs.
 
 /** The balance of the panel counts up to here; the mean roll of 2375 hits without a critical sat at 80%. */
@@ -31,7 +32,7 @@ export function restsOf(target, sharpness) {
 
 /**
  * by: who hits. of: rows of rateRows() whose damage it is, one hit each; borrows: those of a talent skill inside an arcana skill, share: row whose rate is the share.
- * awake: whether the extra damage of 甦醒 counts. card: the name the skill has on a card. casts: casts to one hit, only for what may set off 閃焰.
+ * awake: whether the extra damage of 甦醒 counts. card: the name the skill has on a card. casts: how often one hit rolls for 閃焰, only for what may set it off.
  */
 export const SKILLS = [
   { key: 'strong', name: '重拍強音', by: 'puppet', awake: true, borrows: ['act2a', 'act2b', 'act2c'], own: 'strong', casts: 1 / 3 },
@@ -48,7 +49,20 @@ export const SKILLS = [
   { key: 'act7', name: '第七幕（首次被擊）', by: 'puppet', awake: true, talent: 'act7First', card: 'act7', casts: 1 },
   { key: 'act7Rest', name: '第七幕（之後被擊）', by: 'puppet', awake: true, talent: 'act7Rest', card: 'act7' },
 ];
-export const skillOf = (key) => SKILLS.find((s) => s.key === key);
+/**
+ * Those of 幻變槍手, all of the player. field: whether 轉化領域 raises it, aimed: whether the aim does. rapid: the log has one number for the three bullets of a shot.
+ */
+export const GUN_SKILLS = [
+  { key: 'rapid', name: '迅捷連射（3 發）', borrows: ['rain'], share: 'rapidShare', own: 'rapid', casts: 1 },
+  { key: 'artillery', name: '重裝武力', borrows: ['cross'], share: 'syncShare', own: 'artillery', field: true, casts: 1 },
+  { key: 'cannon', name: '毀滅砲擊', borrows: ['charge'], share: 'syncShare', own: 'cannon', field: true, casts: 1 },
+  { key: 'scope', name: '死亡準星', borrows: ['retreat'], share: 'syncShare', own: 'scope', aimed: true },
+  { key: 'rain', name: '彈雨', talent: 'rain', casts: 1 },
+  { key: 'cross', name: '十字槍擊', talent: 'cross', casts: 1 },
+  { key: 'charge', name: '衝射', talent: 'charge', casts: 1 },
+  { key: 'retreat', name: '退遠', talent: 'retreat', casts: 1 },
+].map((s) => ({ ...s, by: 'owner', cast: 'owner', gun: true }));
+export const skillOf = (key) => SKILLS.find((s) => s.key === key) ?? GUN_SKILLS.find((s) => s.key === key);
 
 /** One attack of the owner and of the puppet with a song of `song` % on: { owner: [min, max], puppet: [min, max] }. */
 export function attackOf({ owner, puppet }, song = 0) {
@@ -58,9 +72,9 @@ export function attackOf({ owner, puppet }, song = 0) {
 
 /**
  * stats: { owner: [min, max], puppet: { flat: [min, max], fixed: [min, max], spirit }, balance, mostBalance (instead of the usual cap), critRate, critDamage: { owner, puppet } (%), extra, arcana (%),
- *   weak, rage (% of the ego weapon), sharpness, rates: { [row]: { rate, times } }, final: [%] and ownerFinal: [%] }.
+ *   weak, rage (% of the ego weapon), sharpness, rates: { [row]: { rate, times } }, final: [%], ownerFinal: [%], eyeMore: added to the factor of 槍手之眼 }.
  * now: what holds for this hit, all of it optional: { owner (instead of stats.owner), song, songExtra, awake, weak, rage: whether they count, extra, critExtra, critDamage (more %), critLess: { owner, puppet } (% less), setsOff: { [row]: factor },
- *   noCircles: { [row]: rate to take off }, web, vital, taken: factors, combo: % of the card, unknown: a factor nothing explains, target }.
+ *   noCircles: { [row]: rate to take off }, web, vital, taken, eye, field, aim: factors, combo: % of the card, unknown: a factor nothing explains, target }.
  * → { min, max, critMin, critMax, plain (mean without a critical), crit (mean of a critical), mean }.
  */
 export function hitDamage(key, stats, now = {}) {
@@ -82,7 +96,8 @@ export function hitDamage(key, stats, now = {}) {
     ...skill.borrows.map((row) => ({ ...of(row), rest: rests.borrowed, borrowed: true })), ...(skill.own ? [{ ...of(skill.own), rest: rests.own }] : [])];
   const share = skill.share ? stats.rates[skill.share].rate / 100 : 1;
   const factors = [...stats.final, ...(skill.cast === 'owner' ? stats.ownerFinal : [])].reduce((n, p) => n * (1 + p / 100), 1)
-    * (skill.cast === 'owner' ? 1 : now.web ?? 1) * (now.vital ?? 1) * (now.taken ?? 1) * (now.unknown ?? 1);
+    * (skill.cast === 'owner' ? 1 : now.web ?? 1) * (now.vital ?? 1) * (now.taken ?? 1) * (now.unknown ?? 1)
+    * (skill.gun && now.eye > 1 ? now.eye + (stats.eyeMore ?? 0) : 1) * (skill.field ? now.field ?? 1 : 1) * (skill.aimed ? now.aim ?? 1 : 1);
   const sum = (pick, critHit) => factors * parts.reduce((n, p) => {
     const bracket = p.talent ? (extraWith(critHit) + talent) * (1 + (now.combo ?? 0) / 100)
       : (extraWith(critHit) + stats.arcana / 100) * (p.borrowed && !skill.plainBorrow ? 1 + talent : 1) * (p.borrowed ? share : 1);

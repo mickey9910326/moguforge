@@ -1,6 +1,5 @@
 // The hits of 傷害模擬 that another hit sets off: 連續攻擊, and 爆破 and 閃焰 of the stardust. Each deals a share of what that hit did, critical and all.
 // The shares and chances are of the game data; that they work this way is checked with 12 logs of 2026-12 (iruneko puppet-damage.md).
-import { SKILLS } from './damage.js';
 import { supportStrikes } from './stardust.js';
 
 const CONTINUITY = 58009;
@@ -45,12 +44,12 @@ export function setOffBy(hits, strikes) {
 }
 
 /**
- * How often each strike comes in a loop of `seconds`, and what share of each skill it takes: [{ strike, count, of: { [key]: weight, together 1 } }]. counts: { [key]: hits }.
+ * How often each strike comes in a loop of `seconds`, and what share of each skill it takes: [{ strike, count, of: { [key]: weight, together 1 } }]. counts: { [key]: hits }, skills: of the arcana.
  * 連續攻擊 may follow every hit. 閃焰 is rolled once a cast and then rests. 爆破 is left out: how often its two skills roll is not known.
  */
-export function expectedStrikes(strikes, counts, seconds) {
+export function expectedStrikes(strikes, counts, seconds, skills) {
   return strikes.filter((s) => s.on && s.kind !== 'single').map((strike) => {
-    const rolls = SKILLS.map(({ key, casts }) => [key, (counts[key] || 0) * (strike.stardust ? casts ?? 0 : 1)]);
+    const rolls = skills.map(({ key, casts }) => [key, (counts[key] || 0) * (strike.stardust ? casts ?? 0 : 1)]);
     const all = rolls.reduce((n, [, v]) => n + v, 0);
     if (!all) return { strike, count: 0, of: {} };
     const lucky = all * strike.chance / 100;

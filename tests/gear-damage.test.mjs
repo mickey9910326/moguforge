@@ -2,14 +2,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
-import { SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
+import { GUN_SKILLS, SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
 import { comboSteps, fightTime, hitState, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
-import { START_DAMAGE, UNKNOWN } from '../public/_shared/gear/damage-model.js';
+import { START_DAMAGE } from '../public/_shared/gear/damage-model.js';
+import { SIMULATED } from '../public/_shared/gear/damage-arcana.js';
 import { expectedStrikes, setOffBy, strikesOf } from '../public/_shared/gear/damage-strikes.js';
 import { damageInput } from '../public/_shared/gear/damage-section.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
 import { character, held, rank, relic, relicOption, tables } from './fixtures/gear/fake.mjs';
 
+const UNKNOWN = SIMULATED[9].unknown;
 /** The puppeteer of that day: attack of the puppet 3531, of the player 2555, critical damage 340% and 260%, extra 1%, weak 10%. */
 const row = (rate, times = 1) => ({ rate, times });
 const stats = (more = {}) => ({
@@ -176,7 +178,7 @@ const gear = () => {
 const ui = (more = {}) => ({ ...freshUi(), isOpen: () => true, ...more });
 const sectionOf = (g, u) => { const m = buildModel(g, data, u); return { m, html: renderSections(m, u).damage }; };
 
-test('the card is there for 旋律人偶師 only, and says so when the main hand is no handle', () => {
+test('the card is there for 旋律人偶師 and 幻變槍手 only, and says so when the main hand is no handle', () => {
   const { m, html } = sectionOf(gear(), ui());
   assert.deepEqual(m.damage.missing, []);
   assert.ok(html.includes('單招傷害表') && html.includes('讀取戰鬥紀錄') && html.includes('不會上傳'));
@@ -301,13 +303,13 @@ test('what set a hit off is told by the damage, on the same target and not long 
 });
 
 test('how often they come: 連續攻擊 by the hit, 閃焰 by the cast and with a rest', () => {
-  const [cont, flare] = expectedStrikes(strikesOf(strong(), data), { interlude: 30, act1: 20, gait: 50 }, 60);
+  const [cont, flare] = expectedStrikes(strikesOf(strong(), data), { interlude: 30, act1: 20, gait: 50 }, 60, SKILLS);
   near(cont.count, 6, '6% of 100 hits', 1e-9);
   assert.equal(cont.of.gait, 0.5);
   near(flare.count, 60 / (2 + 60 / 3), '10 casts, 30% of them', 1e-9);
   assert.deepEqual([flare.of.interlude, flare.of.act1, flare.of.gait], [1, 0, 0]);
-  assert.equal(expectedStrikes(strikesOf(strong(), data), {}, 60)[1].count, 0);
-  assert.equal(expectedStrikes(strikesOf(strong({ stardust: { ...FULL_STARDUST, enabled: [1] } }), data), { act4: 9 }, 60).length, 1, 'switched off');
+  assert.equal(expectedStrikes(strikesOf(strong(), data), {}, 60, SKILLS)[1].count, 0);
+  assert.equal(expectedStrikes(strikesOf(strong({ stardust: { ...FULL_STARDUST, enabled: [1] } }), data), { act4: 9 }, 60, SKILLS).length, 1, 'switched off');
 });
 
 const strikeGear = () => { const g = gear(); g.skillRanks = { ...g.skillRanks, 58009: 10 }; return Object.assign(g, { conditions: [{ id: 500, params: '' }, { id: 1087, params: '' }], stardust: FULL_STARDUST }); };
@@ -345,4 +347,123 @@ test('names and ids of a log cannot put anything into the page', () => {
   const numbered = logReader();
   for (const l of EVENTS) numbered.line(l.replaceAll('"boss"', '"4700000000000001"').replace('"RaceId":7615', '"Name":"4700000000000001","RaceId":5'));
   assert.ok(sectionOf(gear(), ui({ damageLog: numbered.done() })).html.includes('怪物 #5・'));
+});
+
+/** 幻變槍手. The rates are what a gear of 2026-12-25 gave; the numbers they lead to are counted by hand below. */
+const gunner = (more = {}) => ({
+  owner: [1000, 2000], puppet: { flat: [0, 0], fixed: [0, 0], spirit: 0 }, balance: 80, critRate: 50, critDamage: { owner: 250, puppet: 0 }, extra: 7, arcana: 3, weak: 10, rage: 10, sharpness: 0,
+  rates: { cross: row(1000), charge: row(300, 4), retreat: row(300, 4), rain: row(100, 24), artillery: row(600, 1.1), cannon: row(1200, 1.1), scope: row(700, 1.1), syncShare: row(110), rapid: row(700, 3), rapidShare: row(24) },
+  final: [100], ownerFinal: [], capToEye: 0.0006, ...more,
+});
+
+test('幻變槍手: the parts of each skill, and what raises which', () => {
+  const s = gunner();
+  const max = (key, now) => hitDamage(key, s, now).max;
+  near(max('cross'), 2000 * 10 * 1.07 * 2, 'a talent skill has nothing of the arcana');
+  near(max('artillery'), 2000 * (6 + 10) * 1.1 * 1.1 * 2, 'its own part and 十字槍擊, both with the sync');
+  near(max('cannon'), 2000 * (12 + 3 * 4) * 1.1 * 1.1 * 2, 'four bullets of 衝射');
+  near(max('rapid'), 2000 * (7 * 3 + 24 * 0.24) * 1.1 * 2, 'three bullets, each with 8% of 彈雨');
+  near(max('artillery', { weak: true }), 2000 * (6 + 10 * 1.1) * 1.1 * 1.1 * 2, 'the weakness counts for the borrowed part');
+  const factor = (key, now) => max(key, now) / max(key);
+  const each = (now) => GUN_SKILLS.map(({ key }) => Math.round(factor(key, now) * 1000) / 1000);
+  assert.deepEqual(GUN_SKILLS.map((k) => k.key), ['rapid', 'artillery', 'cannon', 'scope', 'rain', 'cross', 'charge', 'retreat']);
+  assert.deepEqual(each({ eye: 1.45 }), Array(8).fill(1.45));
+  assert.deepEqual(each({ field: 1.2 }), [1, 1.2, 1.2, 1, 1, 1, 1, 1]);
+  assert.deepEqual(each({ aim: 1.3 }), [1, 1, 1, 1.3, 1, 1, 1, 1]);
+  near(hitDamage('strong', stats(), { eye: 1.45, field: 1.2, aim: 1.3 }).max, hitDamage('strong', stats()).max, 'nothing of it is for a puppet');
+  near(hitDamage('cross', gunner({ eyeMore: 0.1 }), { eye: 1.45 }).max / max('cross'), 1.55, 'a higher cap raises 槍手之眼', 1e-9);
+  near(hitDamage('cross', gunner({ eyeMore: 0.1 })).max, max('cross'), 'when it is there');
+});
+
+const GUN_RAW = {
+  ...RAW, arcana: [{ class_id: 7, local_name: '幻變槍手' }],
+  arcana_level: [{ class_id: 7, arcana_level: 10, var4: 10, var8: 15, description: '幻變槍手技能傷害增加{3}%\n迅捷連射傷害增加{7}%' }],
+  skill_rank: [...RAW.skill_rank, rank(54303, 15, { var2: 1000 }, '1000%'), rank(54307, 15, { var1: 24, var2: 100, var8: 600, var9: 120 }, '100% 120% 600%'), rank(54306, 15, { var2: 200, var3: 4 }, '800%'), rank(54305, 15, { var1: 4, var2: 300 }, '1200%'),
+    rank(59120, 15, { var3: 7.2, var17: 3, var18: 0.08 }, '720% 8%'), rank(59121, 15, { var3: 6 }, '600%'), rank(59122, 15, { var3: 12 }, '1200%'), rank(59123, 15, { var3: 7, var10: 0.3 }, '700%'), rank(59124, 15, { var3: 1, var4: 0.05 }, '100% 5%'),
+    rank(59125, 15, { var13: 0.1, var14: 0.1, var15: 0.3, var16: 0.3 }, ''), rank(54402, 15, { var4: 15 }, '')],
+  metalware_ability: [['SkillVar2:54303', 5], ['SkillVar2:54307', 1], ['SkillVar8:54307', 5], ['SkillVar2:54306', 1], ['SkillVar2:54305', 1]].map(([ability_code, step], i) => ({ ability_id: 70 + i, ability_code, name: ability_code, initial_value: step, value_per_level: step, standard: 1 })),
+  ogham_ability: [1, 10].map((level) => ({ ogham_ability_id: level, ability_id: 1, ability_code: 'SkillVar3:59120', level, value: 0.03 * level, description: '迅捷連射傷害值倍率增加[*100] %' })),
+};
+const gunData = tables(GUN_RAW);
+const gunGear = () => {
+  const g = gear();
+  g.profile.multiClass = { currentClassId: 7, classes: [{ classId: 7, arcanaLevel: 10 }] };
+  g.items = [held(10, 1270029, 'LP:2:8;IMRBT:1:6;IMRBV:f:56;')];
+  g.skillRanks = Object.fromEntries(GUN_RAW.skill_rank.map((r) => [r.skill_id, 15]));
+  return g;
+};
+const gunSection = (u, g = gunGear()) => { const m = buildModel(g, gunData, u); return { m, html: renderSections(m, u).damage }; };
+
+test('the numbers of 幻變槍手 come from the gear and the tables of the skills', () => {
+  const { m, html } = gunSection(ui());
+  const { stats: s, missing } = m.damage;
+  assert.deepEqual(missing, []);
+  const r = s.rates;
+  assert.deepEqual([r.cross.rate, r.charge.times, r.retreat.times, r.artillery.rate, r.rapid.rate].map((v) => Math.round(v * 1000) / 1000), [1000, 4.8, 4, 600, 720], 'the gun raises 衝射 by 20%');
+  near(r.rapid.times, 3 * 1.1 * 1.15, 'three bullets, both numbers of the sync', 1e-9);
+  near(r.artillery.times, 1.1, 'one number of the sync', 1e-9);
+  near(r.rain.times, 24 * 1.2 * 1.1, '24 bullets, the gun, and what nobody can explain', 1e-9);
+  near(s.eye, 1 + 600 * 1.2 * 0.05 / 100, '槍手之眼 has the gun in it', 1e-9);
+  assert.deepEqual([s.fields.map(Math.round), Math.round(s.aim), s.frenzy], [[10, 30], 30, 15]);
+  assert.ok(html.includes('踩到轉化領域的命中比例') && html.includes('滿瞄準') && html.includes('槍手之眼（+36%）') && html.includes('雙槍射擊（+15%）'));
+  assert.ok(!/連續技能卡片|弦音編織|律動步伐/.test(html));
+  assert.ok(!/轉化領域|槍手之眼|雙槍射擊/.test(sectionOf(gear(), ui()).html));
+  assert.ok(gunSection(ui(), { ...gunGear(), items: [] }).html.includes('主手沒有拿雙槍'));
+  const lower = gunGear();
+  lower.skillRanks[59125] = 3;
+  assert.deepEqual(gunSection(ui(), lower).m.damage.missing, ['技能 #59125 的數值']);
+});
+
+test('the fields are a mean of what is typed, and both together are no more than all hits', () => {
+  const mean = (one, two, key = 'artillery') => {
+    let damage = START_DAMAGE;
+    for (const [id, v] of [['field1', one], ['field2', two], ['count|artillery', '1']]) damage = damageInput(damage, id, v);
+    return gunSection(ui({ damage })).m.damage.typed.rows.find((r) => r.key === key).mean;
+  };
+  const none = mean('0', '0');
+  for (const [one, two, factor] of [['100', '0', 1.1], ['0', '100', 1.3], ['10', '55', 1.175], ['60', '80', 1.26], ['', 'x', 1]]) near(mean(one, two) / none, factor, `${one} and ${two}`, 1e-9);
+  assert.equal(mean('0', '100', 'scope'), mean('0', '0', 'scope'));
+  assert.deepEqual([START_DAMAGE.field1, START_DAMAGE.field2], ['10', '55']);
+});
+
+const GUN_EVENTS = [
+  { EventId: 14, At: 1, Id: 'me' }, { EventId: 1, At: 1, Id: 'boss', RaceId: 7603, OwnerId: '' },
+  { EventId: 3, At: 10, Id: 'me', TargetId: 'boss', SkillId: 54303, Damage: 5000, IsCritical: false }, { EventId: 4, At: 11, Id: 'boss', CCId: 1122, Params: { SEDSDR: '1.45' } },
+  { EventId: 3, At: 12, Id: 'me', TargetId: 'boss', SkillId: 54303, Damage: 5000, IsCritical: false }, { EventId: 3, At: 13, Id: 'me', TargetId: 'boss', SkillId: 59121, Damage: 9000, IsCritical: false },
+  { EventId: 3, At: 14, Id: 'me', TargetId: 'boss', SkillId: 54152, Damage: 100, IsCritical: false },
+];
+const logOf = (events) => { const reader = logReader(); for (const e of events) reader.line(JSON.stringify(e)); return reader.done(); };
+
+test('a log of 幻變槍手: 槍手之眼 of the target, the typed fields, and its own factor nobody can explain', () => {
+  const { m, html } = gunSection(ui({ damageLog: logOf(GUN_EVENTS) }));
+  const { log } = m.damage;
+  assert.deepEqual([log.factor, log.rows.map((r) => [r.key, r.hits]), log.other], [SIMULATED[7].unknown, [['artillery', 1], ['cross', 2]], 100], 'a skill of another arcana is not simulated');
+  const more = gunSection(ui({ damageLog: logOf(GUN_EVENTS), damage: { ...START_DAMAGE, field1: '0', field2: '0' } })).m.damage.log;
+  near(log.rows[0].model / more.rows[0].model, 1.175, 'fields', 1e-9);
+  assert.equal(log.rows[1].model, more.rows[1].model);
+  const without = gunSection(ui({ damageLog: logOf(GUN_EVENTS.filter((e) => e.CCId !== 1122)) })).m.damage.log;
+  near(log.rows[1].model / without.rows[1].model, 2.45 / 2, 'on for one of two', 1e-9);
+  assert.ok(html.includes(`×${SIMULATED[7].unknown}`) && html.includes('來源還不知道') && !html.includes('還沒選連續技能卡片'));
+  const gains = Object.fromEntries(log.gains.rows.map((r) => [r.id, r]));
+  assert.ok(['attackMax', 'str', 'cross', 'bulletCap'].every((id) => gains[id].percent > 0));
+  assert.deepEqual([gains.str.label, gains.runeRapid.unit, gains.retreat.percent, gains.bulletCap.unit], ['力量或智力', '每 1 級（+3%）', 0, '每 1 級（+5%）']);
+  assert.ok(!/NaN|undefined|Infinity/.test(html));
+});
+
+test('the gains of a log have the song that was on in each point of attack', () => {
+  const song = (more = []) => [{ EventId: 4, At: 2, Id: 'me', CCId: 680, Params: { MCMBAMAX: '100' } }, ...more, ...GUN_EVENTS];
+  const point = (events) => gunSection(ui({ damageLog: logOf(events) })).m.damage.log.gains.rows.find((r) => r.id === 'attackMax').percent;
+  near(point(song()) / point(GUN_EVENTS), 2, 'as much as the song', 0.01);
+  near(point(song([{ EventId: 4, At: 2, Id: 'me', CCId: 63 }])) / point(GUN_EVENTS), 2.195, 'with 63', 0.01);
+});
+
+test('a code made during a fight: what was on is in its panel, so the log starts from there', () => {
+  const g = gunGear();
+  const panel = (more) => { const p = structuredClone(g.panel); p.parts.attackMax[1] += more; p.parts.attackMin[1] += more; return p; };
+  const events = [...GUN_EVENTS.slice(0, 2), { EventId: 24, At: 9, Id: 'me', Panel: panel(0) }, ...GUN_EVENTS.slice(2)];
+  const of = (made) => gunSection(ui({ damageLog: logOf(events) }), made).m.damage;
+  const [plain, buffed] = [of(g), of({ ...g, panel: panel(700) })];
+  assert.equal(plain.log.noPanel, false);
+  assert.ok(plain.stats.owner[1] > 0);
+  near(buffed.log.bare.model, plain.log.bare.model, 'the same fight, whatever was on when the code was made', plain.log.bare.model * 1e-6);
 });

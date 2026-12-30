@@ -17,7 +17,7 @@ const GRADE = 6; // IMRBT: the weapon grade raises the finished damage by IMRBV 
 const ROWS = ['act1', 'act2a', 'act2b', 'act2c', 'act4', 'act7First', 'act7Rest', 'strong', 'gait', 'shock', 'weave', 'interlude', 'finale'];
 
 /** The abilities of the ego handle that are not in the window: { spirit: attack of the puppet, weak, rage: % }. */
-function egoOf(gear, data, weaponSet) {
+export function egoOf(gear, data, weaponSet) {
   const [main] = weaponPockets(weaponSet);
   const base = gear.panel?.str;
   const out = { spirit: 0, weak: 0, rage: 0 };
@@ -34,16 +34,20 @@ function egoOf(gear, data, weaponSet) {
 }
 
 /** The rate as it is multiplied, and by itself what the weapon and the sets multiply the finished damage by. */
-const rateOf = (r) => ({
+export const rateOf = (r) => ({
   rate: r.base + r.fixed.reduce((n, [, v]) => n + v, 0) + r.reforge + r.ogham + r.circle + r.relic + r.erg + r.own + r.setAdd,
   times: (1 + r.weapon / 100) * (1 + r.sets / 100),
 });
 
+export const held = (gear, weaponSet) => weaponPockets(weaponSet).map((p) => (gear.items ?? []).find((e) => e.pocket === p)?.item);
+export const gradeOf = (items) => items.map((item) => parseMeta(item?.metadata, ITEM_KEYS)).reduce((n, m) => n + (Number(m.IMRBT) === GRADE ? Number(m.IMRBV) || 0 : 0), 0);
+export const lacking = (keys, row) => keys.flatMap((k) => (row[k]?.total === null || !row[k] ? [`${row[k]?.name ?? k}的倍率`] : []));
+
 /**
- * { stats, missing }: stats is null when the gear lacks something the damage cannot do without. table: of sourceTable(); rates: of rateRows() with the same weapon set.
+ * Of 旋律人偶師: { stats, missing }: stats is null when the gear lacks something the damage cannot do without. table: of sourceTable(); rates: of rateRows() with the same weapon set.
  */
 export function damageStats(gear, data, { table, rates, weaponSet }) {
-  const [main, ...off] = weaponPockets(weaponSet).map((p) => (gear.items ?? []).find((e) => e.pocket === p)?.item);
+  const [main, ...off] = held(gear, weaponSet);
   if (!main || weaponKind(main.id) !== 'handle') return { stats: null, missing: ['主手沒有拿手把'] };
   const { totals } = table;
   const [high, low] = derivedRows({ derived: ['puppetAttack'] }, { gear, data, totals, weaponSet });
@@ -52,12 +56,12 @@ export function damageStats(gear, data, { table, rates, weaponSet }) {
   const chance = critOf(critParts(gear, data, { totals, weaponSet }));
   const row = Object.fromEntries((rates ?? []).filter((r) => ROWS.includes(r.key)).map((r) => [r.key, r]));
   const missing = [...new Set([...high.missing, ...low.missing, ...crit.missing, ...(totals.balance.value === null ? ['平衡性'] : []), ...(chance.value === null ? ['暴擊率上限'] : []),
-    ...ROWS.flatMap((k) => (row[k]?.total === null || !row[k] ? [`${row[k]?.name ?? k}的倍率`] : []))])];
+    ...lacking(ROWS, row)])];
   if (missing.length) return { stats: null, missing };
   const flat = (side) => side.parts.find((p) => p.label === '人偶基本')?.value ?? 0;
   const fixed = (side) => side.value - side.parts.find((p) => /^角色/.test(p.label)).value - flat(side);
   const { spirit, weak, rage } = egoOf(gear, data, weaponSet);
-  const grade = [main, ...off].map((item) => parseMeta(item?.metadata, ITEM_KEYS)).reduce((n, m) => n + (Number(m.IMRBT) === GRADE ? Number(m.IMRBV) || 0 : 0), 0);
+  const grade = gradeOf([main, ...off]);
   const rune = oghamTotals(gear, data)[FINALE_RUNE] ?? 0;
   const known = Object.fromEntries(ROWS.map((k) => [k, rateOf(row[k])]));
   const final = table.finalDamage.filter((f) => f.name !== DAGDA.name).map((f) => f.percent);
