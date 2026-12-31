@@ -43,9 +43,12 @@ import { detailOf, finalDamageText, mainWeapon, shown, signed } from './detail.j
 
 export const freshUi = () => ({ weaponSet: 'I', selected: 'p:10', detailSet: null, open: new Set(), ranks: {}, manual: {}, manualFarm: [], blessing: 0, circles: 'auto', chart: null, buffs: DEFAULT_BUFFS, dolls: null, dollsAll: null, dollEffect: '', gains: START_GAINS, trial: START_TRIAL, gainTab: 'debuff', gainColumn: {}, gainView: {}, gainMost: true, unmet: new Set(), curiosity: 0, tried: false, fieldFolds: {}, failed: [], debugData: 'all', shareName: '', calc: null, isOpen: () => false, img: () => '' });
 
+/** The weapon set in use, where the page starts. A code without it starts at I. */
+const setInUse = (gear) => (gear?.panel?.weaponSet === 1 ? { weaponSet: 'II', selected: `p:${weaponPockets('II')[0]}` } : {});
+
 /** For the next gear: the ticked buffs and the like are the player's, not of the code. Those of a share are of who made it, so only the way of looking stays. keepDolls: each arcana wants others. */
-export const nextUi = (ui, keepDolls) => ({
-  ...freshUi(),
+export const nextUi = (ui, keepDolls, gear) => ({
+  ...freshUi(), ...setInUse(gear),
   ...(ui && { gainTab: ui.gainTab, gainColumn: ui.gainColumn, gainView: ui.gainView, gainMost: ui.gainMost }),
   ...(ui && !ui.shared && { buffs: ui.buffs, curiosity: ui.curiosity, dolls: keepDolls ? ui.dolls : null }),
 });

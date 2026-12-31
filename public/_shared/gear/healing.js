@@ -18,6 +18,7 @@ const PULSE = 59004;
 const WAVE = 59005;
 const EGO_OUT = 35130;
 const EGO_WAND = 20;
+const EGO_OUT_LEVEL = 21; // of the ego weapon
 const CODE = { healing: 247, [HEAL]: 281, [PARTY]: 282 };
 const CHARM = 49;
 const RARITY = 7; // IMRBT
@@ -122,7 +123,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
   const pulseCase = Number.isFinite(pulse?.var11) ? { add: round(pulse.var11 * 100), times: 1, why: null } : { add: 0, times: 1, why: '缺技能的數值' };
   const out = isEgo ? rankRow(EGO_OUT) : null;
   const unknownStep = (n) => Boolean(ego?.rows.some((r) => r.id === n && r.level)) && !data.ego(EGO_WAND, n)?.perLevel;
-  const egoWhy = !gear.egoWeapons ? '代碼沒有精靈武器的資料' : !isEgo ? '主手不是精靈治癒魔杖' : !Number.isFinite(out?.var5) ? '缺技能的數值' : unknownStep(304) ? '缺精靈能力的數值' : null;
+  const egoWhy = !gear.egoWeapons ? '代碼沒有精靈武器的資料' : !isEgo ? '主手不是精靈治癒魔杖' : ego.level < EGO_OUT_LEVEL ? `精靈等級 ${ego.level}，達 ${EGO_OUT_LEVEL} 才能實體化` : !Number.isFinite(out?.var5) ? '缺技能的數值' : unknownStep(304) ? '缺精靈能力的數值' : null;
   const egoCase = { add: 0, times: egoWhy ? 1 : 1 + (out.var5 + egoStep(304) + (raise['ego:boost'] ?? 0)) / 100, why: egoWhy };
   const cases = [
     { key: 'both', skill: null, name: '兩者都開', add: pulseCase.add, times: egoCase.times, why: pulseCase.why ?? egoWhy },
@@ -240,7 +241,7 @@ export function healingPart({ gear, data, arcana, syncRow, worn, main, mainEntry
       ...(pulseCase.why ? [] : [{ name: `${name(PULSE)}維持中`, unit: '%', parts: [['治癒效果', pulseCase.add]], note: '和其他治癒效果相加' }]),
       ...(egoWhy ? [] : [{ name: cases.find((c) => c.key === 'ego').name, unit: '%', parts: merged([['技能', out.var5], ['精靈能力', egoStep(304)]]), note: '最後再乘上' }])],
     formula: `回復量＝（最大回復量＋魔法攻擊力 × ${MAGIC[HEAL][1] * 100}%，組隊治癒 ${MAGIC[PARTY][1] * 100}%）×（1＋治癒效果）× 實體化的增益；不協和音每層＝恢復量 × ${round((sonic?.var11 ?? 0) * 100)}%（保護 ${round((sonic?.var12 ?? 0) * 100)}%）${own.defence ? `＋武器 ${own.defence}（保護 ${own.protection}）` : ''}`,
-    notes: ['不協和音的防禦包含魔法防禦，保護包含魔法保護。', ...(egoWhy ? [] : ['精靈等級達 21 才能實體化，代碼沒有精靈等級，沒有檢查。']), `暴擊時治癒與組隊治癒 ×${CRITICAL}，${name(HAND)}與${name(ECHO)}只有乘上治癒與組隊治癒的部分 ×${CRITICAL}。`, ...(warmth ? [`生命的溫度每層 +${warmth}%，乘在${name(HAND)}與${name(ECHO)}的合計。`] : []), '不協和音是施加的數值，沒有換算成隊伍的傷害。'],
+    notes: ['不協和音的防禦包含魔法防禦，保護包含魔法保護。', ...(egoWhy || ego.level !== undefined ? [] : [`精靈等級達 ${EGO_OUT_LEVEL} 才能實體化，代碼沒有精靈等級，沒有檢查。`]), `暴擊時治癒與組隊治癒 ×${CRITICAL}，${name(HAND)}與${name(ECHO)}只有乘上治癒與組隊治癒的部分 ×${CRITICAL}。`, ...(warmth ? [`生命的溫度每層 +${warmth}%，乘在${name(HAND)}與${name(ECHO)}的合計。`] : []), '不協和音是施加的數值，沒有換算成隊伍的傷害。'],
     leftOut: ['對生命值過低的隊友的加成'],
   };
 }
