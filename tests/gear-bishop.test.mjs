@@ -131,6 +131,11 @@ test('a case that cannot be worked out has no number and says why', () => {
   assert.deepEqual(ego((g) => { g.egoWeapons = []; }), [...none, '主手不是精靈治癒魔杖', 65]);
   assert.deepEqual(ego((g) => { g.egoWeapons[0].type = 1; }).slice(0, 4), [...none, '主手不是精靈治癒魔杖']);
   assert.deepEqual(ego((g) => { delete g.egoWeapons; }).slice(0, 4), [...none, '代碼沒有精靈武器的資料']);
+  // The ego weapon has to be level 21 to come out; a code without the level is taken as it was.
+  for (const level of [1, 20]) assert.deepEqual(ego((g) => { g.egoWeapons[0].level = level; }).slice(0, 4), [...none, `精靈等級 ${level}，達 21 才能實體化`]);
+  assert.deepEqual([21, 100].map((level) => ego((g) => { g.egoWeapons[0].level = level; })), Array(2).fill(ego(() => {})));
+  const unchecked = (level) => { const gear = healer(); gear.egoWeapons[0].level = level; return read(gear).notes.join('').includes('沒有檢查'); };
+  assert.deepEqual([unchecked(undefined), unchecked(20), unchecked(21)], [true, false, false]);
   const cut = (table, id, key) => { const all = rows(); all[table] = all[table].filter((x) => x[key] !== id); return tables(all); };
   assert.deepEqual(ego(() => {}, cut('ego_ability', 200304, 'ego_ability_id')).slice(0, 4), [...none, '缺精靈能力的數值']);
   assert.deepEqual(ego(() => {}, cut('skill_rank', 35130, 'skill_id')).slice(0, 4), [...none, '缺技能的數值']);

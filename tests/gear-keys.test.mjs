@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { decodeGear } from '../public/_shared/gear/codec.js';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { parseMeta } from '../public/_shared/gear/meta.js';
-import { ITEM_KEYS, TOTEM_KEYS, FARM_KEYS, CONDITION_KEYS, SET_ROLLS, trimItemMeta, trimMeta } from '../public/_shared/gear/keys.js';
+import { ITEM_KEYS, TOTEM_KEYS, FARM_KEYS, SET_ROLLS, trimFarmText, trimItemMeta, trimStateParams } from '../public/_shared/gear/keys.js';
 import { TOTEM_META } from '../public/_shared/gear/sources.js';
 import { buildModel, freshUi, renderPage } from '../public/_shared/gear/view.js';
 import { ALL_OPEN } from './fixtures/gear/fake.mjs';
@@ -16,8 +16,8 @@ function trimmed(gear) {
   const g = structuredClone(gear);
   for (const { item } of g.items) if (item.metadata) item.metadata = trimItemMeta(item.metadata);
   for (const { item } of g.totems) if (item.metadata) item.metadata = trimItemMeta(item.metadata);
-  for (const f of g.farm) f.text = trimMeta(f.text, FARM_KEYS);
-  for (const c of g.conditions) c.params = CONDITION_KEYS[c.id] ? trimMeta(c.params, CONDITION_KEYS[c.id]) : '';
+  for (const f of g.farm) f.text = trimFarmText(f.text);
+  for (const c of g.conditions) c.params = trimStateParams(c.params);
   return g;
 }
 
@@ -58,18 +58,14 @@ test('a key that is not listed cannot be read', () => {
 });
 
 test('trimming keeps listed keys with a value of the right form', () => {
-  assert.equal(trimMeta('MDEF:f:10;OWNER:s:someone;MPROT:f:some:one;IMRBV:f:-1.5e-05;IMSIUV16:4:2', ITEM_KEYS), 'MDEF:f:10;IMRBV:f:-1.5e-05;IMSIUV16:4:2;');
-  assert.equal(trimMeta('MIESUI:s:60,50,;MIESBG:4:20;', ITEM_KEYS), 'MIESUI:s:60,50,;MIESBG:4:20;');
-  assert.equal(trimMeta('MIESUI:s:60,a;MDEF:f:1,2;', ITEM_KEYS), '');
-  assert.equal(trimMeta('PHSLOT1:s:4500000000000001,49,ff;PHSLOT2:s:;PHSLOT3_PREV:s:45;JBD:8:6;ETL:1:3;', FARM_KEYS), 'PHSLOT1:s:1;PHSLOT2:s:;ETL:1:3;');
-  assert.equal(trimMeta('15:f:35;name:s:x;', CONDITION_KEYS[1175]), '15:f:35;');
-  assert.equal(trimMeta(undefined, ITEM_KEYS), '');
+  assert.equal(trimItemMeta('MDEF:f:10;OWNER:s:someone;MPROT:f:some:one;IMRBV:f:-1.5e-05;IMSIUV16:4:2'), 'MDEF:f:10;IMRBV:f:-1.5e-05;IMSIUV16:4:2;');
+  assert.equal(trimItemMeta('MIESUI:s:60,50,;MIESBG:4:20;'), 'MIESUI:s:60,50,;MIESBG:4:20;');
+  assert.equal(trimItemMeta('MIESUI:s:60,a;MDEF:f:1,2;'), '');
+  assert.equal(trimItemMeta(undefined), '');
 });
 
 test('trimming drops types the game does not use and types that could hold an entity id', () => {
-  assert.equal(trimMeta('MDEF:甲:1;MPROT::1;IMRBV:16:1;IMRBT:1:4;', ITEM_KEYS), 'IMRBT:1:4;');
-  assert.equal(trimMeta('6:8:4500000000000001;7:s:4500000000000001;15:f:9;', CONDITION_KEYS[1175]), '15:f:9;');
-  assert.equal(trimMeta('EST:8:4500000000000001;EAT:s:5;ETL:2:3;PHSLOT1:8:4500000000000001;PHSLOT2:s:1,2;PHSLOT3:甲:1;', FARM_KEYS), 'ETL:2:3;PHSLOT1:8:1;PHSLOT2:s:1;');
+  assert.equal(trimItemMeta('MDEF:甲:1;MPROT::1;IMRBV:16:1;IMRBT:1:4;MDEF:8:4500000000000001;'), 'IMRBT:1:4;');
 });
 
 test('the shared character looks the same after trimming', async () => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
 import { buildModel, freshUi, renderSections } from '../public/_shared/gear/view.js';
-import { ITEM_KEYS, trimMeta } from '../public/_shared/gear/keys.js';
+import { trimItemMeta } from '../public/_shared/gear/keys.js';
 import { autoFields as gunFields } from '../public/_shared/gear/procat.js';
 import { autoFields as bowFields } from '../public/_shared/gear/procat-archer.js';
 
@@ -17,8 +17,8 @@ const table = (g, opt = {}) => sourceTable(g, data, opt);
 const page = (g, selected) => { const ui = { ...freshUi(), ...(selected && { selected }) }; for (const id of ['weapon', 'aura']) ui.open.add(id); return renderSections(buildModel(g, data, ui), ui); };
 
 test('the key of the artisan bonus passes with its time only', () => {
-  assert.equal(trimMeta(`${LATER}FL_BonusDamage0_t:s:2026 12/24;`, ITEM_KEYS), LATER);
-  assert.equal(trimMeta('FL_BonusDamage0:8:4500000000000001;FL_BonusDamage0:s:63933692400000;FL_BonusDamage0:8:1;MDEF:8:63933692400000;', ITEM_KEYS), '');
+  assert.equal(trimItemMeta(`${LATER}FL_BonusDamage0_t:s:2026 12/24;`), LATER);
+  assert.equal(trimItemMeta('FL_BonusDamage0:8:4500000000000001;FL_BonusDamage0:s:63933692400000;FL_BonusDamage0:8:1;MDEF:8:63933692400000;'), '');
 });
 
 test('the artisan bonus of the main hand multiplies until its time', () => {

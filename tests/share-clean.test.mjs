@@ -23,13 +23,13 @@ test('metadata of every kind of item is filtered', () => {
   assert.deepEqual([out.items[0], out.totems[0], set.items[0], set.echoStones[0]].map((x) => x.item.metadata), [CLEAN, CLEAN, CLEAN, CLEAN]);
 });
 
-test('the texts of the farm and the conditions keep only what is read', () => {
+test('the texts of the farm and of the conditions keep all but names, ids and times', () => {
   const out = cleanGear({
-    v: 2, farm: [{ facility: 2, text: 'PHSLOT1:s:;OWNER:s:SomePlayer;' }],
-    conditions: [{ id: 1175, params: '12:4:3;OWNER:s:SomePlayer;' }, { id: 7, params: '12:4:3;' }],
+    v: 2, farm: [{ facility: 2, text: 'PHSLOT1:s:;PHSLOT2:s:1000000009c4b1,490122,220,0,0,0,8dc0;JBD:8:63925780455070;ECD_AD:1:-18;OWNER:s:SomePlayer;' }],
+    conditions: [{ id: 1175, params: '12:4:3;OWNER:s:SomePlayer;' }, { id: 7, params: 'SSAD:4:12;SBT:8:63922323583596;MCNDSRC:8:4500000000000001;WHO:s:SomePlayer;', temp: true }],
   }, open);
-  assert.equal(out.farm[0].text, 'PHSLOT1:s:;');
-  assert.deepEqual(out.conditions.map((c) => c.params), ['12:4:3;', '']);
+  assert.equal(out.farm[0].text, 'PHSLOT1:s:;PHSLOT2:s:,490122,220;ECD_AD:1:-18;OWNER:s:;');
+  assert.deepEqual(out.conditions, [{ id: 1175, params: '12:4:3;' }, { id: 7, params: 'SSAD:4:12;WHO:s:;', temp: true }]);
 });
 
 test('the abilities of ego weapons are pairs of numbers or nothing', () => {
