@@ -85,7 +85,7 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 
 | 欄位 | 內容 |
 |---|---|
-| `panel` | 角色面板：`charType`、`level`、`cumulatedLevel`、`dualWield`、`limits`（各素質上限）、`parts`（各素質的組成，依位置，讀不到的位置是 `null`）等 |
+| `panel` | 角色面板：`charType`、`level`、`cumulatedLevel`、`dualWield`、`weaponSet`（使用中的武器組，`0` 是 I、`1` 是 II，沒讀到就省略）、`limits`（各素質上限）、`parts`（各素質的組成，依位置，讀不到的位置是 `null`）等 |
 | `profile` | `supportRace`、`trainingTalent`、`age`、`rebirths`、`maxLevel`、`titles: { titleId, optionTitleId }`、`talent: { grandmasterTalentId, ownedTitleIds }`、`multiClass: { currentClassId, classes: [{ classId, exp, arcanaLevel, awakeningExp }] }` |
 | `skillRanks` | `{ 技能 id: 段位 }`，段位 0 到 100 的整數。戰鬥特性也在這裡（技能 58000～58018、58200～58202）。也可以用壓縮寫法 `{ 段位: [第一個 id, 和前一個的差, …] }`，見 `ranks.js` |
 | `conditions` | `[{ id, params, temp }]`，身上的狀態，見「身上的狀態」 |
@@ -97,7 +97,8 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 |---|---|
 | `items` | `[{ pocket, item }]`，身上的裝備。`pocket` 是裝備欄位編號 |
 | `totems` | 同 `items`，只放啟用中的圖騰 |
-| `egoWeapons` | `[{ pocket, type, options }]`，精靈武器 |
+| `egoWeapons` | `[{ pocket, type, options, level }]`，精靈武器。`level` 選填，是武器的精靈等級，1 到 100 的整數；格式不對時只拿掉 `level`。`extraSets` 各組的 `egoWeapons` 相同，`pocket` 換成 `slot` |
+| `comboCard` | `[{ skill, bonus }]`，使用中的連續技能卡片，見「連續技能卡片」 |
 | `ogham` | `[{ kind, level, slot, options }]`，歐甘符文 |
 | `farm` | `[{ facility, text }]`，浪漫農場的設施。`text` 是設施的 metadata 經過 `trimFarmText()`：規則和狀態的 `params` 相同，數值都留下，拿掉建造與採集的時間。寵物小屋的 `PHSLOT<n>` 只留寵物的種族 id 與後面一個數字，寫成 `,490122,220`，空字串是沒有寵物 |
 | `magicCircles` | `{ setsAt, sets }`，四組魔法陣，每組三格 `{ ability, level }` 或 `null` |
@@ -162,6 +163,16 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 - 沒讀到身上的娃娃背包時，整個 `dolls` 省略。
 - 兩份清單各最多 500 個，id 是大於 0 的整數。`owned` 不對時整個 `dolls` 當作沒讀到，只有 `active` 不對時只拿掉 `active`。
 - 召喚中的加成已經在 `panel` 的數值裡，請照遊戲送出的值輸出，不要扣掉。
+
+### 連續技能卡片 `comboCard`
+
+`[{ skill, bonus }]`，例如 `[{ "skill": 54103, "bonus": 0 }, { "skill": 54101, "bonus": 10 }, { "skill": 54105, "bonus": 12 }, { "skill": 54103, "bonus": 15 }]`。
+
+- 只放**使用中的那一張**，依段數順序，4 到 6 段。不放道具 id、名稱、EID 與時間，也不放其他卡片。
+- `skill` 是技能 id，1 到 65535。遊戲存成 16 位元有號數，負值要先加 65536。
+- `bonus` 是遊戲存的原值，也就是該段**自己加的 %**，0 以上的整數。實際獎勵由讀取端從第 1 段累加：上例依序是 0、10、22、37%。每張卡的 % 不同，不能寫死。
+- 沒讀到卡片就省略；讀到了但沒有使用中的卡是 `[]`。
+- 任何一段不對，整個欄位當作沒讀到。
 
 ## 隱私規則
 

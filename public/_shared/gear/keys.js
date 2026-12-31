@@ -60,7 +60,7 @@ export const CONDITION_KEYS = { 511: /^SSAD$/, 516: /^SOP_DMG_MINMAX$/, 680: /^M
  */
 
 /**
- * extraSets: { active, ownTitles, sets: [{ index, swap, items: [{ slot, item }], egoWeapons: [{ slot, type, options }], titles, echoSwap, echoStones: [{ slot, item }] }] },
+ * extraSets: { active, ownTitles, sets: [{ index, swap, items: [{ slot, item }], egoWeapons: [{ slot, type, options, level }], titles, echoSwap, echoStones: [{ slot, item }] }] },
  * the extra equipment sets (額外裝備欄), from mogugi v0.8.1.
  * All numbers are those of the game. active: the set in use, 0 to 19, or -1 when they are off; left out when it was not read. index: 0 to 19. slot: 0 to 8 for
  * clothes, gloves, shoes, hat, robe, main hand, off hand, left and right accessory.
@@ -114,6 +114,19 @@ export const PET_CUMULATED_MAX = 2 ** 32 - 1;
  * active only active. While dolls are out, all numbers of the panel have what they give in them.
  */
 export const DOLLS_MAX = 500;
+
+/**
+ * comboCard: [{ skill, bonus }], the combo card (連續技能卡片) in use, one entry for each of its 4 to 6 steps in order. bonus: what the step itself adds, in %, as the
+ * game stores it; what a hit gets is the sum up to its step. It differs from card to card. No item id, no time and none of the other cards. [] when the cards were
+ * read and none is in use; left out when they were not read. One wrong step drops the field.
+ */
+export const COMBO_STEPS = [4, 5, 6];
+
+/**
+ * level of an ego weapon, in egoWeapons and in the sets of extraSets: 1 to EGO_LEVEL_MAX. Left out when not read; a wrong one counts as not read.
+ * panel.weaponSet: the weapon set in use, 0 for I (pockets 10 and 14) and 1 for II (11 and 13), left out when not read. All three are from 2026-12-31.
+ */
+export const EGO_LEVEL_MAX = 100;
 
 /** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
 export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryMin', 'injuryMax'];
