@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { GUN_SKILLS, SKILLS, attackOf, hitDamage, leftAfter, restsOf, sunMoon } from '../public/_shared/gear/damage.js';
 import { attackReader, comboSteps, fightTime, hitState, logReader, readLogFile, skillKeys, targetStates, targetsOf } from '../public/_shared/gear/combat-log.js';
 import { START_DAMAGE, noStates } from '../public/_shared/gear/damage-model.js';
-import { STATES, averageOf, coverOf, raiseOf, statesOf } from '../public/_shared/gear/damage-states.js';
+import { STATES, averageOf, coverOf, flatOf, raiseOf, statesOf } from '../public/_shared/gear/damage-states.js';
 import { SIMULATED } from '../public/_shared/gear/damage-arcana.js';
 import { RAIN_MORE } from '../public/_shared/gear/damage-gunner.js';
 import { expectedStrikes, setOffBy, strikesOf } from '../public/_shared/gear/damage-strikes.js';
@@ -206,6 +206,8 @@ const gear = () => {
 const ui = (more = {}) => ({ ...freshUi(), isOpen: () => true, ...more });
 /** Nothing on anybody, no protection, and no hits but those that are typed. */
 const bareDamage = (id = 9) => noStates(SIMULATED[id], { ...START_DAMAGE, seconds: '60', counts: Object.fromEntries(SIMULATED[id].skills.map((s) => [s.key, ''])) });
+/** A log with the panel of that gear in it, as mogugi writes it. */
+const seen = (log, g = gear()) => ({ ...log, panels: [{ at: 1, panel: g.panel, states: {} }] });
 const sectionOf = (g, u) => { const m = buildModel(g, data, u); return { m, html: renderSections(m, u).damage }; };
 
 test('the card is there for 旋律人偶師 and 幻變槍手 only, and says so when the main hand is no handle', () => {
@@ -285,21 +287,21 @@ test('the rune of 壯麗終曲 adds to each of the three puppets', () => {
 test('a log shows both numbers, without a factor nobody can explain for 旋律人偶師', () => {
   const reader = logReader();
   for (const l of EVENTS) reader.line(l);
-  const { m, html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
+  const { m, html } = sectionOf(gear(), ui({ damageLog: seen(reader.done()) }));
   const { log } = m.damage;
-  assert.deepEqual([log.target.race, log.factor, log.full.actual, log.other, log.noPanel], [7615, 1, 120000, 1000, true]);
+  assert.deepEqual([log.target.race, log.factor, log.full.actual, log.other, log.noPanel], [7615, 1, 120000, 1000, false]);
   assert.ok(!html.includes('來源還不知道'));
   assert.deepEqual([log.seconds, log.active, log.all.actual, log.all.active.actual], [50, 45, 121000, 1000], 'the DPS of mogugi: all that was done');
   assert.ok(html.includes('0:50<') && html.includes('活躍 0:45'));
   assert.ok(html.includes('還沒選連續技能卡片'));
   assert.deepEqual(log.others, [{ id: 12345, name: '某技能', damage: 1000 }]);
   assert.ok(html.includes('<small>某技能 0.8%</small>') && !html.includes('其他技能'));
-  assert.ok(html.includes('紀錄沒有面板明細') && html.includes('雷楠的米勒：悔恨'));
+  assert.ok(html.includes('雷楠的米勒：悔恨'));
   assert.ok(!/NaN|undefined|Infinity/.test(html));
 });
 
 test('a dummy of the training ground, which the log does not name, stands for the one that is like a boss', () => {
-  const page = (life) => sectionOf(gear(), ui({ damageLog: read([...ME, { EventId: 20, At: 1, Id: 'dummy', MaxLife: life }, says(10), use('p1', 54153), does('p1', 54153), does('p1', 54153, { At: 9 })]) }));
+  const page = (life) => sectionOf(gear(), ui({ damageLog: seen(read([...ME, { EventId: 20, At: 1, Id: 'dummy', MaxLife: life }, says(10), use('p1', 54153), does('p1', 54153), does('p1', 54153, { At: 9 })])) }));
   const { m, html } = page(1e8);
   assert.deepEqual([m.damage.log.target.known.protection, m.damage.log.cards], [297, true]);
   assert.ok(html.includes('紀錄沒有寫是哪一隻木頭人') && !html.includes('當作 0') && !html.includes('卡片第 1 格') && !/NaN|undefined/.test(html));
@@ -310,7 +312,7 @@ test('skills that are not simulated are named with their share, the small ones t
   const reader = logReader();
   for (const l of EVENTS) reader.line(l);
   for (const [id, damage] of [[777, 5000], [778, 20], [779, 20]]) reader.line(JSON.stringify({ EventId: 3, At: 61, Id: 'me', TargetId: 'boss', SkillId: id, Damage: damage, IsCritical: false }));
-  const { html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
+  const { html } = sectionOf(gear(), ui({ damageLog: seen(reader.done()) }));
   assert.ok(html.includes('<small>#777 4%<br>某技能 0.8%<br>其餘 不到 0.1%</small>'));
 });
 
@@ -356,7 +358,7 @@ test('both ways are shown: without 連續攻擊 and the stardust, and with them'
   const reader = logReader();
   for (const l of EVENTS) reader.line(l);
   for (const [id, at, damage] of [[58009, 12, 161000], [58101, 12, 24000], [58009, 13, 777]]) reader.line(JSON.stringify({ EventId: 3, At: at, Id: 'me', TargetId: 'boss', SkillId: id, Damage: damage, IsCritical: false }));
-  const { m, html } = sectionOf(strikeGear(), ui({ damageLog: reader.done() }));
+  const { m, html } = sectionOf(strikeGear(), ui({ damageLog: seen(reader.done()) }));
   const { log } = m.damage;
   assert.deepEqual([log.bare.actual, log.full.actual], [120000, 305000]);
   const by = Object.fromEntries([...log.rows, ...log.strikes].map((r) => [r.name, r]));
@@ -379,12 +381,12 @@ test('both ways are shown: without 連續攻擊 and the stardust, and with them'
 test('names and ids of a log cannot put anything into the page', () => {
   const reader = logReader();
   for (const l of EVENTS) reader.line(l.replaceAll('"boss"', '"<b>boss"').replace('"RaceId":7615', '"Name":"<i>x","RaceId":5'));
-  const { html } = sectionOf(gear(), ui({ damageLog: reader.done() }));
+  const { html } = sectionOf(gear(), ui({ damageLog: seen(reader.done()) }));
   assert.ok(html.includes('&lt;i&gt;x') && !/<b>boss|<i>x/.test(html));
   assert.ok(html.includes('不知道這個目標的保護'));
   const numbered = logReader();
   for (const l of EVENTS) numbered.line(l.replaceAll('"boss"', '"4700000000000001"').replace('"RaceId":7615', '"Name":"4700000000000001","RaceId":5'));
-  assert.ok(sectionOf(gear(), ui({ damageLog: numbered.done() })).html.includes('怪物 #5・'));
+  assert.ok(sectionOf(gear(), ui({ damageLog: seen(numbered.done()) })).html.includes('怪物 #5・'));
 });
 
 /** 幻變槍手. The rates are what a gear of 2026-12-25 gave; the numbers they lead to are counted by hand below. */
@@ -473,13 +475,13 @@ const GUN_EVENTS = [
 const logOf = (events) => { const reader = logReader(); for (const e of events) reader.line(JSON.stringify(e)); return reader.done(); };
 
 test('a log of 幻變槍手: 槍手之眼 of the target, the typed fields, and its own factor nobody can explain', () => {
-  const { m, html } = gunSection(ui({ damageLog: logOf(GUN_EVENTS) }));
+  const { m, html } = gunSection(ui({ damageLog: seen(logOf(GUN_EVENTS), gunGear()) }));
   const { log } = m.damage;
   assert.deepEqual([log.factor, log.rows.map((r) => [r.key, r.hits]), log.other], [SIMULATED[7].unknown, [['artillery', 1], ['cross', 2]], 100], 'a skill of another arcana is not simulated');
-  const more = gunSection(ui({ damageLog: logOf(GUN_EVENTS), damage: { ...START_DAMAGE, field1: '0', field2: '0' } })).m.damage.log;
+  const more = gunSection(ui({ damageLog: seen(logOf(GUN_EVENTS), gunGear()), damage: { ...START_DAMAGE, field1: '0', field2: '0' } })).m.damage.log;
   near(log.rows[0].model / more.rows[0].model, 1.175, 'fields', 1e-9);
   assert.equal(log.rows[1].model, more.rows[1].model);
-  const without = gunSection(ui({ damageLog: logOf(GUN_EVENTS.filter((e) => e.CCId !== 1122)) })).m.damage.log;
+  const without = gunSection(ui({ damageLog: seen(logOf(GUN_EVENTS.filter((e) => e.CCId !== 1122)), gunGear()) })).m.damage.log;
   near(log.rows[1].model / without.rows[1].model, 2.45 / 2, 'on for one of two', 1e-9);
   assert.ok(html.includes(`×${SIMULATED[7].unknown}`) && html.includes('來源還不知道') && !html.includes('還沒選連續技能卡片'));
   const gains = Object.fromEntries(log.gains.rows.map((r) => [r.id, r]));
@@ -590,7 +592,7 @@ test('a log gives its own numbers to try things with', () => {
   const life = { EventId: 26, At: 1, Id: 'boss', Life: 1000 };
   const events = [...ME, { EventId: 1, At: 1, Id: 'boss', RaceId: 7615, OwnerId: '' }, { EventId: 20, At: 1, Id: 'boss', MaxLife: 1000 }, life, { EventId: 4, At: 2, Id: 'me', CCId: 680, Params: { MCMBAMAX: '90', MCMBBD: '9' } }, { EventId: 4, At: 2, Id: 'boss', CCId: 1138, Params: { MCCSSCR: '12' } },
     does('me', 59164, { TargetId: 'boss', At: 10 }), { EventId: 4, At: 11, Id: 'me', CCId: 900206, Params: {} }, does('me', 59164, { TargetId: 'boss', At: 12, IsCritical: true }), does('me', 59164, { TargetId: 'boss', At: 13 }), { EventId: 5, At: 14, Id: 'me', CCId: 900206 }, does('me', 59164, { TargetId: 'boss', At: 20 })];
-  const damageLog = read(events);
+  const damageLog = seen(read(events));
   const { m, html } = sectionOf(gear(), ui({ damageLog }));
   const { own, mean } = m.damage.log;
   assert.deepEqual([own.cover.roar, own.cover.clover, own.cover.bishop, own.cover.taken, own.values.clover, own.song, own.critRate, own.seconds, own.protection, own.counts.weave, own.times], ['50', '100', '100', '0', 12, '90', '25', '10', '297', '4', 1]);
@@ -602,4 +604,55 @@ test('a log gives its own numbers to try things with', () => {
   const more = sectionOf(gear(), ui({ damageLog, damage: damageInput({ ...own, manual: true }, 'cover|roar', '100') }));
   near(more.m.damage.typed.bare / mean.bare, 1.35 / 1.175, 'all of the time', 1e-3);
   assert.ok(!/NaN|undefined|Infinity/.test(html + tried.html + more.html));
+});
+
+/** 第四幕 twice, then what the code has for it; the log has no message about it, as since mogugi 0.9.0. */
+const COMBO_CARD = [[54103, 12], [54101, 10], [54105, 20], [54103, 15]].map(([skill, bonus]) => ({ skill, bonus }));
+const withCard = (more = {}) => ({ ...gear(), comboCard: COMBO_CARD, ...more });
+const act4 = (...at) => read([...ME, ...at.map((At, i) => does(`p${i + 1}`, 54153, { At }))]);
+
+test('the combo card of the code is used until another is chosen on the page', () => {
+  const at = (g, damage) => buildModel(g, data, ui({ damageLog: seen(act4(5, 6)), ...(damage && { damage }) })).damage;
+  const [none, own] = [at(gear()), at(withCard())];
+  assert.deepEqual([none.card, own.card, own.input.card], [[], ['act4', 'act2', 'act7', 'act4'], ['act4', 'act2', 'act7', 'act4', '', '']]);
+  near(own.log.bare.model / none.log.bare.model, 1.06, 'the first step gives the 12% of the code, the second hit is not next', 1e-6);
+  const chosen = at(withCard(), damageInput(START_DAMAGE, 'card|1', 'act4', own.input.card));
+  assert.deepEqual(chosen.input.card, ['act4', 'act4', 'act7', 'act4', '', '']);
+  near(chosen.log.bare.model / none.log.bare.model, 1.05, 'the usual sums: 0% and 10%', 1e-6);
+  assert.equal(at(withCard(), damageInput(START_DAMAGE, 'card|0', '', own.input.card)).card[0], '', 'only the empty ones at the end go');
+  const typed = buildModel(withCard(), data, ui()).damage;
+  assert.equal(typed.input.combos.act4, '34.5', 'the mean of 12% and 57%');
+});
+
+test('a card with four steps starts anew after the last', () => {
+  const hits = ['act4', 'act2', 'act7', 'act4', 'act4'].map((skill, i) => hit(skill, `p${i}`, i + 1));
+  const at = comboSteps({ hits }, ['act4', 'act2', 'act7', 'act4'], [12, 22, 42, 57]);
+  assert.deepEqual(at, [12, 22, 42, 57, 12]);
+});
+
+test('a log without what the attack was shows no numbers, only why', () => {
+  const g = gear();
+  const other = structuredClone(g.panel);
+  other.balance += 1;
+  const page = (panels) => sectionOf(g, ui({ damageLog: { ...act4(5, 6), panels } }));
+  for (const [panels, kind, why] of [[[], 'none', '重新錄一場'], [[{ at: 1, panel: { balance: 46 }, states: {} }], 'none', '重新錄一場'], [[{ at: 1, panel: other, states: {} }], 'other', '不是同一套裝備']]) {
+    const { m, html } = page(panels);
+    assert.equal(m.damage.log.noPanel, kind);
+    assert.ok(html.includes(why) && html.includes('data-damage="target"') && !html.includes('模擬 DPS') && !html.includes('提升效益</h3>') && !html.includes('damage-try'), kind);
+  }
+});
+
+test('points of the panel the code does not explain are told, as they make the numbers too low', () => {
+  const html = (over) => { const g = gear(); const { unclassified } = buildModel(g, data, ui()).table; g.panel.parts.attackMax[1] += over - unclassified.attackMax; return sectionOf(g, ui()).html; };
+  assert.ok(html(16).includes('多 16 點') && html(16).includes('進一次自己的農場'));
+  const food = gear();
+  food.panel.parts.attackMax[1] += 116 - buildModel(food, data, ui()).table.unclassified.attackMax;
+  food.panel.str += 250;
+  food.panel.parts.str[1] += 250;
+  assert.ok(!sectionOf(food, ui()).html.includes('進一次自己的農場'), 'something that raises 力量 is on, and the attack with it');
+  assert.ok(!html(2).includes('進一次自己的農場') && !html(-20).includes('進一次自己的農場'));
+});
+
+test('太陽 and 日蝕 raise only the largest attack', () => {
+  assert.deepEqual([{}, { 1035: {} }, { 1037: {} }, { 1035: {}, 1225: { MCDSPA: '40' } }].map((self) => flatOf({ self, puppet: {}, on: {}, hp: 1 })), [[0, 0], [0, 40], [0, 40], [40, 80]]);
 });

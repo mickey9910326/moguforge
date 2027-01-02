@@ -1,10 +1,11 @@
 // Reads a combat log of mogugi (ndjson, one event a line) in the browser: the hits of the player with what was on the player, the puppet and the target at that moment.
 // Nothing is sent or stored. A log can be over 1 GB, so lines are dropped as they are read.
+import { POTION_SONG } from './buffs.js';
 import { COMBO, COMBO_SECONDS } from './damage.js';
 import { flatOf, raiseOf } from './damage-states.js';
 
 /** Skill ids of the player and of the puppet => the skill. */
-const SKILL = {
+export const SKILL = {
   __proto__: null, 54101: 'act2', 54151: 'act2', 54102: 'act1', 54152: 'act1', 54103: 'act4', 54153: 'act4', 54105: 'act7', 54155: 'act7',
   59161: 'strong', 59167: 'strong', 59162: 'gait', 59168: 'gait', 59163: 'finale', 59169: 'finale', 59164: 'weave', 59165: 'interlude',
   59120: 'rapid', 59121: 'artillery', 59122: 'cannon', 59123: 'scope', 54307: 'rain', 54303: 'cross', 54306: 'charge', 54305: 'retreat',
@@ -138,9 +139,9 @@ export function fightTime(log, target) {
 
 /**
  * [% of the card] for each hit. The game says it for each skill that counts, so it is only worked out for a log without that: there only a skill that is next on the card goes on; others neither count nor stop it, and too long without one starts it anew.
- * 第二幕 used less than about half a second after 第四幕 does not count either, which the seconds of the log cannot show. card: names of skills ('act4', …), empty for none.
+ * 第二幕 used less than about half a second after 第四幕 does not count either, which the seconds of the log cannot show. card: names of skills ('act4', …), empty for none. sums: % up to each step of it.
  */
-export function comboSteps({ cards, hits }, card) {
+export function comboSteps({ cards, hits }, card, sums = COMBO) {
   if (cards) return hits.map((h) => h.combo);
   let next = 0;
   let last = null;
@@ -150,7 +151,7 @@ export function comboSteps({ cards, hits }, card) {
     if (!seen.has(h.by)) {
       if (last !== null && h.at - last > COMBO_SECONDS) next = 0;
       const fits = h.skill === card[next];
-      seen.set(h.by, fits ? COMBO[Math.min(next, COMBO.length - 1)] : 0);
+      seen.set(h.by, fits ? sums[Math.min(next, sums.length - 1)] : 0);
       if (fits) { next = (next + 1) % card.length; last = h.at; }
     }
     return seen.get(h.by);
@@ -210,19 +211,17 @@ export function attackReader(log, gearPanel, attack, rule) {
   // The panel of the other weapon set has another balance.
   const bare = own ? log.panels.flatMap((p) => {
     const value = p.panel?.balance === gearPanel?.balance ? serverAttack(p.panel?.parts, rule) : null;
-    return value ? [{ at: p.at, value: value.map((v, i) => (attack[i] + v - own[i]) / grownOf({ self: p.states }) - flatOf({ self: p.states })) }] : [];
+    return value ? [{ at: p.at, value: value.map((v, i) => (attack[i] + v - own[i]) / grownOf({ self: p.states }) - flatOf({ self: p.states })[i]) }] : [];
   }) : [];
   if (!bare.length) return () => null;
   return (hit) => {
     const near = bare.reduce((best, p) => (Math.abs(p.at - hit.at) < Math.abs(best.at - hit.at) ? p : best));
-    return near.value.map((v) => (v + flatOf(hit)) * grownOf(hit));
+    return near.value.map((v, i) => (v + flatOf(hit)[i]) * grownOf(hit));
   };
 }
 
-/** 戰場的序曲 gives this much more than its state says while the potion of 攻擊力增加 (63) is on: 1.195 times in the panels of the logs of two characters, for both ends of the attack; just as much without it. */
-const SONG_MORE = 1.195;
 /** What 1 point of attack of the gear is in the panel with a song of `song` % on, which adds its percent to it too. potion: whether it is on, or how much of the time. */
-export const songFactor = (song, potion) => 1 + song / 100 * (1 + (SONG_MORE - 1) * Number(potion));
+export const songFactor = (song, potion) => 1 + song / 100 * (1 + (POTION_SONG - 1) * Number(potion));
 
 /** What 1 more point of attack was at that moment, with the song and the percents that were on. */
 const grownOf = (hit) => songFactor(number(hit.self, 680, 'MCMBAMAX'), 63 in hit.self) * raiseOf(hit, 63 in hit.self);

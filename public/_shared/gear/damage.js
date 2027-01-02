@@ -1,13 +1,11 @@
 // Damage of the skills of 旋律人偶師 and 幻變槍手, out of plain numbers: no gear, no page. How it was found and checked is in iruneko puppet-damage.md;
 // the gunner follows the same rules, checked with 3070 hits of seven logs of 2026-12-25.
 // The curve and the rule of the doubled piercing are read off the tool of eldisa (formulas only) and fit seven logs.
+import { POTION } from './buffs.js';
 
 /** The balance of the panel counts up to here; the mean roll of 2375 hits without a critical sat at 80%. */
 export const MOST_BALANCE = 80;
 const PIERCE = { least: 0, most: 9, each: 5 };
-/** What 物理攻擊力增加藥水 does to the attack of the player, but not to what the puppet has of its own. The panel leaves it out, all but what it adds to a song. In the wiki of mabinogiworld, and the
- * highest rolls on a wooden dummy before and after it was drunk fit it (2026-12-30). */
-export const POTION = 1.2;
 /** Added to what one song gives the puppet by the ego weapon (甦醒). The one for the minimum is not measured. */
 const AWAKE = { max: 60, min: 40, extra: 10 };
 /** The game stores what each step of 連續技能卡片 adds; these are the sums. */
@@ -84,6 +82,8 @@ export function attackOf({ owner, puppet }, song = 0) {
 }
 
 /**
+ * POTION is what 物理攻擊力增加藥水 does to the attack of the player, but not to what the puppet has of its own. The panel leaves it out, all but what it adds to a song. In the wiki of mabinogiworld,
+ * and the highest rolls on a wooden dummy before and after it was drunk fit it (2026-12-30).
  * stats: { owner: [min, max], puppet: { flat: [min, max], fixed: [min, max], spirit }, balance, mostBalance (instead of the usual cap), critRate, critDamage: { owner, puppet } (%), extra, arcana (%),
  *   weak, rage (% of the ego weapon), sharpness, rates: { [row]: { rate, times } }, final: [%], ownerFinal: [%], eyeMore: added to the factor of 槍手之眼 }.
  * now: what holds for this hit, all of it optional: { owner (instead of stats.owner), potion: whether 物理攻擊力增加藥水 is on, song, songExtra, awake, weak, rage: whether they count (potion, weak and rage may be a share of the hits), extra, critExtra, critDamage (more %), critLess: { owner, puppet } (% less), setsOff: { [row]: factor },

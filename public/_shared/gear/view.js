@@ -113,7 +113,7 @@ export function buildModel(gear, data, given) {
     gear, data, arcana, weaponSet, badge: data.arcana[classId]?.icon ? classId : null, table, procat, auto, values, circles, canTry: Boolean(changes), untold: tried ? procat.untoldOf(tried) : [],
     ogham: oghamFact(gear, data),
     relics: arcanaRelics(gear, data),
-    damage: ui.calc ? null : damageModel(gear, data, { table: sources, circles, ui }),
+    damage: ui.calc ? null : damageModel(gear, data, { table: sources, circles, ui, dolls: dolls.out === null ? null : statsOfDolls(totalOf(dolls.dolls, dolls.out ?? []).effects) }),
     info: basicInfo(gear, data),
     crit: critParts(gear, data, { totals: table.totals, weaponSet }),
     sharpness: sharpnessOf(gear, data, weaponSet),

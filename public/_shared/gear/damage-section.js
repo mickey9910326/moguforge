@@ -55,26 +55,33 @@ function othersNote({ others, target }) {
   return [...named.map((o) => `${esc(o.name)} ${small(share(o.damage), 1)}%`), ...(others.length > named.length ? [`其餘 ${rest >= 0.05 ? small(rest, 1) : '不到 0.1'}%`] : [])].join('<br>');
 }
 
+const NO_PANEL = {
+  none: '這份紀錄沒有能力值明細，照算會少一大半，所以不顯示結果。請用新版 mogugi 重新錄一場。',
+  other: '代碼的平衡性和紀錄裡的都不同，看起來不是同一套裝備，所以不顯示結果。請改用打這場時的裝備代碼。',
+};
+
 function logPart({ log, card, arcana }) {
   const { targets, target, rows, strikes, bare, full, all, factor, cards, other, seconds, active, noPanel, own, mean } = log;
   if (!target) return '<p class="g-warn">這份紀錄沒有讀到你的傷害。請用 mogugi 錄到完整進場的副本紀錄。</p>';
   const options = targets.slice(0, 20).map((t) => `<option value="${esc(t.id)}"${t.id === target.id ? ' selected' : ''}>${targetName(t)}・${big(t.damage)}</option>`).join('');
+  const picker = `<label class="g-dfield"><span>目標</span><select data-damage="target">${options}</select></label>`;
+  if (noPanel) return `${picker}<p class="g-warn">${NO_PANEL[noPanel]}</p>`;
   const off = (m, a) => (a ? percent((m / a - 1) * 100) : '—');
   const share = (r) => `${small(r.actual / full.actual * 100, 1)}%`;
   const line = (r) => `<tr><th scope="row">${esc(r.name)}</th><td>${off(r.model, r.actual)}</td><td>${r.hits}${r.crits ? `<small>暴擊 ${r.crits}</small>` : ''}</td><td>${number(r.model / r.hits)}</td><td>${number(r.actual / r.hits)}</td><td>${share(r)}</td></tr>`;
   const both = [[BARE, bare], [FULL, full]].map(([name, r]) => `<tr><th scope="row">${name}</th>${['model', 'actual'].map((k) => `<td>${big(r[k] / seconds)}${active ? `<small>活躍 ${big(r.active[k] / active)}</small>` : ''}</td>`).join('')}<td>${off(r.model, r.actual)}</td></tr>`).join('');
   const notes = [
-    ...(cards || card.length || !arcana.puppets ? [] : ['還沒選連續技能卡片，有放卡片的招式會少算。']),
+    ...(cards || !arcana.puppets ? [] : [card.length ? '紀錄沒有寫連續技獎勵，照上面的卡片順序推算，少數幾下會推錯。' : '還沒選連續技能卡片，有放卡片的招式會少算。']),
+    ...(cards || arcana.puppets ? [] : ['紀錄沒有寫連續技獎勵，沒有計入，十字槍擊與彈雨會少算一點。']),
     ...(factor !== 1 ? [`模擬已乘上 ×${factor}：這是從 ${arcana.logs} 場布里萊赫紀錄量出來的差距，<b>來源還不知道</b>。不乘的話誤差是 ${off(full.model / factor, full.actual)}。`] : []),
     ...(target.known ? [] : ['不知道這個目標的保護，當作 0，模擬會比實際高很多。']),
     ...(target.known?.guessed ? ['紀錄沒有寫是哪一隻木頭人，先當作「與雷楠的米勒同樣強健的木頭人」。打別隻的話模擬不準。'] : []),
     ...(arcana.notes[target.race] ? [`用紀錄核對過：${arcana.notes[target.race]}。`] : []),
-    ...(noPanel ? ['紀錄沒有面板明細（要 2026-12-24 之後的 mogugi），攻擊力改用代碼的數值。'] : []),
     ...(arcana.guns ? [`彈雨與迅捷連射裡的彈雨已乘上 ×${RAIN_MORE}，也是量出來的，來源還不知道。`] : []),
     'DPS 的時間和 mogugi 相同：從你的第一下到最後一下；活躍 DPS 再扣掉開場 5 秒、王無敵與你死亡的時間。',
     '代碼要和紀錄同一時間、同一套裝備才準。暴擊、連續技獎勵、連續攻擊與星塵有沒有發動，都照紀錄裡的實際結果。',
   ];
-  return `<label class="g-dfield"><span>目標</span><select data-damage="target">${options}</select></label>
+  return `${picker}
     <div data-live>${table('兩種算法的 DPS', 'damage-both', ['算法', '模擬 DPS', '實際 DPS', '誤差'], both, ' g-damageboth')}
     <div class="g-dtiles">${tile('戰鬥時間', clock(seconds), `活躍 ${clock(active)}`)}${tile('你的總傷害', big(all.actual), `DPS ${big(all.actual / seconds)}${active ? `<br>活躍 DPS ${big(all.active.actual / active)}` : ''}`)}${tile('未計入的傷害', `${small(other / target.damage * 100, 1)}%`, othersNote(log))}</div>
     ${rows.length ? table('模擬與實際傷害對照表', 'damage-log', ['招式', '誤差', '命中', '模擬每下', '實際每下', '占比'], [...rows, ...strikes].map(line).join('')) : `<p class="g-dim">沒有打中${arcana.name}的招式。</p>`}
@@ -109,22 +116,23 @@ function typedPart({ typed, input, outfit, strikes: has, arcana, back }) {
 
 /** ui.damageError: text of what went wrong with the file; ui.damageReading: while it is read. */
 export function damageSection(model, ui) {
-  const { arcana, stats, missing, log, input } = model;
+  const { arcana, stats, missing, log, input, unread } = model;
   if (!stats) return `<p class="g-dim">無法模擬，缺：${esc(missing.join('、'))}。</p>`;
   const lacks = missing.length ? `<p class="g-note g-warn">缺${esc(missing.join('、'))}，當作 0。</p>` : '';
+  const more = unread ? `<p class="g-note g-warn">遊戲面板的最大傷害比代碼算得出來的多 ${small(unread, 1)} 點，代表有東西沒讀到，模擬會偏低。最常見是農場擺設改過：進一次自己的農場，再重新複製代碼。</p>` : '';
   const file = `<div class="g-dfile"><label class="btn line"><input type="file" data-damage="file" accept=".ndjson,.gz"${ui.damageReading ? ' disabled' : ''}>${ui.damageReading ? '讀取中…' : log ? '換一份紀錄' : '讀取戰鬥紀錄'}</label>${log ? act('damage-clear', '改用手填') : ''}
     <small>mogugi 的 dungeon_….ndjson.gz，只在你的瀏覽器裡讀，不會上傳。</small></div>${ui.damageError ? `<p class="g-warn" role="alert">${esc(ui.damageError)}</p>` : ''}`;
-  return `${lacks}${file}${arcana.puppets && !log?.cards && !input.base ? cardBlock(model) : ''}${arcana.guns ? fieldsBlock(model) : ''}${log ? logPart(model) : typedPart(model)}
-    <h3>提升效益</h3><div data-live>${gainsBlock((log ?? model.typed).gains)}</div>
+  return `${lacks}${more}${file}${arcana.puppets && !log?.cards && !input.base ? cardBlock(model) : ''}${arcana.guns ? fieldsBlock(model) : ''}${log ? logPart(model) : typedPart(model)}
+    ${log?.noPanel ? '' : `<h3>提升效益</h3><div data-live>${gainsBlock((log ?? model.typed).gains)}</div>`}
     <p class="g-note">保護與銳利的算法依據玩家工具的實測，不是官方公布。物理攻擊力增加藥水當作主人攻擊力 +20%，依據玩家 wiki，並用木頭人的紀錄核對過。提升效益是目前的素質直接往上加，不管回音石取代、重疊與上限；連續攻擊與星塵是其他招式傷害的固定比例，不影響效益。未計入：防禦、防禦貫通，以及表上沒有的技能。</p>`;
 }
 
-/** What the player did in the card: the next ui.damage. id: of data-damage. */
-export function damageInput(damage = START_DAMAGE, id, value) {
+/** What the player did in the card: the next ui.damage. id: of data-damage. card: the one that is shown, when none was chosen yet. */
+export function damageInput(damage = START_DAMAGE, id, value, card = ['', '', '', '', '', '']) {
   const [name, at] = id.split('|');
   if (name === 'count') return { ...damage, counts: { ...damage.counts, [at]: value } };
   if (name === 'cover') return { ...damage, cover: { ...damage.cover, [at]: value } };
   if (name === 'combo') return { ...damage, combos: { ...damage.combos, [at]: value } };
-  if (name === 'card') return { ...damage, combos: {}, card: damage.card.map((c, i) => (i === Number(at) ? value : c)) };
+  if (name === 'card') return { ...damage, combos: {}, card: (damage.card ?? card).map((c, i) => (i === Number(at) ? value : c)) };
   return { ...damage, [name]: value };
 }

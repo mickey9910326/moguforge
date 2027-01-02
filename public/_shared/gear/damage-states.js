@@ -1,6 +1,6 @@
 // The buffs and debuffs of 傷害模擬: what each one does, how a log shows it, and how often it was on. combat-log.js reads the same ones hit by hit; the tests hold the two together.
 // What the attack does with them was checked with 1755 panels of 14 logs of 2026-12: (gear + points) × song × each percent, all the percents 1.2 times with the potion.
-import { POTION } from './damage.js';
+import { POTION, ROAR, SUN } from './buffs.js';
 
 const of = (side, id, value) => (h) => (id in h[side] ? value(h[side][id] ?? {}) : null);
 const param = (key, times = 1) => (p) => (Number(p[key]) || 0) * times;
@@ -14,7 +14,7 @@ const either = (a, b) => (h) => { const [x, y] = [a(h), b(h)]; return x && y ? {
  */
 export const STATES = [
   { key: 'potion', name: '物理攻擊力增加藥水', does: 'potion', on: of('self', 63, () => 20), usual: 20 },
-  { key: 'roar', name: '戰吼', does: 'attack', on: of('self', 900206, () => 35), usual: 35 }, // the game has no state for it: mogugi writes one; the % is what the game says
+  { key: 'roar', name: '戰吼', does: 'attack', on: of('self', 900206, () => ROAR), usual: ROAR }, // the game has no state for it: mogugi writes one; the % is what the game says
   { key: 'awake', name: '力量團聚（覺醒）', does: 'attack', on: of('self', 516, param('SOP_DMG_MINMAX')), usual: 15 },
   { key: 'keen', name: '銳利', does: 'attack', on: of('self', 511, param('SSAD')), usual: 12 },
   { key: 'seed', name: '種子燃燒（倉鼠）', does: 'flat', on: of('self', 1225, param('MCDSPA')), usual: 40 },
@@ -47,8 +47,8 @@ export const STATES = [
 ];
 /** What the percents that were on multiply the attack by, for a hit of a log. */
 export const raiseOf = (hit, potion) => STATES.filter((s) => s.does === 'attack').reduce((n, s) => n * (1 + (s.on(hit) ?? 0) / 100 * (potion ? POTION : 1)), 1);
-/** The points of attack that were on. 太陽 and 日蝕 of 特別的日月之神服裝 are two states of it that give the same. */
-export const flatOf = (hit) => STATES.filter((s) => s.does === 'flat').reduce((n, s) => n + (s.on(hit) ?? 0), 0) + (1035 in hit.self || 1037 in hit.self ? 40 : 0);
+/** The points of attack that were on, [min, max]. 太陽 and 日蝕 of 特別的日月之神服裝 are two states of it that give the same. */
+export const flatOf = (hit) => { const all = STATES.filter((s) => s.does === 'flat').reduce((n, s) => n + (s.on(hit) ?? 0), 0); return [all, all + (1035 in hit.self || 1037 in hit.self ? SUN : 0)]; };
 export const statesOf = (arcana) => STATES.filter((s) => !s.only || arcana[s.only]);
 
 const { round } = Math;

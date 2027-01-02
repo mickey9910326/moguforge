@@ -1,11 +1,12 @@
 // 傷害模擬: puts together the numbers of the gear, a log or what is typed, and what a bit more of each thing would give.
+import { withoutBuffs } from './buffs.js';
 import { COMBO, hitDamage, skillOf, sunMoon } from './damage.js';
 import { averageOf, coverOf, effectText, flatOf, statesOf } from './damage-states.js';
 import { SIMULATED } from './damage-arcana.js';
 import { gainsOf } from './damage-gains.js';
 import { finalAt } from './damage-input.js';
 import { expectedStrikes, setOffBy, strikesOf } from './damage-strikes.js';
-import { attackReader, comboSteps, fightTime, hitState, skillKeys, songFactor, targetsOf } from './combat-log.js';
+import { SKILL, attackReader, comboSteps, fightTime, hitState, serverAttack, skillKeys, songFactor, targetsOf } from './combat-log.js';
 import { rateRows } from './rates.js';
 import { wornItems } from './sources.js';
 
@@ -22,16 +23,28 @@ const DUMMY_LIFE = 1e8;
 const knownOf = ({ race, life }) => TARGETS[race] ?? (race === null && life === DUMMY_LIFE ? { ...TARGETS[4861], guessed: true } : null);
 export const CARD_SKILLS = [['act1', '第一幕'], ['act2', '第二幕'], ['act4', '第四幕'], ['act7', '第七幕']];
 const NO_CARD = ['', '', '', '', '', ''];
-/** null, or a key that is not there: the usual number of the arcana. values: how much a state does, only out of a log. manual: typed numbers although a log is there. base: what the log came to with the same numbers. */
-export const START_DAMAGE = { song: null, protection: null, seconds: null, critRate: null, other: null, counts: {}, cover: {}, combos: {}, values: {}, times: null, base: null, manual: false, card: NO_CARD, target: null, field1: '10', field2: '55' };
+/** null, or a key that is not there: the usual number of the arcana, and for the card the one of the code. values: how much a state does, only out of a log. manual: typed numbers although a log is there. base: what the log came to with the same numbers. */
+export const START_DAMAGE = { song: null, protection: null, seconds: null, critRate: null, other: null, counts: {}, cover: {}, combos: {}, values: {}, times: null, base: null, manual: false, card: null, target: null, field1: '10', field2: '55' };
 
 const typed = (text, most, least = 0) => { const n = Number(text); return String(text ?? '').trim() !== '' && Number.isFinite(n) && n >= least && n <= most ? n : null; };
 export const MOST = { song: 200, protection: 10000, seconds: 3600, count: 100000, field: 100, cover: 100, critRate: 100, other: 100000, combo: 100 };
-const cardOf = ({ card }) => (card.every((c) => c === '') ? [] : card);
+/** The combo card in use when the code was made: { card: six names, '' for one that does not count or is not there, sums: % up to each step }, null when the code has none. */
+function codeCard(gear) {
+  const steps = gear.comboCard;
+  if (!steps?.length) return null;
+  const names = steps.map(({ skill }) => (CARD_SKILLS.some(([key]) => key === SKILL[skill]) ? SKILL[skill] : ''));
+  let sum = 0;
+  return { card: NO_CARD.map((_, i) => names[i] ?? ''), sums: steps.map(({ bonus }) => (sum += bonus)) };
+}
+
+/** Without the empty ones at the end: a card may have four steps, and starts anew after the last. */
+const cardOf = ({ card }) => card.slice(0, card.findLastIndex((c) => c !== '') + 1);
+/** What the card of the code adds, or the usual sums for one that was put together on the page. */
+const sumsOf = (card, own) => (own && own.card.join() === [...card, ...NO_CARD].slice(0, NO_CARD.length).join() ? own.sums : COMBO);
 
 /** Without a log the mean of a full round of the card. */
-function meanCombo(card, skill) {
-  const at = card.flatMap((c, i) => (c === skill ? [COMBO[i]] : []));
+function meanCombo({ card, sums }, skill) {
+  const at = card.flatMap((c, i) => (c === skill ? [sums[i]] : []));
   return at.length ? at.reduce((n, v) => n + v, 0) / at.length : 0;
 }
 
@@ -46,11 +59,11 @@ const wearsSunMoon = (gear, data, weaponSet) => wornItems(gear, weaponSet).some(
 
 const cache = new WeakMap();
 /** All hits on one target with their skill and state, `source` and `rate` for one that another set off; reading them again for each thing that is typed would be slow. */
-function hitsOf(log, target, card, { gear, attack, circles, strikes, arcana, worn }) {
+function hitsOf(log, target, card, { gear, attack, circles, strikes, arcana, worn, sums }) {
   const known = cache.get(log);
-  const key = JSON.stringify([target.id, card, attack, circles, arcana.name]);
+  const key = JSON.stringify([target.id, card, sums, attack, circles, arcana.name]);
   if (known?.key === key && known.gear === gear) return known.hits;
-  const [keys, combos, read, setOff] = [skillKeys(log.hits), comboSteps(log, card), attackReader(log, gear.panel, attack, arcana.by), setOffBy(log.hits, strikes)];
+  const [keys, combos, read, setOff] = [skillKeys(log.hits), comboSteps(log, card, sums), attackReader(log, gear.panel, attack, arcana.by), setOffBy(log.hits, strikes)];
   const { protection = 0, pierceResist = 0 } = target.known ?? {};
   const own = new Set(arcana.skills.map((s) => s.key));
   const at = new Map();
@@ -104,7 +117,7 @@ function fromLog(log, input, context) {
   return {
     targets, target, factor, own: own && { ...own, base: { bare: mean.bare / mean.seconds, full: mean.full / mean.seconds } }, mean, cards: log.cards, rows: skillRows.filter((r) => r.hits), strikes: strikeRows.filter((r) => r.hits), bare, full, all, seconds: Math.max(1, time.seconds), active: Math.max(0, time.active),
     other: target.damage - full.actual, others: othersOf(hits.filter((h) => !h.key && !h.source), data),
-    noPanel: mine.length > 0 && mine.every((h) => !h.now.owner), gains: gainsOf(stats, total, arcana.gains(data)),
+    noPanel: mine.length > 0 && mine.every((h) => !h.now.owner) && (log.panels.some((p) => serverAttack(p.panel?.parts, arcana.by)) ? 'other' : 'none'), gains: gainsOf(stats, total, arcana.gains(data)),
   };
 }
 
@@ -114,14 +127,14 @@ export const cardSkills = ({ skills, puppets }) => (puppets ? CARD_SKILLS : skil
 const comboName = (skill) => skill.card ?? skill.talent;
 
 /** What is typed, with the usual numbers of the arcana for the rest, all as text. */
-function filledIn(input, { arcana, stats, card }) {
+function filledIn(input, { arcana, stats, card, sums }) {
   const { usual, skills } = arcana;
   const all = (names, own, other) => Object.fromEntries(names.map((k) => [k, own[k] ?? String(other[k] ?? 0)]));
   const names = cardSkills(arcana).map(([k]) => k);
   return {
     ...input, song: input.song ?? String(usual.song), protection: input.protection ?? String(BRILEITH.protection), seconds: input.seconds ?? '60', critRate: input.critRate ?? text(stats.critRate), other: input.other ?? '0',
     counts: all(skills.map((s) => s.key), input.counts, usual.counts), cover: all(statesOf(arcana).map((s) => s.key), input.cover, usual.cover),
-    combos: all(names, input.combos, card.length ? Object.fromEntries(names.map((k) => [k, text(meanCombo(card, k))])) : usual.combos), times: input.times ?? arcana.unknown ?? 1,
+    combos: all(names, input.combos, card.length ? Object.fromEntries(names.map((k) => [k, text(meanCombo({ card, sums }, k))])) : usual.combos), times: input.times ?? arcana.unknown ?? 1,
   };
 }
 
@@ -151,7 +164,7 @@ function fromTyped(input, { stats: gearStats, data, outfit, strikes, arcana, cir
     const { now, flat, raise } = averageOf(arcana, { cover, values, protection: typed(input.protection, MOST.protection) ?? 0, circles });
     const grown = raise * songFactor(song, now.potion);
     const base = { ...now, song, extra: now.extra + suitExtra, awake: song > 0, ...(guns && { field: fieldOf(input, stats), aim: 1 + stats.aim / 100 }) };
-    return (key, s) => hitDamage(key, s, { ...base, owner: s.owner.map((v) => (v + flat + suitAttack + other) * grown), combo: typed(input.combos[comboName(skillOf(key))], MOST.combo) ?? 0 });
+    return (key, s) => hitDamage(key, s, { ...base, owner: s.owner.map((v, i) => (v + flat + i * suitAttack + other) * grown), combo: typed(input.combos[comboName(skillOf(key))], MOST.combo) ?? 0 });
   };
   const usual = hitsWith(cover);
   const rows = skills.map(({ key, name }) => { const d = usual(key, stats); return { key, name, count: counts[key], ...Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v * times])) }; });
@@ -176,7 +189,7 @@ function measured(mine, { target, seconds, factor, input }, { arcana, stats, att
   const { cover, values } = coverOf(hits, arcana);
   const other = share(({ raw, now }) => {
     if (!now.owner) return 0;
-    const [low, high] = now.owner.map((v, i) => v / now.grown - flatOf(raw) - stats.owner[i]);
+    const [low, high] = now.owner.map((v, i) => v / now.grown - flatOf(raw)[i] - stats.owner[i]);
     return low * 0.1 + high * 0.9; // about what each end does to a hit, with the critical ones
   });
   const count = (key) => mine.filter((h) => h.key === key).length;
@@ -189,12 +202,25 @@ function measured(mine, { target, seconds, factor, input }, { arcana, stats, att
   };
 }
 
-/** null for an arcana it cannot do. Else { arcana: of SIMULATED, missing, stats, outfit, card, strikes, log, typed }; stats null when `missing` makes it impossible. */
-export function damageModel(gear, data, { table, circles, ui }) {
+/** From here on a difference is more than what is rounded: points of 最大傷害, and of 力量 and the like. */
+const UNREAD = 5;
+/** How much more 最大傷害 the panel of the code has than the gear and the known buffs, 0 when that is little or cannot be told. */
+function unreadOf(gear, table, dolls) {
+  // A buff that raises 力量 and the like raises the attack with it, by how much nobody can tell here.
+  if (['str', 'int', 'dex', 'will', 'luck'].some((stat) => Math.abs(table.unclassified?.[stat] ?? 0) >= UNREAD)) return 0;
+  const buffs = withoutBuffs(gear, table, dolls);
+  const gap = buffs ? buffs.gaps?.attackMax : table.unclassified?.attackMax;
+  return gap >= UNREAD ? gap : 0;
+}
+
+/** null for an arcana it cannot do. Else { arcana: of SIMULATED, missing, stats, outfit, card, strikes, unread: of unreadOf(), log, typed }; stats null when `missing` makes it impossible. dolls: what those that are out give, null when that was not read. */
+export function damageModel(gear, data, { table, circles, ui, dolls = {} }) {
   const arcana = SIMULATED[gear.profile?.multiClass?.currentClassId];
   if (!arcana) return null;
   const { weaponSet, ranks, manual } = ui;
-  const input = ui.damage ?? START_DAMAGE;
+  const own = codeCard(gear);
+  const given = ui.damage ?? START_DAMAGE;
+  const input = { ...given, card: given.card ?? own?.card ?? NO_CARD };
   const log = input.manual ? null : ui.damageLog;
   const rates = rateRows(gear, data, { weaponSet, ranks, manual, circles, totals: table.totals });
   const start = log?.hits[0]?.at;
@@ -203,12 +229,14 @@ export function damageModel(gear, data, { table, circles, ui }) {
   const { stats, missing } = arcana.stats(gear, data, { table: { ...table, finalDamage }, rates, weaponSet, ranks });
   if (!stats) return { arcana, stats, missing, input };
   const card = arcana.puppets ? cardOf(input) : [];
+  const sums = sumsOf(card, own);
+  const unread = dolls ? unreadOf(gear, table, dolls) : 0;
   const outfit = wearsSunMoon(gear, data, weaponSet);
   const strikes = strikesOf(gear, data);
   // The panel of the code has what was on when it was made, like a song, which the totals leave out.
   const attack = ['attackMin', 'attackMax'].map((key, i) => stats.owner[i] + (table.unclassified?.[key] ?? 0));
-  const context = { gear, data, arcana, stats, attack, card, outfit, strikes, worn: new Set((gear.conditions ?? []).map((c) => c?.id)), circles: Object.fromEntries(rates.filter((r) => r.circle && r.circleField).map((r) => [r.key, r.circle])) };
-  if (log) return { arcana, stats, missing, input, card, outfit, strikes, log: fromLog(log, input, context) };
+  const context = { gear, data, arcana, stats, attack, card, sums, outfit, strikes, worn: new Set((gear.conditions ?? []).map((c) => c?.id)), circles: Object.fromEntries(rates.filter((r) => r.circle && r.circleField).map((r) => [r.key, r.circle])) };
+  if (log) return { arcana, stats, missing, input, card, outfit, strikes, unread, log: fromLog(log, input, context) };
   const filled = filledIn(input, context);
-  return { arcana, stats, missing, input: filled, card, outfit, strikes, back: Boolean(ui.damageLog), typed: fromTyped(filled, context) };
+  return { arcana, stats, missing, input: filled, card, outfit, strikes, unread, back: Boolean(ui.damageLog), typed: fromTyped(filled, context) };
 }

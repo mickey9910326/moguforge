@@ -505,7 +505,7 @@ result.addEventListener('input', (e) => {
     readDamageLog(e.target.files[0]);
   } else if (damage) {
     const { type, checked, value } = e.target;
-    ui.damage = damageInput(ui.damage, damage, type === 'checkbox' ? checked : value);
+    ui.damage = damageInput(ui.damage, damage, type === 'checkbox' ? checked : value, model.damage.input.card);
     update(type === 'number' ? 'damage' : undefined);
   } else if (gain) {
     ui.gains = { ...ui.gains, [gain]: e.target.value };
