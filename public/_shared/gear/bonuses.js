@@ -181,13 +181,15 @@ export function oghamList(gear, data) {
   });
 }
 
-/** The first three runes form a combination; its strength is the sum of their levels. Six characters: none fits with runes 1, 3 and 5. */
+/** The first three runes form a combination; its strength is the sum of their levels. Six characters: none fits with runes 1, 3 and 5.
+ * Runes 2 and 3 count in either order: a player with them swapped got the states of the combination in the game. */
 export function oghamCombo(gear, data) {
   const runes = [1, 2, 3].map((slot) => list(gear.ogham).find((o) => o.slot === slot));
   if (runes.some((r) => !r)) return null;
   const points = runes.reduce((n, r) => n + r.level, 0);
+  const [first, second, third] = runes.map((r) => r.kind);
   return data.oghamCombos.find((c) => c.class_id === gear.profile?.multiClass?.currentClassId
-    && [c.frame1_id, c.frame3_id, c.frame5_id].every((id, i) => id === runes[i].kind) && c.rarity_point === points) ?? null;
+    && c.frame1_id === first && [[c.frame3_id, c.frame5_id], [c.frame5_id, c.frame3_id]].some(([x, y]) => x === second && y === third) && c.rarity_point === points) ?? null;
 }
 
 /** Option of a relic: relic_of_murias, share per level, skill, variable, unit of the shown number. */

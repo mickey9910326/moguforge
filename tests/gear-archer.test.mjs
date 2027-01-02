@@ -102,6 +102,17 @@ test('the combination is read from the first three runes', () => {
   assert.equal(oghamCombo(gear(), data)?.local_name, '流水射擊:激流');
 });
 
+test('runes 2 and 3 form the combination in either order, rune 1 keeps its place', () => {
+  const at = (slot) => gear().ogham.find((o) => o.slot === slot);
+  const worn = (...from) => ({ ...gear(), ogham: from.map((slot, i) => ({ ...at(slot), slot: i + 1 })) });
+  const levels = (g) => g.ogham.reduce((n, o) => n + o.level, 0);
+  assert.equal(levels(worn(1, 3, 2)), 7);
+  assert.equal(oghamCombo(worn(1, 3, 2), data)?.local_name, '流水射擊:激流');
+  assert.equal(oghamCombo(worn(2, 1, 3), data), null);
+  const twice = { ...gear(), ogham: [at(1), at(2), { ...at(2), slot: 3, level: at(3).level }] };
+  assert.equal(oghamCombo(twice, data), null);
+});
+
 test('the page has the command, and typed circle numbers reach both it and the rates', () => {
   const m = model(gear(), ui({ manual: { circleMagnum: 50 } }));
   assert.ok(renderSections(m, ui()).command.includes('!alchshooter_dmg_calc'));
