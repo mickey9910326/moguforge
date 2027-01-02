@@ -61,14 +61,14 @@ test('the bonus of the gun itself multiplies the finished rate, the bullet cap i
   assert.deepEqual([o.bulletHit.weapon, o.bulletHit.total, o.charge.total], [0, 130.8, 272]);
 });
 
-test('槍手之眼 raises the damage by 5% of the bullet cap, without what the gun multiplies by and without the sync', () => {
+test('槍手之眼 raises the damage by 5% of the bullet cap, with what the gun multiplies by and without the sync', () => {
   const d = buildGearData({ skill_rank: [rank(54307, 15, { var2: 100, var8: 600, var9: 120 }, '100% 120% 600%'), rank(59124, 15, { var3: 1, var4: 0.05 }, '以100%的傷害攻擊目標 倍率限制的5%'), rank(59124, 14, { var3: 1, var4: 0.04 }, '100% 4%')],
     metalware_ability: [reforge(5430708, 'SkillVar8:54307', 5)], arcana_level: [{ class_id: 7, arcana_level: 10, var4: 10, description: '幻變槍手技能傷害增加{3}%' }] });
   const at = { ...gun, profile: { multiClass: { currentClassId: 7, classes: [{ classId: 7, arcanaLevel: 10 }] } }, skillRanks: { ...gun.skillRanks, 59124: 15 } };
   const eye = (gear, manual = {}) => by(rateRows(gear, d, { manual })).eye;
-  assert.deepEqual([eye(at).total, eye(at).combined], [5, 30.5]); // (600 + 10) * 5%
-  assert.equal(eye(at, { circleBulletCap: 50 }).combined, 33);
-  assert.equal(eye({ ...at, skillRanks: { ...at.skillRanks, 59124: 14 } }).combined, 24.4);
+  assert.deepEqual([eye(at).total, eye(at).combined], [5, 36.6]); // (600 + 10) * 1.2 * 5%
+  assert.equal(eye(at, { circleBulletCap: 50 }).combined, 39.6);
+  assert.equal(eye({ ...at, skillRanks: { ...at.skillRanks, 59124: 14 } }).combined, 29.28);
 });
 
 test('every row lists what it is made of, and whether the game client shows how the parts combine', () => {

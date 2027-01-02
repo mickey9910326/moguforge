@@ -5,6 +5,9 @@ import { loadGearData } from './data.js';
 import { loadDebugData, loadExtraData } from './extra-data.js';
 import { buildModel, DEBUG_CARDS, mergeFormulas, nextUi, rateFormulas, renderPage, renderSections } from './view.js';
 import { CALC_KEY, CARDS, createFolds, INNER } from './folds.js';
+import { readLogFile } from './combat-log.js';
+import { START_DAMAGE, noStates } from './damage-model.js';
+import { damageInput } from './damage-section.js';
 import { shownPart } from './gains-section.js';
 import { GAINS, START_GAINS, amountOf, isZero, pickStep, stepBy, tryOut, undoTrial, stepAmount } from './gains.js';
 import { foldAll, foldOpen, isUntouched } from './procat-section.js';
@@ -133,7 +136,7 @@ function update(keep) {
     if (html !== shown[id]) draw(id, html);
   }
   if (keep === 'rates') refreshRates(next.rates);
-  if (keep === 'gains') refreshGains(next.gains);
+  if (keep === 'gains' || keep === 'damage') refreshLive(keep, next[keep]);
   if (keep === 'fields') refreshFields(next.fields);
   const formulas = $('.g-raised', result);
   if (formulas) formulas.innerHTML = rateFormulas(model.rates);
@@ -152,11 +155,11 @@ function refreshRates(html) {
 }
 
 /** While an amount is typed: all that changes in the card is marked, and no input is in it. */
-function refreshGains(html) {
+function refreshLive(id, html) {
   const fresh = document.createElement('template');
   fresh.innerHTML = html;
   const now = [...fresh.content.querySelectorAll('[data-live]')];
-  $('[data-section="gains"]', result).querySelectorAll('[data-live]').forEach((el, i) => { if (el.innerHTML !== now[i].innerHTML) el.innerHTML = now[i].innerHTML; });
+  $(`[data-section="${id}"]`, result).querySelectorAll('[data-live]').forEach((el, i) => { if (el.innerHTML !== now[i].innerHTML) el.innerHTML = now[i].innerHTML; });
 }
 
 /** While a field of the command is typed in: whether it was changed, and how many of its group were. The inputs stay. */
@@ -175,10 +178,24 @@ function refreshFields(html) {
 
 function selectorOf(el) {
   if (el.dataset?.act?.endsWith('-all')) return '[data-act$="-all"]'; // 全部展開 turns into 全部收合
-  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'doll', 'dollstep', 'dollscope', 'dolleffect', 'dollpreset', 'curiosity', 'fieldfold', 'reset', 'tried']) {
+  for (const name of ['select', 'fold', 'set', 'gearset', 'look', 'open', 'act', 'rank', 'field', 'blessing', 'met', 'circles', 'chart', 'try', 'step', 'gainstep', 'gain', 'gaintab', 'gaincol', 'gainview', 'gainmost', 'pick', 'doll', 'dollstep', 'dollscope', 'dolleffect', 'dollpreset', 'curiosity', 'damage', 'fieldfold', 'reset', 'tried']) {
     if (el.dataset?.[name] !== undefined) return `[data-${name}="${CSS.escape(el.dataset[name])}"]`;
   }
   return null;
+}
+
+/** The log is read in the browser and goes nowhere. */
+async function readDamageLog(file) {
+  if (!file) return;
+  const run = reading;
+  Object.assign(ui, { damageReading: true, damageError: '' });
+  update();
+  let log = null;
+  try { log = await readLogFile(file); } catch (e) { console.error(e); }
+  if (run !== reading) return; // another gear by now
+  Object.assign(ui, { damageReading: false, damageError: log?.me ? '' : log ? '這不是 mogugi 的副本紀錄，或紀錄裡找不到你的角色。' : '檔案讀不出來，可能已經損壞。' });
+  if (log?.me) { ui.damageLog = log; ui.damage = { ...damageInput(ui.damage, 'target', null), manual: false }; }
+  update();
 }
 
 async function copyCommand() {
@@ -375,6 +392,11 @@ const ACTIONS = {
     ui.gains = { ...ui.gains, ...Object.fromEntries(GAINS.filter((g) => g.part === key).map((g) => [g.id, START_GAINS[g.id]])) };
     update();
   },
+  'damage-clear': () => { ui.damageLog = null; ui.damageError = ''; update(); },
+  'damage-usual': () => { ui.damage = { ...START_DAMAGE, manual: Boolean(ui.damageLog) }; update(); },
+  'damage-none': () => { ui.damage = noStates(model.damage.arcana, model.damage.input); update(); },
+  'damage-try': () => { ui.damage = { ...model.damage.log.own, manual: true }; update(); },
+  'damage-back': () => { ui.damage = { ...START_DAMAGE, field1: ui.damage.field1, field2: ui.damage.field2, card: ui.damage.card, target: ui.damage.target }; update(); },
   'dolls-best': () => { ui.dolls = model.dolls.best().bots; update(); },
   'dolls-none': () => { ui.dolls = []; update(); },
   'close-all': () => { ui.open = new Set(); update(); },
@@ -473,12 +495,18 @@ result.addEventListener('keydown', (e) => {
 });
 
 result.addEventListener('input', (e) => {
-  const { field, rank, blessing, met, circles, gearset, gain, gaincol, gainview, gainmost, pick } = e.target.dataset;
+  const { field, rank, blessing, met, circles, gearset, gain, gaincol, gainview, gainmost, pick, damage } = e.target.dataset;
   if (field) {
     // A half-typed or cleared number goes back to the automatic or default value.
     const value = e.target.type === 'checkbox' ? Number(e.target.checked) : e.target.value === '' ? NaN : Number(e.target.value);
     if (Number.isFinite(value) && !isUntouched(field, value, model)) ui.manual[field] = value; else delete ui.manual[field];
     update(e.target.closest('[data-section]').dataset.section);
+  } else if (damage === 'file') {
+    readDamageLog(e.target.files[0]);
+  } else if (damage) {
+    const { type, checked, value } = e.target;
+    ui.damage = damageInput(ui.damage, damage, type === 'checkbox' ? checked : value, model.damage.input.card);
+    update(type === 'number' ? 'damage' : undefined);
   } else if (gain) {
     ui.gains = { ...ui.gains, [gain]: e.target.value };
     const counts = amountOf(gain, e.target.value) !== null;

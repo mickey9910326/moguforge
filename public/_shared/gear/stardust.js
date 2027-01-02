@@ -23,6 +23,22 @@ const STEPS = [
 /** DamageRate of the grade. */
 export const gradeDamage = (grade) => (grade >= 15 ? 1.2 : grade >= 11 ? 1.1 : grade >= 6 ? 1.05 : 1);
 
+/**
+ * 爆破 and 閃焰 as hits: [{ id, name, kind: which attacks set it off, chance (%), rate: share of their damage, on: null when the switch was not read }].
+ * (the skill + 動力) × the grade fits the logs to the point. The bonus of a shape is not in: no log has one.
+ */
+export function supportStrikes({ grade, levels = [], enabled }, data) {
+  return [['single', 0], ['area', 1]].flatMap(([kind, i]) => {
+    const rank = grade && levels[i] ? data.rank(FIRST_SKILL + i, levels[i], 'base') : null;
+    if (!rank) return [];
+    const step = (effect) => (levels[effect] ? STEPS[effect - 5][0][2][levels[effect] - 1] : 0);
+    return [{
+      id: FIRST_SKILL + i, name: data.skills[FIRST_SKILL + i]?.local_name ?? NAMES[i], kind, chance: Number(rank.var1) + step(5 + i),
+      rate: (Number(rank.var2) + step(10 + i) / 100) * gradeDamage(grade), on: enabled ? enabled.includes(i + 1) : null,
+    }];
+  });
+}
+
 /** [{ id, name, level, text }] of the effects that are open. text: what it does at its level, null when it does nothing or is not known. */
 export function supportList({ levels = [] }, data) {
   return levels.map((level, i) => {

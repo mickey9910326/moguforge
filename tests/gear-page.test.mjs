@@ -301,7 +301,7 @@ const openOf = (folds, narrow) => CARDS.filter((id) => folds.isOpen(id, narrow))
 
 test('a wide page starts open, a one-column page with the overview only', () => {
   const folds = createFolds(memory());
-  assert.deepEqual(openOf(folds, false), ['overview', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'astrology', 'procat', 'todo', 'compare', 'unread'], 'all but the part for checking, which has the last two in it, and the small cards');
+  assert.deepEqual(openOf(folds, false), ['overview', 'damage', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'astrology', 'procat', 'todo', 'compare', 'unread'], 'all but the part for checking, which has the last two in it, and the small cards');
   assert.deepEqual(openOf(folds, true), ['overview', 'compare', 'unread'], 'one column');
 });
 
@@ -329,7 +329,7 @@ test('what the player folds is remembered; what the page opens by itself is not'
   folds.show('detail');
   assert.deepEqual(openOf(folds, true), ['stats', 'detail', 'compare', 'unread']);
   assert.deepEqual(openOf(createFolds(store), true), ['stats', 'compare', 'unread']);
-  assert.deepEqual(openOf(createFolds(store), false), ['gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'astrology', 'procat', 'todo', 'compare', 'unread'], 'the same choices in a wide window');
+  assert.deepEqual(openOf(createFolds(store), false), ['damage', 'gains', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'astrology', 'procat', 'todo', 'compare', 'unread'], 'the same choices in a wide window');
   folds.set('detail', false);
   folds.show('detail');
   assert.ok(folds.isOpen('detail', true) && !createFolds(store).isOpen('detail', false));
@@ -351,13 +351,13 @@ test('each card has a real button that controls its body, with nothing but the t
   Object.assign(g.panel.parts, { attackMax: [0], attackMin: [0] });
   const m = buildModel(g, data, u);
   const html = renderPage(m, u, (id) => id !== 'total');
-  for (const id of CARDS.filter((c) => !['compare', 'unread', 'debug', 'gains', 'astrology', 'pets', 'traits'].includes(c))) {
+  for (const id of CARDS.filter((c) => !['compare', 'unread', 'debug', 'damage', 'gains', 'astrology', 'pets', 'traits'].includes(c))) {
     const open = id !== 'total';
     assert.ok(html.includes(`<button type="button" class="g-head" data-fold="${id}" aria-expanded="${open}" aria-controls="gear-${id}-body">`), id);
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
   }
   const titles = (page) => [...page.matchAll(/<button type="button" class="g-head"[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner);
-  const all = ['綜合資訊', '基本資訊', '素質資訊', '秘法技能倍率', '破防數值<span class="g-tag">試算</span>', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
+  const all = ['綜合資訊', '傷害模擬<span class="g-tag">測試中</span>', '基本資訊', '素質資訊', '秘法技能倍率', '破防數值<span class="g-tag">試算</span>', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
   assert.deepEqual(titles(html), all);
   assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
   const other = buildModel(gear(5), data, u);
@@ -463,5 +463,5 @@ test('the page ends with what is still to come', () => {
   const html = page(gear());
   const last = html.slice(html.lastIndexOf('<section'));
   assert.match(last, /^<section class="card g-todo" id="gear-todo">.*>Todo<\/button>/);
-  assert.deepEqual([...last.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), ['編輯素質', '理論傷害計算']);
+  assert.deepEqual([...last.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]), ['編輯素質']);
 });

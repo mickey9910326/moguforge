@@ -461,6 +461,33 @@ label.g-thing, .g-thing label { cursor: pointer; }
 .g-fold { display: block; width: 100%; min-height: 32px; padding: 0 0 0 20px; border: 0; background: none; color: var(--ink); font: 500 14px var(--font-body); text-align: left; cursor: pointer; position: relative; }
 .g-fold::before { content: "▸"; position: absolute; left: 3px; color: var(--gear-value); }
 .g-fold[aria-expanded="true"]::before { content: "▾"; }
+/* 傷害模擬 */
+.g-dfile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.g-dfile label { position: relative; cursor: pointer; }
+.g-dfile input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.g-dfile label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g-dfile small { color: var(--muted); }
+.g-dfields { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.g-dfield { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.g-dfield > span { flex: none; }
+.g-dfield input { width: 88px; min-height: 34px; }
+.g-dfield select { min-width: 0; min-height: 34px; }
+.g-dbuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.g-dcard { display: grid; grid-template-columns: repeat(6, minmax(0, 104px)); gap: 6px; }
+:is(.g-dcard, .g-dareas) { margin: 0; padding: 0; border: 0; min-width: 0; }
+:is(.g-dcard, .g-dareas) legend { padding: 0; margin-bottom: 6px; font-size: 14px; }
+.g-dcard select { min-width: 0; min-height: 34px; }
+.g-dtiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.g-dtile { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.g-dtile span, .g-dtile small { color: var(--muted); font-size: 13px; }
+.g-dtile b { font: 20px var(--font-num); }
+.g-damagerows :is(td, tbody th) small, .g-damagegains :is(td, th) small { display: block; color: var(--muted); font-size: 12px; }
+:is(.g-damageboth, .g-damagegains, .g-damagestates) tbody th { white-space: normal; }
+:is(.g-damagegains, .g-damagestates) .g-dgroup th { color: var(--gear-value); background: var(--surface-2); }
+.g-damagerows input { width: 72px; min-height: 32px; text-align: right; }
+.g-damage [data-live] { display: grid; gap: 10px; }
+.g-damage td[data-live] { display: table-cell; }
+.g-damage .g-dtiles[data-live] { gap: 8px; }
 .g-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .gear .g-bar .btn { min-height: 28px; padding: 2px 10px; font-size: 13px; border-radius: 8px; }
 
@@ -644,6 +671,14 @@ button.g-link:not(.g-item) { align-self: flex-start; min-height: 28px; padding: 
   .g-rates .g-wide { display: none; }
   #gear-result .g-phone { display: block; }
   .g-table th, .g-table td { padding-inline: 7px; }
+  .g-dcard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .g-dfields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .g-dfields .g-dfield { flex-direction: column; align-items: stretch; gap: 4px; }
+  .g-dfields .g-dfield input { width: 100%; }
+  .g-dareas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g-damagestates input { width: 52px; padding-inline: 6px; }
+  .g-damagestates :is(th, td) { padding-inline: 5px; }
+  .g-dtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-total tbody th { min-width: 118px; max-width: 128px; }
   /* a percentage with two decimals has to fit in half a phone */
   .g-figures > div { padding-inline: 10px; }

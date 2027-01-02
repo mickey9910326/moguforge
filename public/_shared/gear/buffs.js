@@ -4,18 +4,20 @@ import { CONDITION_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 
 /** What the potion multiplies the percents by, and the one of the song. */
-const [POTION, POTION_SONG] = [1.2, 1.195];
+export const [POTION, POTION_SONG] = [1.2, 1.195];
+/** 戰吼: no state has its number, the game tells it. 太陽 and 日蝕 raise only the largest attack. */
+export const [ROAR, SUN] = [35, 40];
 const [BOOST, SONG] = [63, 680];
 /** key: the param with the number, value: of those without one. raises: percent, or points of these. The two of the sun take turns. */
 const BOTH = ['attackMin', 'attackMax'];
 const OTHERS = [
-  { id: 900206, name: '戰吼', raises: 'percent', value: 35 }, // no state of the game: mogugi writes it, and the game tells the number
+  { id: 900206, name: '戰吼', raises: 'percent', value: ROAR }, // no state of the game: mogugi writes it
   { id: 516, name: '覺醒', raises: 'percent', key: 'SOP_DMG_MINMAX' },
   { id: 511, name: '銳利', raises: 'percent', key: 'SSAD' },
   { id: 1225, name: '種子燃燒', raises: BOTH, key: 'MCDSPA' },
   { id: 914, name: '肉球的庇護', raises: BOTH, key: 'MCMAB' },
-  { id: 1035, name: '太陽', raises: ['attackMax'], value: 40 },
-  { id: 1037, name: '日蝕', raises: ['attackMax'], value: 40 },
+  { id: 1035, name: '太陽', raises: ['attackMax'], value: SUN },
+  { id: 1037, name: '日蝕', raises: ['attackMax'], value: SUN },
 ];
 
 const numberOf = (c, key) => { const v = parseMeta(c.params, CONDITION_KEYS[c.id])[key]; return v && Number.isFinite(Number(v)) ? Number(v) : null; };

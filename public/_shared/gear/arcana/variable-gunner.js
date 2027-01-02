@@ -18,8 +18,8 @@ export default {
     { key: 'artillery', name: '重裝武力', skill: 59121, part: 'hit', code: 'SkillVar3:59121', borrows: { from: ['cross'] } },
     { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', borrows: { from: ['charge'], name: '衝射', hits: BULLETS } },
     { key: 'scope', name: '死亡準星', skill: 59123, part: 'hit', code: 'SkillVar3:59123', borrows: { from: ['retreat'], name: '退遠', hits: BULLETS } },
-    // No damage but what the target takes more. The cap is meant without the weapon, whose bonus comes after it; the Korean calculator has it so too, times 1.1 that no tw text tells.
-    { key: 'eye', name: '槍手之眼（增傷率）', skill: 59124, part: 'raise', brief: false, borrows: { from: ['bulletCap'], name: '彈雨上限（不含武器加成）', how: 'share', ownWeapon: false } },
+    // No damage but what the target takes more: 5% of the cap with the bonus of the weapon, which is what the state of the target has (SEDSDR 1.45 for a cap of 900%, logs of 2026-12-25).
+    { key: 'eye', name: '槍手之眼（增傷率）', skill: 59124, part: 'raise', brief: false, borrows: { from: ['bulletCap'], name: '彈雨上限', how: 'share' } },
   ],
   // borrowed: arcana skills only, with the talent skill in them. Assumed from the text; no damage was measured.
   boosts: [{ column: 'var4', keys: ['artillery', 'cannon', 'scope'], borrowed: true, text: /幻變槍手技能傷害增加\{3\}%/ }],
