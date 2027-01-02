@@ -119,7 +119,7 @@ export function damageSection(model, ui) {
   const { arcana, stats, missing, log, input, unread } = model;
   if (!stats) return `<p class="g-dim">無法模擬，缺：${esc(missing.join('、'))}。</p>`;
   const lacks = missing.length ? `<p class="g-note g-warn">缺${esc(missing.join('、'))}，當作 0。</p>` : '';
-  const more = unread ? `<p class="g-note g-warn">遊戲面板的最大傷害比代碼算得出來的多 ${small(unread, 1)} 點，代表有東西沒讀到，模擬會偏低。最常見是農場擺設改過：進一次自己的農場，再重新複製代碼。</p>` : '';
+  const more = unread ? `<p class="g-warn">遊戲面板的最大傷害比代碼算得出來的多 ${small(unread, 1)} 點，代表有東西沒讀到，模擬會偏低。最常見是農場擺設改過：進一次自己的農場，再重新複製代碼。</p>` : '';
   const file = `<div class="g-dfile"><label class="btn line"><input type="file" data-damage="file" accept=".ndjson,.gz"${ui.damageReading ? ' disabled' : ''}>${ui.damageReading ? '讀取中…' : log ? '換一份紀錄' : '讀取戰鬥紀錄'}</label>${log ? act('damage-clear', '改用手填') : ''}
     <small>mogugi 的 dungeon_….ndjson.gz，只在你的瀏覽器裡讀，不會上傳。</small></div>${ui.damageError ? `<p class="g-warn" role="alert">${esc(ui.damageError)}</p>` : ''}`;
   return `${lacks}${more}${file}${arcana.puppets && !log?.cards && !input.base ? cardBlock(model) : ''}${arcana.guns ? fieldsBlock(model) : ''}${log ? logPart(model) : typedPart(model)}
