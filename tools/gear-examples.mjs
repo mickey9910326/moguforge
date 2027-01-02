@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { deflateRawSync, gunzipSync, inflateRawSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
-import { CONDITION_KEYS, FARM_KEYS, trimItemMeta, trimMeta } from '../public/_shared/gear/keys.js';
+import { trimFarmText, trimItemMeta, trimStateParams } from '../public/_shared/gear/keys.js';
 import { normalizeGear } from '../public/_shared/gear/normalize.js';
 import { isPacked, unpackRanks } from '../public/_shared/gear/ranks.js';
 
@@ -22,13 +22,12 @@ export function problemsOf(raw) {
   const { mogugi, ...rest } = raw;
   const expected = raw.v === 1 && mogugi !== undefined ? { source: { app: 'mogugi', version: mogugi }, ...rest } : raw;
   if (!isDeepStrictEqual(normalizeGear(raw), { ...expected, skillRanks: ranks })) out.push('有清單外的欄位');
-  const trimmed = (text, keys) => !text || trimMeta(text, keys) === text;
   const clean = (e) => !e.item.metadata || trimItemMeta(e.item.metadata) === e.item.metadata;
   if (!(raw.items ?? []).every(clean)) out.push('物品有清單外的 metadata');
   if (!(raw.extraSets?.sets ?? []).every((s) => [...s.items, ...(s.echoStones ?? [])].every(clean))) out.push('額外裝備欄有清單外的 metadata');
   if (!(raw.totems ?? []).every(clean)) out.push('圖騰有清單外的 metadata');
-  if (!(raw.farm ?? []).every((f) => trimmed(f.text, FARM_KEYS))) out.push('農場有清單外的 metadata');
-  if (!(raw.conditions ?? []).every((c) => !c.params || (CONDITION_KEYS[c.id] && trimmed(c.params, CONDITION_KEYS[c.id])))) out.push('狀態有清單外的參數');
+  if (!(raw.farm ?? []).every((f) => !f.text || trimFarmText(f.text) === f.text)) out.push('農場有清單外的 metadata');
+  if (!(raw.conditions ?? []).every((c) => !c.params || trimStateParams(c.params) === c.params)) out.push('狀態有清單外的參數');
   return out;
 }
 

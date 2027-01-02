@@ -266,13 +266,13 @@ function egoEffects(ability, level, base) {
 /** Abilities of each ego weapon in the code. */
 export function egoList(gear, data, baseMode) {
   const base = characterBase(gear, data, baseMode);
-  return list(gear.egoWeapons).map(({ pocket, type, options }) => {
+  return list(gear.egoWeapons).map(({ pocket, type, options, level: own }) => {
     const rows = String(options ?? '').split(',').filter(Boolean).map((pair) => {
       const [id, level] = pair.split(':').map(Number);
       const a = data.ego(type, id);
       return { id, level, name: a?.name ?? null, description: a?.description ?? null, max: a?.max ?? null, effects: a ? egoEffects(a, level, base) : [] };
     });
-    return { pocket, type, rows, effects: rows.flatMap((r) => r.effects) };
+    return { pocket, type, ...(own !== undefined && { level: own }), rows, effects: rows.flatMap((r) => r.effects) };
   });
 }
 

@@ -78,17 +78,17 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 | `v` | **必填**，數字 `2` |
 | `source` | `{ app, version }`，產生代碼的軟體。`app` 是代號，1 到 32 個英數字或 `-`；`version` 是軟體自己的版本，1 到 32 字，不可含控制字元或只有空白。兩個都要有，否則整個當作沒有。只供顯示與查問題，不能當成來源證明 |
 | `capturedAt` | 產生時間，ISO 8601，例如 `2026-12-26T21:00:00+08:00` |
-| `metaRule` | 數字。`2` 表示 metadata 依 `trimItemMeta()` 的規則帶出所有允許的數字 |
+| `metaRule` | 數字。`2` 表示 metadata 依 `trimItemMeta()` 的規則帶出所有允許的數字；`3` 表示 `conditions` 的 `params` 與 `farm` 的 `text` 也依 `trimStateParams()`、`trimFarmText()` 帶出 |
 | `name` | 角色名稱 |
 
 ### 角色
 
 | 欄位 | 內容 |
 |---|---|
-| `panel` | 角色面板：`charType`、`level`、`cumulatedLevel`、`dualWield`、`limits`（各素質上限）、`parts`（各素質的組成，依位置，讀不到的位置是 `null`）等 |
+| `panel` | 角色面板：`charType`、`level`、`cumulatedLevel`、`dualWield`、`weaponSet`（使用中的武器組，`0` 是 I、`1` 是 II，沒讀到就省略）、`limits`（各素質上限）、`parts`（各素質的組成，依位置，讀不到的位置是 `null`）等 |
 | `profile` | `supportRace`、`trainingTalent`、`age`、`rebirths`、`maxLevel`、`titles: { titleId, optionTitleId }`、`talent: { grandmasterTalentId, ownedTitleIds }`、`multiClass: { currentClassId, classes: [{ classId, exp, arcanaLevel, awakeningExp }] }` |
 | `skillRanks` | `{ 技能 id: 段位 }`，段位 0 到 100 的整數。戰鬥特性也在這裡（技能 58000～58018、58200～58202）。也可以用壓縮寫法 `{ 段位: [第一個 id, 和前一個的差, …] }`，見 `ranks.js` |
-| `conditions` | `[{ id, params }]`，身上的狀態。`params` 只放 `CONDITION_KEYS` 列出的狀態，其他填空字串 |
+| `conditions` | `[{ id, params, temp }]`，身上的狀態，見「身上的狀態」 |
 | `blessing` | 布蘿妮的祝福階數，0 到 4，0 是沒有 |
 
 ### 裝備
@@ -97,9 +97,10 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 |---|---|
 | `items` | `[{ pocket, item }]`，身上的裝備。`pocket` 是裝備欄位編號 |
 | `totems` | 同 `items`，只放啟用中的圖騰 |
-| `egoWeapons` | `[{ pocket, type, options }]`，精靈武器 |
+| `egoWeapons` | `[{ pocket, type, options, level }]`，精靈武器。`level` 選填，是武器的精靈等級，1 到 100 的整數；格式不對時只拿掉 `level`。`extraSets` 各組的 `egoWeapons` 相同，`pocket` 換成 `slot` |
+| `comboCard` | `[{ skill, bonus }]`，使用中的連續技能卡片，見「連續技能卡片」 |
 | `ogham` | `[{ kind, level, slot, options }]`，歐甘符文 |
-| `farm` | `[{ facility, text }]`，浪漫農場的設施，`text` 是只留 `FARM_KEYS` 的 metadata |
+| `farm` | `[{ facility, text }]`，浪漫農場的設施。`text` 是設施的 metadata 經過 `trimFarmText()`：規則和狀態的 `params` 相同，數值都留下，拿掉建造與採集的時間。寵物小屋的 `PHSLOT<n>` 只留寵物的種族 id 與後面一個數字，寫成 `,490122,220`，空字串是沒有寵物 |
 | `magicCircles` | `{ setsAt, sets }`，四組魔法陣，每組三格 `{ ability, level }` 或 `null` |
 | `stardust` | `{ grade, levels, enabled, supportDamage }`，星塵；`supportDamage` 的單位是 % |
 | `extraSets` | 額外裝備欄，規則較多，見 `keys.js` 的說明 |
@@ -107,6 +108,18 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 `item` 必須有 `id`，其他常用欄位：`attackMin`、`attackMax`、`balance`、`defense`、`protection`、`enchantPrefix`、`enchantSuffix`、`special: { type, level }`、`metalware: [{ id, level }]`、`awakening: [{ code, level }]`、`metadata`，以及效果清單 `prefixEffects`、`suffixEffects`、`blessEffects`、`relicEffects`、`artisanEffects`、`upgradeEffects`、`fireEffects`（每項 `{ code, value }`，有條件時加 `cond: { func, a, b }`）。
 
 `metadata` 是遊戲的 `KEY:型別:值;…` 文字，**一定要先用 `keys.js` 的 `trimItemMeta()` 過濾**：原始內容可能有其他玩家的名稱與 EID。
+
+### 身上的狀態 `conditions`
+
+`[{ id, params, temp }]`，例如 `[{ "id": 511, "params": "SSAD:4:12;", "temp": true }, { "id": 747, "params": "" }]`。
+
+- **所有狀態都要列出**，包括戰場的序曲、攻擊力增加這類增益。`panel` 請照遊戲送出的值輸出，**不要先扣掉增益**，由讀取的網頁處理。
+- `params` 是遊戲送出的參數，經過 `trimStateParams()`。它只看值的樣子，不看是哪個狀態、哪個名稱，所以遊戲新增的增益也會帶出數值：
+  - 留下：整數部分 8 位以內的數字、`true` 與 `false`、以逗號分隔的數字、空值。
+  - 拿掉：時間、EID、人名與魔法陣的外觀編碼。不認得的名稱會留下名稱、值留空，看得出少了什麼。
+- `temp` 選填，`true` 表示狀態有結束時間，也就是暫時的。只放是不是，不放結束時間。
+- 戰吼在遊戲裡沒有對應的狀態，用 mogugi 自訂的編號 `900206`，`params` 填空字串。
+- 沒讀到狀態時整個省略，讀到了但沒有是 `[]`。
 
 ### 星盤與卡牌 `astrology`
 
@@ -151,6 +164,16 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 - 兩份清單各最多 500 個，id 是大於 0 的整數。`owned` 不對時整個 `dolls` 當作沒讀到，只有 `active` 不對時只拿掉 `active`。
 - 召喚中的加成已經在 `panel` 的數值裡，請照遊戲送出的值輸出，不要扣掉。
 
+### 連續技能卡片 `comboCard`
+
+`[{ skill, bonus }]`，例如 `[{ "skill": 54103, "bonus": 0 }, { "skill": 54101, "bonus": 10 }, { "skill": 54105, "bonus": 12 }, { "skill": 54103, "bonus": 15 }]`。
+
+- 只放**使用中的那一張**，依段數順序，4 到 6 段。不放道具 id、名稱、EID 與時間，也不放其他卡片。
+- `skill` 是技能 id，1 到 65535。遊戲存成 16 位元有號數，負值要先加 65536。
+- `bonus` 是遊戲存的原值，也就是該段**自己加的 %**，0 以上的整數。實際獎勵由讀取端從第 1 段累加：上例依序是 0、10、22、37%。每張卡的 % 不同，不能寫死。
+- 沒讀到卡片就省略；讀到了但沒有使用中的卡是 `[]`。
+- 任何一段不對，整個欄位當作沒讀到。
+
 ## 隱私規則
 
 代碼會被貼到公開的地方，產生時請遵守：
@@ -158,5 +181,5 @@ const decode = (code) => JSON.parse(inflateRawSync(Buffer.from(code.split(':')[2
 - 除了角色自己的 `name`，不放任何人名：物品的製作者、擁有者、設計者，以及寵物名稱都不行。
 - 不放任何 EID（角色、物品、寵物），也不放帳號資料。
 - 不放看得出遊玩時間的時間戳記，例外是 `capturedAt`、`magicCircles.setsAt` 與工匠改造的到期時間。
-- metadata 只放 `trimItemMeta()` 或 `trimMeta()` 留下的內容。
+- 物品的 metadata 只放 `trimItemMeta()` 留下的內容，狀態的 `params` 只放 `trimStateParams()` 留下的，農場的 `text` 只放 `trimFarmText()` 留下的。
 - `source` 只放軟體代號與版本，不放使用者資訊。

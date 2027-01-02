@@ -85,5 +85,5 @@ test('the ranking links to the details of each set, and a new code starts at the
   assert.ok(['-1', '1', '3'].every((i) => s.compare.includes(`data-look="${i}"`)));
   assert.equal(nextUi({ ...freshUi(), detailSet: 1 }, true).detailSet, null);
   const source = readFileSync(new URL('../public/_shared/gear/page.js', import.meta.url), 'utf8');
-  assert.match(source, /ui = \{ \.\.\.nextUi\(ui, keepDolls\)/);
+  assert.match(source, /ui = \{ \.\.\.nextUi\(ui, keepDolls, gear\)/);
 });

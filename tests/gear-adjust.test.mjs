@@ -159,3 +159,11 @@ test('the next gear takes over what the player set, but nothing of a share', () 
   assert.deepEqual(picked(nextUi({ ...shared, gainTab: 'music' }, true)), [freshUi().buffs, 0, null, 0, 'music']);
   assert.deepEqual(picked(nextUi(null, true)), picked(freshUi()));
 });
+
+test('the page starts at the weapon set in use, unless a share says another', () => {
+  const start = (weaponSet) => { const ui = nextUi(null, false, { panel: { weaponSet } }); return [ui.weaponSet, ui.selected]; };
+  assert.deepEqual([start(1), start(0), start(undefined)], [['II', 'p:11'], ['I', 'p:10'], ['I', 'p:10']]);
+  assert.equal(JSON.stringify(nextUi(null, false, {})), JSON.stringify(freshUi()), 'an older code starts as before');
+  const { ui } = applyAdjust(nextUi(null, false, { panel: { weaponSet: 1 } }), readAdjust({ v: 1, weaponSet: 'I' }), () => ({}));
+  assert.deepEqual([ui.weaponSet, ui.selected], ['I', 'p:10']);
+});

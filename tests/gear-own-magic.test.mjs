@@ -1,7 +1,7 @@
 // The magic attack a weapon or a glove has by itself, key WU: 14 hex digits, the last two are it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEM_KEYS, trimMeta } from '../public/_shared/gear/keys.js';
+import { trimItemMeta } from '../public/_shared/gear/keys.js';
 import { buildGearData } from '../public/_shared/gear/data.js';
 import { ownMagicAttack } from '../public/_shared/gear/sources.js';
 import { sourceTable } from '../public/_shared/gear/total.js';
@@ -12,9 +12,9 @@ const magic = (items, weaponSet = 'I') => sourceTable({ items }, data, { weaponS
 const at = (pocket, metadata, more) => ({ pocket, item: { id: 1, metadata, ...more } });
 
 test('a code may hold WU, without the five digits nobody knows the meaning of', () => {
-  assert.equal(trimMeta('WU:s:0000003200001c;', ITEM_KEYS), 'WU:s:0000003200001c;');
-  assert.equal(trimMeta('WU:s:abcde03200001C;', ITEM_KEYS), 'WU:s:0000003200001C;');
-  for (const wrong of ['WU:s:1c;', 'WU:s:0000003200001cff;', 'WU:s:0000003200001g;', 'WU:4:00000032000019;', 'WU:s:;']) assert.equal(trimMeta(wrong, ITEM_KEYS), '', wrong);
+  assert.equal(trimItemMeta('WU:s:0000003200001c;'), 'WU:s:0000003200001c;');
+  assert.equal(trimItemMeta('WU:s:abcde03200001C;'), 'WU:s:0000003200001C;');
+  for (const wrong of ['WU:s:1c;', 'WU:s:0000003200001cff;', 'WU:s:0000003200001g;', 'WU:4:00000032000019;', 'WU:s:;']) assert.equal(trimItemMeta(wrong), '', wrong);
 });
 
 test('the last two digits are magic attack, of the held weapon set and the armour', () => {

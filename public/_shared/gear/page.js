@@ -264,7 +264,7 @@ function markExample(button) {
 async function open(run, id) {
   const classOf = (g) => g?.profile?.multiClass?.currentClassId;
   const keepDolls = !gear.dolls && classOf(model?.gear) === classOf(gear);
-  ui = { ...nextUi(ui, keepDolls), img: imageUrl, isOpen, calc, shareName: id && !gear.name ? anonymousName(id, classOf(gear)) : '' };
+  ui = { ...nextUi(ui, keepDolls, gear), img: imageUrl, isOpen, calc, shareName: id && !gear.name ? anonymousName(id, classOf(gear)) : '' };
   if (intro) intro.hidden = true;
   await load(run);
 }
