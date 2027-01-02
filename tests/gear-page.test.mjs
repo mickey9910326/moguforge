@@ -357,7 +357,7 @@ test('each card has a real button that controls its body, with nothing but the t
     assert.match(html, new RegExp(`id="gear-${id}-body"[^>]*?${open ? '(?<! hidden)' : ' hidden'}>`), id);
   }
   const titles = (page) => [...page.matchAll(/<button type="button" class="g-head"[^>]*>(.*?)<\/button>/gs)].map(([, inner]) => inner);
-  const all = ['綜合資訊', '傷害模擬<span class="g-tag">試算</span>', '基本資訊', '素質資訊', '秘法技能倍率', '破防數值<span class="g-tag">試算</span>', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
+  const all = ['綜合資訊', '傷害模擬<span class="g-tag">測試中</span>', '基本資訊', '素質資訊', '秘法技能倍率', '破防數值<span class="g-tag">試算</span>', '素質來源', '明細', '素質來源總表', '普洛貓指令<span class="g-tag">Made by ropkcat</span>', 'Todo'];
   assert.deepEqual(titles(html), all);
   assert.deepEqual(titles(renderPage(m, u, () => false)), all, 'folded too');
   const other = buildModel(gear(5), data, u);

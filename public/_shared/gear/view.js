@@ -401,7 +401,7 @@ export function renderSections(model, ui) {
 
 const TITLES = { overview: '綜合資訊', damage: '傷害模擬', gains: '提升效益', compare: '額外裝備欄比較', basic: '基本資訊', stats: '素質資訊', rates: '秘法技能倍率', debuffs: '破防數值', sources: '素質來源', detail: '明細', total: '素質來源總表', astrology: '星盤與卡牌', pets: '寵物', traits: '戰鬥特性', procat: '普洛貓指令', todo: 'Todo', unread: '代碼帶了但還沒支援的欄位' };
 /** Beside the title, in sight when the card is folded too. */
-const TAGS = { damage: '試算', debuffs: '試算', procat: 'Made by ropkcat' };
+const TAGS = { damage: '測試中', debuffs: '試算', procat: 'Made by ropkcat' };
 const TODO = `<ul>${['編輯素質'].map((t) => `<li>${t}</li>`).join('')}</ul>`;
 
 /** Fields of a code no calculation reads yet; '' when it has none, as all codes from before v0.8.1. */
